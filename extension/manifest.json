@@ -2,21 +2,24 @@
   "manifest_version": 3,
   "name": "KAIKATA",
   "description": "KAIKATA — Cardmarket cart optimizer.",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "Open KAIKATA",
+    "default_title": "Open KAIKATA side panel",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
   },
-  "permissions": ["activeTab", "clipboardWrite", "storage"],
+  "permissions": ["activeTab", "clipboardWrite", "sidePanel", "storage"],
+  "side_panel": {
+    "default_path": "app/panel.html"
+  },
   "host_permissions": [
     "https://www.cardmarket.com/*",
     "https://*.cardmarket.com/*"
@@ -47,7 +50,7 @@
         "https://www.cardmarket.com/*/*/ShoppingCart/Checkout/*",
         "https://*.cardmarket.com/*/*/ShoppingCart/Checkout/*"
       ],
-      "js": ["cartforge-matching.js", "cartforge-wants-flow.js", "content-script.js"],
+      "js": ["cartforge-matching.js", "cartforge-wants-flow.js", "cartforge-page-health.js", "content-script.js"],
       "run_at": "document_idle"
     },
     {

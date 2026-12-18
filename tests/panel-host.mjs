@@ -1,0 +1,87 @@
+// The side panel's view of the extension host: surface marker, active page, reading the cart
+// in place (backlog S1.1, S3.2). Uses a fake chrome; no browser.
+import assert from "node:assert/strict";
+import { createExtensionHost, createWebHost, detectSurface, READ_CART_MESSAGE } from "../src/host.mjs";
+
+assert.equal(detectSurface({ querySelector: () => ({ getAttribute: () => "panel" }) }), "panel");
+assert.equal(detectSurface({ querySelector: () => null }), "tab");
+assert.equal(detectSurface(undefined), "tab");
+
+function fakeChrome({ tabs = [], sendMessage } = {}) {
+  const listeners = { activated: new Set(), updated: new Set() };
+  return {
+    listeners,
+    storage: { local: {}, onChanged: { addListener() {}, removeListener() {} } },
+    runtime: { sendMessage: sendMessage || (async () => ({ ok: true })) },
+    tabs: {
+      query: async (query) => {
+        assert.deepEqual(query, { active: true, lastFocusedWindow: true });
+        return tabs;
+      },
+      sendMessage: async (tabId, message) => sendMessage(tabId, message),
+      onActivated: { addListener: (fn) => listeners.activated.add(fn), removeListener: (fn) => listeners.activated.delete(fn) },
+      onUpdated: { addListener: (fn) => listeners.updated.add(fn), removeListener: (fn) => listeners.updated.delete(fn) }
+    }
+  };
+}
+
+// Active page: url only for permitted hosts; no tab → empty.
+{
+  const host = createExtensionHost({ chrome: fakeChrome({ tabs: [{ id: 7, url: "https://www.cardmarket.com/en/Magic/ShoppingCart" }] }), surface: "panel" });
+  assert.equal(host.surface, "panel");
+  assert.deepEqual(await host.getActivePage(), { tabId: 7, url: "https://www.cardmarket.com/en/Magic/ShoppingCart" });
+  const none = createExtensionHost({ chrome: fakeChrome({ tabs: [] }) });
+  assert.deepEqual(await none.getActivePage(), { tabId: null, url: "" });
+  assert.equal((await none.readActiveCart()).code, "no-tab");
+}
+
+// Read cart: the content script's answer is passed through unchanged.
+{
+  const payload = { sellers: [{ sellerName: "Seller01", items: [{}] }] };
+  const seen = [];
+  const chrome = fakeChrome({
+    tabs: [{ id: 3, url: "https://www.cardmarket.com/en/Magic/ShoppingCart" }],
+    sendMessage: async (tabId, message) => { seen.push([tabId, message]); return { ok: true, payload }; }
+  });
+  const result = await createExtensionHost({ chrome }).readActiveCart();
+  assert.deepEqual(result, { ok: true, payload });
+  assert.deepEqual(seen, [[3, { type: READ_CART_MESSAGE }]]);
+  assert.equal(READ_CART_MESSAGE, "KAIKATA_READ_CART", "same type as content-script.js");
+}
+{
+  const changed = { ok: false, code: "page-changed", error: "Cardmarket page changed: …" };
+  const chrome = fakeChrome({ tabs: [{ id: 3, url: "u" }], sendMessage: async () => changed });
+  assert.deepEqual(await createExtensionHost({ chrome }).readActiveCart(), changed, "page-changed is passed through");
+}
+// No content script on the tab: a clear instruction, not an exception.
+{
+  const chrome = fakeChrome({ tabs: [{ id: 3, url: "https://www.cardmarket.com/en/Magic/Wants" }], sendMessage: async () => { throw new Error("Receiving end does not exist."); } });
+  const result = await createExtensionHost({ chrome }).readActiveCart();
+  assert.equal(result.ok, false);
+  assert.equal(result.code, "no-script");
+  assert.match(result.error, /Open your Cardmarket cart/);
+}
+// Page changes: tab switches and navigations notify; unrelated updates do not; unsubscribe works.
+{
+  const chrome = fakeChrome();
+  const host = createExtensionHost({ chrome });
+  let calls = 0;
+  const off = host.onActivePageChanged(() => { calls += 1; });
+  [...chrome.listeners.activated].forEach((fn) => fn({ tabId: 1 }));
+  [...chrome.listeners.updated].forEach((fn) => fn(1, { title: "x" }));
+  assert.equal(calls, 1);
+  [...chrome.listeners.updated].forEach((fn) => fn(1, { url: "https://www.cardmarket.com/en" }));
+  [...chrome.listeners.updated].forEach((fn) => fn(1, { status: "complete" }));
+  assert.equal(calls, 3);
+  off();
+  assert.equal(chrome.listeners.activated.size + chrome.listeners.updated.size, 0);
+}
+// Website host: no panel features, and it says so.
+{
+  const web = createWebHost({ window: undefined, document: undefined });
+  assert.equal(web.surface, "web");
+  assert.equal((await web.readActiveCart()).code, "unsupported");
+  assert.deepEqual(await web.getActivePage(), { tabId: null, url: "" });
+}
+
+console.log("✓ panel-host: surface, active page, read cart, page-change events, web host");

@@ -1,7 +1,7 @@
 // Confirmed plan building and sending, plan text.
 import { state } from "./app-context.mjs?v=20261218a";
 import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20260926b";
-import { host } from "./host.mjs?v=20260928a";
+import { host } from "./host.mjs?v=20261218c";
 import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261218b";
 import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261218a";
 import { formatMoney } from "./parser.mjs?v=20260924c";
@@ -42,7 +42,10 @@ export async function handleConfirmPlan() {
 
   if (result.ok) {
     btn.textContent = "Plan confirmed ✓";
-    if (state.cardmarketCartUrl) {
+    if (host.surface === "panel") {
+      // The cart is already open beside the panel: its content script shows the marks live.
+      if (status) status.textContent = "Saved. The row marks appear on your Cardmarket cart tab.";
+    } else if (state.cardmarketCartUrl) {
       window.open(state.cardmarketCartUrl, "_blank", "noopener,noreferrer");
       if (status) status.textContent = "Opening your Cardmarket cart…";
     } else {

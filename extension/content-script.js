@@ -9,6 +9,8 @@
   const Matching = globalThis.CartforgeMatching;
   // Pure wants-stock helpers (cartforge-wants-flow.js); the panel works without them.
   const Flow = globalThis.CartforgeWantsFlow;
+  // Anchor check for the cart markup (cartforge-page-health.js): changed page → no partial data.
+  const Health = globalThis.CartforgePageHealth;
   // Panel elements updated after every marking pass (set by renderFloatingPanel).
   const overlayUi = { counterEl: null, doneEl: null, addedEl: null, filter: "all", setFilterButtons: null };
   // "Wants stock" checklist + send summary (set by the panel builders).
@@ -33,6 +35,47 @@
     });
   } catch {
     renderExtractionPanel();
+  }
+
+  // A plan confirmed in the KAIKATA side panel arrives while this page is open: show the marks
+  // right away instead of waiting for a reload. A different plan replacing a live overlay
+  // reloads the page (the old overlay's observers belong to the old plan).
+  let overlayPlanId = null;
+  try {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== "local" || !changes[STORAGE_KEY]) return;
+      const plan = changes[STORAGE_KEY].newValue?.plan;
+      if (!plan || !Array.isArray(plan.sellers) || plan.sellers.length === 0) return;
+      if (overlayPlanId === (plan.optimizationSessionId || "")) return;
+      if (overlayPlanId !== null) {
+        location.reload();
+        return;
+      }
+      document.getElementById(PANEL_ID)?.remove();
+      renderPlanOverlay(plan);
+    });
+  } catch {
+    // Storage events unavailable: a reload picks the plan up.
+  }
+
+  // The KAIKATA side panel asks the active cart tab for its cart (backlog S3.2). Reading is
+  // local to this page; the panel never fetches Cardmarket itself.
+  try {
+    chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (!message || message.type !== "KAIKATA_READ_CART") return false;
+      const payload = extractCartPayload(document);
+      if (payload.health && payload.health.ok === false) {
+        sendResponse({ ok: false, code: "page-changed", error: payload.warnings[0], health: payload.health });
+      } else if (!payload.sellers.length || countItems(payload) === 0) {
+        sendResponse({ ok: false, code: "empty", error: "No cart items detected on this page." });
+      } else {
+        saveCartSnapshot(payload);
+        sendResponse({ ok: true, payload });
+      }
+      return false;
+    });
+  } catch {
+    // Messaging unavailable: the page panel and the app tab keep working.
   }
 
   // ── Shared UI helpers ─────────────────────────────────────────────────────
@@ -104,6 +147,7 @@
   // ── Plan overlay ──────────────────────────────────────────────────────────
 
   function renderPlanOverlay(plan) {
+    overlayPlanId = plan?.optimizationSessionId || "";
     renderFloatingPanel(plan);
     const start = () => {
       try {
@@ -910,6 +954,10 @@
       const payload = extractCartPayload(document);
       const itemCount = countItems(payload);
 
+      if (payload.health && payload.health.ok === false) {
+        setStatus(statusEl, payload.warnings[0]);
+        return;
+      }
       if (!payload.sellers.length || itemCount === 0) {
         setStatus(statusEl, "No cart items detected on this page yet. Open the Cardmarket cart page and try again.");
         return;
@@ -1153,6 +1201,20 @@
   // ── Cart extraction helpers ───────────────────────────────────────────────
 
   function extractCartPayload(root) {
+    const health = Health ? Health.checkCartHealth(Health.countCartAnchors(root)) : null;
+    if (health && !health.ok) {
+      // Report the change instead of guessing from heuristics (S7.1).
+      return {
+        source: "cartforge-cardmarket-extension",
+        version: 1,
+        url: location.href,
+        extractedAt: new Date().toISOString(),
+        wantsListIds: [],
+        sellers: [],
+        warnings: [health.message],
+        health: { ok: false, reason: health.reason, counts: health.counts }
+      };
+    }
     const sellerSections = findSellerSections(root);
     const sellers = sellerSections
       .map(extractSeller)

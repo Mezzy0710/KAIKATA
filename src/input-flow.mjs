@@ -1,6 +1,6 @@
 // Getting a cart in and resetting: incoming cart, sample, shipping data, parse, clear, Scryfall enrichment.
 import { state, ui, elements } from "./app-context.mjs?v=20261218a";
-import { host } from "./host.mjs?v=20260928a";
+import { host } from "./host.mjs?v=20261218c";
 import { setMessage, updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
 import { parseExtractedCartPayload, decodeCartForgePayload } from "./importer.mjs?v=20261218a";
 import { parseCart, buildShippingIndex, inferSellerCountry } from "./parser.mjs?v=20260924c";
@@ -28,6 +28,11 @@ export async function loadIncomingCart() {
     return;
   }
 
+  importCartPayload(payload);
+}
+
+// A cart payload from the extension (storage hand-off or the panel reading the cart tab).
+export function importCartPayload(payload) {
   elements.cartInput.value = JSON.stringify(payload, null, 2);
   if (payload?.url && typeof payload.url === "string") {
     state.cardmarketCartUrl = payload.url;

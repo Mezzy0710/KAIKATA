@@ -48,7 +48,7 @@ const BOOTSTRAP_DISPLAY = [
       };
       Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text) => { window.__copied = text; } } });
     });
-    for (const file of ["extension/cartforge-matching.js", "extension/content-script.js"]) {
+    for (const file of ["extension/cartforge-matching.js", "extension/cartforge-page-health.js", "extension/content-script.js"]) {
       await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, file), "utf8") });
     }
     await page.waitForSelector('[data-cartforge-action="copy"]', { state: "attached", timeout: 10000 });

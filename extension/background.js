@@ -9,10 +9,18 @@ const CANDIDATES_STORAGE_KEY = "cartforgeCandidatesV1";
 // KAIKATA itself, packaged into app/ by scripts/package-extension.mjs.
 const APP_PATH = "app/index.html";
 
-// Toolbar icon: open KAIKATA (no popup).
-chrome.action?.onClicked.addListener(() => {
-  openOrFocusApp().catch((error) => console.warn("[KAIKATA] Could not open the app tab.", error));
-});
+// Toolbar icon: open the KAIKATA side panel (app/panel.html, declared as side_panel.default_path).
+// With openPanelOnActionClick the click never reaches action.onClicked, so "open in a tab"
+// is a button inside the panel (CARTFORGE_V3_OPEN_APP below).
+chrome.runtime.onInstalled?.addListener(configureSidePanel);
+chrome.runtime.onStartup?.addListener(configureSidePanel);
+configureSidePanel();
+
+function configureSidePanel() {
+  if (!chrome.sidePanel?.setPanelBehavior) return;
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
+    .catch((error) => console.warn("[KAIKATA] Could not set the side panel behavior.", error));
+}
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message !== "object") {

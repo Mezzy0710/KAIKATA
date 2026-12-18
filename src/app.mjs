@@ -1,5 +1,5 @@
 import { initScryallCache } from "./scryfall.mjs?v=20260509m";
-import { host } from "./host.mjs?v=20260928a";
+import { host } from "./host.mjs?v=20261218c";
 import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261218a";
 import {
   buildOfferGroups,
@@ -46,6 +46,7 @@ import {
 } from "./view-input.mjs?v=20261218a";
 import { desiredCardsTableTemplate } from "./view-review.mjs?v=20261218a";
 import { renderOptimizationViews } from "./optimize-run.mjs?v=20261218a";
+import { initPanel, schedulePanelPersist } from "./panel-flow.mjs?v=20261218a";
 import {
   renderDesiredCards,
   handleReviewChange,
@@ -86,6 +87,7 @@ async function boot() {
   elements.desiredCardsReview.addEventListener("click", handleReviewClick);
 
   await loadShippingData();
+  await initPanel();
   await loadIncomingCart();
   render();
 }
@@ -118,6 +120,7 @@ function render() {
   renderSummary(sellers, itemCount, offerGroups, parsedTotal);
   renderDesiredCards(offerGroups);
   renderOptimizationViews();
+  schedulePanelPersist();
 }
 
 export const __testing = {
