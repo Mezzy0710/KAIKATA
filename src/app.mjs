@@ -4,7 +4,7 @@ import {
   calculateTrusteeFee,
   estimateShipmentWeight,
   SHIPPING_DATA_INCLUDES_CARDMARKET_FEE
-} from "./shipping.mjs?v=20260925a";
+} from "./shipping.mjs?v=20261218a";
 import {
   getReferencePrice,
   enrichCardsWithReferencePrices,
@@ -18,14 +18,14 @@ import {
   hasHighPricedCards,
   generateHighPriceNote
 } from "./price-verdict.mjs?v=20260509m";
-import { decodeCartForgeHash, decodeCartForgePayload, parseExtractedCartPayload } from "./importer.mjs?v=20260925a";
+import { decodeCartForgeHash, decodeCartForgePayload, parseExtractedCartPayload } from "./importer.mjs?v=20261218a";
 import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20260926b";
 import { requestCandidatesFromExtension, sendConfirmedPlanToExtension } from "./extension-bridge.mjs?v=20260926b";
 import { escapeHtml, escapeAttribute } from "./utils.mjs";
-import { applyShippingOverride } from "./shipping-override.mjs?v=20260925a";
+import { applyShippingOverride } from "./shipping-override.mjs?v=20261218a";
 import { improveSelection } from "./optimizer-search.mjs?v=20260924b";
 import { createSellerCostCache } from "./optimizer-score-cache.mjs?v=20260924b";
-import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20260925a";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261218a";
 import { cartRow, sellerCartCuts } from "./plan-cuts.mjs?v=20260926a";
 import { addOffersBySeller, mergeCandidateOffers, normalizeSellerName, wantsPageUrl } from "./candidates.mjs?v=20260926b";
 
@@ -2993,6 +2993,9 @@ function normalizeOfferKey(cardName, setName = "") {
 }
 
 function exactParsedTrusteeValue(seller, articleValue, quantity, shippingMethod, tracked) {
+  if (seller.trusteeValue === null || seller.trusteeValue === undefined || seller.trusteeValue === "") {
+    return null; // Number(null) is 0: an unread fee must not count as "no fee".
+  }
   const parsedTrusteeValue = Number(seller.trusteeValue);
   if (!Number.isFinite(parsedTrusteeValue)) {
     return null;
@@ -3047,6 +3050,8 @@ export const __testing = {
 function normalizeMethodForComparison(value) {
   return String(value || "")
     .toLowerCase()
+    // The cart's dropdown line carries the price: "DPD EXPRESS A0 (8,80 €) max. Weight: 500g".
+    .replace(/\(\s*[\d.,]+\s*€\s*\)/g, " ")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .replace(/\bmax weight\b.*$/i, "")
     .replace(/\s+/g, " ")

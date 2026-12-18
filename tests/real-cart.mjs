@@ -75,8 +75,8 @@ console.log(`Real cart: ${elapsed.toFixed(1)} ms, total EUR ${result.selectedTot
 assert.ok(elapsed < 200, `Real cart took ${elapsed.toFixed(1)} ms`);
 assert.equal(result.selectedOffers.length, 35);
 
-// Snapshot recorded after implementation (2026-09-25).
-assert.equal(Math.round(result.selectedTotal * 100) / 100, 211.37);
+// Snapshot 2026-09-25: 211.37. 2026-12-18 (S4.0): 211.69; the +0.32 is trustee only (tracked letters pay 1 %: Seller04 0.19→0.37, Seller17 0.14→0.28, the cart charges Seller17 0.28). Seller set and every shipping value are unchanged.
+assert.equal(Math.round(result.selectedTotal * 100) / 100, 211.69);
 assert.deepEqual(usedSellers, [
   "Seller01", "Seller04", "Seller05", "Seller07", "Seller08", "Seller09", "Seller12",
   "Seller14", "Seller16", "Seller17", "Seller18", "Seller19", "Seller20"
