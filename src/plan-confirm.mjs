@@ -1,0 +1,96 @@
+// Confirmed plan building and sending, plan text.
+import { state } from "./app-context.mjs?v=20261218a";
+import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20260926b";
+import { host } from "./host.mjs?v=20260928a";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261218a";
+import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261218a";
+import { formatMoney } from "./parser.mjs?v=20260924c";
+import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261218a";
+
+export async function buildCurrentConfirmedPlan() {
+  if (!state.optimizationResult) {
+    return {
+      ok: false,
+      error: "Build an optimized buying plan before creating a confirmed plan."
+    };
+  }
+
+  return {
+    ok: true,
+    plan: await buildConfirmedPlan(state.parsed, state.optimizationResult)
+  };
+}
+
+export async function sendCurrentConfirmedPlanToExtension() {
+  const result = await buildCurrentConfirmedPlan();
+  if (!result.ok) {
+    return result;
+  }
+  return host.storeConfirmedPlan(result.plan);
+}
+
+export async function handleConfirmPlan() {
+  const btn = document.querySelector("#confirmPlanButton");
+  const status = document.querySelector("#confirmPlanStatus");
+  if (!btn) return;
+
+  btn.disabled = true;
+  btn.textContent = "Confirming…";
+  if (status) status.textContent = "";
+
+  const result = await sendCurrentConfirmedPlanToExtension();
+
+  if (result.ok) {
+    btn.textContent = "Plan confirmed ✓";
+    if (state.cardmarketCartUrl) {
+      window.open(state.cardmarketCartUrl, "_blank", "noopener,noreferrer");
+      if (status) status.textContent = "Opening your Cardmarket cart…";
+    } else {
+      if (status) status.textContent = "Saved to extension. Open your Cardmarket cart.";
+    }
+    setTimeout(() => {
+      btn.disabled = false;
+      btn.textContent = "Send to Cardmarket";
+      if (status) status.textContent = "";
+    }, 4000);
+  } else {
+    btn.disabled = false;
+    btn.textContent = "Send to Cardmarket";
+    if (status) status.textContent = result.error || "Extension not available.";
+    setTimeout(() => {
+      if (status) status.textContent = "";
+    }, 4000);
+  }
+}
+
+export function buildBuyingPlanText(result) {
+  const groupedOffers = groupSelectedOffersBySeller(result.selectedOffers || []);
+  const lines = [];
+
+  (result.usedSellers || []).forEach(({ seller, sellerIndex }, index) => {
+    const offers = groupedOffers.get(sellerIndex) || [];
+    const sellerCost = (result.sellerCosts || []).find((cost) => cost.sellerIndex === sellerIndex) || {};
+    const cardTotal = sellerCost.articleValue ?? offerSubtotal(offers);
+    const shippingTotal = sellerCost.shippingValue ?? 0;
+    const trusteeTotal = sellerCost.trusteeFeeValue ?? 0;
+    const feeTotal = sellerCost.cardmarketFeeValue ?? 0;
+    const fixedTotal = sellerCost.totalCost ?? (shippingTotal + trusteeTotal + feeTotal);
+    const displayTotal = Number.isFinite(fixedTotal) ? roundMoney(cardTotal + fixedTotal) : Number.POSITIVE_INFINITY;
+
+    lines.push(`Seller ${index + 1}: ${seller?.sellerName || `Seller ${sellerIndex + 1}`}`);
+    offers.forEach((offer) => {
+      const qty = offer.requiredQuantity || offer.quantity || 1;
+      lines.push(`- ${qty}x ${offer.cardName} (${offer.condition}) @ ${formatMoney(offer.unitPrice)}`);
+    });
+    lines.push(`Cards: ${formatMoney(cardTotal)}`);
+    lines.push(`Shipping: ${formatMoney(shippingTotal)}`);
+    lines.push(`Trustee: ${formatMoney(trusteeTotal)}`);
+    if (!SHIPPING_DATA_INCLUDES_CARDMARKET_FEE) {
+      lines.push(`Fees: ${formatMoney(feeTotal)}`);
+    }
+    lines.push(`Total: ${formatEstimatedMoney(displayTotal)}`);
+    lines.push("");
+  });
+
+  return lines.join("\n").trim();
+}

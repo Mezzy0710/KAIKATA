@@ -15,7 +15,7 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 ✅ **Core functionality**: Parser, optimizer, and shipping logic are solid and well-tested
 ✅ **Mobile support**: Mobile cart parsing with seller names and country aliases working
 ✅ **Security**: Proper input escaping (escapeHtml/escapeAttribute) prevents XSS
-✅ **Test coverage**: 28/28 test files pass via `tests/run-all.sh`, which runs in CI on every PR (`.github/workflows/tests.yml`, Node 22). The Scryfall test runs the real module with a mocked `fetch`
+✅ **Test coverage**: 34/34 test files pass via `tests/run-all.sh`, which runs in CI on every PR (`.github/workflows/tests.yml`, Node 22). The Scryfall test runs the real module with a mocked `fetch`
 ✅ **UI/UX**: Mobile-responsive design with intuitive workflow
 ✅ **Card search**: Search functionality in review table (shipped in v1.0)
 ✅ **Result summary strip**: Final Total, Savings, Sellers Used, Item Count (shipped in v1.0)
@@ -33,6 +33,8 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 ✅ **Duplicate extension rows**: the extension keeps the clean row of nested row elements; `dedupeItems` drops flattened copies (`^\d+x\S`, no newline) when a clean row for the same card + collector number exists, and only collapses exact repeats (never two different listings)
 ✅ **Unresolved sellers**: scores rank lexicographically by `unresolvedCount`, then `resolvedTotal`, then seller count, so an Unknown-country seller (total = Infinity) no longer stalls the search. `score.total` and the UI are unchanged
 ✅ **Default desired quantity = 1** per card; the collapsed row shows `· N in cart` when the cart holds more copies. The extension overlay shows `Keep X of N` when the plan keeps fewer copies than the cart row
+
+✅ **`app.mjs` split** (S1.2, 18 Dec 2026, `docs/app-split-plan.md`): `src/app.mjs` is now the entry point only (~150 lines: `boot`, `render`, `ui.render = render`, `__testing`). The one `state` object, `elements` and the `ui` bus live in `src/app-context.mjs`; modules never import `render`, they call `ui.render()`. Function bodies were moved verbatim, so behavior, snapshots and the DOM output are identical (local `scripts/dom-snapshot.cjs`, plus a before/after screenshot pair in `docs/screenshots/`). Every module is under 800 lines (`tests/app-split.mjs` enforces it, `parser.mjs` excepted). Import rule: **one specifier (`?v=`) per module across `src/`**, otherwise the browser loads two instances and `state` is duplicated (`tests/import-versions.mjs` also forbids import cycles). Bump a module's `?v=` in all importers when its content changes
 
 ### Overhaul in progress
 The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases, acceptance gates). Read it before starting any phase; each phase gets its own prompt when it starts.
@@ -52,7 +54,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 
 ### Performance Analysis
 **File Sizes** (Dec 2026):
-- app.mjs: 3,083 LOC
+- app.mjs: ~150 LOC (was 3,179 before the split); largest new module `view-results.mjs` 573
 - parser.mjs: 1,312 LOC
 - styles.css: 3,698 LOC
 - `src/*.mjs` + `extension/*.js`: ~9,000 LOC
@@ -72,9 +74,9 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
    - Could split: tokenization, inference, item parsing into separate modules
    - Impact: Maintainability, not correctness
 
-3. **app.mjs size** — 3,083 LOC
-   - New logic must go into dedicated modules, not here; overhaul Phase 1 splits it (S1.2)
-   - Impact: Ongoing discipline required
+3. **app.mjs size** — resolved by the S1.2 split (18 Dec 2026)
+   - New logic goes into the module that owns it, never into `app.mjs`; keep every module under 800 lines
+   - Open: `optimizeCart` / `offer-groups` / `seller-cost` still read `state` fields (explicit demand context is roadmap step 5); view templates read `state`; known quirks left as they were (`state.showDebug` never declared, `scryallLookupInProgress` spelling, some functions unused since before the split)
 
 4. **Internal protocol identifiers** — `CARTFORGE_CART=`, `#cartforge=`, storage keys, message types
    - Still use the pre-rebrand name for backwards compatibility with the extension protocol
@@ -101,6 +103,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 ## Testing Strategy
 
 ### Current Test Coverage
+- ✅ Module graph + split guards: one `?v=` specifier per module, no import cycles (`import-versions.mjs`); `__testing` surface, size limit, window hooks (`app-split.mjs`)
 - ✅ Parser: basic, complex quantity, mobile
 - ✅ Optimizer: correctness, quantity threshold logic
 - ✅ Optimizer search (`optimizer-seller-moves.mjs`): seller-level moves vs brute force + old algorithm, fuzz, perf limits + plan snapshots on seeded random carts, unresolved-seller regression + fuzz. The large fixture has one offer per card, so it is only a parser smoke check, not a perf benchmark
@@ -138,6 +141,8 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 ├── styles.css                      # All styling (mobile-responsive)
 ├── docs/overhaul-backlog.md        # Side-panel overhaul: epics, phases, acceptance gates
 ├── docs/implementation-roadmap.md  # 12 steps with dependencies and a starting prompt per session
+├── docs/app-split-plan.md          # How app.mjs was split (executed 18 Dec 2026), module graph, function inventory
+├── docs/screenshots/               # Before/after result strip of the split
 ├── .github/workflows/tests.yml     # CI: runs tests/run-all.sh on PRs and main
 ├── shipping_data.json              # Cardmarket shipping rates to Germany (`_meta` = capture date/source)
 ├── scripts/shipping-refresh-snippet.js  # DevTools snippet that regenerates shipping_data.json
@@ -145,13 +150,30 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 ├── scripts/anonymize-page.mjs      # Turns saved Cardmarket pages into slim, anonymized HTML fixtures (shared seller aliases)
 ├── scripts/extract-cart-fixture.cjs  # Runs the real content script on a cart page fixture in Playwright → CARTFORGE_CART= payload
 ├── scripts/price-guide-subset.mjs  # Cuts Cardmarket's public price guide to the products of a set of page fixtures
+├── scripts/dom-snapshot.cjs        # Local Playwright guard: hashes rendered regions on 3 fixtures (--write/--compare, baseline in _private/)
 ├── scripts/package-extension.mjs   # Builds dist/kaikata-extension/ (+ app/) and the versioned ZIP
 ├── CHANGELOG.md                    # One entry per extension version (packaging requires it)
 │
 ├── src/
-│   ├── app.mjs                     # Main app logic, UI rendering, templates
+│   ├── app.mjs                     # Entry point: boot, render, ui.render wiring, __testing (imports the modules below)
+│   ├── app-context.mjs             # The shared `state`, `elements`, `hasDom`, and the `ui = { render }` bus
+│   ├── format.mjs                  # Money/country/field formatting and coercion (pure)
+│   ├── offer-groups.mjs            # Demand model: cart sellers → offer groups, variants, default quantities
+│   ├── reference-prices.mjs        # Scryfall reference price lookups and formatting
+│   ├── seller-cost.mjs             # Per-seller shipping + trustee estimate (S4.0 trustee rule)
+│   ├── cart-optimizer.mjs          # optimizeCart: one optimization run
+│   ├── candidates-flow.mjs         # Wants-stock candidates: context, run, load from the extension
+│   ├── plan-confirm.mjs            # Confirmed plan building/sending, plan text
+│   ├── input-flow.mjs              # Cart intake and reset: incoming cart, sample, parse, clear, Scryfall enrichment
+│   ├── optimize-run.mjs            # Optimize action, preview refresh, result views, unresolved-seller handlers
+│   ├── view-helpers.mjs            # Tiny shared DOM/template helpers, icons
+│   ├── view-input.mjs              # Input step views: copy, stepper, extension import, summary strip
+│   ├── view-review.mjs             # Desired-cards review templates: table, variants, reference/candidate status
+│   ├── view-review-handlers.mjs    # Review area: renderDesiredCards, click/change handlers, seller breakdown
+│   ├── view-results.mjs            # Result templates: summary, warnings, assignment, dropped sellers, advanced details
+│   ├── view-seller-plan.mjs        # The per-seller plan card (add/cut lists, offer rows)
 │   ├── host.mjs                    # Extension page vs website transports (cart in, candidates, confirmed plan)
-│   ├── optimizer-search.mjs        # Pure local search over seller assignments (cost model injected)
+│   ├── optimizer-search.mjs        # Local search (cost model injected) + scoring/assignment glue
 │   ├── optimizer-score-cache.mjs   # Per-run memoization of per-seller cost
 │   ├── parser.mjs                  # Cart text parsing, country inference
 │   ├── shipping.mjs                # Shipping cost & trustee calculations
@@ -181,7 +203,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 
 ## Next Steps
 
-Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 is done (CI, Scryfall test, docs, page fixtures, price guide verified; format in the backlog under E8). Next: follow `docs/implementation-roadmap.md` (step 1: shipping model correctness, S4.0). Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
+Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 is done (CI, Scryfall test, docs, page fixtures, price guide verified; format in the backlog under E8). Next: follow `docs/implementation-roadmap.md` (steps 1 and 3 are done; step 4: side panel foundation). Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
 
 ---
 
@@ -226,6 +248,8 @@ node tests/wants-flow.mjs
 node tests/candidate-impact.mjs
 node tests/host.mjs
 node tests/package-extension.mjs
+node tests/import-versions.mjs
+node tests/app-split.mjs
 
 # Extension build → dist/kaikata-extension/ + dist/kaikata-extension-<version>.zip
 node scripts/package-extension.mjs
@@ -254,5 +278,5 @@ open index.html
 
 ---
 
-Last Updated: December 18, 2026 (S4.0 per-seller shipping + trustee rule)
+Last Updated: December 18, 2026 (S1.2 app.mjs split)
 Branch: `main`

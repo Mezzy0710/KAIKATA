@@ -1,5 +1,7 @@
 # Plan: split `src/app.mjs`
 
+> **Executed 18 Dec 2026 (roadmap step 3).** Two deviations, both import-cycle fixes: `renderDesiredCards` moved to `view-review-handlers.mjs` (it wires the Optimize button, so keeping it in `view-review` would make `view-review` ↔ `optimize-run` a cycle; `view-review` is templates only now), and `view-input` imports `clearInput` from `input-flow`. The commit order below was followed except that `view-input`/`input-flow` swapped and `view-review` came after `optimize-run`. Everything else matches the tables.
+
 18 Dec 2026 · roadmap step 2 (backlog S1.2, plan only) · no code moved by this document
 
 `src/app.mjs` has 3,179 lines, 123 top-level functions, one `state` object and one `elements` map. This plan assigns every function to a target module, orders the moves into small commits that each leave `bash tests/run-all.sh` green, and states what step 4 (side panel) needs from the result. Step 3 executes it.

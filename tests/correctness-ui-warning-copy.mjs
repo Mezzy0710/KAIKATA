@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { __testing } from "../src/app.mjs";
 
 const indexHtml = await readFile(new URL("../index.html", import.meta.url), "utf8");
-const appSource = await readFile(new URL("../src/app.mjs", import.meta.url), "utf8");
+// The UI copy lives in src/app.mjs and the view modules split out of it (docs/app-split-plan.md),
+// so the copy assertions read the concatenated source of src/*.mjs.
+const srcDir = new URL("../src/", import.meta.url);
+const appSource = (await Promise.all((await readdir(srcDir)).filter((f) => f.endsWith(".mjs")).sort().map((f) => readFile(new URL(f, srcDir), "utf8")))).join("\n");
 
 assert.match(indexHtml, /Kaikata/);
 assert.match(indexHtml, /smarter way to buy trading cards/);
