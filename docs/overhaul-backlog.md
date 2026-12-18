@@ -243,7 +243,7 @@ Seven phases (0 to 6), each shippable on its own; stop after Phase 4 and you alr
 | 5 Pickup optimizer | S2.4, S6.1, S6.2, S6.3, price-guide trend prices | Acceptance gate in the optimization section passes | Opus to build, Fable or Opus to audit |
 | 6 Extras and language | S7.3, remaining E8 items | Pick by real use after Phase 5 | Sonnet |
 
-Phases 2 and 3 can run in either order. Each phase gets its own Claude Code prompt (Context, Task, Constraints, Files, Acceptance Criteria, Tests) written when it starts, not now, because each phase changes the files the next one touches.
+Phases 2 and 3 can run in either order. The session-by-session plan, with dependencies and a starting prompt per step, is `docs/implementation-roadmap.md` (18 Dec 2026). It splits Phase 1 into plan / split / panel, and adds two correctness steps found in the Phase 0 fixtures (S4.0 shipping, per-product demand with multi-offer fill) before the features that depend on them. Each prompt starts by checking itself against the repo, because earlier steps change the files later ones touch.
 
 ## Open questions
 

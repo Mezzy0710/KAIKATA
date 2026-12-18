@@ -131,6 +131,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 ├── index.html                      # Main UI
 ├── styles.css                      # All styling (mobile-responsive)
 ├── docs/overhaul-backlog.md        # Side-panel overhaul: epics, phases, acceptance gates
+├── docs/implementation-roadmap.md  # 12 steps with dependencies and a starting prompt per session
 ├── .github/workflows/tests.yml     # CI: runs tests/run-all.sh on PRs and main
 ├── shipping_data.json              # Cardmarket shipping rates to Germany (`_meta` = capture date/source)
 ├── scripts/shipping-refresh-snippet.js  # DevTools snippet that regenerates shipping_data.json
@@ -168,7 +169,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 
 ## Next Steps
 
-Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 is done (CI, Scryfall test, docs, page fixtures, price guide verified; format in the backlog under E8). Next: Phase 1 (side panel) or Phase 2 (wants lists). Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
+Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 is done (CI, Scryfall test, docs, page fixtures, price guide verified; format in the backlog under E8). Next: follow `docs/implementation-roadmap.md` (step 1: shipping model correctness, S4.0). Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
 
 ---
 
