@@ -7,15 +7,15 @@ import {
   buildDefaultDesiredQuantities,
   getTotalCopies,
   normalizeOfferKey
-} from "./offer-groups.mjs?v=20261218a";
+} from "./offer-groups.mjs?v=20261218b";
 import { normalizeReferenceKey } from "./reference-prices.mjs?v=20261218a";
 import {
   buildInitialAssignment,
   scoreSelection,
   isBetterScore,
   groupSelectedOffersBySeller
-} from "./optimizer-search.mjs?v=20261218a";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261218a";
+} from "./optimizer-search.mjs?v=20261218b";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261218b";
 import { sellerPlanTemplate, recommendationOfferRowTemplate } from "./view-seller-plan.mjs?v=20261218a";
 import {
   optimizationSummaryTemplate,

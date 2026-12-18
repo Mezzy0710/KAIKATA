@@ -8,7 +8,7 @@ import {
   buildOfferGroups,
   buildDefaultDesiredQuantities,
   getTotalCopies
-} from "./offer-groups.mjs?v=20261218a";
+} from "./offer-groups.mjs?v=20261218b";
 import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261218a";
 import { enrichCardsWithReferencePrices } from "./scryfall.mjs?v=20260509m";
 import { updateReferenceTooltips } from "./reference-prices.mjs?v=20261218a";

@@ -10,7 +10,7 @@ import {
 } from "./view-review.mjs?v=20261218a";
 import { runOptimizationPlaceholder, updateOptimizationPreview } from "./optimize-run.mjs?v=20261218a";
 import { moneyInputValue, coerceItemField, coerceSellerField } from "./format.mjs?v=20261218a";
-import { buildOfferGroups } from "./offer-groups.mjs?v=20261218a";
+import { buildOfferGroups } from "./offer-groups.mjs?v=20261218b";
 import { offerContext } from "./candidates-flow.mjs?v=20261218a";
 
 export function renderDesiredCards(offerGroups) {

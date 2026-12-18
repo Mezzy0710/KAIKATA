@@ -36,6 +36,8 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 
 ✅ **`app.mjs` split** (S1.2, 18 Dec 2026, `docs/app-split-plan.md`): `src/app.mjs` is now the entry point only (~150 lines: `boot`, `render`, `ui.render = render`, `__testing`). The one `state` object, `elements` and the `ui` bus live in `src/app-context.mjs`; modules never import `render`, they call `ui.render()`. Function bodies were moved verbatim, so behavior, snapshots and the DOM output are identical (local `scripts/dom-snapshot.cjs`, plus a before/after screenshot pair in `docs/screenshots/`). Every module is under 800 lines (`tests/app-split.mjs` enforces it, `parser.mjs` excepted). Import rule: **one specifier (`?v=`) per module across `src/`**, otherwise the browser loads two instances and `state` is duplicated (`tests/import-versions.mjs` also forbids import cycles). Bump a module's `?v=` in all importers when its content changes
 
+✅ **Demand model** (roadmap step 5, 18 Dec 2026): `buildOfferGroups` merges every printing/"(V.n)" version of a card into one demand, except when one seller's cart holds several versions of it (`findSplitCardKeys`; Swamp (V.1)/(V.2)/(V.3) become three demands named with their suffix). `src/demand-fill.mjs` (pure) turns demands into search groups: a demand no single eligible listing can hold, but the listings together can, becomes one unit slot per copy; the search respects each listing's quantity, and `mergeUnitSlots` folds the slots into one plan entry per listing. Demands one listing can hold stay single-offer (results unchanged). `insufficientGroups` is per demand. Extension 2.0.1 captures `productId` / `articleId` per cart item; the demand key is still the card name (candidates have no product id). Known limit: a single-offer demand is never split across cheaper listings
+
 ### Overhaul in progress
 The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases, acceptance gates). Read it before starting any phase; each phase gets its own prompt when it starts.
 
@@ -124,6 +126,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 - ✅ Wants flow: wants link from a cart seller block (fixture `cart-seller-block.html`), snapshot normalization = `normalizeOfferKey`, transfer filter + fallback, background `GET_CANDIDATES` via a fake `chrome`, checklist / next seller / send summary, K/J comparison (`wants-flow.mjs`)
 - ✅ Host adapter: incoming cart read once, candidates identical to `filterCapturesForTransfer` and `background.js`, confirmed-plan envelope identical to `background.js`, storage-change and visibility listeners (`host.mjs`, fake `chrome.storage`)
 - ✅ Packaging: file list, no tests/_private/.claude, no inline scripts or `on*=` in the packaged `index.html`, zip root, changelog gate (`package-extension.mjs`)
+- ✅ Demand model (`demand-model.mjs`): merge/split rule, productId carried, multi-offer fill with capacity, insufficient case, fuzz vs brute force (99.3 %), perf 35/140/6; plus the 21-of-21 Swamp acceptance in `real-cart-2026-12.mjs`
 - ✅ Candidate impact: real cart + one cheaper stock offer → improved (€8.10, add 1, remove 1), dearer stock → cart-only plan unchanged, no stock → €211.69 / 13 sellers, slow-run flag (`candidate-impact.mjs`)
 
 ### CI/CD
@@ -158,7 +161,8 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── app.mjs                     # Entry point: boot, render, ui.render wiring, __testing (imports the modules below)
 │   ├── app-context.mjs             # The shared `state`, `elements`, `hasDom`, and the `ui = { render }` bus
 │   ├── format.mjs                  # Money/country/field formatting and coercion (pure)
-│   ├── offer-groups.mjs            # Demand model: cart sellers → offer groups, variants, default quantities
+│   ├── offer-groups.mjs            # Demand model: cart sellers → offer groups (merge/split rule), variants, default quantities
+│   ├── demand-fill.mjs             # Demands → search groups (single offer or unit slots), slot merge (pure)
 │   ├── reference-prices.mjs        # Scryfall reference price lookups and formatting
 │   ├── seller-cost.mjs             # Per-seller shipping + trustee estimate (S4.0 trustee rule)
 │   ├── cart-optimizer.mjs          # optimizeCart: one optimization run
@@ -250,6 +254,7 @@ node tests/host.mjs
 node tests/package-extension.mjs
 node tests/import-versions.mjs
 node tests/app-split.mjs
+node tests/demand-model.mjs
 
 # Extension build → dist/kaikata-extension/ + dist/kaikata-extension-<version>.zip
 node scripts/package-extension.mjs

@@ -1344,8 +1344,14 @@
         "a[href*='/Magic/Products/']"
       ]) || inferCardName(text);
 
+    // Cart rows carry the article and product ids as data attributes (rows without them stay as before).
+    const productId = row.getAttribute?.("data-product-id") || row.querySelector?.("[data-product-id]")?.getAttribute("data-product-id") || "";
+    const articleId = row.getAttribute?.("data-article-id") || "";
+
     return {
       id: `cardmarket-${sellerIndex + 1}-${rowIndex + 1}`,
+      ...(productId ? { productId } : {}),
+      ...(articleId ? { articleId } : {}),
       cardName,
       setName:
         readFirst(row, ["[data-expansion-name]", "[data-set-name]", ".expansion", ".set", ".edition"]) ||
