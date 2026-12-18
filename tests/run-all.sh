@@ -35,6 +35,7 @@ TEST_FILES=(
   "tests/extension-row-matching.mjs"
   "tests/extension-seller-location.mjs"
   "tests/host.mjs"
+  "tests/import-versions.mjs"
   "tests/importer.mjs"
   "tests/integration-input-paths.mjs"
   "tests/optimizer-seller-moves.mjs"
