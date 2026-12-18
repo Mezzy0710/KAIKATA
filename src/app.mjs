@@ -1,15 +1,18 @@
-import { COUNTRY_OPTIONS, buildShippingIndex, formatMoney, inferSellerCountry, parseCart, parseMoney } from "./parser.mjs?v=20260924c";
+import {
+  COUNTRY_OPTIONS,
+  buildShippingIndex,
+  formatMoney,
+  inferSellerCountry,
+  parseCart,
+  parseMoney
+} from "./parser.mjs?v=20260924c";
 import {
   calculateShippingCost,
   calculateTrusteeFee,
   estimateShipmentWeight,
   SHIPPING_DATA_INCLUDES_CARDMARKET_FEE
 } from "./shipping.mjs?v=20261218a";
-import {
-  getReferencePrice,
-  enrichCardsWithReferencePrices,
-  initScryallCache
-} from "./scryfall.mjs?v=20260509m";
+import { enrichCardsWithReferencePrices, initScryallCache } from "./scryfall.mjs?v=20260509m";
 import {
   calculatePriceDelta,
   getDeltaColor,
@@ -27,8 +30,18 @@ import { improveSelection } from "./optimizer-search.mjs?v=20260924b";
 import { createSellerCostCache } from "./optimizer-score-cache.mjs?v=20260924b";
 import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261218a";
 import { cartRow, sellerCartCuts } from "./plan-cuts.mjs?v=20260926a";
-import { addOffersBySeller, mergeCandidateOffers, normalizeSellerName, wantsPageUrl } from "./candidates.mjs?v=20260926b";
-import { captureNotes, describeCandidateImpact, optimizeWithCandidates } from "./candidate-impact.mjs?v=20260927a";
+import {
+  addOffersBySeller,
+  mergeCandidateOffers,
+  normalizeSellerName,
+  wantsPageUrl
+} from "./candidates.mjs?v=20260926b";
+import {
+  captureNotes,
+  describeCandidateImpact,
+  optimizeWithCandidates
+} from "./candidate-impact.mjs?v=20260927a";
+import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261218a";
 
 const manaClasses = ["mana-w", "mana-u", "mana-b", "mana-r", "mana-g"];
 const MAX_OPTIMIZATION_ITERATIONS = 500;
@@ -38,73 +51,7 @@ const ICON_CART = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" st
 const ICON_LIST = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 8h10M7 12h10M7 16h6"></path></svg>`;
 const ICON_INFO = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></svg>`;
 
-const state = {
-  shippingData: null,
-  shippingDataState: "loading", // "loading" | "loaded" | "error"
-  parsed: parseCart(""),
-  optimizationResult: null,
-  inputCollapsed: false,
-  desiredQuantityByCard: {},
-  optimizationStale: false,
-  expandedCards: new Set(),
-  variantPreferences: {},
-  // Reference price check feature
-  priceReferences: {}, // Map<normalizedCardName, referencePriceData>
-  scryallLookupInProgress: false, // Show loading state while fetching
-  referenceCheckEnabled: true, // Can be disabled in settings (v2)
-  activeReferenceLookupToken: 0,
-  inputSource: "manual", // "manual" | "extension"
-  showManualFallback: false,
-  extensionHintFromUrl: false,
-  lastImportedFingerprint: "",
-  reviewUnlocked: false,
-  cardmarketCartUrl: null,
-  // Offers captured by the extension from sellers' wants-list pages (see src/candidates.mjs).
-  candidateSellers: [],
-  candidateStats: null,
-  // "idle" | "checking" | "unavailable" (no extension answer) | "none" | "loaded"
-  candidateStatus: "idle",
-  candidateSignature: "",
-  // Captures the extension did not send: older than 24 h / from another wants list.
-  candidateExcluded: { stale: 0, otherWantsList: 0 },
-  // The cart has no wants-list ids (older extension or pasted cart): age rule only.
-  candidateFallback: false,
-  // Cart-only vs cart + wants stock, from the last optimization (src/candidate-impact.mjs).
-  candidateImpact: null
-};
-
-const hasDom = typeof document !== "undefined";
-
-const elements = hasDom ? {
-  cartInput: document.querySelector("#cartInput"),
-  parseButton: document.querySelector("#parseButton"),
-  loadSampleButton: document.querySelector("#loadSampleButton"),
-  clearButton: document.querySelector("#clearButton"),
-  editCartButton: document.querySelector("#editCartButton"),
-  runOptimizationButton: document.querySelector("#runOptimizationButton"),
-  desiredCardsReview: document.querySelector("#desiredCardsReview"),
-  desiredCardsSection: document.querySelector("#desiredCardsSection"),
-  summaryStrip: document.querySelector("#summaryStrip"),
-  summarySection: document.querySelector("#summarySection"),
-  optimizationSummary: document.querySelector("#optimizationSummary"),
-  parseMessage: document.querySelector("#parseMessage"),
-  inputEyebrow: document.querySelector("#inputEyebrow"),
-  inputHeading: document.querySelector("#inputHeading"),
-  inputDescription: document.querySelector("#inputDescription"),
-  workflowHint: document.querySelector("#workflowHint"),
-  inputEditor: document.querySelector("#inputEditor"),
-  extensionImportCard: document.querySelector("#extensionImportCard"),
-  cartInputFieldWrap: document.querySelector("#cartInputFieldWrap"),
-  extensionManualFallbackToggle: document.querySelector("#extensionManualFallbackToggle"),
-  inputSummary: document.querySelector("#inputSummary"),
-  optimizationState: document.querySelector("#optimizationState"),
-  optimizationNotes: document.querySelector("#optimizationNotes"),
-  optimizationOutput: document.querySelector("#optimizationOutput"),
-  recommendationSection: document.querySelector("#recommendationSection"),
-  advancedDetails: document.querySelector("#advancedDetails"),
-  notesPanel: document.querySelector("#notesPanel"),
-  emptyStateTemplate: document.querySelector("#emptyStateTemplate")
-} : {};
+ui.render = render;
 
 if (hasDom) {
   boot();
