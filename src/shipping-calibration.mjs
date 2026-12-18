@@ -1,15 +1,38 @@
 // Calibrates Cardmarket's official shipping table with what the cart itself shows.
 // Pure: no DOM, no app state. The result is a per-seller list of shipping rows that
-// calculateShippingCost searches exactly like the table ("cheapest eligible row"), so
-// shipping stays dynamic in weight and order value.
+// calculateShippingCost searches ("cheapest eligible row"), so shipping stays dynamic in
+// weight and order value.
+//
+// Rule for a seller whose shipping dropdown was read (seller.observedShipping), S4.0:
+//   1. The seller's own rows are the selected method plus the Letter / Tracked Letter /
+//      Tracked Parcel entries of the dropdown, at the prices the dropdown shows. A method the
+//      seller does not list is never used, even when the country table has a cheaper one
+//      (Seller06 lists only a DPD tracked parcel for 8,80 EUR; the Italian table letter at
+//      4,88 EUR is not offered to this buyer).
+//   2. The country table stays in the list as fallbackOnly rows. calculateShippingCost uses
+//      them only when none of the seller's own rows is eligible for the subset, which can
+//      only happen for a subset heavier or more valuable than the dropdown shows (e.g. extra
+//      wants-page cards at this seller): there the dropdown cannot say, the table can.
+//   3. Lighter subsets: the dropdown shows what fits the cart's weight, so a lighter weight
+//      bracket of an offered kind of method (same tracked/letter class as an entry the seller
+//      lists) can exist without being listed. Table rows of an offered class whose weight limit
+//      lies below the cart's weight therefore stay fully eligible; a dropdown at the cart's
+//      weight could not have shown them. Table rows the dropdown WOULD have shown (limit at or
+//      above the cart's weight) but did not, and rows of a class the seller does not list at
+//      all (Seller06 lists no letter), stay fallbackOnly: the seller was seen not to offer them.
+//   4. From 25 EUR order value Cardmarket only offers tracked methods, so a dropdown read at a
+//      cart value >= 25 EUR says nothing about untracked methods. If it lists none, the table's
+//      untracked rows stay eligible (they can only win below 25 EUR). A cart below 25 EUR that
+//      lists no untracked method really has none (Seller06, 9,03 EUR).
+//   Sellers without a dropdown (pasted text) or with only a threshold offer ("free over 100 EUR")
+//   keep the plain table rows, as before.
 //
 // Why cart observations are safe to reuse: every offer the optimizer can pick is already
 // in the cart, so in any plan a seller ships at most its current cart card count, and
-// therefore at most its current weight. An option seen in the cart is available for
-// every subset the optimizer can build, subject to value limits.
+// therefore at most its current weight (wants-page candidates can exceed it, see 2.).
 // Exception: threshold offers ("Free shipping over 100€"). Those only exist *because*
 // the cart value is high and would wrongly make smaller subsets free, so they are ignored.
-import { estimateShipmentWeight, normalizeCountryForLookup } from "./shipping.mjs?v=20260925a";
+import { TRACKED_VALUE_THRESHOLD, estimateShipmentWeight, normalizeCountryForLookup } from "./shipping.mjs?v=20261218a";
 
 const PRICE_EPSILON = 0.005;
 const PRICED_LINE = /^(.*?)\s*\(\s*([\d.,]+)\s*€\s*\)\s*(?:max\.?\s*weight:?\s*([\d.,]+)\s*g)?\s*$/i;
@@ -78,7 +101,7 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
 
   // 1. Country price updates: the selected method matches a table row exactly.
   const observationsByRow = new Map();
-  const unmatchedSelected = new Map();
+  const matchedRowBySeller = new Map();
   sellers.forEach((seller, sellerIndex) => {
     const selected = seller.observedShipping?.selected;
     if (!selected || !Number.isFinite(selected.price)) {
@@ -94,9 +117,9 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
       rowNumber(record, "max_weight_g") === selected.maxWeightG
     ));
     if (!row) {
-      unmatchedSelected.set(sellerIndex, selected);
       return;
     }
+    matchedRowBySeller.set(sellerIndex, row);
     if (!observationsByRow.has(row)) {
       observationsByRow.set(row, []);
     }
@@ -127,9 +150,9 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
     }
   });
 
-  // 2. Seller-specific rows, then assemble each seller's list (table rows stay in it so
-  // lighter subsets still reach cheaper weight brackets).
+  // 2. Seller rows from the dropdown; the table rows follow as fallbackOnly (see header).
   const recordsBySellerIndex = new Map();
+  const restricted = [];
   sellers.forEach((seller, sellerIndex) => {
     const countryRows = records.filter((record) => countryKey(record.country) === countryKey(seller.sellerCountry));
     const baseRows = countryRows.length ? countryRows : records;
@@ -137,24 +160,39 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
     const observed = seller.observedShipping;
     const tableCountry = countryRows[0]?.country || seller.sellerCountry;
     const cartWeight = estimateShipmentWeight(cartCardCountBySeller.get(sellerIndex) ?? seller.items?.length ?? 0);
+    const addRow = (row) => {
+      const duplicate = sellerRows.some((existing) => (
+        Math.abs(existing.price - row.price) < PRICE_EPSILON && rowClass(existing) === rowClass(row)
+      ));
+      if (!duplicate) {
+        sellerRows.push(row);
+      }
+    };
 
-    const selected = unmatchedSelected.get(sellerIndex);
-    if (selected && selected.price > 0) {
-      const tracked = Boolean(selected.tracked);
-      sellerRows.push(makeRow({
-        country: tableCountry,
-        sellerIndex,
-        method: selected.method,
-        price: selected.price,
-        tracked,
-        isLetter: selected.maxWeightG !== null ? selected.maxWeightG <= 100 : /letter|brief|lettre|carta|lettera/i.test(selected.method),
-        maxWeightG: selected.maxWeightG ?? cartWeight,
-        maxValue: tracked ? 100 : 25
-      }));
-      corrections.push({ country: tableCountry, sellerName: seller.sellerName, method: selected.method, maxWeightG: selected.maxWeightG ?? cartWeight, tablePrice: null, observedPrice: selected.price, kind: "seller_method" });
+    const selected = observed?.selected;
+    const selectedUsable = selected && Number.isFinite(selected.price) && selected.price > 0 && !isThresholdOffer(selected);
+    if (selectedUsable) {
+      const matchedRow = matchedRowBySeller.get(sellerIndex);
+      if (matchedRow) {
+        addRow({ ...matchedRow, sellerIndex, observedInCart: true, fallbackOnly: false });
+      } else {
+        const tracked = Boolean(selected.tracked);
+        const isLetter = selectedIsLetter(selected, observed.categories, tracked);
+        addRow(makeRow({
+          country: tableCountry,
+          sellerIndex,
+          method: selected.method,
+          price: selected.price,
+          tracked,
+          isLetter,
+          maxWeightG: selected.maxWeightG ?? cartWeight,
+          maxValue: maxValueFor(tracked, isLetter)
+        }));
+        corrections.push({ country: tableCountry, sellerName: seller.sellerName, method: selected.method, maxWeightG: selected.maxWeightG ?? cartWeight, tablePrice: null, observedPrice: selected.price, kind: "seller_method" });
+      }
     }
 
-    const skippedPrice = isThresholdOffer(observed?.selected || {}) ? observed.selected.price : null;
+    const skippedPrice = observed?.selected && isThresholdOffer(observed.selected) ? observed.selected.price : null;
     Object.entries(CATEGORY_RULES).forEach(([key, rule]) => {
       const price = observed?.categories?.[key];
       if (!Number.isFinite(price)) {
@@ -166,10 +204,7 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
       }
       const tableRow = cheapestCategoryRow(countryRows, rule, cartWeight);
       const tablePrice = tableRow ? Number(tableRow.price) : null;
-      if (tablePrice !== null && price >= tablePrice - PRICE_EPSILON) {
-        return;
-      }
-      sellerRows.push(makeRow({
+      addRow(makeRow({
         country: tableCountry,
         sellerIndex,
         method: rule.label,
@@ -179,13 +214,30 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
         maxWeightG: cartWeight,
         maxValue: rule.maxValue
       }));
-      corrections.push({ country: tableCountry, sellerName: seller.sellerName, method: rule.label, maxWeightG: cartWeight, tablePrice, observedPrice: price, kind: "category_cheaper" });
+      if (tablePrice === null || price < tablePrice - PRICE_EPSILON) {
+        corrections.push({ country: tableCountry, sellerName: seller.sellerName, method: rule.label, maxWeightG: cartWeight, tablePrice, observedPrice: price, kind: "category_cheaper" });
+      }
     });
 
-    recordsBySellerIndex.set(sellerIndex, [...baseRows, ...sellerRows]);
+    if (sellerRows.length) {
+      restricted.push({ sellerName: seller.sellerName, methods: sellerRows.map((row) => row.method) });
+    }
+    // Rules 3 and 4 (see header): which table rows stay fully eligible next to the seller's own.
+    const offeredClasses = new Set(sellerRows.map(rowClass));
+    const untrackedHidden = Number(seller.articleValue) >= TRACKED_VALUE_THRESHOLD
+      && !sellerRows.some((row) => !row.tracked);
+    const staysEligible = (row) => {
+      if (untrackedHidden && !(row.tracked === true || row.tracked === "tracked")) return true;
+      const maxWeight = rowNumber(row, "max_weight_g");
+      return offeredClasses.has(rowClass(row)) && maxWeight !== null && maxWeight < cartWeight;
+    };
+    recordsBySellerIndex.set(sellerIndex, [
+      ...sellerRows,
+      ...baseRows.map((row) => (sellerRows.length ? { ...row, fallbackOnly: !staysEligible(row) } : row))
+    ]);
   });
 
-  return { recordsBySellerIndex, corrections, ignored };
+  return { recordsBySellerIndex, corrections, ignored, restricted };
 }
 
 function cheapestCategoryRow(rows, rule, cartWeight) {
@@ -215,6 +267,29 @@ function makeRow({ country, sellerIndex, method, price, tracked, isLetter, maxWe
     sellerIndex,
     raw
   };
+}
+
+function rowClass(row) {
+  return `${Boolean(row.tracked === true || row.tracked === "tracked")}:${Boolean(row.raw?.is_letter ?? row.is_letter)}`;
+}
+
+function maxValueFor(tracked, isLetter) {
+  if (!tracked) return CATEGORY_RULES.letter.maxValue;
+  return isLetter ? CATEGORY_RULES.trackedLetter.maxValue : CATEGORY_RULES.trackedParcel.maxValue;
+}
+
+// The dropdown lists the selected method and then the category prices; a category price equal
+// to the selected price tells which category the method belongs to (Seller10's 10,75 EUR
+// "Brievenbuspakje" is the Tracked Letter entry although it allows 500 g). Without such a
+// match, fall back to the weight limit / method name.
+function selectedIsLetter(selected, categories = {}, tracked) {
+  const same = (value) => Number.isFinite(value) && Math.abs(value - selected.price) < PRICE_EPSILON;
+  if (tracked && same(categories.trackedLetter)) return true;
+  if (tracked && same(categories.trackedParcel)) return false;
+  if (!tracked && same(categories.letter)) return true;
+  return selected.maxWeightG !== null && selected.maxWeightG !== undefined
+    ? selected.maxWeightG <= 100
+    : /letter|brief|lettre|carta|lettera/i.test(selected.method);
 }
 
 function isThresholdOffer(selected) {

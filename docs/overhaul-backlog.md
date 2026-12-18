@@ -179,7 +179,7 @@ Eight epics; priority is MoSCoW (Must, Should, Could). Your four wants-list stor
 
 ### E4 Seller flagging
 
-**S4.0 Respect the seller’s own method list** (Must, found in the 2026-12 cart). When a seller’s dropdown is read, only its methods are eligible for that seller; table rows are a fallback for sellers whose dropdown was not seen. Today a seller offering only a tracked parcel (8,80 €) is costed with a 4,88 € table letter, which understates the seller and would fake “headroom”. Also check the trustee rule against observed fees (one seller: 1% observed, 0.5% modelled).
+**S4.0 Respect the seller’s own method list** (Must, found in the 2026-12 cart). **Done 18 Dec 2026**, see the revision log. When a seller’s dropdown is read, only its methods are eligible for that seller; table rows are a fallback for sellers whose dropdown was not seen. Today a seller offering only a tracked parcel (8,80 €) is costed with a 4,88 € table letter, which understates the seller and would fake “headroom”. Also check the trustee rule against observed fees (one seller: 1% observed, 0.5% modelled).
 
 **S4.1 Show shipping headroom** (Must). As a user I want to see, per seller, how many more cards ship at no extra cost, so I know where extra cards are cheap.
 
@@ -304,3 +304,13 @@ Phases 2 and 3 can run in either order. The session-by-session plan, with depend
 - Both public downloads work without login (format and rules under E8). Every product on the captured pages has an entry; product ids are recoverable from the pages, so trend lookups need no extra page loads.
 - The anonymizer now keeps product-image tooltips, because they carry the `idProduct`.
 - Still optional: a wants list with Buy Prices set, to test Buy-Price ceilings on real markup (synthetic tests can cover it until then).
+
+**18 Dec 2026, S4.0 shipping and trustee (done)**
+
+- A seller whose dropdown was read is restricted to the methods it lists; the country table stays as `fallbackOnly` rows. Exceptions, each from evidence in the fixtures: lighter weight brackets of a class the seller lists (the dropdown reflects the cart’s weight), and untracked table rows when the dropdown was read at 25 EUR or more (Cardmarket hides untracked methods from there; Seller09 in the 2026-09 cart). Rule and reasons are in the header of `src/shipping-calibration.mjs`.
+- Trustee rate: every tracked letter paid 1 % (Seller10 “Brievenbuspakje” in the Tracked Letter category, Seller09 “Lettre Suivie”, Seller17/21 “Kompaktbrief + Einschreiben”), every tracked parcel 0.5 % (DHL Paket, Bpost, DPD, a 3 kg “registered” parcel). The model now uses 1 % for tracked letters, 0.5 % otherwise. The table data carries no registered flag, so the old flag never fired.
+- The importer now reads the cart’s “Trustee Service” line; a plan that keeps a seller’s cart selection uses the observed fee. This exposed a latent bug: an unread fee (null) counted as 0 and was treated as exact.
+- `real-cart-2026-12`: all 10 sellers equal the cart on the cart’s own selection (shipping, method, trustee). The rule alone, without the observed fee, matches 9 of 10.
+- Snapshot change: `real-cart.mjs` and `candidates.mjs` 211.37 → 211.69, same 13 sellers, every shipping value unchanged. The +0.32 is trustee only: Seller17 0.14 → 0.28 (the cart charges 0,28 for the same method) and Seller04’s 12-card subset 0.19 → 0.37 (same Kompaktbrief + Einschreiben method as Seller17/21). The fuzz and plan snapshots are unchanged.
+- **Open question:** Seller06 pays 0,05 EUR trustee on 9,03 EUR, below the 25 EUR threshold. Either “Use Trustee service” was switched on or the seller has fewer than 5 sales; the cart text shows neither. The model keeps the observed fee for the cart’s own selection and charges 0 for other subsets. A capture with the toggle state, or the seller’s sales count, would settle it.
+- Not decided by the evidence: whether a registered parcel pays 1 %. The only registered parcel seen (Seller04, 2026-09) paid 0.5 %.

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
+import { buildShippingIndex } from "../src/parser.mjs";
+import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs";
 import { __testing } from "../src/app.mjs";
 
 // Cart captured 18 Dec 2026 (the cart built from the Wizard result in pages-2026-12, with one
@@ -43,6 +45,11 @@ assert.deepEqual(
   }
 );
 assert.ok(sellers.every((seller) => seller.observedShipping?.selected?.price > 0), "Every seller's selected shipping method is read.");
+assert.deepEqual(
+  Object.fromEntries(sellers.map((seller) => [seller.sellerName, seller.trusteeValue])),
+  Object.fromEntries(Object.entries(cartSummary).map(([name, cart]) => [name, cart.trustee])),
+  "The importer reads each seller's Trustee Service line (0 when the summary has none)."
+);
 assert.ok(items.every((item) => item.price === round(item.price) && item.price > 0 && item.price < 110), "No phantom prices.");
 
 // --- 3. Model vs cart, seller by seller
@@ -53,23 +60,57 @@ __testing.state.desiredQuantityByCard = __testing.buildDefaultDesiredQuantities(
 const result = __testing.optimizeCart(sellers, offerGroups);
 assert.equal(round(result.currentTotal), cartTotal, "KAIKATA's 'current' total equals the cart.");
 
-// Known gaps (docs/overhaul-backlog.md, revision log 18 Dec 2026), kept out of the exact checks:
-//  - Seller06 offers only one tracked parcel; the model still uses a cheaper table letter.
-//  - Seller10's trustee fee is 1% in the cart, the model's rule gives 0.5%.
-//  - The three Swamp versions form one card group, and a group is served by one offer, so
-//    7 of 21 Swamps are planned (see 4.).
-const KNOWN_SHIPPING_GAP = new Set(["Seller06"]);
-const KNOWN_TRUSTEE_GAP = new Set(["Seller06", "Seller10"]);
+// The cart's own selection through the app's cost path: every cart row at its own seller, with
+// the cart's quantities, on the calibrated per-seller shipping rows.
+const calibrated = buildSellerShippingRecords({
+  shippingRecords: buildShippingIndex(shippingData),
+  sellers,
+  cartCardCountBySeller: new Map(sellers.map((seller, index) => [index, seller.items.reduce((sum, item) => sum + item.quantity, 0)]))
+}).recordsBySellerIndex;
+const cartSelection = offerGroups.flatMap((group) => group.offers.map((offer) => ({ ...offer, requiredQuantity: offer.quantity })));
+function costsOnCartSelection(sellerList) {
+  return __testing.scoreSelection(cartSelection, sellerList, calibrated).sellerCosts;
+}
+
+// 3a. S4.0: shipping, method and trustee equal the cart for all 10 sellers.
+const onCart = costsOnCartSelection(sellers);
+assert.equal(onCart.length, 10);
+for (const cost of onCart) {
+  const seller = sellers[cost.sellerIndex];
+  const cart = cartSummary[seller.sellerName];
+  assert.equal(cost.shippingValue, cart.shipping, `${seller.sellerName}: shipping`);
+  assert.equal(cost.shippingMethod, seller.observedShipping.selected.method, `${seller.sellerName}: same method as the cart`);
+  assert.equal(round(cost.trusteeFeeValue), cart.trustee, `${seller.sellerName}: trustee`);
+  assert.equal(round(cost.totalCost), round(cart.shipping + cart.trustee), `${seller.sellerName}: shipping + trustee`);
+}
+assert.equal(onCart.find((cost) => sellers[cost.sellerIndex].sellerName === "Seller06").shippingMethod, "DPD EXPRESS A0", "Seller06 is no longer priced with the table's Italian letter.");
+assert.equal(onCart.find((cost) => sellers[cost.sellerIndex].sellerName === "Seller10").trusteeRate, 0.01, "Seller10's tracked letter pays 1 %.");
+
+// 3b. The trustee RULE alone (without the cart's own fee, as for any other subset) reproduces
+// the cart for 9 of 10 sellers. Open question, not decided by the evidence: Seller06 pays 0,05 EUR
+// on 9,03 EUR, below the 25 EUR threshold. Either the buyer switched "Use Trustee service" on or
+// the seller is new (fewer than 5 sales); the cart text shows neither. The model keeps the
+// observed 0,05 EUR for the cart's own selection (3a) and charges 0 for other subsets.
+const withoutObservedFee = sellers.map((seller) => ({ ...seller, trusteeValue: null }));
+for (const cost of costsOnCartSelection(withoutObservedFee)) {
+  const name = sellers[cost.sellerIndex].sellerName;
+  if (name === "Seller06") {
+    assert.equal(round(cost.trusteeFeeValue), 0, "Seller06: rule says 0 below 25 EUR");
+    console.log(`Open question Seller06: cart trustee ${cartSummary[name].trustee} on 9.03 EUR, rule gives ${cost.trusteeFeeValue}`);
+  } else {
+    assert.equal(round(cost.trusteeFeeValue), cartSummary[name].trustee, `${name}: trustee rule`);
+  }
+}
+
+// 3c. Plan (optimizer output): single-card sellers are priced like the cart as well. The three Swamp
+// versions form one card group, and a group is served by one offer, so 7 of 21 Swamps are planned
+// (see 4.); Seller06's plan row therefore uses its own method for fewer cards, not the cart's total.
 for (const cost of result.sellerCosts) {
   const name = sellers[cost.sellerIndex].sellerName;
-  const cart = cartSummary[name];
-  if (!KNOWN_SHIPPING_GAP.has(name)) {
-    assert.equal(cost.shippingValue, cart.shipping, `${name}: shipping`);
-    assert.equal(cost.shippingMethod, sellers[cost.sellerIndex].observedShipping.selected.method, `${name}: same method as the cart`);
-  }
-  if (!KNOWN_TRUSTEE_GAP.has(name)) assert.equal(round(cost.trusteeFeeValue), cart.trustee, `${name}: trustee`);
-  if (KNOWN_SHIPPING_GAP.has(name) || KNOWN_TRUSTEE_GAP.has(name)) {
-    console.log(`Known gap ${name}: model ${cost.shippingMethod} ${cost.shippingValue} + trustee ${cost.trusteeFeeValue} vs cart ${cart.shipping} + ${cart.trustee}`);
+  assert.equal(cost.shippingMethod, sellers[cost.sellerIndex].observedShipping.selected.method, `${name}: plan uses a method the seller lists`);
+  if (cost.quantity === sellers[cost.sellerIndex].items.reduce((sum, item) => sum + item.quantity, 0)) {
+    assert.equal(cost.shippingValue, cartSummary[name].shipping, `${name}: plan shipping`);
+    assert.equal(round(cost.trusteeFeeValue), cartSummary[name].trustee, `${name}: plan trustee`);
   }
 }
 
@@ -77,5 +118,5 @@ for (const cost of result.sellerCosts) {
 const swampGroup = offerGroups.find((group) => group.cardName === "Swamp");
 assert.ok(swampGroup && swampGroup.offers.length === 3, "Swamp (V.1)/(V.2)/(V.3) are grouped as one card today.");
 assert.equal(offerGroups.length, 10);
-console.log(`Real cart 2026-12: cart ${cartTotal.toFixed(2)} €, KAIKATA plan ${result.selectedTotal.toFixed(2)} € (includes 14 dropped Swamps and the known gaps)`);
+console.log(`Real cart 2026-12: cart ${cartTotal.toFixed(2)} €, KAIKATA plan ${result.selectedTotal.toFixed(2)} € (includes 14 dropped Swamps)`);
 console.log("✅ real-cart-2026-12 passed");

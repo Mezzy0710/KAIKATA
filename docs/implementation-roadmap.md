@@ -9,7 +9,7 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 | Step | Scope (backlog ids) | Depends on | Size | Exit criterion |
 | --- | --- | --- | --- | --- |
 | 0 | Merge Phase 0 branch into `main` | — | XS | CI green on the PR, merged |
-| 1 | Shipping model correctness (S4.0) | 0 | S | `real-cart-2026-12` known gaps closed; other snapshots unchanged or explained |
+| 1 | Shipping model correctness (S4.0) — done 18 Dec 2026 | 0 | S | `real-cart-2026-12` known gaps closed; other snapshots unchanged or explained |
 | 2 | Plan the `app.mjs` split (S1.2, plan only) | 0 | S | `docs/app-split-plan.md` approved by you |
 | 3 | Execute the split, no behavior change (S1.2) | 2 | M | Every module < 800 lines; all tests and snapshots identical |
 | 4 | Side panel foundation (S1.1, S1.3, S3.2, S7.1 cart) | 3 | M | Full cart run in the panel without opening the web app |

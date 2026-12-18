@@ -70,7 +70,7 @@ const BASELINE_SELLERS = ["Seller01", "Seller04", "Seller05", "Seller07", "Selle
 
 // --- (d) No candidates: identical to the cart-only plan.
 const baseline = optimizeWith([]);
-assert.equal(round(baseline.result.selectedTotal), 211.37);
+assert.equal(round(baseline.result.selectedTotal), 211.69);
 assert.deepEqual(sellerNames(baseline.result), BASELINE_SELLERS);
 assert.equal(baseline.context.sellers.length, 23);
 assert.ok(baseline.result.selectedOffers.every((offer) => offer.source === "cart"));
