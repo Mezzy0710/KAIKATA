@@ -13,7 +13,7 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 | 2 | Plan the `app.mjs` split (S1.2, plan only) — plan written 18 Dec 2026, awaiting your approval | 0 | S | `docs/app-split-plan.md` approved by you |
 | 3 | Execute the split, no behavior change (S1.2) — done 18 Dec 2026 | 2 | M | `app.mjs` and every module the split creates < 800 lines; all tests and snapshots identical |
 | 4 | Side panel foundation (S1.1, S1.3, S3.2, S7.1 cart) — done 18 Dec 2026 | 3 | M | Full cart run in the panel without opening the web app |
-| 5 | Demand model: per-product demand, multi-offer fill | 1, 3 | M | Swamp case plans 21 of 21; fuzz gate equal for single-offer demands |
+| 5 | Demand model: per-product demand, multi-offer fill — done 18 Dec 2026 | 1, 3 | M | Swamp case plans 21 of 21; fuzz gate equal for single-offer demands |
 | 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) | 4, 5 | M | Dropdown lists all wants lists; Wizard read with no paste |
 | 7 | Headroom, flags, savings vs Wizard (S4.1, S4.2, E8) | 1, 6 | M | Flags with euros at stake on the 2026-12 fixtures |
 | 8 | Targeted capture (S5.1, S5.2) | 7 | M | One budgeted, cancellable run over flagged sellers |

@@ -25,6 +25,7 @@ TOTAL=0
 TEST_FILES=(
   "tests/app-split.mjs"
   "tests/candidate-impact.mjs"
+  "tests/demand-model.mjs"
   "tests/candidates.mjs"
   "tests/correctness-optimizer.mjs"
   "tests/optimizer-dynamic-basket-costs.mjs"

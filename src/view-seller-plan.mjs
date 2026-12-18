@@ -5,7 +5,7 @@ import { wantsPageUrl } from "./candidates.mjs?v=20260926b";
 import { sellerCartCuts } from "./plan-cuts.mjs?v=20260926a";
 import { offerSubtotal, roundMoney, countryFlag, formatEstimatedMoney } from "./format.mjs?v=20261218a";
 import { estimateShipmentWeight, SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261218a";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261218a";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261218b";
 import { tooltipChip } from "./view-helpers.mjs?v=20261218a";
 import {
   enrichOfferWithReference,

@@ -102,9 +102,8 @@ for (const cost of costsOnCartSelection(withoutObservedFee)) {
   }
 }
 
-// 3c. Plan (optimizer output): single-card sellers are priced like the cart as well. The three Swamp
-// versions form one card group, and a group is served by one offer, so 7 of 21 Swamps are planned
-// (see 4.); Seller06's plan row therefore uses its own method for fewer cards, not the cart's total.
+// 3c. Plan (optimizer output, default quantity 1 per card): every planned seller uses a method it lists;
+// when a seller keeps all its cart cards, shipping and trustee equal the cart.
 for (const cost of result.sellerCosts) {
   const name = sellers[cost.sellerIndex].sellerName;
   assert.equal(cost.shippingMethod, sellers[cost.sellerIndex].observedShipping.selected.method, `${name}: plan uses a method the seller lists`);
@@ -114,9 +113,21 @@ for (const cost of result.sellerCosts) {
   }
 }
 
-// --- 4. Variant grouping (documents current behavior; the wants-list work must change it)
-const swampGroup = offerGroups.find((group) => group.cardName === "Swamp");
-assert.ok(swampGroup && swampGroup.offers.length === 3, "Swamp (V.1)/(V.2)/(V.3) are grouped as one card today.");
-assert.equal(offerGroups.length, 10);
-console.log(`Real cart 2026-12: cart ${cartTotal.toFixed(2)} €, KAIKATA plan ${result.selectedTotal.toFixed(2)} € (includes 14 dropped Swamps)`);
+// --- 4. Demand model (roadmap step 5): Swamp (V.1)/(V.2)/(V.3) are three products in ONE seller's cart,
+// so they are three demands ("one seller holds several versions" rule), not one merged "Swamp".
+const swampGroups = offerGroups.filter((group) => group.cardName.startsWith("Swamp"));
+assert.deepEqual(swampGroups.map((group) => group.cardName), ["Swamp (V.1)", "Swamp (V.2)", "Swamp (V.3)"]);
+assert.ok(swampGroups.every((group) => group.offers.length === 1 && group.offers[0].quantity === 7));
+assert.equal(offerGroups.length, 12);
+
+// 4a. Acceptance: desired quantities = the cart's. All 21 Swamps are planned and the plan equals the cart.
+const cartQuantities = Object.fromEntries(offerGroups.map((group) => [group.cardName, group.requiredQuantity]));
+__testing.state.desiredQuantityByCard = cartQuantities;
+const full = __testing.optimizeCart(sellers, offerGroups);
+const plannedSwamps = full.selectedOffers.filter((offer) => offer.cardName.startsWith("Swamp")).reduce((sum, offer) => sum + offer.requiredQuantity, 0);
+assert.equal(plannedSwamps, 21, "21 of 21 Swamps are planned");
+assert.equal(full.insufficientGroups.length, 0);
+assert.equal(full.selectedOffers.reduce((sum, offer) => sum + offer.requiredQuantity, 0), offerGroups.reduce((sum, group) => sum + group.requiredQuantity, 0));
+assert.equal(round(full.selectedTotal), cartTotal, `Plan with the cart's quantities equals the cart total (${full.selectedTotal.toFixed(2)} vs ${cartTotal})`);
+console.log(`Real cart 2026-12: cart ${cartTotal.toFixed(2)} €, plan at cart quantities ${full.selectedTotal.toFixed(2)} €, default plan ${result.selectedTotal.toFixed(2)} €`);
 console.log("✅ real-cart-2026-12 passed");

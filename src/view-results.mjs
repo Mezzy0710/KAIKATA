@@ -4,11 +4,11 @@ import { formatMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20260924c";
 import { formatEstimatedMoney, offerSubtotal, countryFlag, countryOptions } from "./format.mjs?v=20261218a";
 import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261218a";
 import { addOffersBySeller } from "./candidates.mjs?v=20260926b";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261218a";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261218b";
 import { enrichOfferWithReference } from "./reference-prices.mjs?v=20261218a";
 import { hasHighPricedCards, generateHighPriceNote } from "./price-verdict.mjs?v=20260509m";
 import { sellerPlanTemplate } from "./view-seller-plan.mjs?v=20261218a";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261218a";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261218b";
 import {
   emptyStateBlockTemplate,
   ICON_CHART,

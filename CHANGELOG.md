@@ -20,6 +20,11 @@ package a version without an entry here.
   changed" and reads nothing, instead of returning partial data.
 - A plan confirmed in the panel shows its row marks on the open cart tab right away.
 
+## 2.0.1 — 2026-12-18
+
+- The cart extractor now reads `data-product-id` and `data-article-id` from each cart row
+  (`productId`, `articleId` on every item). Nothing else in the payload changes.
+
 ## 2.0.0 — 2026-09-24
 
 - KAIKATA runs inside the extension: the toolbar icon opens (or focuses) the KAIKATA tab.

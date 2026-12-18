@@ -45,8 +45,29 @@ function isImprovement(trialScore, score) {
   return (trialScore.resolvedTotal ?? trialScore.total) - (score.resolvedTotal ?? score.total) < -IMPROVEMENT_EPSILON;
 }
 
-function candidateFor(group, sellerIndex) {
-  return group?.candidates.find((candidate) => candidate.sellerIndex === sellerIndex);
+// Multi-offer demands are expanded into unit slots (`group.unitSlot`, requiredQuantity 1, one
+// slot per copy). A listing can serve at most `offer.quantity` slots; other groups are
+// unconstrained, exactly as before.
+function offerKey(offer) {
+  return `${offer.sellerIndex}:${offer.itemIndex}`;
+}
+
+function fits(selection, groups, groupIndex, offer) {
+  if (!groups[groupIndex]?.unitSlot) {
+    return true;
+  }
+  const key = offerKey(offer);
+  let used = 0;
+  for (let index = 0; index < selection.length; index += 1) {
+    if (index !== groupIndex && groups[index]?.unitSlot && selection[index] && offerKey(selection[index]) === key) {
+      used += 1;
+    }
+  }
+  return used < Number(offer.quantity || 1);
+}
+
+function candidateFor(selection, groups, groupIndex, sellerIndex) {
+  return groups[groupIndex]?.candidates.find((candidate) => candidate.sellerIndex === sellerIndex && fits(selection, groups, groupIndex, candidate));
 }
 
 function usedSellerIndexes(selection) {
@@ -64,7 +85,7 @@ function findSingleCardMove(selection, score, { groups, sellerCount, scoreSelect
         if (selection[groupIndex]?.sellerIndex !== fromSellerIndex) {
           continue;
         }
-        const nextOffer = candidateFor(groups[groupIndex], toSellerIndex);
+        const nextOffer = candidateFor(selection, groups, groupIndex, toSellerIndex);
         if (!nextOffer) {
           continue;
         }
@@ -107,7 +128,7 @@ function findSellerAddition(selection, score, context) {
       if (!trial[groupIndex]) {
         continue;
       }
-      const offer = candidateFor(groups[groupIndex], sellerIndex);
+      const offer = candidateFor(trial, groups, groupIndex, sellerIndex);
       if (offer) {
         trial[groupIndex] = offer;
         moved = true;
@@ -168,7 +189,8 @@ function buildRemovalTrial(selection, sellerIndex, { groups, scoreSelection, isB
   const alternativesByGroup = new Map();
 
   for (const groupIndex of affected) {
-    const alternatives = (groups[groupIndex]?.candidates || []).filter((candidate) => candidate.sellerIndex !== sellerIndex);
+    const alternatives = (groups[groupIndex]?.candidates || []).filter((candidate) => candidate.sellerIndex !== sellerIndex
+      && fits(trial, groups, groupIndex, candidate));
     if (!alternatives.length) {
       return null;
     }
@@ -180,7 +202,7 @@ function buildRemovalTrial(selection, sellerIndex, { groups, scoreSelection, isB
   let trialScore = scoreSelection(trial);
   for (const groupIndex of affected) {
     for (const alternative of alternativesByGroup.get(groupIndex)) {
-      if (alternative === trial[groupIndex]) {
+      if (alternative === trial[groupIndex] || !fits(trial, groups, groupIndex, alternative)) {
         continue;
       }
       const candidateTrial = [...trial];
@@ -202,16 +224,44 @@ function cheapestOffer(offers) {
 
 export const MAX_OPTIMIZATION_ITERATIONS = 500;
 
+// Fill every group in order from `orderOf(group)`; unit slots skip listings that are used up.
+// Returns null when a non-empty group cannot be filled (a seller that lacks a card or capacity).
+function fillAssignment(groups, orderOf, { strict = false } = {}) {
+  const assignment = new Array(groups.length);
+  for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
+    const group = groups[groupIndex];
+    if (!group.candidates.length) {
+      continue;
+    }
+    const { preferred, fallback } = orderOf(group);
+    const pick = preferred.find((offer) => fits(assignment, groups, groupIndex, offer))
+      || (strict ? undefined : fallback.find((offer) => fits(assignment, groups, groupIndex, offer)));
+    if (!pick && strict) {
+      return null;
+    }
+    assignment[groupIndex] = pick || group.candidates[0];
+  }
+  return assignment;
+}
+
 export function buildInitialAssignment(groups, sellers, shippingRecords) {
   // Every assignment array below must stay index-aligned with `groups` (one slot per
   // group, `undefined` for excluded groups) — optimizeBySellerMoves looks up
   // groups[groupIndex] by that same index, so compacting away empty slots here would
   // desync the two arrays and cause it to move/overwrite the wrong card's offer.
-  const cheapestByCard = groups.map((group) => group.candidates[0]);
-  const currentCartAssignment = groups.map((group) => group.candidates.find((offer) => offer.sellerIndex === group.offers[0]?.sellerIndex) || group.candidates[0]);
+  const cheapestByCard = fillAssignment(groups, (group) => ({ preferred: group.candidates, fallback: group.candidates }));
+  const currentCartAssignment = fillAssignment(groups, (group) => {
+    const cartSeller = group.offers[0]?.sellerIndex;
+    const own = group.candidates.filter((offer) => offer.sellerIndex === cartSeller);
+    return { preferred: own.length ? own : group.candidates, fallback: group.candidates };
+  });
   const consolidatedAssignments = sellers
-    .map((_, sellerIndex) => groups.map((group) => group.candidates.find((offer) => offer.sellerIndex === sellerIndex)))
-    .filter((assignment) => assignment.length && assignment.every((offer, i) => offer || groups[i].candidates.length === 0));
+    .map((_, sellerIndex) => fillAssignment(groups, (group) => ({
+      preferred: group.candidates.filter((offer) => offer.sellerIndex === sellerIndex),
+      fallback: []
+    }), { strict: true }))
+    .filter(Boolean)
+    .filter((assignment) => assignment.length);
   const candidates = [cheapestByCard, currentCartAssignment, ...consolidatedAssignments].filter((assignment) => assignment.length);
 
   return candidates.reduce((bestAssignment, assignment) => {

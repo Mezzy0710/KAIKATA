@@ -3,10 +3,13 @@ CARTFORGE_CART={
   "version": 1,
   "url": "https://www.cardmarket.com/en/Magic/ShoppingCart",
   "extractedAt": "2026-12-18T00:00:00.000Z",
+  "wantsListIds": [],
   "sellers": [
     {
       "sellerName": "Seller02",
       "sellerCountry": "Germany",
+      "wantsUrl": "",
+      "wantsListId": "",
       "shippingMethod": "Select shipping method \nDHL Paket (Online) (7,19 €) max. Weight: 2000g\nTracked\nTracked Parcel (7,19 €)\nMore shipping options\nEstimated arrival date 29.12.2026",
       "trackingStatus": "tracked",
       "articleValue": null,
@@ -16,6 +19,8 @@ CARTFORGE_CART={
       "items": [
         {
           "id": "cardmarket-1-1",
+          "productId": "366213",
+          "articleId": "2226977109",
           "cardName": "Ancient Tomb",
           "setName": "#236",
           "rarity": "",
@@ -26,6 +31,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-1-2",
+          "productId": "366213",
+          "articleId": "2226977109",
           "cardName": "Ancient Tomb",
           "setName": "#236",
           "rarity": "",
@@ -40,6 +47,8 @@ CARTFORGE_CART={
     {
       "sellerName": "Seller01",
       "sellerCountry": "Germany",
+      "wantsUrl": "",
+      "wantsListId": "",
       "shippingMethod": "Select shipping method \nStandardbrief (1,25 €) max. Weight: 20g\nNo tracking\nLetter (1,25 €)\nTracked Letter (3,95 €)\nTracked Parcel (7,19 €)\nMore shipping options\nEstimated arrival date 23.12.2026",
       "trackingStatus": "untracked",
       "articleValue": null,
@@ -49,6 +58,8 @@ CARTFORGE_CART={
       "items": [
         {
           "id": "cardmarket-2-1",
+          "productId": "877388",
+          "articleId": "2227256612",
           "cardName": "Hardened Scales",
           "setName": "#2365",
           "rarity": "",
@@ -59,6 +70,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-2-2",
+          "productId": "877388",
+          "articleId": "2227256612",
           "cardName": "Hardened Scales",
           "setName": "#2365",
           "rarity": "",
@@ -73,6 +86,8 @@ CARTFORGE_CART={
     {
       "sellerName": "Seller04",
       "sellerCountry": "Germany",
+      "wantsUrl": "",
+      "wantsListId": "",
       "shippingMethod": "Select shipping method \nStandardbrief (20g) (1,20 €) max. Weight: 20g\nNo tracking\nLetter (1,20 €)\nTracked Letter (3,95 €)\nTracked Parcel (7,19 €)\nMore shipping options\nEstimated arrival date 22.12.2026",
       "trackingStatus": "untracked",
       "articleValue": null,
@@ -82,6 +97,8 @@ CARTFORGE_CART={
       "items": [
         {
           "id": "cardmarket-3-1",
+          "productId": "873433",
+          "articleId": "2206214403",
           "cardName": "Trouble in Pairs",
           "setName": "#3",
           "rarity": "",
@@ -92,6 +109,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-3-2",
+          "productId": "873433",
+          "articleId": "2206214403",
           "cardName": "Trouble in Pairs",
           "setName": "#3",
           "rarity": "",
@@ -106,6 +125,8 @@ CARTFORGE_CART={
     {
       "sellerName": "Seller05",
       "sellerCountry": "Germany",
+      "wantsUrl": "",
+      "wantsListId": "",
       "shippingMethod": "Select shipping method \nStandardbrief (1,25 €) max. Weight: 20g\nNo tracking\nLetter (1,25 €)\nTracked Letter (3,95 €)\nTracked Parcel (3,45 €)\nMore shipping options\nEstimated arrival date 26.12.2026",
       "trackingStatus": "untracked",
       "articleValue": null,
@@ -115,6 +136,8 @@ CARTFORGE_CART={
       "items": [
         {
           "id": "cardmarket-4-1",
+          "productId": "920068",
+          "articleId": "2215954853",
           "cardName": "Phyrexian Tower",
           "setName": "#29",
           "rarity": "",
@@ -125,6 +148,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-4-2",
+          "productId": "920068",
+          "articleId": "2215954853",
           "cardName": "Phyrexian Tower",
           "setName": "#29",
           "rarity": "",
@@ -139,6 +164,8 @@ CARTFORGE_CART={
     {
       "sellerName": "Seller06",
       "sellerCountry": "Italy",
+      "wantsUrl": "",
+      "wantsListId": "",
       "shippingMethod": "Select shipping method \nDPD EXPRESS A0 (8,80 €) max. Weight: 500g\nTracked\nTracked Parcel (8,80 €)\nMore shipping options\nEstimated arrival date 27.12.2026",
       "trackingStatus": "tracked",
       "articleValue": null,
@@ -148,6 +175,8 @@ CARTFORGE_CART={
       "items": [
         {
           "id": "cardmarket-5-1",
+          "productId": "907348",
+          "articleId": "2227256618",
           "cardName": "Swamp (V.1)",
           "setName": "#388",
           "rarity": "",
@@ -158,6 +187,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-5-2",
+          "productId": "907349",
+          "articleId": "2227256620",
           "cardName": "Swamp (V.2)",
           "setName": "#389",
           "rarity": "",
@@ -168,6 +199,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-5-3",
+          "productId": "907350",
+          "articleId": "2227256628",
           "cardName": "Swamp (V.3)",
           "setName": "#390",
           "rarity": "",
@@ -178,6 +211,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-5-4",
+          "productId": "907348",
+          "articleId": "2227256618",
           "cardName": "Swamp (V.1)",
           "setName": "#388",
           "rarity": "",
@@ -188,6 +223,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-5-5",
+          "productId": "907349",
+          "articleId": "2227256620",
           "cardName": "Swamp (V.2)",
           "setName": "#389",
           "rarity": "",
@@ -198,6 +235,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-5-6",
+          "productId": "907350",
+          "articleId": "2227256628",
           "cardName": "Swamp (V.3)",
           "setName": "#390",
           "rarity": "",
@@ -212,6 +251,8 @@ CARTFORGE_CART={
     {
       "sellerName": "Seller07",
       "sellerCountry": "Belgium",
+      "wantsUrl": "",
+      "wantsListId": "",
       "shippingMethod": "Select shipping method \nBpost Parcel - Standard 500€ insured (22,65 €) max. Weight: 10000g\nTracked\nTracked Parcel (22,65 €)\nMore shipping options\nEstimated arrival date 27.12.2026",
       "trackingStatus": "tracked",
       "articleValue": null,
@@ -221,6 +262,8 @@ CARTFORGE_CART={
       "items": [
         {
           "id": "cardmarket-6-1",
+          "productId": "264007",
+          "articleId": "2224775796",
           "cardName": "Nykthos, Shrine to Nyx",
           "setName": "#223",
           "rarity": "",
@@ -231,6 +274,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-6-2",
+          "productId": "264007",
+          "articleId": "2224775796",
           "cardName": "Nykthos, Shrine to Nyx",
           "setName": "#223",
           "rarity": "",
@@ -245,6 +290,8 @@ CARTFORGE_CART={
     {
       "sellerName": "Seller08",
       "sellerCountry": "Germany",
+      "wantsUrl": "",
+      "wantsListId": "",
       "shippingMethod": "Select shipping method \nStandardbrief (1,25 €) max. Weight: 20g\nNo tracking\nLetter (1,25 €)\nTracked Letter (3,95 €)\nTracked Parcel (7,19 €)\nMore shipping options\nEstimated arrival date 21.12.2026",
       "trackingStatus": "untracked",
       "articleValue": null,
@@ -254,6 +301,8 @@ CARTFORGE_CART={
       "items": [
         {
           "id": "cardmarket-7-1",
+          "productId": "920067",
+          "articleId": "2224042813",
           "cardName": "Talon Gates of Madara",
           "setName": "#28",
           "rarity": "",
@@ -264,6 +313,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-7-2",
+          "productId": "920067",
+          "articleId": "2224042813",
           "cardName": "Talon Gates of Madara",
           "setName": "#28",
           "rarity": "",
@@ -278,6 +329,8 @@ CARTFORGE_CART={
     {
       "sellerName": "Seller09",
       "sellerCountry": "Spain",
+      "wantsUrl": "",
+      "wantsListId": "",
       "shippingMethod": "Select shipping method \nCarta ordinaria (Priority Letter) (2,60 €) max. Weight: 50g\nNo tracking\nLetter (2,60 €)\nTracked Parcel (16,04 €)\nMore shipping options\nEstimated arrival date 27.12.2026",
       "trackingStatus": "untracked",
       "articleValue": null,
@@ -287,6 +340,8 @@ CARTFORGE_CART={
       "items": [
         {
           "id": "cardmarket-8-1",
+          "productId": "917783",
+          "articleId": "2227082148",
           "cardName": "Crystalline Entity",
           "setName": "#261",
           "rarity": "",
@@ -297,6 +352,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-8-2",
+          "productId": "917783",
+          "articleId": "2227082148",
           "cardName": "Crystalline Entity",
           "setName": "#261",
           "rarity": "",
@@ -311,6 +368,8 @@ CARTFORGE_CART={
     {
       "sellerName": "Seller10",
       "sellerCountry": "Netherlands",
+      "wantsUrl": "",
+      "wantsListId": "",
       "shippingMethod": "Select shipping method \nBrievenbuspakje met Track & Trace (Letterbox parcel with Track & Trace) Online (10,75 €) max. Weight: 500g\nTracked\nTracked Letter (10,75 €)\nTracked Parcel (13,50 €)\nMore shipping options\nEstimated arrival date 25.12.2026",
       "trackingStatus": "tracked",
       "articleValue": null,
@@ -320,6 +379,8 @@ CARTFORGE_CART={
       "items": [
         {
           "id": "cardmarket-9-1",
+          "productId": "664069",
+          "articleId": "2221739986",
           "cardName": "Cavern of Souls",
           "setName": "#320",
           "rarity": "",
@@ -330,6 +391,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-9-2",
+          "productId": "664069",
+          "articleId": "2221739986",
           "cardName": "Cavern of Souls",
           "setName": "#320",
           "rarity": "",
@@ -344,6 +407,8 @@ CARTFORGE_CART={
     {
       "sellerName": "Seller11",
       "sellerCountry": "Spain",
+      "wantsUrl": "",
+      "wantsListId": "",
       "shippingMethod": "Select shipping method \nCarta ordinaria (Priority Letter) (2,60 €) max. Weight: 50g\nNo tracking\nLetter (2,60 €)\nTracked Parcel (16,04 €)\nMore shipping options\nEstimated arrival date 29.12.2026",
       "trackingStatus": "untracked",
       "articleValue": null,
@@ -353,6 +418,8 @@ CARTFORGE_CART={
       "items": [
         {
           "id": "cardmarket-10-1",
+          "productId": "918978",
+          "articleId": "2226168112",
           "cardName": "Minamo, School at Water's Edge",
           "setName": "#27",
           "rarity": "",
@@ -363,6 +430,8 @@ CARTFORGE_CART={
         },
         {
           "id": "cardmarket-10-2",
+          "productId": "918978",
+          "articleId": "2226168112",
           "cardName": "Minamo, School at Water's Edge",
           "setName": "#27",
           "rarity": "",

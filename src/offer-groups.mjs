@@ -1,11 +1,45 @@
 // Demand model: cart sellers -> offer groups, variant keys, default quantities, review data.
 import { state } from "./app-context.mjs?v=20261218a";
 
+// The card name without a trailing "(...)" (a version "(V.n)" or an embedded set name).
 export function getComparableDisplayName(cardName) {
   return String(cardName || "")
     .replace(/\s+\([^)]+\)$/i, "")
     .trim()
     .replace(/\s+/g, " ");
+}
+
+// When do card names merge into one demand?
+//  - By default every printing and version of a card is one demand: the trailing "(V.n)" or
+//    embedded "(Set Name)" is dropped, so sellers' listings compete as alternatives.
+//    Users narrow them with variant preferences. Paste input without suffixes merges by name.
+//  - A card is split into one demand per version when ONE seller's cart holds two or more
+//    different versions of it (Swamp (V.1), (V.2), (V.3) at the same seller): those are
+//    different products bought together, not alternatives. Each version keeps its "(V.n)"
+//    name, so its desired quantity and offers are its own.
+// The wants-page candidate key (normalizeOfferKey) always strips the suffix, so candidates
+// only join merged demands.
+const VERSION_SUFFIX = /\s+\(V\.\d+\)\s*$/i;
+
+function versionOf(cardName) {
+  return String(cardName || "").match(VERSION_SUFFIX)?.[0].trim().toLowerCase() || "";
+}
+
+export function findSplitCardKeys(sellers) {
+  const split = new Set();
+  sellers.forEach((seller) => {
+    const versionsByCard = new Map();
+    seller.items.forEach((item) => {
+      const key = normalizeOfferKey(item.cardName);
+      if (!key) return;
+      if (!versionsByCard.has(key)) versionsByCard.set(key, new Set());
+      versionsByCard.get(key).add(versionOf(item.cardName));
+    });
+    versionsByCard.forEach((versions, key) => {
+      if (versions.size >= 2) split.add(key);
+    });
+  });
+  return split;
 }
 
 export function toReviewData() {
@@ -52,12 +86,15 @@ export function toReviewData() {
 
 export function buildOfferGroups(sellers) {
   const groups = new Map();
+  const splitKeys = findSplitCardKeys(sellers);
 
   sellers.forEach((seller, sellerIndex) => {
     seller.items.forEach((item, itemIndex) => {
-      const cardKey = normalizeOfferKey(item.cardName);
-      const cardName = getComparableDisplayName(item.cardName);
-      if (!cardKey) return;
+      const baseKey = normalizeOfferKey(item.cardName);
+      if (!baseKey) return;
+      const version = splitKeys.has(baseKey) ? versionOf(item.cardName) : "";
+      const cardKey = version ? `${baseKey} ${version}` : baseKey;
+      const cardName = version ? `${getComparableDisplayName(item.cardName)} (${version.slice(1, -1).toUpperCase()})` : getComparableDisplayName(item.cardName);
 
       if (!groups.has(cardKey)) {
         groups.set(cardKey, {
