@@ -144,7 +144,7 @@ Eight epics; priority is MoSCoW (Must, Should, Could). Your four wants-list stor
 
 **S2.1 Choose the wants list from a dropdown** (Must). As a user I want to pick which wants list drives card selection from a dropdown, so I can switch lists on the fly.
 
-- The dropdown lists every wants list on my account with name and card count.
+- The dropdown lists every wants list on my account with name and card count. Names and ids come free from any wants-list page (its Move/Copy dropdowns list all other lists); card counts need the Wants overview page or each list page.
 - Changing the selection updates the card details used for matching (and the pickup lists in S2.4) without re-reading pages that are cached. Required cards still come from the Wizard result or cart (see Optimization approach, step 1).
 - The last selection is remembered.
 
@@ -170,7 +170,7 @@ Eight epics; priority is MoSCoW (Must, Should, Could). Your four wants-list stor
 
 **S3.1 Read Wizard results in place** (Must). As a user I want the panel to read the Wizard results page, so I skip copy-paste.
 
-- Reading Wizard results never treats my own account as a seller (fixes the reported “Wanted Articles” delimiter bug). Precondition: a captured Wizard results page that reproduces the bug, saved in Phase 0; without it this criterion cannot be tested.
+- Reading Wizard results never treats my own account as a seller (fixes the reported “Wanted Articles” delimiter bug). The HTML reader avoids the delimiter problem by design: each seller is a `detailed-result-card` with a seller link, item location, `idArticle`/amount inputs and a card table. Precondition: a captured Wizard results page that reproduces the bug, saved in Phase 0; without it this criterion cannot be tested.
 - Results match the Wizard’s own totals within 0.01 EUR on two saved fixtures.
 
 **S3.2 Read the cart in place** (Must). The existing cart extraction runs inside the panel with one click; the web-app hand-off is no longer needed.
@@ -225,7 +225,7 @@ Seven phases (0 to 6), each shippable on its own; stop after Phase 4 and you alr
 
 | Phase | Scope | Exit criterion | Suggested model |
 | --- | --- | --- | --- |
-| 0 Baseline | S7.2 CI tests (done), save fresh HTML fixtures (wants list, Wizard results reproducing the delimiter bug, seller offers, cart), calibrate the pickup markup (done, open question 5), verify the price guide download | All tests green in CI; fixtures committed; price guide URL and format confirmed or ruled out | Sonnet |
+| 0 Baseline | S7.2 CI tests (done), HTML fixtures (wants list, Wizard results, seller offers: done; still open: cart, a seller page in the wants-list view, a wants list with Buy Prices, the delimiter-bug paste), calibrate the pickup markup (done, open question 5), verify the price guide download | All tests green in CI; fixtures committed; price guide URL and format confirmed or ruled out | Sonnet |
 | 1 Side panel | S1.1, S1.2, S1.3, S3.2, S7.1 for the cart page | Full cart run without opening the web app | Opus for the module split plan, Sonnet to execute |
 | 2 Wants lists | S2.1, S2.2, S2.3, S3.1 | Dropdown lists all wants lists; Wizard results read with no paste | Sonnet |
 | 3 Flagging | S4.1, S4.2, Savings vs Wizard | Flags shown on the real-cart fixture with euros at stake | Opus |
@@ -270,3 +270,12 @@ Phases 2 and 3 can run in either order. Each phase gets its own Claude Code prom
 - Trend prices became a Phase 5 dependency; without them, pickups are limited to cards with a Buy Price.
 - S1.3 only migrates the extension’s storage; web-app plans stay in the web app.
 - Page fetching stays in the content script; the panel never fetches Cardmarket pages itself.
+
+**18 Dec 2026, page captures (Phase 0 fixtures)**
+
+- Committed anonymized fixtures in `tests/fixtures/pages-2026-12/` (wants list, Wizard results for that list, two pages of one seller’s Singles), made with `scripts/anonymize-page.mjs` and covered by `tests/page-fixtures-2026-12.mjs`.
+- The existing wants-page parser reads real seller pages correctly (40 of 40 offers, identical before and after anonymization). The captures are the seller’s general Singles view, not the “Articles on My Wants List” view (`?idWantslist=`); one capture of that view is still needed.
+- Wants list: 12 wants / 30 cards; no Buy Price is set on any of them, so Buy-Price ceilings (S2.4) need another capture. Wants with “Any” expansion link to `/Cards/<name>`; specific ones to `/Products/Singles/<set>/<name>` — S2.3 must handle both.
+- Your own account appears under “Sellers with the Most Cards” on your wants page. Any parser that collects sellers from a wants page must exclude the logged-in user; this is a likely origin of the “own account as seller” symptom.
+- The Wizard page’s HTML holds everything S3.1 needs; its per-seller totals sum exactly to the summary strip (336,28 €).
+- The “Wanted Articles” paste bug could not be reproduced from HTML (what a paste contains depends on Cardmarket’s CSS). With S3.1 reading HTML, the paste path only needs a regression test if you still paste; capture the pasted text once if so.

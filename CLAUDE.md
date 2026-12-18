@@ -15,7 +15,7 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 ✅ **Core functionality**: Parser, optimizer, and shipping logic are solid and well-tested
 ✅ **Mobile support**: Mobile cart parsing with seller names and country aliases working
 ✅ **Security**: Proper input escaping (escapeHtml/escapeAttribute) prevents XSS
-✅ **Test coverage**: 26/26 test files pass via `tests/run-all.sh`, which runs in CI on every PR (`.github/workflows/tests.yml`, Node 22). The Scryfall test runs the real module with a mocked `fetch`
+✅ **Test coverage**: 27/27 test files pass via `tests/run-all.sh`, which runs in CI on every PR (`.github/workflows/tests.yml`, Node 22). The Scryfall test runs the real module with a mocked `fetch`
 ✅ **UI/UX**: Mobile-responsive design with intuitive workflow
 ✅ **Card search**: Search functionality in review table (shipped in v1.0)
 ✅ **Result summary strip**: Final Total, Savings, Sellers Used, Item Count (shipped in v1.0)
@@ -115,6 +115,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 - ✅ Extension row matching vs the real-cart plan, twin rows, mark text stripping (`extension-row-matching.mjs`)
 - ✅ Wants-page parser (synthetic fixture `wants-page-sample.html`) + walker limits with fake fetch/sleep (`wants-parser.mjs`)
 - ✅ Candidates: add at existing seller, ignored non-cart cards, new seller replacing small sellers, cart-only unchanged, calibration weight fallback, plan v2 add rows, 3×220 offers < 1 s (`candidates.mjs`)
+- ✅ Real pages (`page-fixtures-2026-12.mjs`, fixtures `tests/fixtures/pages-2026-12/`, captured 18 Dec 2026): privacy (only Buyer/SellerNN, no tokens, fixture list ids), the wants-page parser on two real seller offer pages (20 offers each, identical to the raw capture), Wizard results structure (10 `detailed-result-card`s, per-seller value + shipping = total, sums = summary strip 336,28 €), wants-list structure (12 wants / 30 cards, columns, move dropdown = 12 other lists, own account under "Sellers with the Most Cards"), and wants ↔ Wizard card coverage. Page facts: an "Any expansion" want links to `/Cards/<name>`, a specific one to `/Products/Singles/<set>/<name>`; rarity is an `<svg>` tooltip
 - ✅ Scryfall: real module with mocked `fetch` (EUR/USD fallback, error mapping, normalized cache, invalid input, bulk dedupe)
 
 ### CI/CD
@@ -135,6 +136,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 ├── shipping_data.json              # Cardmarket shipping rates to Germany (`_meta` = capture date/source)
 ├── scripts/shipping-refresh-snippet.js  # DevTools snippet that regenerates shipping_data.json
 ├── scripts/anonymize-cart.mjs      # Turns a real CARTFORGE_CART= payload into a committable fixture
+├── scripts/anonymize-page.mjs      # Turns saved Cardmarket pages into slim, anonymized HTML fixtures (shared seller aliases)
 │
 ├── src/
 │   ├── app.mjs                     # Main app logic, UI rendering, templates
@@ -165,7 +167,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 
 ## Next Steps
 
-Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 (CI, Scryfall test, docs) is done except for two items that need the user's browser: fresh HTML fixtures (wants list, Wizard results, seller offers, cart; raw captures in `_private/`, anonymized before commit) and verifying the Cardmarket price-guide download.
+Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 (CI, Scryfall test, docs, page fixtures for wants list / Wizard results / seller offers) is done except for: a fresh cart page capture, a seller page in the "Articles on My Wants List" view (`?idWantslist=`), a wants list with Buy Prices set, a paste that reproduces the "Wanted Articles" bug, and verifying the Cardmarket price-guide download. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
 
 ---
 
@@ -199,6 +201,9 @@ node tests/candidates.mjs
 
 # New real-cart fixture (keep the raw capture in _private/, never commit it)
 # node scripts/anonymize-cart.mjs _private/<cart>.txt tests/fixtures/<name>.txt
+# New page fixtures (all pages of one capture in one call, so sellers share aliases)
+# node scripts/anonymize-page.mjs --buyer <handle> --out tests/fixtures/pages-<date> _private/<capture>/*.html
+node tests/page-fixtures-2026-12.mjs
 node tests/parser-mobile-country-aliases.mjs
 node tests/optimizer-seller-moves.mjs
 node tests/default-quantity.mjs

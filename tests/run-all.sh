@@ -36,6 +36,7 @@ TEST_FILES=(
   "tests/importer.mjs"
   "tests/integration-input-paths.mjs"
   "tests/optimizer-seller-moves.mjs"
+  "tests/page-fixtures-2026-12.mjs"
   "tests/parser-mobile-country-aliases.mjs"
   "tests/parser-mobile-inference.mjs"
   "tests/parser-mobile-overview-seller-names.mjs"
