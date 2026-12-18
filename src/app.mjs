@@ -3,8 +3,7 @@ import {
   buildShippingIndex,
   formatMoney,
   inferSellerCountry,
-  parseCart,
-  parseMoney
+  parseCart
 } from "./parser.mjs?v=20260924c";
 import {
   calculateShippingCost,
@@ -42,8 +41,18 @@ import {
   optimizeWithCandidates
 } from "./candidate-impact.mjs?v=20260927a";
 import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261218a";
+import {
+  formatExtractedAtClock,
+  offerSubtotal,
+  roundMoney,
+  countryFlag,
+  formatEstimatedMoney,
+  coerceSellerField,
+  coerceItemField,
+  moneyInputValue,
+  countryOptions
+} from "./format.mjs?v=20261218a";
 
-const manaClasses = ["mana-w", "mana-u", "mana-b", "mana-r", "mana-g"];
 const MAX_OPTIMIZATION_ITERATIONS = 500;
 
 const ICON_CHART = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-4"></path></svg>`;
@@ -463,19 +472,6 @@ function renderStepper(sellers) {
     const fromStep = Number(line.dataset.from);
     line.classList.toggle("done", fromStep < activeStep);
   });
-}
-
-function formatExtractedAtClock(iso) {
-  if (!iso || typeof iso !== "string") {
-    return "";
-  }
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) {
-    return "";
-  }
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `${hh}:${mm}`;
 }
 
 function renderExtensionImportSection(sellers, offerGroups) {
@@ -1956,14 +1952,6 @@ function estimateSellerCost(seller, sellerIndex, offers, shippingRecords) {
   };
 }
 
-function offerSubtotal(offers) {
-  return offers.reduce((sum, offer) => sum + Number(offer.requiredQuantity || offer.quantity || 1) * Number(offer.unitPrice || 0), 0);
-}
-
-function roundMoney(value) {
-  return Math.round(Number(value || 0) * 100) / 100;
-}
-
 function estimateCurrentTotal(sellers) {
   const sellerTotals = sellers.map((seller) => Number(seller.total)).filter(Number.isFinite);
   if (sellerTotals.length) {
@@ -2494,20 +2482,6 @@ function countryReviewRowTemplate(seller, sellerIndex) {
   `;
 }
 
-// Flag emojis come from a hardcoded internal map and are safe to render without escapeHtml.
-function countryFlag(countryName) {
-  const FLAGS = {
-    "germany": "🇩🇪", "italy": "🇮🇹", "france": "🇫🇷", "spain": "🇪🇸",
-    "poland": "🇵🇱", "netherlands": "🇳🇱", "united kingdom": "🇬🇧",
-    "austria": "🇦🇹", "belgium": "🇧🇪", "portugal": "🇵🇹",
-    "czech republic": "🇨🇿", "slovakia": "🇸🇰", "hungary": "🇭🇺",
-    "romania": "🇷🇴", "bulgaria": "🇧🇬", "greece": "🇬🇷",
-    "croatia": "🇭🇷", "sweden": "🇸🇪", "finland": "🇫🇮",
-    "denmark": "🇩🇰", "norway": "🇳🇴"
-  };
-  return FLAGS[String(countryName || "").toLowerCase().trim()] ?? "";
-}
-
 // Chosen wants-page offers for this seller: what to add to the Cardmarket cart.
 function sellerAddTemplate(seller, offers) {
   const adds = offers.filter((offer) => offer.source === "candidate");
@@ -2861,21 +2835,6 @@ function updateWorkflowStatus(label, tone = "muted", hint = "") {
   }
 }
 
-function formatSavings(value) {
-  const amount = Number(value || 0);
-  if (!Number.isFinite(amount)) {
-    return "Needs review";
-  }
-  if (Math.abs(amount) < 0.005) {
-    return "EUR 0.00";
-  }
-  return amount > 0 ? formatMoney(amount) : `+${formatMoney(Math.abs(amount))}`;
-}
-
-function formatEstimatedMoney(value) {
-  return Number.isFinite(Number(value)) ? formatMoney(value) : "Needs review";
-}
-
 
 function toReviewData() {
   const offerGroups = buildOfferGroups(state.parsed.sellers);
@@ -3094,31 +3053,6 @@ function normalizeMethodForComparison(value) {
     .replace(/\bmax weight\b.*$/i, "")
     .replace(/\s+/g, " ")
     .trim();
-}
-
-function coerceSellerField(field, value) {
-  if (["articleValue", "shippingValue", "trusteeValue", "total"].includes(field)) {
-    return parseMoney(value) ?? 0;
-  }
-  return value;
-}
-
-function coerceItemField(field, value) {
-  if (field === "quantity") {
-    return Math.max(1, Number.parseInt(value, 10) || 1);
-  }
-  if (field === "price") {
-    return parseMoney(value) ?? 0;
-  }
-  return value;
-}
-
-function moneyInputValue(value) {
-  return value === null || value === undefined || Number.isNaN(Number(value)) ? "" : Number(value).toFixed(2);
-}
-
-function countryOptions() {
-  return COUNTRY_OPTIONS;
 }
 
 function setMessage(message) {
