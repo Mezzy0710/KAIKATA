@@ -14,8 +14,13 @@
 // - The buyer handle becomes "Buyer"; sellers become Seller01, Seller02, … in order of first
 //   appearance; every occurrence is replaced (word boundaries, case-insensitive).
 // - Form tokens (__cmtkn) become "TOKEN"; the Wizard idCalculation becomes a fixed value.
+// - Account ids: the buyer's idUser becomes 1000001, seller account ids 7000001…, cart shipment
+//   ids 8000001…
 // - Wants-list ids become 90000001, 90000002, … and their names "List 01", "List 02", …
-// - Seller article comments become "comment".
+// - Seller article comments become "comment" (offer pages: product-comments; cart: data-comment
+//   and <p class="comment">).
+// - The cart's shipping-address block is emptied ("REDACTED"); --redact <text> (repeatable) replaces
+//   any other exact string, e.g. your name or street, as a second line of defence.
 // - Article ids, card names, expansions, conditions, prices and countries are kept: they are
 //   what the parsers are tested on.
 // - The page URL (from the "saved from url" marker, anonymized) is stored in
@@ -31,6 +36,9 @@ const option = (name) => {
   return value || "";
 };
 const buyer = option("--buyer");
+// --redact may repeat: exact strings (name, street, postcode…) that must never reach a fixture.
+const redactions = [];
+for (let value = option("--redact"); value; value = option("--redact")) redactions.push(value);
 const outDir = option("--out");
 const inputs = args;
 if (!buyer || !outDir || inputs.length === 0) {
@@ -62,13 +70,33 @@ for (const { html } of sources) {
   for (const [, id] of html.matchAll(/&quot;label&quot;:&quot;[^&]*&quot;,&quot;value&quot;:(\d{7,})/g)) {
     if (!wantsLists.has(id)) wantsLists.set(id, { id: String(90000001 + wantsLists.size), name: "" });
   }
-  for (const [, id] of html.matchAll(/<option[^>]*value="(\d{6,})"/g)) {
-    if (!wantsLists.has(id)) wantsLists.set(id, { id: String(90000001 + wantsLists.size), name: "" });
+  // Only the wants page's Move/Copy dropdowns list wants lists; other dropdowns (the cart's
+  // shipping methods) also use long numeric option values and must stay untouched.
+  for (const [select] of html.matchAll(/<select\b[^>]*name="(?:move|copy)"[\s\S]*?<\/select>/gi)) {
+    for (const [, id] of select.matchAll(/<option[^>]*value="(\d{6,})"/g)) {
+      if (!wantsLists.has(id)) wantsLists.set(id, { id: String(90000001 + wantsLists.size), name: "" });
+    }
   }
 }
 [...wantsLists.values()].forEach((entry, index) => {
   entry.name = `List ${String(index + 1).padStart(2, "0")}`;
 });
+// Numeric account ids: the buyer's user id, seller account ids, cart shipment ids.
+const buyerIds = new Set();
+const sellerIds = new Map(); // id → replacement
+const shipmentIds = new Map();
+for (const { html } of sources) {
+  for (const [, id] of html.matchAll(/idUser&quot;:(\d+)/g)) buyerIds.add(id);
+  for (const [, id] of html.matchAll(/value="(\d+)"\s+name="idUser"|name="idUser"\s+value="(\d+)"/g)) buyerIds.add(id);
+  for (const [, id] of html.matchAll(/(?:id="seller|ShowProInfoModal\?idUser=|idSeller&quot;:)(\d+)/g)) {
+    if (!buyerIds.has(id) && !sellerIds.has(id)) sellerIds.set(id, String(7000001 + sellerIds.size));
+  }
+  for (const [, id] of html.matchAll(/(?:name="idShipment"\s+value="|idShipment=)(\d+)/g)) {
+    if (!shipmentIds.has(id)) shipmentIds.set(id, String(8000001 + shipmentIds.size));
+  }
+}
+for (const id of buyerIds) sellerIds.delete(id);
+
 // Session/CSRF tokens appear in hidden inputs and inside JSON attributes; replace every copy.
 const tokens = new Set();
 for (const { html } of sources) {
@@ -114,9 +142,9 @@ function slim(html) {
   return { title, main };
 }
 
-// Replaces every text node inside each <div class="product-comments …"> (nested divs included).
-function stripProductComments(html) {
-  const opener = /<div\b[^>]*class="[^"]*product-comments[^"]*"[^>]*>/gi;
+// Replaces every text node inside each <div class="<className> …"> (nested divs included).
+function replaceTextInsideDivs(html, className, replacement) {
+  const opener = new RegExp(`<div\\b[^>]*class="(?:[^"]*\\s)?${className}(?:\\s[^"]*)?"[^>]*>`, "gi");
   let output = "";
   let cursor = 0;
   for (let match = opener.exec(html); match; match = opener.exec(html)) {
@@ -132,7 +160,7 @@ function stripProductComments(html) {
         break;
       }
     }
-    const inner = html.slice(start, end).replace(/>([^<]*[^<\s][^<]*)</g, ">comment<").replace(/^[^<]*[^<\s][^<]*/, "comment");
+    const inner = html.slice(start, end).replace(/>([^<]*[^<\s][^<]*)</g, `>${replacement}<`).replace(/^[^<]*[^<\s][^<]*/, replacement);
     output += html.slice(cursor, start) + inner;
     cursor = end;
     opener.lastIndex = end;
@@ -143,7 +171,18 @@ function stripProductComments(html) {
 function anonymize(text) {
   let result = text;
   for (const token of tokens) result = result.split(token).join("TOKEN");
-  result = stripProductComments(result)
+  // Long ids (buyer, shipments) are replaced everywhere; shorter seller ids only in their contexts.
+  for (const id of buyerIds) result = result.replace(new RegExp(`(?<!\\d)${id}(?!\\d)`, "g"), "1000001");
+  for (const [id, replacement] of shipmentIds) result = result.replace(new RegExp(`(?<!\\d)${id}(?!\\d)`, "g"), replacement);
+  const sellerId = (match, head, id) => (sellerIds.has(id) ? `${head}${sellerIds.get(id)}` : match);
+  result = result
+    .replace(/(seller|idUser=|idSeller&quot;:|name="idSeller"\s+value="|data-sgc=")(\d+)(?!\d)/gi, sellerId)
+    .replace(/(value=")(\d+)(?="\s+name="idSeller")/g, sellerId);
+  for (const value of redactions) result = result.replace(new RegExp(escapeRegExp(value), "gi"), "REDACTED");
+  result = replaceTextInsideDivs(result, "shipping-address", "REDACTED");
+  result = replaceTextInsideDivs(result, "product-comments", "comment")
+    .replace(/(\sdata-comment=")[^"]+(")/gi, "$1comment$2")
+    .replace(/(<p\b[^>]*class="(?:[^"]*\s)?comment(?:\s[^"]*)?"[^>]*>)[^<]+/gi, "$1comment")
     .replace(/(name="__cmtkn"\s+value=")[^"]*(")/gi, "$1TOKEN$2")
     .replace(/(name="idCalculation"\s+value=")[^"]*(")/gi, "$1fixture$2")
     .replace(/(class="[^"]*fonticon-comments[^"]*"[^>]*?)aria-label="[^"]*"/gi, '$1aria-label="comment"')

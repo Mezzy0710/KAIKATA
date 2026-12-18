@@ -12,7 +12,7 @@ await import("../extension/cartforge-wants-parser.js");
 const { parseHtml, parseWantsPage, parseEuro } = globalThis.CartforgeWantsParser;
 
 const DIR = new URL("./fixtures/pages-2026-12/", import.meta.url);
-const FILES = ["wants-list.html", "wizard-results.html", "seller-singles-01.html", "seller-singles-03.html"];
+const FILES = ["wants-list.html", "wizard-results.html", "seller-singles-01.html", "seller-singles-03.html", "seller-wants-view.html", "cart.html"];
 const pages = Object.fromEntries(await Promise.all(FILES.map(async (name) => [name, await readFile(new URL(name, DIR), "utf8")])));
 const sourceUrl = (html) => (html.match(/<meta name="kaikata-source-url" content="([^"]*)"/) || [])[1] || "";
 
@@ -57,6 +57,9 @@ for (const [name, html] of Object.entries(pages)) {
   check(`${name}: no form tokens`, !/name="__cmtkn"\s+value="(?!TOKEN")/.test(html) && !/value="(?!TOKEN")[^"]*"\s+name="__cmtkn"/.test(html) && !/[0-9a-f]{48,}/.test(html));
   check(`${name}: wants-list ids are fixture ids`, [...html.matchAll(/\/Wants\/(\d{5,})/g)].every(([, id]) => /^9000000\d$|^900000\d\d$/.test(id)));
   check(`${name}: no scripts`, !/<script\b/i.test(html));
+  check(`${name}: buyer user id replaced`, [...html.matchAll(/idUser&quot;:(\d+)|name="idUser"\s+value="(\d+)"|value="(\d+)"\s+name="idUser"/g)].every((match) => match.slice(1).find(Boolean) === "1000001"));
+  check(`${name}: seller and shipment ids replaced`,
+    [...html.matchAll(/id="seller(\d+)"|name="idSeller"\s+value="(\d+)"|idShipment=(\d+)/g)].every((match) => /^[78]0000\d\d$/.test(match.slice(1).find(Boolean))));
   check(`${name}: source URL recorded`, sourceUrl(html).startsWith("https://www.cardmarket.com/en/Magic/"), sourceUrl(html));
 }
 
@@ -145,6 +148,34 @@ const moveOptions = findAll(find(wants, (node) => node.tag === "select" && node.
 check("wants: the move dropdown lists the 12 other wants lists", moveOptions.length === 12, String(moveOptions.length));
 const sellersWithMost = find(wants, (node) => node.attrs?.id === "SellersWithMostCards");
 check("wants: the buyer's own account appears under 'Sellers with the Most Cards'", /\/Users\/Buyer/.test(JSON.stringify(findAll(sellersWithMost, (node) => node.tag === "a").map((node) => node.attrs.href))));
+
+// ── 4b. Seller page in the "Articles on My Wants List" view ────────────────
+const wantsView = parseWantsPage(pages["seller-wants-view.html"], sourceUrl(pages["seller-wants-view.html"]), "2026-12-18T00:00:00.000Z");
+check("wants view: URL carries the wants-list id", wantsView.meta.wantsListId === "90000001" && wantsView.meta.sellerName === "Seller01", JSON.stringify(wantsView.meta));
+check("wants view: 1 hit on 1 page", wantsView.meta.hits === 1 && wantsView.meta.pages === 1 && wantsView.offers.length === 1, JSON.stringify(wantsView.meta));
+const [wantedOffer] = wantsView.offers;
+check("wants view: the hit is Hardened Scales NM 14,45 € (2 available)",
+  wantedOffer?.cardName === "Hardened Scales" && wantedOffer.conditionCode === "NM" && wantedOffer.price === 14.45 && wantedOffer.available === 2 && wantedOffer.wantsListId === "90000001",
+  JSON.stringify(wantedOffer));
+const wizardSeller01 = resultCards.find((card) => find(card, (node) => node.tag === "a" && /\/Users\/Seller01$/.test(node.attrs.href || "")));
+const wizardArticleIds = findAll(wizardSeller01 || { children: [] }, (node) => node.tag === "input" && /^idArticle\[\d+\]$/.test(node.attrs.name || "")).map((node) => node.attrs.name.slice(10, -1));
+check("wants view ↔ wizard: same article as the Wizard picked at Seller01", wizardArticleIds.length === 1 && wizardArticleIds[0] === wantedOffer?.idArticle, wizardArticleIds.join(","));
+
+// ── 4c. Cart page structure ────────────────────────────────────────────────
+const cart = parseHtml(pages["cart.html"]);
+const cartSections = findAll(cart, (node) => node.tag === "section" && /^seller\d+$/.test(node.attrs.id || ""));
+check("cart: 10 seller sections (section[id^=seller], the extension's anchor)", cartSections.length === 10, String(cartSections.length));
+const address = find(cart, hasClass("shipping-address"));
+check("cart: shipping address is redacted", address && clean(textOf(address)).split(" ").every((word) => word === "REDACTED"), clean(textOf(address || { children: [] })));
+const cartRows = findAll(cart, (node) => node.tag === "tr" && node.attrs["data-article-id"]);
+const uniqueCartRows = new Map(cartRows.map((row) => [row.attrs["data-article-id"], row]));
+check("cart: 12 articles (each row appears twice in the markup)", uniqueCartRows.size === 12 && cartRows.length === 24, `${uniqueCartRows.size}/${cartRows.length}`);
+check("cart: 30 copies", [...uniqueCartRows.values()].reduce((total, row) => total + Number(row.attrs["data-amount"]), 0) === 30);
+check("cart: rows carry name, expansion, number, condition, language and price as data attributes",
+  [...uniqueCartRows.values()].every((row) => ["data-name", "data-expansion-name", "data-number", "data-condition", "data-language", "data-price"].every((key) => row.attrs[key] !== undefined)));
+check("cart: seller comments are anonymized", [...uniqueCartRows.values()].every((row) => ["", "comment"].includes(row.attrs["data-comment"] ?? "")));
+const cartSwamps = [...uniqueCartRows.values()].filter((row) => /^Swamp \(V\.\d\)$/.test(row.attrs["data-name"]));
+check("cart: three Swamp versions, 7 copies each", cartSwamps.length === 3 && cartSwamps.every((row) => row.attrs["data-amount"] === "7"));
 
 // ── 5. Wants list ↔ Wizard result ──────────────────────────────────────────
 const wizardCards = new Set(wizardSellers.flatMap((seller) => seller.cards));

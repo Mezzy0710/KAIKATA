@@ -158,6 +158,8 @@ Eight epics; priority is MoSCoW (Must, Should, Could). Your four wants-list stor
 
 - Read per card: amount, name (localized and English), expansion or “Any”, languages, minimum condition, signed, altered, foil and other finish flags, and Buy Price. Email Alarm is read but not used.
 - An offer that violates a card’s details is never used for that card.
+- Demand is per want row, not per card name: Swamp (V.1), (V.2) and (V.3) at 7 each are three demands of 7, never one “Swamp” demand. Today they collapse into one group that one offer serves (see the 2026-12 cart fixture: 7 of 21 planned).
+- A want’s amount sets the desired quantity (overriding the cart’s default of 1 per card).
 - Unparsed fields are shown as a warning, never dropped silently.
 
 **S2.4 Multiple wants lists** (Should). As a user I want one main list plus optional pickup lists, so I can pick up extra cards when they are cheap.
@@ -176,6 +178,8 @@ Eight epics; priority is MoSCoW (Must, Should, Could). Your four wants-list stor
 **S3.2 Read the cart in place** (Must). The existing cart extraction runs inside the panel with one click; the web-app hand-off is no longer needed.
 
 ### E4 Seller flagging
+
+**S4.0 Respect the seller’s own method list** (Must, found in the 2026-12 cart). When a seller’s dropdown is read, only its methods are eligible for that seller; table rows are a fallback for sellers whose dropdown was not seen. Today a seller offering only a tracked parcel (8,80 €) is costed with a 4,88 € table letter, which understates the seller and would fake “headroom”. Also check the trustee rule against observed fees (one seller: 1% observed, 0.5% modelled).
 
 **S4.1 Show shipping headroom** (Must). As a user I want to see, per seller, how many more cards ship at no extra cost, so I know where extra cards are cheap.
 
@@ -225,7 +229,7 @@ Seven phases (0 to 6), each shippable on its own; stop after Phase 4 and you alr
 
 | Phase | Scope | Exit criterion | Suggested model |
 | --- | --- | --- | --- |
-| 0 Baseline | S7.2 CI tests (done), HTML fixtures (wants list, Wizard results, seller offers: done; still open: cart, a seller page in the wants-list view, a wants list with Buy Prices, the delimiter-bug paste), calibrate the pickup markup (done, open question 5), verify the price guide download | All tests green in CI; fixtures committed; price guide URL and format confirmed or ruled out | Sonnet |
+| 0 Baseline | S7.2 CI tests (done), HTML fixtures (wants list, Wizard results, seller offers, wants-list view, cart: done; optional: a wants list with Buy Prices), calibrate the pickup markup (done, open question 5), verify the price guide download | All tests green in CI; fixtures committed; price guide URL and format confirmed or ruled out | Sonnet |
 | 1 Side panel | S1.1, S1.2, S1.3, S3.2, S7.1 for the cart page | Full cart run without opening the web app | Opus for the module split plan, Sonnet to execute |
 | 2 Wants lists | S2.1, S2.2, S2.3, S3.1 | Dropdown lists all wants lists; Wizard results read with no paste | Sonnet |
 | 3 Flagging | S4.1, S4.2, Savings vs Wizard | Flags shown on the real-cart fixture with euros at stake | Opus |
@@ -279,3 +283,12 @@ Phases 2 and 3 can run in either order. Each phase gets its own Claude Code prom
 - Your own account appears under “Sellers with the Most Cards” on your wants page. Any parser that collects sellers from a wants page must exclude the logged-in user; this is a likely origin of the “own account as seller” symptom.
 - The Wizard page’s HTML holds everything S3.1 needs; its per-seller totals sum exactly to the summary strip (336,28 €).
 - The “Wanted Articles” paste bug could not be reproduced from HTML (what a paste contains depends on Cardmarket’s CSS). With S3.1 reading HTML, the paste path only needs a regression test if you still paste; capture the pasted text once if so.
+
+**18 Dec 2026, cart and wants-list view captures**
+
+- Added `cart.html` and `seller-wants-view.html` to the page fixtures. The anonymizer now also redacts the cart’s shipping address and the buyer’s user id, and replaces seller account ids and shipment ids. The extension’s cart extraction, run on the fixture in headless Chromium, gives 10 sellers / 30 copies with no warnings (`tests/fixtures/real-cart-2026-12.txt`).
+- The model reproduces the cart to the cent for 8 of 10 sellers, and KAIKATA’s “current” total equals the cart (336,53 €).
+- Three findings change the backlog: variants of one card collapse into one demand (S2.3 now says demand is per want row); a seller’s method list is not respected (new S4.0, which must land before headroom flags); one trustee fee is off (S4.0).
+- Because of the first two, KAIKATA reports a 12,82 € “saving” on this cart without changing a single seller. “Savings vs Wizard” must not ship before S2.3 and S4.0, or it will show savings that are model error.
+- The wants-list view parses with the existing parser (1 hit, wants-list id read from the URL), and that hit is the article the Wizard picked at that seller.
+- In this cart, one card was moved from the Wizard’s seller to another; it costs 0,25 € more than the Wizard’s choice (18,60 € vs 18,35 €).

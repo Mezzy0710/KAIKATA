@@ -44,6 +44,7 @@ TEST_FILES=(
   "tests/parser-smoke.mjs"
   "tests/price-verdict.mjs"
   "tests/real-cart.mjs"
+  "tests/real-cart-2026-12.mjs"
   "tests/scryfall-lookup.mjs"
   "tests/shipping-calibration.mjs"
   "tests/shipping-costs.mjs"

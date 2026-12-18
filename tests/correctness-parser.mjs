@@ -55,7 +55,7 @@ assert.equal(wizard.sellerCount, 5);
 const wizardNames = wizard.sellers.map(s => s.sellerName);
 assert.ok(wizardNames.includes("MOe-HH"));
 assert.ok(wizardNames.includes("Kingcrawler"));
-assert.ok(!wizardNames.includes("Mezzy"), "Mezzy must not be parsed as a seller");
+assert.ok(!wizardNames.includes("Buyer"), "The logged-in buyer (page header) must not be parsed as a seller");
 const wizardItems = wizard.sellers.flatMap(s => s.items);
 assert.ok(wizardItems.some(i => i.cardName === "Crystal Shard"));
 assert.ok(wizardItems.some(i => i.cardName === "Majestic Genesis"));
