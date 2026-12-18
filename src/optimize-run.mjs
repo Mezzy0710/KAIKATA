@@ -15,7 +15,7 @@ import {
   candidateCaptureForSeller
 } from "./candidates-flow.mjs?v=20261218a";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
-import { buildOfferGroups } from "./offer-groups.mjs?v=20261218a";
+import { buildOfferGroups } from "./offer-groups.mjs?v=20261218b";
 import { renderSummary } from "./view-input.mjs?v=20261218a";
 
 export function renderOptimizationViews() {

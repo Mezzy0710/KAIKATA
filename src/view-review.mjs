@@ -2,7 +2,7 @@
 import { state } from "./app-context.mjs?v=20261218a";
 import { formatMoney } from "./parser.mjs?v=20260924c";
 import { escapeAttribute, escapeHtml } from "./utils.mjs";
-import { hasAnyPreference, makeVariantKey } from "./offer-groups.mjs?v=20261218a";
+import { hasAnyPreference, makeVariantKey } from "./offer-groups.mjs?v=20261218b";
 import { tooltipChip } from "./view-helpers.mjs?v=20261218a";
 import {
   getReferenceData,

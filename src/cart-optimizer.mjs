@@ -1,55 +1,29 @@
 // One optimization run: sellers + offer groups -> result object. Reads state.shippingData, desiredQuantityByCard and variantPreferences (an explicit context is roadmap step 5).
 import { buildShippingIndex } from "./parser.mjs?v=20260924c";
 import { state } from "./app-context.mjs?v=20261218a";
-import { makeVariantKey } from "./offer-groups.mjs?v=20261218a";
+import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261218b";
+import { makeVariantKey } from "./offer-groups.mjs?v=20261218b";
 import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261218a";
 import {
   buildInitialAssignment,
   optimizeBySellerMoves,
   MAX_OPTIMIZATION_ITERATIONS
-} from "./optimizer-search.mjs?v=20261218a";
+} from "./optimizer-search.mjs?v=20261218b";
 import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261218a";
 
 export function optimizeCart(sellers, offerGroups) {
   const shippingRecords = buildShippingIndex(state.shippingData);
-  const groups = offerGroups.map((group) => {
-    const desiredQty = state.desiredQuantityByCard[group.cardName] ?? 1;
-    if (desiredQty === 0) {
-      return {
-        ...group,
-        requiredQuantity: 0,
-        desiredQuantity: 0,
-        candidates: []
-      };
-    }
-    const prefs = state.variantPreferences[group.cardName] || {};
-    const hasRequire = Object.values(prefs).some((p) => p === "require");
-    const eligibleOffers = group.offers.filter((offer) => {
-      const pref = prefs[makeVariantKey(offer)] || "any";
-      if (pref === "exclude") return false;
-      if (hasRequire) return pref === "require";
-      return true;
-    });
-    const validOffers = eligibleOffers.filter((offer) => offer.quantity >= desiredQty);
-    return {
-      ...group,
-      requiredQuantity: desiredQty,
-      desiredQuantity: desiredQty,
-      candidates: (validOffers.length ? validOffers : eligibleOffers.length ? eligibleOffers : group.offers)
-        .map((offer) => ({ ...offer, requiredQuantity: desiredQty }))
-        .sort((a, b) => {
-          const aPref = prefs[makeVariantKey(a)] || "any";
-          const bPref = prefs[makeVariantKey(b)] || "any";
-          if (aPref === "prefer" && bPref !== "prefer") return -1;
-          if (bPref === "prefer" && aPref !== "prefer") return 1;
-          return a.unitPrice - b.unitPrice;
-        })
-    };
+  const { groups, demands } = buildDemandGroups(offerGroups, {
+    desiredQuantityByCard: state.desiredQuantityByCard,
+    variantPreferences: state.variantPreferences,
+    makeVariantKey
   });
   const warnings = [];
   const costNotes = [];
-  const insufficientGroups = groups.filter((group) => group.desiredQuantity > 0 && !group.offers.some((offer) => offer.quantity >= group.desiredQuantity));
-  const incompleteGroups = groups.filter((group) => !group.offers.some((offer) => offer.quantity >= group.requiredQuantity));
+  // Per demand, not per search group: a demand is short only when the eligible offers together cannot cover it.
+  const insufficientGroups = demands
+    .filter((demand) => demand.desiredQuantity > 0 && demand.availableQuantity < demand.desiredQuantity)
+    .map((demand) => demand.group);
   // Official table calibrated with the shipping options seen in the cart; one row list per seller.
   const shippingCalibration = buildSellerShippingRecords({
     shippingRecords,
@@ -59,7 +33,7 @@ export function optimizeCart(sellers, offerGroups) {
   const sellerShippingRecords = shippingCalibration.recordsBySellerIndex;
   const initialOffers = buildInitialAssignment(groups, sellers, sellerShippingRecords);
   const optimization = optimizeBySellerMoves(initialOffers, groups, sellers, sellerShippingRecords);
-  const selectedOffers = optimization.selectedOffers;
+  const selectedOffers = mergeUnitSlots(optimization.selectedOffers);
   const score = optimization.score;
   const currentTotal = estimateCurrentTotal(sellers);
   const savings = currentTotal - score.total;
@@ -80,7 +54,7 @@ export function optimizeCart(sellers, offerGroups) {
 
   if (insufficientGroups.length) {
     insufficientGroups.forEach((group) => {
-      const maxAvailable = Math.max(...group.offers.map(o => o.quantity));
+      const maxAvailable = demands.find((demand) => demand.group === group)?.availableQuantity ?? 0;
       warnings.push(`⚠️ ${group.cardName}: only ${maxAvailable} available, but desired quantity is ${group.desiredQuantity}.`);
     });
   }
@@ -89,8 +63,8 @@ export function optimizeCart(sellers, offerGroups) {
     costNotes.push("Shipping table unavailable: optimization cannot price dynamic shipping.");
   }
 
-  if (incompleteGroups.length) {
-    costNotes.push(`${incompleteGroups.length} card(s) had no single seller offer with the full quantity.`);
+  if (insufficientGroups.length) {
+    costNotes.push(`${insufficientGroups.length} card(s) could not be fully covered by the available offers.`);
   }
 
   if (countryWarnings.length) {
