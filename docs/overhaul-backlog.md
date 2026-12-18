@@ -1,0 +1,272 @@
+# KAIKATA overhaul backlog
+
+Dec 17, 2026 · @Kevin Sula · revised Dec 18, 2026 after a repo check (see “Revision log” at the end)
+
+## Summary
+
+Move KAIKATA into a Chrome side panel inside the extension, keep the optimizer, and spend the overhaul on friction and on optional “pickup” cards, not on new algorithms. A large part of what the notes ask for already exists in `main` (extension 1.1.0). The real gaps are wants-list ingestion, a pickup objective with a price ceiling, and removing the paste/web-app round trip.
+
+**Challenges to the starting assumptions**
+
+- **Most of the optimizer already exists.** Shipping by weight bracket, value cap (tracked thresholds) and origin country is modelled, calibrated from the cart’s own dropdowns, and searched with seller add/remove moves that match brute force on about 99% of 300 fuzz carts. Rewriting it would burn limits for little gain.
+- **“Look through the sellers’ other wanted cards” is also built**, as the per-seller “Articles on My Wants List” capture. Its limits are the problem: one seller at a time, by hand, and only for cards already in the cart.
+- **“Pick up extra cards at a fair price” needs a definition of fair.** Adding any optional card always raises the total, so a cost-minimizer will never add one. Each pickup card needs a maximum price you’d pay (a fixed ceiling or a percentage over trend). Without it this feature cannot be built correctly.
+- **Do not rebuild the Shopping Wizard.** It sees the whole market; KAIKATA can only see the pages it loads. Use the Wizard result as the seed and improve on it.
+- **“Run in the background” conflicts with rate limits.** Fetching runs only on a click, within a page budget, and the optimizer runs on cached data instantly. Truly unattended crawling is out of scope.
+- **A wants-list dropdown duplicates Cardmarket.** It is worth having only because the pickup feature needs the list contents inside KAIKATA. The dropdown is a by-product of ingestion, not a goal.
+
+## Current state (repo `main`, last merge 24 Sep 2026)
+
+| Area | What exists | Gap for the overhaul |
+| --- | --- | --- |
+| Surfaces | GitHub Pages web app plus extension 1.1.0; data moves through a bridge script and URL hash | Two tabs and a hand-off for every run |
+| Cart input | Extension reads the cart page; paste fallback for desktop and mobile text | Wizard Results paste bug (“Wanted Articles” delimiter) is reported but not recorded anywhere in the repo; it needs a captured page that reproduces it |
+| Shipping model | 32 origin countries to Germany, weight brackets (20/50/100 g), value caps, calibration from each seller’s dropdown | Destination fixed to Germany; manual quarterly refresh |
+| Optimizer | Local search with card moves, seller add and seller remove; memoized; 35 cards/150 offers/6 sellers in about 0.9 s | Demand is fixed to the cart; no optional cards |
+| Candidates | Per-seller “Articles on My Wants List” capture: 2 to 4 s per page, max 15 pages, stops on 429, login or challenge; 24 h cache | Manual, one seller at a time, one wants list, cart cards only |
+| Execution | Cart row marks KEEP/REMOVE/KEEP n OF m; ADD marks and checkbox ticks on wants pages | Good enough; keep |
+| Wants lists | Not read at all | Kevin’s user stories start here |
+| Code health | About 9,000 lines; `app.mjs` is 3,083 lines; `tests/run-all.sh` (26 files) runs in CI on every PR since Phase 0; UI requires Cardmarket in English | Side panel move is the moment to split `app.mjs` |
+
+## Architecture recommendation
+
+**Pick: the extension’s Chrome side panel hosts the whole app; the GitHub Pages site stays as a paste fallback and test harness, built from the same modules.** The side panel stays open while you move between the wants list, the Wizard, seller pages and the cart, so the tool sits beside Cardmarket instead of in another tab. It fits the no-build rule: an MV3 extension can load the same `.mjs` files directly.
+
+**Fetching stays in the content script.** The panel holds state and the optimizer; every Cardmarket page load is done by a content script on cardmarket.com, as the current walker does, so requests are same-origin in your logged-in session. The panel sends a fetch plan to the content script and receives parsed results. Fetching from the panel’s extension origin would look less like normal browsing (unverified, but no reason to take the risk).
+
+| Option | Friction | Robustness | Effort | Verdict |
+| --- | --- | --- | --- | --- |
+| Today: web app + extension bridge | High: tab switch and hash hand-off each run | Bridge, storage keys and plan schema must stay in sync across two surfaces | None | Replace |
+| Floating overlay injected into Cardmarket pages | Low | Fragile: Cardmarket CSS and re-renders fight the overlay; it disappears on navigation | Medium | Keep only for row marks, as now |
+| **Side panel (chrome.sidePanel)** | **Lowest: persistent across page loads, one click** | **One state store (`chrome.storage`), one codebase** | **Medium: move UI, split `app.mjs`** | **Recommended** |
+| Popup | Low | Closes on every click outside it; unusable for a multi-step flow | Low | Reject |
+| Desktop app or server | High | Needs your Cardmarket login outside the browser; worse ToS position | High | Reject |
+| Official Cardmarket API | Lowest | Best, if available | Unknown | Not a path: Cardmarket accepts no new API applications (confirmed 18 Dec 2026) |
+
+**Trade-offs you accept with this pick**
+
+- Chrome and Edge only. Firefox uses a different sidebar API; supporting it later is a small adapter, not a redesign.
+- Distribution is an unpacked ZIP. The Chrome Web Store is deferred; you are the only target user for now.
+- The web app no longer is the main product. Keep it deployable so paste-based and mobile-text flows still work, but stop adding features there.
+
+## Optimization approach
+
+Keep the current local search and extend it in three steps: flag sellers with no extra page loads, fetch only flagged sellers, then add optional pickup cards with a price ceiling. The problem is a shipping-aware set cover with optional items (NP-hard), so heuristics are the right call; exact solvers are not worth it at 30 to 60 cards.
+
+**1. Demand model: required plus optional**
+
+- Required cards come from the Wizard result or the cart, as today. This is the only source of required demand, so the Wizard seed and the demand always describe the same cards.
+- The required wants list does not add or remove required cards. It supplies each card’s details (condition, language, finish, expansion), which constrain which offers may fill it.
+- Optional cards come from one or more extra wants lists you pick. Each has a ceiling: its wants-list Buy Price if set, otherwise trend price plus an allowed markup. Allowed gap over trend = 0.40 EUR + 12% of trend, calibrated from your answers (open question 5). The gap counts the price difference plus any shipping and trustee cost the card adds.
+- A card with neither a Buy Price nor a trend price has no ceiling and is never taken. Trend prices therefore are a Phase 5 dependency (see E8 price guide), not an extra.
+- The score becomes: cards + shipping + trustee − Σ ceiling of each optional card taken. Minimizing this takes a set of pickups only when their combined added cost is below their combined ceilings. This is what makes “fair price” computable.
+- **Added shipping is not per card.** Two pickups at one seller can cross a weight bracket or the 25 EUR step together, so “the shipping this card adds” depends on the order you count them. All checks and explanations therefore work per seller: the pickup set at a seller is compared with the plan without those pickups.
+
+**2. Shipping marginal cost (already modelled, needs exposing)**
+
+- Weight: brackets at 4, 17 and 40 cards (20, 50, 100 g); above that an estimate of 11 + 2.22 g per card.
+- Value: each shipping method has a max value per country. The 25 EUR step (untracked limit and trustee fee of 0.5 to 1%) and the 100 EUR step (tracked-letter limit, parcel needed) are both already modelled in shipping.mjs. A pickup that pushes a seller’s order over 25 or 100 EUR carries that whole step cost, so it is usually rejected unless it saves elsewhere.
+- Country: the per-origin table, overridden by the seller’s own dropdown prices from the cart.
+- New helper: `headroom(seller)` returns cards and euros left before the next price step. This drives flagging and explains results (“2 more cards ship free”).
+
+**3. Seller flagging before any fetch**
+
+Flag a seller in the current plan when either holds:
+
+- **Headroom**: 1 or more card slots and value room before the next shipping step.
+- **Consolidation target**: another seller in the plan supplies 1 to 2 cards and their shipping is more than the price gap to buy those cards elsewhere.
+
+Rank flags by the euros at stake and show them in the panel with a “Check offers” button. Fetching only these sellers is the page budget control.
+
+**4. Search moves**
+
+- Existing: move one card, remove a seller, add a seller.
+- New: add optional card, drop optional card, swap a required card to a seller with headroom.
+- Seed with the Wizard plan so the result is never worse than the Wizard on the same data.
+- Tie-break setting “prefer fewer shipments within X EUR” (default 1 EUR), mirroring the Wizard’s two modes.
+
+**Acceptance gate for the optimizer** (on the real-cart fixture and the 300-cart fuzz set):
+
+1. With no optional cards, totals equal today’s optimizer.
+2. Per seller, the pickups taken cost (prices + added shipping + added trustee, versus the same plan without them) no more than the sum of their ceilings.
+3. Removing any single pickup from the result does not lower the score (no pickup is dead weight).
+4. The result is never worse than the Wizard seed on the same data.
+
+## Cardmarket scraping and rate-limit risks
+
+The main risk is not speed but your account: everything that loads pages must stay human-triggered, sequential and paced, as the current walker already is. Budget about 3 s per page: 10 flagged sellers × 2 wants lists × 1 to 2 pages is 20 to 40 pages, so 1 to 2 minutes per run (estimate).
+
+| Risk | Likelihood | Impact | Mitigation |
+| --- | --- | --- | --- |
+| Terms of service forbid automated access | Not explicitly covered; the terms route data access through the API, which is closed | Account warning or ban | Treat every extra page load as unofficial risk. Fetches stay user-initiated, one at a time, with no background schedule and no automated cart or account actions; reading pages you open yourself is the low-risk default |
+| HTTP 429 or bot challenge | Medium at scale | Run aborts | Keep the existing stop-on-429/challenge rule; a hard per-run page budget (default 40) shown before the run; 24 h cache |
+| Cardmarket changes its HTML | High over a year | Silent wrong data | Saved HTML fixtures per page type; a “page health” check that refuses to parse when expected anchors are missing and says so in the panel |
+| Interface language not English | Low while you are the only user | Parser fails | Parse by structure and attributes, not label text; until then, detect language and show a clear message |
+| Stale prices between capture and checkout | Medium | Plan total off by a few euros | Show capture age; re-read the cart before confirming; candidates older than 24 h are flagged, as now |
+| Wants-list pages are paginated or large | Medium | Partial list | Walk all pages with the same pacing; show “read 312 of 312 cards” |
+
+**Not recommended**: parallel fetches, crawling sellers who are not in the plan, and storing other users’ data beyond the 24 h cache.
+
+## Epics and user stories
+
+Eight epics; priority is MoSCoW (Must, Should, Could). Your four wants-list stories are in E2, merged into three: the dropdown is how the first one is done, not a separate story.
+
+| Epic | Goal | Priority | Size |
+| --- | --- | --- | --- |
+| E1 Side panel foundation | One persistent surface beside Cardmarket | Must | M |
+| E2 Wants-list ingestion | KAIKATA knows your lists and their card details | Must | M |
+| E3 Paste-free input | Wizard results and cart read directly | Must | S |
+| E4 Seller flagging | See where extra cards are cheap, with no page loads | Must | S |
+| E5 Targeted offer capture | Fetch flagged sellers in one bounded run | Should | M |
+| E6 Pickup optimizer | Add optional cards under a price ceiling | Should | L |
+| E7 Robustness | Fail loudly, not silently, when Cardmarket changes | Must (spread over phases) | M |
+| E8 Extras | Quality-of-life features | Could | S each |
+
+### E1 Side panel foundation
+
+**S1.1 Open KAIKATA beside Cardmarket** (Must). As a user I want KAIKATA in a side panel, so I never switch tabs.
+
+- The toolbar icon opens the panel on any cardmarket.com page.
+- The panel keeps its state when I navigate between Cardmarket pages or reload.
+- The panel shows which page type it recognises (wants list, Wizard results, seller offers, cart, other).
+
+**S1.2 Shared modules, no build step** (Must). As the maintainer I want the panel and the web app to load the same `src/*.mjs`, so logic is written once.
+
+- `app.mjs` is split into UI modules of under 800 lines each; logic stays in pure modules.
+- The GitHub Pages app still passes the existing tests and paste flows.
+
+**S1.3 One versioned state store** (Must). As the maintainer I want all data in `chrome.storage.local` under versioned keys, so upgrades don’t lose plans.
+
+- The extension’s existing `cartforge*` keys in `chrome.storage.local` are migrated once; old plan schema v1 and v2 still load.
+- Plans saved by the GitHub Pages app live in that site’s `localStorage`, which the panel cannot read (different origin). They are not migrated; the web app keeps working with its own data. Accepted loss, since plans are short-lived.
+
+### E2 Wants-list ingestion
+
+**S2.1 Choose the wants list from a dropdown** (Must). As a user I want to pick which wants list drives card selection from a dropdown, so I can switch lists on the fly.
+
+- The dropdown lists every wants list on my account with name and card count.
+- Changing the selection updates the card details used for matching (and the pickup lists in S2.4) without re-reading pages that are cached. Required cards still come from the Wizard result or cart (see Optimization approach, step 1).
+- The last selection is remembered.
+
+**S2.2 Keep the lists current** (Must). As a user I want to know the tool has my current lists, so I don’t optimize against an old version.
+
+- Each list shows “read 2 h ago” and a Refresh button.
+- Opening a wants-list page on Cardmarket refreshes that list automatically (it is already loaded, so this costs no extra request).
+- A list older than 24 h shows a warning before optimizing.
+
+**S2.3 Ingest card details** (Must). As a user I want each wanted card’s details read in, so offers are matched the way Cardmarket matches them.
+
+- Read per card: amount, name (localized and English), expansion or “Any”, languages, minimum condition, signed, altered, foil and other finish flags, and Buy Price. Email Alarm is read but not used.
+- An offer that violates a card’s details is never used for that card.
+- Unparsed fields are shown as a warning, never dropped silently.
+
+**S2.4 Multiple wants lists** (Should). As a user I want one main list plus optional pickup lists, so I can pick up extra cards when they are cheap.
+
+- Exactly one list is “required”; any number are “pickup”.
+- A card’s Buy Price is its ceiling; a card without one uses the markup rule from open question 5; a card with neither is shown as “no ceiling” and never taken.
+- A card on two lists counts once, with the stricter details.
+
+### E3 Paste-free input
+
+**S3.1 Read Wizard results in place** (Must). As a user I want the panel to read the Wizard results page, so I skip copy-paste.
+
+- Reading Wizard results never treats my own account as a seller (fixes the reported “Wanted Articles” delimiter bug). Precondition: a captured Wizard results page that reproduces the bug, saved in Phase 0; without it this criterion cannot be tested.
+- Results match the Wizard’s own totals within 0.01 EUR on two saved fixtures.
+
+**S3.2 Read the cart in place** (Must). The existing cart extraction runs inside the panel with one click; the web-app hand-off is no longer needed.
+
+### E4 Seller flagging
+
+**S4.1 Show shipping headroom** (Must). As a user I want to see, per seller, how many more cards ship at no extra cost, so I know where extra cards are cheap.
+
+- Each seller row shows “+N cards, +X EUR before shipping goes up” from weight brackets and the untracked value cap.
+
+**S4.2 Ranked flags** (Must). As a user I want sellers worth checking flagged and ranked, so I only check a few.
+
+- Flags cover headroom and consolidation (a seller supplying 1 to 2 cards whose shipping exceeds the price gap elsewhere).
+- Each flag states the euros at stake. No page is loaded to compute flags.
+
+### E5 Targeted offer capture
+
+**S5.1 Check flagged sellers in one run** (Should). As a user I want to capture offers from all flagged sellers with one click, so I don’t open each seller.
+
+- The panel shows the page count and estimated time before starting; the budget defaults to 40 pages.
+- Pages load one at a time, 2 to 4 s apart, from the content script on a cardmarket.com tab (not from the panel); the run is cancellable and stops on 429, login or challenge, keeping what it got.
+
+**S5.2 Capture across lists** (Should). The run covers the required list and every pickup list, each counted in the budget. Cardmarket serves one wants list per seller-page request and caps a list at 150 cards, so each pickup list adds at least one page load per flagged seller. Default: at most 2 pickup lists, with the page count shown before the run.
+
+### E6 Pickup optimizer
+
+**S6.1 Optional cards under a ceiling** (Should). As a user I want the optimizer to add pickup cards only when they cost less than my ceiling, including the shipping they add.
+
+- Passes all four points of the acceptance gate in the Optimization approach section.
+
+**S6.2 Explain each pickup** (Should). Each seller with pickups shows the cards, their prices and ceilings, and the shipping and trustee the set added at that seller; each rejected flagged card shows why.
+
+**S6.3 Fewer shipments within X EUR** (Could). A setting prefers plans with fewer sellers when the total differs by less than X (default 1 EUR).
+
+### E7 Robustness
+
+- **S7.1 Page health check** (Must): each page parser checks expected anchors and reports “Cardmarket page changed” instead of returning partial data.
+- **S7.2 CI tests** (Must, done in Phase 0): a GitHub Action runs `tests/run-all.sh` on every PR; the Scryfall test runs the real module with a mocked `fetch`.
+- **S7.3 Language-independent parsing** (Should): parsers rely on structure and attributes, not English labels; tested on a German fixture.
+
+### E8 Recommended extras
+
+- **Savings vs Wizard** (Should): show what KAIKATA saved compared with the Wizard plan. This is the proof the tool earns its keep.
+- **Seller exclusion list** (Could): never use these sellers.
+- **Shipping table staleness warning** (Could): warn when `shipping_data.json` is older than 90 days.
+- **Trend prices from Cardmarket’s daily price guide** (Must for Phase 5, moved out of extras): the free downloadable product and price lists give trend prices for the markup rule without loading product pages. Source URL and format to verify in Phase 0 (believed to be served from `downloads.s3.cardmarket.com`, unverified). If it cannot be used, Phase 5 ships with Buy-Price ceilings only.
+- **Plan history** (Could): keep the last 5 confirmed plans to compare runs.
+
+## Phase order
+
+Seven phases (0 to 6), each shippable on its own; stop after Phase 4 and you already have a clearly better tool. The order puts cheap, no-fetch value first and the account-risk work after the ToS check.
+
+| Phase | Scope | Exit criterion | Suggested model |
+| --- | --- | --- | --- |
+| 0 Baseline | S7.2 CI tests (done), save fresh HTML fixtures (wants list, Wizard results reproducing the delimiter bug, seller offers, cart), calibrate the pickup markup (done, open question 5), verify the price guide download | All tests green in CI; fixtures committed; price guide URL and format confirmed or ruled out | Sonnet |
+| 1 Side panel | S1.1, S1.2, S1.3, S3.2, S7.1 for the cart page | Full cart run without opening the web app | Opus for the module split plan, Sonnet to execute |
+| 2 Wants lists | S2.1, S2.2, S2.3, S3.1 | Dropdown lists all wants lists; Wizard results read with no paste | Sonnet |
+| 3 Flagging | S4.1, S4.2, Savings vs Wizard | Flags shown on the real-cart fixture with euros at stake | Opus |
+| 4 Targeted capture | S5.1, S5.2 (extends the existing walker) | One budgeted run over flagged sellers, cancellable | Sonnet |
+| 5 Pickup optimizer | S2.4, S6.1, S6.2, S6.3, price-guide trend prices | Acceptance gate in the optimization section passes | Opus to build, Fable or Opus to audit |
+| 6 Extras and language | S7.3, remaining E8 items | Pick by real use after Phase 5 | Sonnet |
+
+Phases 2 and 3 can run in either order. Each phase gets its own Claude Code prompt (Context, Task, Constraints, Files, Acceptance Criteria, Tests) written when it starts, not now, because each phase changes the files the next one touches.
+
+## Open questions
+
+**Pickup markup rule (calibrated 18 Dec 2026)**
+
+5. **Pickup markup rule.** Ceiling = trend + 0.40 EUR + 12% of trend, applied only when a card has no Buy Price. A single percentage cannot fit your answers (D needs 20% or more, F needs under 15%); a fixed allowance plus a smaller percentage fits all six. The gap includes added shipping and trustee cost, so crossing 25 or 100 EUR at a seller usually blocks a pickup. Both numbers are settings.
+
+| Scenario | Trend | Offer | Gap | Allowed gap | Your answer | Rule says |
+| --- | --- | --- | --- | --- | --- | --- |
+| A | 0.08 EUR | 0.40 EUR | +0.32 EUR | 0.41 EUR | Yes | Yes |
+| B | 0.80 EUR | 1.30 EUR | +0.50 EUR | 0.50 EUR (0.496) | Leaning no | No, borderline |
+| C | 5.00 EUR | 5.40 EUR | +0.40 EUR | 1.00 EUR | Yes | Yes |
+| D | 5.00 EUR | 6.00 EUR | +1.00 EUR | 1.00 EUR | Yes | Yes, borderline |
+| E | 30.00 EUR | 32.50 EUR | +2.50 EUR | 4.00 EUR | Yes | Yes |
+| F | 30.00 EUR | 34.50 EUR | +4.50 EUR | 4.00 EUR | No | No |
+
+**Resolved (18 Dec 2026)**
+
+- API access: not available to private users; architecture stays extension-based.
+- Terms: no explicit rule on browser extensions; data access is framed around the closed API. Treated as unofficial risk; mitigations in the risks section.
+- Wants-list fields: amount, name, expansion, languages, minimum condition, signed, altered, foil/finish, Buy Price, Email Alarm.
+- Seller wants page: one wants list per request; lists cap at 150 cards.
+- Audience: only you for now; destination stays Germany.
+- Distribution: unpacked ZIP first.
+
+## Revision log
+
+**18 Dec 2026, after checking the repo**
+
+- Phase 0 is smaller than planned. `tests/run-all.sh` already existed (26 files, all green); only the GitHub Action was missing and is now added. The Scryfall test previously tested a mock defined inside the test file; it now runs `src/scryfall.mjs` with a mocked `fetch`, which found and fixed a bug (a whitespace-only card name triggered an API call).
+- The “Wanted Articles” Wizard bug is not recorded in the repo. S3.1 now requires a captured page that reproduces it.
+- Required demand has one source (Wizard result or cart). The required wants list supplies card details only. This removes the conflict between S2.1 and the Wizard seed.
+- The pickup acceptance gate works per seller, because added shipping is not separable per card.
+- Trend prices became a Phase 5 dependency; without them, pickups are limited to cards with a Buy Price.
+- S1.3 only migrates the extension’s storage; web-app plans stay in the web app.
+- Page fetching stays in the content script; the panel never fetches Cardmarket pages itself.

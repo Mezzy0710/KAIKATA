@@ -9,13 +9,13 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 
 ---
 
-## Current Status Assessment (May 15, 2026)
+## Current Status Assessment (updated Dec 18, 2026)
 
 ### What's Working Well
 ✅ **Core functionality**: Parser, optimizer, and shipping logic are solid and well-tested
 ✅ **Mobile support**: Mobile cart parsing with seller names and country aliases working
 ✅ **Security**: Proper input escaping (escapeHtml/escapeAttribute) prevents XSS
-✅ **Test coverage**: 17/18 test files passing (scryfall-lookup times out due to external API)
+✅ **Test coverage**: 26/26 test files pass via `tests/run-all.sh`, which runs in CI on every PR (`.github/workflows/tests.yml`, Node 22). The Scryfall test runs the real module with a mocked `fetch`
 ✅ **UI/UX**: Mobile-responsive design with intuitive workflow
 ✅ **Card search**: Search functionality in review table (shipped in v1.0)
 ✅ **Result summary strip**: Final Total, Savings, Sellers Used, Item Count (shipped in v1.0)
@@ -32,8 +32,8 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 ✅ **Unresolved sellers**: scores rank lexicographically by `unresolvedCount`, then `resolvedTotal`, then seller count, so an Unknown-country seller (total = Infinity) no longer stalls the search. `score.total` and the UI are unchanged
 ✅ **Default desired quantity = 1** per card; the collapsed row shows `· N in cart` when the cart holds more copies. The extension overlay shows `Keep X of N` when the plan keeps fewer copies than the cart row
 
-### Open PRs
-None. All PRs closed/merged as of May 15, 2026.
+### Overhaul in progress
+The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases, acceptance gates). Read it before starting any phase; each phase gets its own prompt when it starts.
 
 ---
 
@@ -49,11 +49,11 @@ None. All PRs closed/merged as of May 15, 2026.
 **Recommendation**: Maintain current escaping practices. Consider adding CSP headers in deployment.
 
 ### Performance Analysis
-**File Sizes** (main branch):
-- app.mjs: ~2,889 LOC (~78 KB)
-- parser.mjs: ~1,274 LOC (~38 KB)
-- styles.css: ~3,631 LOC (~60 KB)
-- Total: ~7,794 LOC
+**File Sizes** (Dec 2026):
+- app.mjs: 3,083 LOC
+- parser.mjs: 1,312 LOC
+- styles.css: 3,698 LOC
+- `src/*.mjs` + `extension/*.js`: ~9,000 LOC
 
 **Performance Observations**:
 - Parser handles 21 sellers in < 5ms (from performance-large-scale test)
@@ -63,19 +63,20 @@ None. All PRs closed/merged as of May 15, 2026.
 
 ### Technical Debt Identified (Prioritized)
 
-1. **scryfall-lookup.mjs integration test** — Times out on external API calls
-   - Needs mocking for CI reliability
-   - Impact: Currently excluded from CI; no dev blocker
+1. **Scryfall error caching** — `getReferencePrice` caches transient failures (timeout, network error, 429) for the whole session, so one bad moment hides a card's reference price until reload
+   - Impact: minor, reference prices are advisory
 
-2. **Parser.mjs complexity** — ~1,274 LOC single file
+2. **Parser.mjs complexity** — ~1,312 LOC single file
    - Could split: tokenization, inference, item parsing into separate modules
    - Impact: Maintainability, not correctness
 
-3. **app.mjs size** — ~2,889 LOC
-   - New logic must go into dedicated modules, not here
+3. **app.mjs size** — 3,083 LOC
+   - New logic must go into dedicated modules, not here; overhaul Phase 1 splits it (S1.2)
    - Impact: Ongoing discipline required
 
-4. **Internal protocol identifiers** — `CARTFORGE_CART=`, `#cartforge=`, storage keys, message types
+4. **`src/app.mjs.bak`** — tracked, unreferenced backup; deployed to Pages with the rest of the repo
+
+5. **Internal protocol identifiers** — `CARTFORGE_CART=`, `#cartforge=`, storage keys, message types
    - Still use the pre-rebrand name for backwards compatibility with the extension protocol
    - Impact: Cosmetic; no functional issue
 
@@ -114,10 +115,11 @@ None. All PRs closed/merged as of May 15, 2026.
 - ✅ Extension row matching vs the real-cart plan, twin rows, mark text stripping (`extension-row-matching.mjs`)
 - ✅ Wants-page parser (synthetic fixture `wants-page-sample.html`) + walker limits with fake fetch/sleep (`wants-parser.mjs`)
 - ✅ Candidates: add at existing seller, ignored non-cart cards, new seller replacing small sellers, cart-only unchanged, calibration weight fallback, plan v2 add rows, 3×220 offers < 1 s (`candidates.mjs`)
-- ⚠️ Scryfall: integration test (requires network, excluded from CI)
+- ✅ Scryfall: real module with mocked `fetch` (EUR/USD fallback, error mapping, normalized cache, invalid input, bulk dedupe)
 
-### CI/CD Gaps
-- No automated test runner (should add)
+### CI/CD
+- ✅ `.github/workflows/tests.yml` runs `bash tests/run-all.sh` on every PR and push to `main`; the runner prints the last 40 lines of any failing test
+- New test files must be added to `TEST_FILES` in `tests/run-all.sh`, or CI will not run them
 - No bundle size checking
 - No lighthouse/performance audit
 
@@ -128,6 +130,8 @@ None. All PRs closed/merged as of May 15, 2026.
 /
 ├── index.html                      # Main UI
 ├── styles.css                      # All styling (mobile-responsive)
+├── docs/overhaul-backlog.md        # Side-panel overhaul: epics, phases, acceptance gates
+├── .github/workflows/tests.yml     # CI: runs tests/run-all.sh on PRs and main
 ├── shipping_data.json              # Cardmarket shipping rates to Germany (`_meta` = capture date/source)
 ├── scripts/shipping-refresh-snippet.js  # DevTools snippet that regenerates shipping_data.json
 ├── scripts/anonymize-cart.mjs      # Turns a real CARTFORGE_CART= payload into a committable fixture
@@ -161,13 +165,7 @@ None. All PRs closed/merged as of May 15, 2026.
 
 ## Next Steps
 
-1. **Tech debt** (recommended before new features):
-   - Mock scryfall integration test for CI
-
-2. **Before v1.1 feature work**:
-   - Define and scope chosen feature from wishlist
-   - Run full test suite to confirm clean baseline
-   - Test on mobile device (iOS/Android)
+Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 (CI, Scryfall test, docs) is done except for two items that need the user's browser: fresh HTML fixtures (wants list, Wizard results, seller offers, cart; raw captures in `_private/`, anonymized before commit) and verifying the Cardmarket price-guide download.
 
 ---
 
@@ -184,7 +182,10 @@ None. All PRs closed/merged as of May 15, 2026.
 ## Development Commands
 
 ```bash
-# Run all tests
+# Run all tests (same command as CI)
+bash tests/run-all.sh
+
+# Or individual files
 node tests/correctness-parser.mjs
 node tests/correctness-optimizer.mjs
 node tests/shipping-costs.mjs
@@ -205,8 +206,7 @@ node tests/default-quantity.mjs
 # Performance testing (large-scale)
 node tests/performance-large-scale.mjs
 
-# DO NOT run in CI — external API, will timeout
-# node tests/scryfall-lookup.mjs
+node tests/scryfall-lookup.mjs   # mocked fetch, no network
 
 # Local development
 open index.html
@@ -215,5 +215,5 @@ open index.html
 
 ---
 
-Last Updated: September 26, 2026 (wants-page candidates)
+Last Updated: December 18, 2026 (overhaul Phase 0: CI, Scryfall test, backlog)
 Branch: `main`

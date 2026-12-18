@@ -1,164 +1,98 @@
 /**
- * Scryfall Integration Tests (with mocked responses)
- *
- * Tests the Scryfall API integration, caching, and error handling
- * using mocked responses to avoid external API dependencies and rate limits.
+ * Scryfall module tests: exercises the real src/scryfall.mjs with a mocked
+ * global fetch, so no network is needed and the module's own logic is covered
+ * (URL, EUR/USD fallback, error mapping, caching, bulk lookup).
  */
+import {
+  getReferencePrice,
+  enrichCardsWithReferencePrices,
+  clearCache,
+  getCacheStats,
+} from "../src/scryfall.mjs";
 
-// Mock data for testing
-const MOCK_CARDS = {
-  "Lightning Bolt": {
-    name: "Lightning Bolt",
-    price: 8.50,
-    currency: "EUR",
-    source: "scryfall"
-  },
-  "Dark Confidant": {
-    name: "Dark Confidant",
-    price: 45.00,
-    currency: "EUR",
-    source: "scryfall"
-  },
-  "Counterspell": {
-    name: "Counterspell",
-    price: 12.75,
-    currency: "EUR",
-    source: "scryfall"
-  }
+const CARDS = {
+  "lightning bolt": { name: "Lightning Bolt", prices: { eur: "1.50", usd: "2.00" } },
+  "dark confidant": { name: "Dark Confidant", prices: { eur: null, usd: "45.00" } },
+  "counterspell": { name: "Counterspell", prices: { eur: "0.80" } },
+  "no price card": { name: "No Price Card", prices: { eur: null, usd: null } },
 };
 
-// Simple mock implementation
-let mockCache = new Map();
+const calls = [];
+let mode = "ok";
 
-async function mockGetReferencePrice(cardName) {
-  if (!cardName || typeof cardName !== "string" || cardName.trim() === "") {
-    return { error: true, reason: "invalid_input" };
+globalThis.fetch = async (url) => {
+  calls.push(String(url));
+  if (mode === "throw") throw new TypeError("network down");
+  if (mode === "429") return { ok: false, status: 429, json: async () => ({}) };
+  if (mode === "500") return { ok: false, status: 500, json: async () => ({}) };
+  const name = new URL(url).searchParams.get("fuzzy").trim().toLowerCase().replace(/\s+/g, " ");
+  const card = CARDS[name];
+  if (!card) return { ok: false, status: 404, json: async () => ({ object: "error" }) };
+  return { ok: true, status: 200, json: async () => card };
+};
+
+let failures = 0;
+function check(label, condition, detail = "") {
+  if (condition) {
+    console.log(`✓ ${label}`);
+  } else {
+    failures += 1;
+    console.error(`✗ ${label}${detail ? `: ${detail}` : ""}`);
   }
-
-  const normalized = cardName.toLowerCase().trim();
-
-  // Check cache first
-  if (mockCache.has(normalized)) {
-    return mockCache.get(normalized);
-  }
-
-  // Simulate network delay
-  await new Promise(r => setTimeout(r, 10));
-
-  // Look up in mock data
-  if (MOCK_CARDS[cardName]) {
-    const result = { ...MOCK_CARDS[cardName] };
-    mockCache.set(normalized, result);
-    return result;
-  }
-
-  // Not found
-  const notFound = { error: true, reason: "not_found" };
-  mockCache.set(normalized, notFound);
-  return notFound;
 }
 
-function mockClearCache() {
-  mockCache.clear();
+function reset(nextMode = "ok") {
+  clearCache();
+  calls.length = 0;
+  mode = nextMode;
 }
 
-function mockGetCacheStats() {
-  return { size: mockCache.size };
+// 1. EUR price, URL shape
+reset();
+const bolt = await getReferencePrice("Lightning Bolt");
+check("EUR price is used when present", bolt.price === 1.5 && bolt.currency === "EUR" && bolt.error === false, JSON.stringify(bolt));
+check("fuzzy URL is called once", calls.length === 1 && calls[0].startsWith("https://api.scryfall.com/cards/named?fuzzy=Lightning%20Bolt"), calls[0]);
+
+// 2. USD fallback
+const bob = await getReferencePrice("Dark Confidant");
+check("USD fallback when EUR is missing", bob.price === 45 && bob.currency === "USD", JSON.stringify(bob));
+
+// 3. Cache: same name with different case/spacing does not refetch
+const before = calls.length;
+const boltAgain = await getReferencePrice("  lightning   BOLT ");
+check("normalized cache hit skips fetch", calls.length === before && boltAgain.price === 1.5);
+check("cache stats count entries", getCacheStats().size === 2, JSON.stringify(getCacheStats()));
+
+// 4. Error mapping
+reset();
+check("404 → not_found", (await getReferencePrice("Totally Fake Card")).reason === "not_found");
+check("no prices → no_price_available", (await getReferencePrice("No Price Card")).reason === "no_price_available");
+reset("429");
+check("429 → rate_limited", (await getReferencePrice("Counterspell")).reason === "rate_limited");
+reset("500");
+check("500 → api_error", (await getReferencePrice("Counterspell")).reason === "api_error");
+reset("throw");
+check("thrown fetch → network_error", (await getReferencePrice("Counterspell")).reason === "network_error");
+
+// 5. Invalid input never fetches
+reset();
+for (const input of [null, undefined, "", "   ", 42]) {
+  const result = await getReferencePrice(input);
+  check(`invalid input ${JSON.stringify(input)} → invalid_input`, result.error === true && result.reason === "invalid_input", JSON.stringify(result));
 }
+check("invalid input makes no request", calls.length === 0, `${calls.length} calls`);
 
-async function mockEnrichCardsWithReferencePrices(cardNames) {
-  const results = new Map();
-  for (const cardName of cardNames) {
-    results.set(cardName, await mockGetReferencePrice(cardName));
-  }
-  return results;
-}
+// 6. Bulk lookup dedupes names
+reset();
+const bulk = await enrichCardsWithReferencePrices(["Lightning Bolt", "Counterspell", "Lightning Bolt", "Unknown Card"]);
+check("bulk returns one entry per unique name", bulk.size === 3, `size ${bulk.size}`);
+check("bulk fetches each unique name once", calls.length === 3, `${calls.length} calls`);
+check("bulk keys are normalized names", bulk.get("counterspell")?.price === 0.8);
+check("bulk keeps errors per card", bulk.get("unknown card")?.reason === "not_found");
+check("bulk of empty input is empty", (await enrichCardsWithReferencePrices([])).size === 0);
 
-// Run tests
-console.log("Starting Scryfall lookup tests (mocked)...\n");
-
-try {
-  // Test 1: Exact card match
-  console.log("Test 1: Exact card match (Lightning Bolt)");
-  const lightning = await mockGetReferencePrice("Lightning Bolt");
-  if (!lightning || lightning.error) {
-    throw new Error(`Expected valid result for Lightning Bolt, got: ${JSON.stringify(lightning)}`);
-  }
-  if (typeof lightning.price !== "number" || lightning.price <= 0) {
-    throw new Error(`Expected positive price, got: ${lightning.price}`);
-  }
-  if (!["EUR", "USD"].includes(lightning.currency)) {
-    throw new Error(`Expected EUR or USD currency, got: ${lightning.currency}`);
-  }
-  console.log(`✓ Found Lightning Bolt: ${lightning.price} ${lightning.currency}\n`);
-
-  // Test 2: Card not found
-  console.log("Test 2: Card not found (fake card)");
-  const notFound = await mockGetReferencePrice("Totally Fake Card XYZ 12345");
-  if (!notFound || !notFound.error) {
-    throw new Error("Expected error for non-existent card");
-  }
-  if (notFound.reason !== "not_found") {
-    throw new Error(`Expected 'not_found' reason, got: ${notFound.reason}`);
-  }
-  console.log(`✓ Not found returned correct error: ${notFound.reason}\n`);
-
-  // Test 3: Cache hit verification
-  console.log("Test 3: Cache hit (second call should be fast)");
-  mockClearCache();
-  const stats1 = mockGetCacheStats();
-  const startTime = Date.now();
-  const cached = await mockGetReferencePrice("Lightning Bolt");
-  const endTime = Date.now();
-  const stats2 = mockGetCacheStats();
-
-  console.log(`✓ Cache hit completed in ${endTime - startTime}ms\n`);
-
-  if (stats2.size > stats1.size) {
-    console.log(`✓ Cache size verified: ${stats2.size} entries\n`);
-  }
-
-  // Test 4: Bulk lookup
-  console.log("Test 4: Bulk lookup (multiple cards)");
-  mockClearCache();
-  const results = await mockEnrichCardsWithReferencePrices([
-    "Lightning Bolt",
-    "Dark Confidant",
-    "Counterspell"
-  ]);
-
-  if (results.size !== 3) {
-    throw new Error(`Expected 3 results, got: ${results.size}`);
-  }
-
-  let successCount = 0;
-  let errorCount = 0;
-
-  results.forEach((refData) => {
-    if (refData.error) {
-      errorCount++;
-    } else {
-      successCount++;
-    }
-  });
-
-  console.log(`✓ Bulk lookup completed: ${successCount} successful, ${errorCount} errors\n`);
-
-  // Test 5: Invalid input handling
-  console.log("Test 5: Invalid input handling");
-  const invalid1 = await mockGetReferencePrice(null);
-  const invalid2 = await mockGetReferencePrice("");
-  const invalid3 = await mockGetReferencePrice(undefined);
-
-  if (!invalid1.error || !invalid2.error || !invalid3.error) {
-    throw new Error("Expected all invalid inputs to return error");
-  }
-  console.log("✓ Invalid inputs correctly returned errors\n");
-
-  console.log("✅ All Scryfall tests passed (mocked)!\n");
-  console.log(`Final cache stats: ${mockGetCacheStats().size} entries cached`);
-
-} catch (error) {
-  console.error("❌ Test failed:", error.message);
+if (failures > 0) {
+  console.error(`\n❌ ${failures} Scryfall check(s) failed`);
   process.exit(1);
 }
+console.log("\n✅ All Scryfall tests passed (real module, mocked fetch)");
