@@ -147,6 +147,8 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 ├── styles.css                      # All styling (mobile-responsive)
 ├── docs/overhaul-backlog.md        # Side-panel overhaul: epics, phases, acceptance gates
 ├── docs/implementation-roadmap.md  # 12 steps with dependencies and a starting prompt per session
+├── docs/designer-brief.md          # Product + feature brief for the designer (built / next / later)
+├── docs/ui-journey-notes.md        # Parked guided-flow UI/UX notes (roadmap step 13)
 ├── docs/app-split-plan.md          # How app.mjs was split (executed 18 Dec 2026), module graph, function inventory
 ├── docs/screenshots/               # Before/after result strip of the split
 ├── .github/workflows/tests.yml     # CI: runs tests/run-all.sh on PRs and main
@@ -215,7 +217,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 
 ## Next Steps
 
-Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 is done (CI, Scryfall test, docs, page fixtures, price guide verified; format in the backlog under E8). Next: follow `docs/implementation-roadmap.md` (steps 1, 3 and 4 are done; step 5: demand model). Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
+Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 is done (CI, Scryfall test, docs, page fixtures, price guide verified; format in the backlog under E8). Next: follow `docs/implementation-roadmap.md` (steps 1, 3, 4 and 5 are done; step 6: wants lists and the Wizard reader). **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
 
 ---
 

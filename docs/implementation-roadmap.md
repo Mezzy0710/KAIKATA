@@ -21,6 +21,7 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 | 10 | Pickup optimizer (S2.4, S6.1–S6.3) | 5, 8, 9 | L | Acceptance gate (backlog, Optimization approach) passes |
 | 11 | Independent audit of steps 5 and 10 | 10 | S | Findings report; confirmed bugs fixed or ticketed |
 | 12 | Extras and language (S7.3, remaining E8) | 6 | S each | Chosen by real use |
+| 13 | Guided-flow UI/UX overhaul (parked on purpose until the features exist) | 10 | L | Panel picks its phase from state; journey in `docs/ui-journey-notes.md` implemented and checked in a real browser |
 
 Steps 2 and 1 can run in parallel; step 9 can run any time after 4.
 
@@ -228,4 +229,20 @@ Deliver: a findings list ranked by severity, each with a failing input or a reas
 
 ```text
 Task: implement one item from the backlog's E8/E7 list per session, chosen after real use: S7.3 language-independent parsing (needs a German capture: save the same four pages with Cardmarket set to Deutsch, anonymize, add a fixture test), seller exclusion list, shipping table staleness warning (>90 days since shipping_data.json _meta.updatedAt), plan history (last 5 confirmed plans). Keep each item to its own PR with tests.
+```
+
+### Step 13 — Guided-flow UI/UX overhaul (parked until step 10 is done)
+
+Start this step only when steps 6 to 10 are merged. Everything the owner wants is written down in `docs/ui-journey-notes.md` (journey, critique of the first Figma draft, open questions) and `docs/designer-brief.md` (product and feature inventory); do not re-ask it.
+
+```text
+Task: turn the side panel into a guided flow (see docs/ui-journey-notes.md): empty start state that says what to do, wants-list selection, "data loaded, approve fetching", then a seller-by-seller walk whose content follows the active seller tab.
+
+Do:
+1. Re-read docs/ui-journey-notes.md and docs/designer-brief.md; compare the journey table with what steps 6-10 actually built and list the differences before coding. Ask the owner for the designer's frames if they exist.
+2. Derive the phase from state (page type, cart loaded, lists chosen, capture status, plan), not from tabs. Pure module for the phase logic with tests; UI stays thin.
+3. Seller walk: match the active tab's seller to the plan and show cards to add and remove at that seller; no automatic cart edits.
+4. Decide the open questions in the notes with the owner first (tab navigation, what the walk shows, currency format, dark theme).
+
+Acceptance: a first-time user can go from an empty panel to confirmed marks without a manual; phase logic tested on the 2026-12 fixtures; existing snapshots unchanged; real-browser check with scripts/panel-e2e.cjs extended for the new flow.
 ```
