@@ -354,3 +354,7 @@ Phases 2 and 3 can run in either order. The session-by-session plan, with depend
 - `insufficientGroups` is now per demand (eligible listings together fall short), and the cost note reads "could not be fully covered by the available offers".
 - Real cart 2026-12 with the cart's quantities: 21 of 21 Swamps, plan 336,53 € = cart. The committed fixture was regenerated with `productId` / `articleId`; all other fields are identical to a fresh extraction.
 - Results: `real-cart.mjs` 211.69 €, seller-moves fuzz 98.7 % (unchanged), new multi-offer fuzz (150 small instances needing 2–3 listings, brute force over all allocations) 99.3 %, 35 cards / 140 offers / 6 sellers in ~7 ms.
+
+## Revision log — 18 Dec 2026 (UI/UX parked as roadmap step 13)
+
+- The owner wants a guided flow (empty start state, wants-list selection, "data loaded, approve fetching", a seller-by-seller walk that follows the active seller tab), but only **after** the features exist. Captured in `docs/ui-journey-notes.md`, with the product brief in `docs/designer-brief.md`, and added to the roadmap as step 13 (depends on step 10). A first Figma draft is kept for reference (`docs/screenshots/figma-first-draft-2026-12.webp`); its structure is not to be reused.
