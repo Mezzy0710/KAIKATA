@@ -324,4 +324,4 @@ Phases 2 and 3 can run in either order. The session-by-session plan, with depend
 ## Revision log — 18 Dec 2026 (roadmap step 2: app.mjs split plan)
 
 - `docs/app-split-plan.md` added (no code moved): 123 functions of `src/app.mjs` assigned to 16 new modules plus `optimizer-search.mjs` (extended), 18 commits in dependency order, acyclic import layers, `ui.render` bus instead of direct `render()` imports, `__testing` kept at 22 members, side panel store design.
-- Open point for the owner: step 3's criterion "every module under `src/` < 800 lines" conflicts with `src/parser.mjs` (1,312 lines). The plan assumes the criterion covers `app.mjs` and the modules the split creates; a parser split would be a separate step.
+- Decided by the owner: step 3's 800-line criterion covers `app.mjs` and the modules the split creates; `src/parser.mjs` (1,312 lines) is out of scope and would be a separate step.

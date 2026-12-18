@@ -11,7 +11,7 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 | 0 | Merge Phase 0 branch into `main` | — | XS | CI green on the PR, merged |
 | 1 | Shipping model correctness (S4.0) — done 18 Dec 2026 | 0 | S | `real-cart-2026-12` known gaps closed; other snapshots unchanged or explained |
 | 2 | Plan the `app.mjs` split (S1.2, plan only) — plan written 18 Dec 2026, awaiting your approval | 0 | S | `docs/app-split-plan.md` approved by you |
-| 3 | Execute the split, no behavior change (S1.2) | 2 | M | Every module < 800 lines; all tests and snapshots identical |
+| 3 | Execute the split, no behavior change (S1.2) | 2 | M | `app.mjs` and every module the split creates < 800 lines; all tests and snapshots identical |
 | 4 | Side panel foundation (S1.1, S1.3, S3.2, S7.1 cart) | 3 | M | Full cart run in the panel without opening the web app |
 | 5 | Demand model: per-product demand, multi-offer fill | 1, 3 | M | Swamp case plans 21 of 21; fuzz gate equal for single-offer demands |
 | 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) | 4, 5 | M | Dropdown lists all wants lists; Wizard read with no paste |
@@ -95,7 +95,7 @@ Task: split src/app.mjs following docs/app-split-plan.md, with no behavior chang
 Do the moves in the plan's commit order; after each commit run `bash tests/run-all.sh`. Keep src/app.mjs as the entry point that wires modules together and re-exports `__testing` with the same members.
 
 Acceptance:
-- Every module under src/ is under 800 lines (app.mjs included).
+- `app.mjs` and every module the split creates are under 800 lines. `src/parser.mjs` (1,312 lines) is out of scope; a parser split is a separate, later step.
 - All tests pass with unchanged snapshots (real-cart 211.69 EUR, fuzz results, plan snapshots).
 - index.html works served statically (`python3 -m http.server`): paste a fixture from tests/fixtures/, optimize, and compare the result strip before and after the split; include a screenshot pair in the PR (Playwright is preinstalled).
 - No new logic. If you find bugs, note them in the PR and leave them.

@@ -298,6 +298,6 @@ Per commit: `bash tests/run-all.sh` (32 tests) and the name check. At commits 10
 
 ## 11. Open points
 
-- **The roadmap's acceptance "every module under `src/` is under 800 lines" cannot be met by this split alone: `src/parser.mjs` already has 1,312 lines.** This plan covers the modules the split creates and `app.mjs`. Either narrow step 3's criterion to "`app.mjs` and every module it creates", or add a parser split (tokenization, inference, item parsing) as its own step. Decision for the owner; this plan assumes the former.
+- **Decided 18 Dec 2026:** step 3's "under 800 lines" criterion covers `app.mjs` and the modules the split creates. `src/parser.mjs` (1,312 lines) is out of scope; a parser split (tokenization, inference, item parsing) would be a separate step.
 - Known quirks preserved by the split and to be noted in the step 3 PR, not fixed: `state.showDebug` is read but never declared; `scryallLookupInProgress` / `initScryallCache` keep their misspelling (used across files).
 - The cost of `optimizeCart` reading three `state` fields stays until step 5 introduces an explicit demand context.
