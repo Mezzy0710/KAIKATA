@@ -23,6 +23,7 @@ TOTAL=0
 
 # Test files to run
 TEST_FILES=(
+  "tests/app-split.mjs"
   "tests/candidate-impact.mjs"
   "tests/candidates.mjs"
   "tests/correctness-optimizer.mjs"
