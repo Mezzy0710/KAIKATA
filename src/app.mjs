@@ -4,12 +4,7 @@ import { calculatePriceDelta, getDeltaColor, formatDeltaDisplay } from "./price-
 import { decodeCartForgePayload, parseExtractedCartPayload } from "./importer.mjs?v=20261218a";
 import { host } from "./host.mjs?v=20260928a";
 import { escapeHtml, escapeAttribute } from "./utils.mjs";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20260926b";
-import {
-  captureNotes,
-  describeCandidateImpact,
-  optimizeWithCandidates
-} from "./candidate-impact.mjs?v=20260927a";
+import { captureNotes, describeCandidateImpact } from "./candidate-impact.mjs?v=20260927a";
 import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261218a";
 import {
   formatExtractedAtClock,
@@ -57,6 +52,12 @@ import {
   handleConfirmPlan,
   buildBuyingPlanText
 } from "./plan-confirm.mjs?v=20261218a";
+import {
+  offerContext,
+  runPlanOptimization,
+  loadCandidatesFromExtension,
+  candidateCaptureForSeller
+} from "./candidates-flow.mjs?v=20261218a";
 
 ui.render = render;
 
@@ -1434,91 +1435,6 @@ function attachUnresolvedResolverHandlers() {
   };
 
   elements.optimizationOutput.addEventListener("click", _unresolvedHandlerRef);
-}
-
-// Cart offers plus wants-page candidates captured by the extension (if any).
-function offerContext() {
-  const sellers = state.parsed.sellers || [];
-  const offerGroups = buildOfferGroups(sellers);
-  if (!state.candidateSellers.length) {
-    return { sellers, offerGroups, stats: null };
-  }
-  const context = mergeCandidateOffers({
-    cartSellers: sellers,
-    offerGroups,
-    candidateSellers: state.candidateSellers,
-    cardKey: (name) => normalizeOfferKey(name),
-    variantKey: makeVariantKey,
-    variantPreferences: state.variantPreferences
-  });
-  state.candidateStats = context.stats;
-  return context;
-}
-
-// Optimizes the cart alone and, with wants stock, cart + stock; shows the stock plan
-// only when it beats the cart (src/candidate-impact.mjs). Returns the plan to show.
-function runPlanOptimization() {
-  const sellers = state.parsed.sellers || [];
-  const cart = { sellers, offerGroups: buildOfferGroups(sellers) };
-  const merged = state.candidateSellers.length ? offerContext() : null;
-  const { result, impact } = optimizeWithCandidates({
-    cart,
-    merged,
-    optimize: optimizeCart,
-    captures: state.candidateSellers,
-    excluded: state.candidateExcluded,
-    fallback: state.candidateFallback
-  });
-  state.candidateImpact = impact;
-  if (impact.timings?.candidateMs !== null) {
-    console.info("[KAIKATA] cart-only vs cart + wants stock", impact.state, impact.timings);
-  }
-  return result;
-}
-
-// Asks the extension for wants-page captures: after every cart import, and again when
-// captures change (extension page) or the user comes back to this tab (website).
-async function loadCandidatesFromExtension({ onReturn = false } = {}) {
-  if (!state.parsed.sellers?.length) return;
-  const parsedAtRequest = state.parsed;
-  // The extension only sends captures < 24 h old from the cart's wants list(s).
-  const response = await host.getCandidates({ wantsListIds: state.parsed.wantsListIds || [] });
-  if (state.parsed !== parsedAtRequest) return;
-  const received = response.ok ? response.sellers || [] : [];
-  // Extension 1.1.x flags stale captures instead of filtering them.
-  const staleFlagged = received.filter((capture) => capture.stale).length;
-  const sellers = received.filter((capture) => !capture.stale);
-  const excluded = {
-    stale: (Number(response.excluded?.stale) || 0) + staleFlagged,
-    otherWantsList: Number(response.excluded?.otherWantsList) || 0
-  };
-  const signature = `${sellers.map((capture) => `${capture.sellerName}|${capture.capturedAt}|${capture.offers?.length}`).join(";")}#${excluded.stale}/${excluded.otherWantsList}`;
-  if (onReturn && (!response.ok || signature === state.candidateSignature)) return;
-  state.candidateSignature = signature;
-  state.candidateExcluded = excluded;
-  state.candidateFallback = Boolean(response.ok && (response.fallback ?? !(state.parsed.wantsListIds || []).length));
-  if (onReturn && state.optimizationResult) {
-    state.optimizationStale = true;
-    updateWorkflowStatus("Needs review", "warning", "Captured offers changed. Re-optimize to use them.");
-  }
-  if (!sellers.length) {
-    state.candidateSellers = [];
-    state.candidateStats = null;
-    state.candidateStatus = response.ok ? "none" : "unavailable";
-    render();
-    return;
-  }
-  state.candidateStatus = "loaded";
-  state.candidateSellers = sellers;
-  const { stats } = offerContext();
-  console.info("[KAIKATA] wants-page candidates", stats);
-  state.optimizationStale = true;
-  render();
-}
-
-function candidateCaptureForSeller(sellerIndex) {
-  const seller = state.optimizationResult?.usedSellers.find((entry) => entry.sellerIndex === sellerIndex)?.seller;
-  return seller ? state.candidateSellers.find((capture) => normalizeSellerName(capture.sellerName) === normalizeSellerName(seller.sellerName)) : null;
 }
 
 
