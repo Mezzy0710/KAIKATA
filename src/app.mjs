@@ -16,7 +16,6 @@ import {
   calculatePriceDelta,
   getDeltaColor,
   formatDeltaDisplay,
-  enrichCardWithReference,
   hasHighPricedCards,
   generateHighPriceNote
 } from "./price-verdict.mjs?v=20260509m";
@@ -53,7 +52,6 @@ import {
   countryOptions
 } from "./format.mjs?v=20261218a";
 import {
-  getComparableDisplayName,
   buildOfferGroups,
   makeVariantKey,
   hasAnyPreference,
@@ -61,6 +59,15 @@ import {
   getTotalCopies,
   normalizeOfferKey
 } from "./offer-groups.mjs?v=20261218a";
+import {
+  getReferenceData,
+  normalizeReferenceKey,
+  formatReferenceMoney,
+  referenceErrorLabel,
+  enrichOfferWithReference,
+  referenceDeltaTitle,
+  updateReferenceTooltips
+} from "./reference-prices.mjs?v=20261218a";
 
 const MAX_OPTIMIZATION_ITERATIONS = 500;
 
@@ -2724,107 +2731,8 @@ function buildBuyingPlanText(result) {
   return lines.join("\n").trim();
 }
 
-function getReferenceData(cardName) {
-  return state.priceReferences[normalizeReferenceKey(cardName)] || null;
-}
-
-function normalizeReferenceKey(cardName) {
-  return getComparableDisplayName(cardName)
-    .toLowerCase()
-    .replace(/\s+/g, " ");
-}
-
-function formatReferenceMoney(price, currency = "EUR") {
-  if (!Number.isFinite(Number(price))) {
-    return "Unavailable";
-  }
-
-  return currency === "EUR"
-    ? formatMoney(price)
-    : `${currency} ${Number(price).toFixed(2)}`;
-}
-
-function referenceSourceIcon(referenceData) {
-  if (!referenceData || referenceData.error) {
-    return "";
-  }
-
-  return "";
-}
-
-function referenceErrorLabel(reason) {
-  switch (reason) {
-    case "no_price_available":
-      return "Scryfall found the card but returned no market price.";
-    case "not_found":
-      return "Scryfall could not find this card name.";
-    case "timeout":
-      return "Scryfall lookup timed out.";
-    case "network_error":
-      return "Scryfall lookup failed because the network request did not complete.";
-    default:
-      return "Scryfall reference price is unavailable.";
-  }
-}
-
-function enrichOfferWithReference(offer) {
-  return enrichCardWithReference(offer, getReferenceData(offer.cardName));
-}
-
-function referenceDeltaTitle(referenceCard, referenceData) {
-  if (!referenceCard?.hasReference || !referenceData || referenceData.error) {
-    return "Scryfall reference unavailable";
-  }
-
-  return `${formatMoney(referenceCard.price)} vs ${formatReferenceMoney(referenceData.price, referenceData.currency)} from ${referenceData.source}`;
-}
-
 function tooltipChip(text) {
   return `<span class="tooltip-chip" data-tooltip="${escapeAttribute(text)}" aria-label="${escapeAttribute(text)}" tabindex="0">?</span>`;
-}
-
-/**
- * Update reference price tooltips after Scryfall data loads
- *
- * This ensures that even if rows are re-rendered before Scryfall data arrives,
- * tooltips will be updated with correct reference prices when data becomes available.
- */
-function updateReferenceTooltips() {
-  // Find all reference delta badges (both in desired cards and recommendations)
-  const badges = document.querySelectorAll(".reference-delta-badge");
-
-  badges.forEach((badge) => {
-    // Find the card name from nearby table row's data attribute or text content
-    const row = badge.closest("tr");
-    if (!row) return;
-
-    const cardNameAttr = row.getAttribute("data-card-name");
-    const cardNameFromBadge = badge.getAttribute("data-card-name");
-    const cardNameFromText = row.querySelector("td")?.textContent?.trim();
-    const cardName = cardNameAttr || cardNameFromBadge || cardNameFromText;
-
-    if (!cardName) return;
-
-    // Get the current reference data for this card
-    const referenceData = getReferenceData(cardName);
-    const priceFromBadge = Number(badge.getAttribute("data-price"));
-    const priceFromCell = Number(row.querySelector(".price-cell")?.getAttribute("data-price"));
-    const referenceCard = enrichCardWithReference(
-      {
-        cardName,
-        price: Number.isFinite(priceFromBadge)
-          ? priceFromBadge
-          : Number.isFinite(priceFromCell)
-            ? priceFromCell
-            : 0
-      },
-      referenceData
-    );
-
-    // Update the tooltip title with the correct reference data
-    const correctTitle = referenceDeltaTitle(referenceCard, referenceData);
-    badge.setAttribute("title", correctTitle);
-  });
 }
 
 function updateWorkflowStatus(label, tone = "muted", hint = "") {
