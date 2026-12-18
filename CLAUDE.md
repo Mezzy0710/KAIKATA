@@ -9,13 +9,13 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 
 ---
 
-## Current Status Assessment (May 15, 2026)
+## Current Status Assessment (updated Dec 18, 2026)
 
 ### What's Working Well
 ✅ **Core functionality**: Parser, optimizer, and shipping logic are solid and well-tested
 ✅ **Mobile support**: Mobile cart parsing with seller names and country aliases working
 ✅ **Security**: Proper input escaping (escapeHtml/escapeAttribute) prevents XSS
-✅ **Test coverage**: 17/18 test files passing (scryfall-lookup times out due to external API)
+✅ **Test coverage**: 28/28 test files pass via `tests/run-all.sh`, which runs in CI on every PR (`.github/workflows/tests.yml`, Node 22). The Scryfall test runs the real module with a mocked `fetch`
 ✅ **UI/UX**: Mobile-responsive design with intuitive workflow
 ✅ **Card search**: Search functionality in review table (shipped in v1.0)
 ✅ **Result summary strip**: Final Total, Savings, Sellers Used, Item Count (shipped in v1.0)
@@ -29,13 +29,13 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 ✅ **Optimizer search** (`src/optimizer-search.mjs`): local search with single-card moves, seller removal and seller addition (addition is followed by a removal pass). Matches the brute-force optimum on ~99% of a seeded 300-cart fuzz set; 500-iteration safety limit
 ✅ **Optimizer performance**: per-seller costs are memoized per `optimizeCart` run (`src/optimizer-score-cache.mjs`). Shipping/trustee estimation was >95% of search time. Seeded random carts 15/60/4, 25/100/5, 35/150/6 run in ~0.06 / 0.26 / 0.9 s in Node. The UI yields a frame before optimizing so "Optimizing" and the disabled button paint
 ✅ **Shipping data** (refreshed 2026-09-24): 32 origin countries → Germany, with `_meta.updatedAt` shown in advanced details. Keys starting with `_` are ignored by `walkShippingData`. Weight model = Cardmarket's published limits (≤4 cards 20 g, ≤17 50 g, ≤40 100 g, above: `11 + 2.22 × cards` estimate). Known gap: Austria's 75 g tracked letter is only used up to 17 cards
-✅ **Shipping calibration** (`src/shipping-calibration.mjs`, pure): the importer parses each seller's shipping dropdown into `seller.observedShipping` (selected method + Letter/Tracked Letter/Tracked Parcel category prices). Per `optimizeCart` run the table is calibrated: a selected method matching a table row updates that row's price for the whole country (disagreement → higher price); an unmatched selected method or a category cheaper than the table becomes a seller-only row. Table rows stay in every list, and `calculateShippingCost` still picks the cheapest eligible row by weight and value. Safe because the optimizer never gives a seller more cards than its cart holds. Threshold offers ("free over 100€", €0 prices) are ignored, since they would make smaller subsets free. Corrections are listed in advanced details
+✅ **Shipping calibration** (`src/shipping-calibration.mjs`, pure): the importer parses each seller's shipping dropdown into `seller.observedShipping` (selected method + Letter/Tracked Letter/Tracked Parcel category prices). Per `optimizeCart` run the table is calibrated: a selected method matching a table row updates that row's price for the whole country (disagreement → higher price); an unmatched selected method or a category cheaper than the table becomes a seller-only row. **Per-seller method list (S4.0)**: once a seller's dropdown was read, only its own methods (selected + category entries, at the dropdown's prices) are used; table rows of that country are `fallbackOnly` and count only when none of the seller's rows is eligible (heavier/more valuable subsets, e.g. wants-page candidates). Exceptions: table rows of an offered class with a weight limit below the cart's weight stay eligible (lighter bracket), and a dropdown read at ≥25 € that lists no untracked method leaves the table's untracked rows eligible (Cardmarket hides them from 25 €). Sellers without a dropdown or with only a threshold offer keep the plain table. Rule and reasons are in the module header; `calibration.restricted` lists restricted sellers. `calculateShippingCost` picks the cheapest eligible row by weight and value. The optimizer never gives a seller more cards than its cart holds (except via candidates). Threshold offers ("free over 100€", €0 prices) are ignored, since they would make smaller subsets free. Corrections are listed in advanced details
 ✅ **Duplicate extension rows**: the extension keeps the clean row of nested row elements; `dedupeItems` drops flattened copies (`^\d+x\S`, no newline) when a clean row for the same card + collector number exists, and only collapses exact repeats (never two different listings)
 ✅ **Unresolved sellers**: scores rank lexicographically by `unresolvedCount`, then `resolvedTotal`, then seller count, so an Unknown-country seller (total = Infinity) no longer stalls the search. `score.total` and the UI are unchanged
 ✅ **Default desired quantity = 1** per card; the collapsed row shows `· N in cart` when the cart holds more copies. The extension overlay shows `Keep X of N` when the plan keeps fewer copies than the cart row
 
-### Open PRs
-None. All PRs closed/merged as of May 15, 2026.
+### Overhaul in progress
+The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases, acceptance gates). Read it before starting any phase; each phase gets its own prompt when it starts.
 
 ---
 
@@ -51,11 +51,11 @@ None. All PRs closed/merged as of May 15, 2026.
 **Recommendation**: Maintain current escaping practices. Consider adding CSP headers in deployment.
 
 ### Performance Analysis
-**File Sizes** (main branch):
-- app.mjs: ~2,889 LOC (~78 KB)
-- parser.mjs: ~1,274 LOC (~38 KB)
-- styles.css: ~3,631 LOC (~60 KB)
-- Total: ~7,794 LOC
+**File Sizes** (Dec 2026):
+- app.mjs: 3,083 LOC
+- parser.mjs: 1,312 LOC
+- styles.css: 3,698 LOC
+- `src/*.mjs` + `extension/*.js`: ~9,000 LOC
 
 **Performance Observations**:
 - Parser handles 21 sellers in < 5ms (from performance-large-scale test)
@@ -65,16 +65,15 @@ None. All PRs closed/merged as of May 15, 2026.
 
 ### Technical Debt Identified (Prioritized)
 
-1. **scryfall-lookup.mjs integration test** — Times out on external API calls
-   - Needs mocking for CI reliability
-   - Impact: Currently excluded from CI; no dev blocker
+1. **Scryfall error caching** — `getReferencePrice` caches transient failures (timeout, network error, 429) for the whole session, so one bad moment hides a card's reference price until reload
+   - Impact: minor, reference prices are advisory
 
-2. **Parser.mjs complexity** — ~1,274 LOC single file
+2. **Parser.mjs complexity** — ~1,312 LOC single file
    - Could split: tokenization, inference, item parsing into separate modules
    - Impact: Maintainability, not correctness
 
-3. **app.mjs size** — ~2,889 LOC
-   - New logic must go into dedicated modules, not here
+3. **app.mjs size** — 3,083 LOC
+   - New logic must go into dedicated modules, not here; overhaul Phase 1 splits it (S1.2)
    - Impact: Ongoing discipline required
 
 4. **Internal protocol identifiers** — `CARTFORGE_CART=`, `#cartforge=`, storage keys, message types
@@ -108,22 +107,25 @@ None. All PRs closed/merged as of May 15, 2026.
 - ✅ Default quantity: default of 1, "in cart" hint (`default-quantity.mjs`)
 - ✅ Shipping: cost calculation, trustee fee logic
 - ✅ Shipping weight tiers + refreshed prices (`shipping-weight.mjs`)
-- ✅ Shipping calibration: dropdown parsing, price updates, seller rows, threshold offers, bracket dynamics (`shipping-calibration.mjs`)
-- ✅ Real cart (anonymized, 23 sellers / 35 cards): dedupe, calibration, optimize snapshot €211.37 (`real-cart.mjs`, fixture `tests/fixtures/real-cart-2026-09.txt`)
+- ✅ Shipping calibration: dropdown parsing, price updates, seller rows, threshold offers, bracket dynamics, S4.0 restriction (dropdown-only seller, no dropdown, heavier subset, lighter bracket, untracked hidden ≥25 €, thresholds, trustee class) (`shipping-calibration.mjs`)
+- ✅ Real cart (anonymized, 23 sellers / 35 cards): dedupe, calibration, optimize snapshot €211.69 (`real-cart.mjs`; was 211.69 before the S4.0 trustee rule), fixture `tests/fixtures/real-cart-2026-09.txt`)
 - ✅ Country inference: aliases, mobile parsing
 - ✅ UI: warning copy formatting
 - ✅ UI: dropped sellers + seller cut lists (`ui-dropped-sellers.mjs`)
 - ✅ Extension row matching vs the real-cart plan, twin rows, mark text stripping (`extension-row-matching.mjs`)
 - ✅ Wants-page parser (synthetic fixture `wants-page-sample.html`) + walker limits with fake fetch/sleep (`wants-parser.mjs`)
 - ✅ Candidates: add at existing seller, ignored non-cart cards, new seller replacing small sellers, cart-only unchanged, calibration weight fallback, plan v2 add rows, 3×220 offers < 1 s (`candidates.mjs`)
+- ✅ Real pages (`page-fixtures-2026-12.mjs`, fixtures `tests/fixtures/pages-2026-12/`, captured 18 Dec 2026): privacy (only Buyer/SellerNN, no tokens, fixture list/user/seller/shipment ids, redacted address), the wants-page parser on two real seller offer pages (20 offers each, identical to the raw capture) and on the wants-list view (`?idWantslist=`, 1 hit = the article the Wizard picked), cart structure (10 `section[id^=seller]`, 12 articles as `data-*` rows, each twice in the markup), Wizard results structure (10 `detailed-result-card`s, per-seller value + shipping = total, sums = summary strip 336,28 €), wants-list structure (12 wants / 30 cards, columns, move dropdown = 12 other lists, own account under "Sellers with the Most Cards"), wants ↔ Wizard card coverage, and the price-guide subset (`price-guide-2026-12.json`: every want/cart product has an entry; trend 0 = no data). Page facts: the idProduct is in product-image paths (`/1/<idExpansion>/<idProduct>/`) and cart `data-product-id`; an "Any expansion" want links to `/Cards/<name>`, a specific one to `/Products/Singles/<set>/<name>`; rarity is an `<svg>` tooltip
+- ✅ Real cart 2026-12 (`real-cart-2026-12.mjs`, fixture `tests/fixtures/real-cart-2026-12.txt` = what the real content script copies from `pages-2026-12/cart.html`, regenerated with `scripts/extract-cart-fixture.cjs`, Playwright, local only): import, countries, shipping dropdowns, `currentTotal` = cart 336,53 €, per-seller model shipping/method/trustee = cart for all 10 sellers on the cart's own selection (via `scoreSelection`), the trustee rule alone matches 9 of 10 (open: Seller06 pays 0,05 € on 9,03 €, below the 25 € threshold; kept as the observed fee for the cart's own selection). Known gap, documented not fixed: Swamp (V.1)/(V.2)/(V.3) form one group served by one offer, so 7 of 21 are planned
+- ✅ Scryfall: real module with mocked `fetch` (EUR/USD fallback, error mapping, normalized cache, invalid input, bulk dedupe)
 - ✅ Wants flow: wants link from a cart seller block (fixture `cart-seller-block.html`), snapshot normalization = `normalizeOfferKey`, transfer filter + fallback, background `GET_CANDIDATES` via a fake `chrome`, checklist / next seller / send summary, K/J comparison (`wants-flow.mjs`)
 - ✅ Host adapter: incoming cart read once, candidates identical to `filterCapturesForTransfer` and `background.js`, confirmed-plan envelope identical to `background.js`, storage-change and visibility listeners (`host.mjs`, fake `chrome.storage`)
 - ✅ Packaging: file list, no tests/_private/.claude, no inline scripts or `on*=` in the packaged `index.html`, zip root, changelog gate (`package-extension.mjs`)
-- ✅ Candidate impact: real cart + one cheaper stock offer → improved (€8.18, add 1, remove 1), dearer stock → cart-only plan unchanged, no stock → €211.37 / 13 sellers, slow-run flag (`candidate-impact.mjs`)
-- ⚠️ Scryfall: integration test (requires network, excluded from CI)
+- ✅ Candidate impact: real cart + one cheaper stock offer → improved (€8.10, add 1, remove 1), dearer stock → cart-only plan unchanged, no stock → €211.69 / 13 sellers, slow-run flag (`candidate-impact.mjs`)
 
-### CI/CD Gaps
-- No automated test runner (should add)
+### CI/CD
+- ✅ `.github/workflows/tests.yml` runs `bash tests/run-all.sh` on every PR and push to `main`; the runner prints the last 40 lines of any failing test
+- New test files must be added to `TEST_FILES` in `tests/run-all.sh`, or CI will not run them
 - No bundle size checking
 - No lighthouse/performance audit
 
@@ -134,9 +136,15 @@ None. All PRs closed/merged as of May 15, 2026.
 /
 ├── index.html                      # Main UI
 ├── styles.css                      # All styling (mobile-responsive)
+├── docs/overhaul-backlog.md        # Side-panel overhaul: epics, phases, acceptance gates
+├── docs/implementation-roadmap.md  # 12 steps with dependencies and a starting prompt per session
+├── .github/workflows/tests.yml     # CI: runs tests/run-all.sh on PRs and main
 ├── shipping_data.json              # Cardmarket shipping rates to Germany (`_meta` = capture date/source)
 ├── scripts/shipping-refresh-snippet.js  # DevTools snippet that regenerates shipping_data.json
 ├── scripts/anonymize-cart.mjs      # Turns a real CARTFORGE_CART= payload into a committable fixture
+├── scripts/anonymize-page.mjs      # Turns saved Cardmarket pages into slim, anonymized HTML fixtures (shared seller aliases)
+├── scripts/extract-cart-fixture.cjs  # Runs the real content script on a cart page fixture in Playwright → CARTFORGE_CART= payload
+├── scripts/price-guide-subset.mjs  # Cuts Cardmarket's public price guide to the products of a set of page fixtures
 ├── scripts/package-extension.mjs   # Builds dist/kaikata-extension/ (+ app/) and the versioned ZIP
 ├── CHANGELOG.md                    # One entry per extension version (packaging requires it)
 │
@@ -173,13 +181,7 @@ None. All PRs closed/merged as of May 15, 2026.
 
 ## Next Steps
 
-1. **Tech debt** (recommended before new features):
-   - Mock scryfall integration test for CI
-
-2. **Before v1.1 feature work**:
-   - Define and scope chosen feature from wishlist
-   - Run full test suite to confirm clean baseline
-   - Test on mobile device (iOS/Android)
+Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 is done (CI, Scryfall test, docs, page fixtures, price guide verified; format in the backlog under E8). Next: follow `docs/implementation-roadmap.md` (step 1: shipping model correctness, S4.0). Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
 
 ---
 
@@ -189,7 +191,7 @@ None. All PRs closed/merged as of May 15, 2026.
 - **Country inference**: Probabilistic, surfaces ambiguity — user must verify
 - **Shipping data**: Static JSON, refreshed manually with `scripts/shipping-refresh-snippet.js` (see README "Refreshing shipping rates"). Refresh every ~3 months or when a cart shows shipping mismatches. `_private/` holds raw captures and is never committed
 - **Reference prices**: Best-effort from Scryfall API (may be out of sync with Cardmarket)
-- **Trustee fees**: Calculated only if sellers provide the value in cart text
+- **Trustee fees**: The cart's own fee is read from the seller summary (`importer.mjs`) and used when a plan keeps a seller's cart selection unchanged. Otherwise estimated: ≥25 € article value (or <5 sales if known), 1 % for tracked letters, 0.5 % for tracked parcels (evidence: 2026-09 and 2026-12 carts). Open: below-25 € fees (Seller06) are unexplained
 
 ---
 
@@ -206,7 +208,10 @@ None. All PRs closed/merged as of May 15, 2026.
 ## Development Commands
 
 ```bash
-# Run all tests
+# Run all tests (same command as CI)
+bash tests/run-all.sh
+
+# Or individual files
 node tests/correctness-parser.mjs
 node tests/correctness-optimizer.mjs
 node tests/shipping-costs.mjs
@@ -227,6 +232,12 @@ node scripts/package-extension.mjs
 
 # New real-cart fixture (keep the raw capture in _private/, never commit it)
 # node scripts/anonymize-cart.mjs _private/<cart>.txt tests/fixtures/<name>.txt
+# New page fixtures (all pages of one capture in one call, so sellers share aliases)
+# node scripts/anonymize-page.mjs --buyer <handle> --out tests/fixtures/pages-<date> _private/<capture>/*.html
+node tests/page-fixtures-2026-12.mjs
+node tests/real-cart-2026-12.mjs
+# Cart page fixture → payload (needs Playwright; local only)
+# node scripts/extract-cart-fixture.cjs tests/fixtures/pages-2026-12/cart.html tests/fixtures/real-cart-2026-12.txt
 node tests/parser-mobile-country-aliases.mjs
 node tests/optimizer-seller-moves.mjs
 node tests/default-quantity.mjs
@@ -234,8 +245,7 @@ node tests/default-quantity.mjs
 # Performance testing (large-scale)
 node tests/performance-large-scale.mjs
 
-# DO NOT run in CI — external API, will timeout
-# node tests/scryfall-lookup.mjs
+node tests/scryfall-lookup.mjs   # mocked fetch, no network
 
 # Local development
 open index.html
@@ -244,5 +254,5 @@ open index.html
 
 ---
 
-Last Updated: September 2026 (KAIKATA inside the extension, 2.0.0)
+Last Updated: December 18, 2026 (S4.0 per-seller shipping + trustee rule)
 Branch: `main`

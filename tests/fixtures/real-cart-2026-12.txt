@@ -1,0 +1,379 @@
+CARTFORGE_CART={
+  "source": "cartforge-cardmarket-extension",
+  "version": 1,
+  "url": "https://www.cardmarket.com/en/Magic/ShoppingCart",
+  "extractedAt": "2026-12-18T00:00:00.000Z",
+  "sellers": [
+    {
+      "sellerName": "Seller02",
+      "sellerCountry": "Germany",
+      "shippingMethod": "Select shipping method \nDHL Paket (Online) (7,19 €) max. Weight: 2000g\nTracked\nTracked Parcel (7,19 €)\nMore shipping options\nEstimated arrival date 29.12.2026",
+      "trackingStatus": "tracked",
+      "articleValue": null,
+      "shippingValue": null,
+      "trusteeValue": null,
+      "total": null,
+      "items": [
+        {
+          "id": "cardmarket-1-1",
+          "cardName": "Ancient Tomb",
+          "setName": "#236",
+          "rarity": "",
+          "condition": "EX",
+          "quantity": 1,
+          "price": "104,99 €",
+          "rawLine": "1x Ancient Tomb \n#236\nEX\n104,99 € \n1"
+        },
+        {
+          "id": "cardmarket-1-2",
+          "cardName": "Ancient Tomb",
+          "setName": "#236",
+          "rarity": "",
+          "condition": "",
+          "quantity": 1,
+          "price": "104,99 €",
+          "rawLine": "1xAncient TombAncient Tomb#236EX104,99 €1"
+        }
+      ],
+      "rawText": "Seller02\nRemove articles from this seller \nNote: This order won't be placed\nSummary\nContents\n1 Articles\nArticle Value\n104,99 €\nShipping\n7,19 €\nTrustee Service\n0,53 €\nTotal\n112,71 €\nSelect shipping method \nDHL Paket (Online) (7,19 €) max. Weight: 2000g\nTracked\nTracked Parcel (7,19 €)\nMore shipping options\nEstimated arrival date 29.12.2026\nTrustee Service \nYesNoUse Trustee service\nInformation on our Trustee Service.\nMore articles from this seller Seller's Articles on My Wants List\nMagic the Gathering Singles (1)\nName Info. Price \n1x Ancient Tomb \n#236\nEX\n104,99 € \n1"
+    },
+    {
+      "sellerName": "Seller01",
+      "sellerCountry": "Germany",
+      "shippingMethod": "Select shipping method \nStandardbrief (1,25 €) max. Weight: 20g\nNo tracking\nLetter (1,25 €)\nTracked Letter (3,95 €)\nTracked Parcel (7,19 €)\nMore shipping options\nEstimated arrival date 23.12.2026",
+      "trackingStatus": "untracked",
+      "articleValue": null,
+      "shippingValue": null,
+      "trusteeValue": null,
+      "total": null,
+      "items": [
+        {
+          "id": "cardmarket-2-1",
+          "cardName": "Hardened Scales",
+          "setName": "#2365",
+          "rarity": "",
+          "condition": "NM",
+          "quantity": 1,
+          "price": "14,45 €",
+          "rawLine": "1x Hardened Scales \n#2365\nNM\ncomment\n14,45 € \n1"
+        },
+        {
+          "id": "cardmarket-2-2",
+          "cardName": "Hardened Scales",
+          "setName": "#2365",
+          "rarity": "",
+          "condition": "",
+          "quantity": 1,
+          "price": "14,45 €",
+          "rawLine": "1xHardened ScalesHardened Scales#2365NMcomment14,45 €1"
+        }
+      ],
+      "rawText": "Seller01\nRemove articles from this seller \nNote: This order won't be placed\nSummary\nContents\n1 Articles\nArticle Value\n14,45 €\nShipping\n1,25 €\nTotal\n15,70 €\nSelect shipping method \nStandardbrief (1,25 €) max. Weight: 20g\nNo tracking\nLetter (1,25 €)\nTracked Letter (3,95 €)\nTracked Parcel (7,19 €)\nMore shipping options\nEstimated arrival date 23.12.2026\nTrustee Service \nYesNoUse Trustee service\nInformation on our Trustee Service.\nMore articles from this seller Seller's Articles on My Wants List General Terms and Conditions\nMagic the Gathering Singles (1)\nName Info. Price \n1x Hardened Scales \n#2365\nNM\ncomment\n14,45 € \n1"
+    },
+    {
+      "sellerName": "Seller04",
+      "sellerCountry": "Germany",
+      "shippingMethod": "Select shipping method \nStandardbrief (20g) (1,20 €) max. Weight: 20g\nNo tracking\nLetter (1,20 €)\nTracked Letter (3,95 €)\nTracked Parcel (7,19 €)\nMore shipping options\nEstimated arrival date 22.12.2026",
+      "trackingStatus": "untracked",
+      "articleValue": null,
+      "shippingValue": null,
+      "trusteeValue": null,
+      "total": null,
+      "items": [
+        {
+          "id": "cardmarket-3-1",
+          "cardName": "Trouble in Pairs",
+          "setName": "#3",
+          "rarity": "",
+          "condition": "EX",
+          "quantity": 1,
+          "price": "19,95 €",
+          "rawLine": "1x Trouble in Pairs \n#3\nEX\ncomment\n19,95 € \n1"
+        },
+        {
+          "id": "cardmarket-3-2",
+          "cardName": "Trouble in Pairs",
+          "setName": "#3",
+          "rarity": "",
+          "condition": "",
+          "quantity": 1,
+          "price": "19,95 €",
+          "rawLine": "1xTrouble in PairsTrouble in Pairs#3EXcomment19,95 €1"
+        }
+      ],
+      "rawText": "Seller04\nRemove articles from this seller \nNote: This order won't be placed\nSummary\nContents\n1 Articles\nArticle Value\n19,95 €\nShipping\n1,20 €\nTotal\n21,15 €\nSelect shipping method \nStandardbrief (20g) (1,20 €) max. Weight: 20g\nNo tracking\nLetter (1,20 €)\nTracked Letter (3,95 €)\nTracked Parcel (7,19 €)\nMore shipping options\nEstimated arrival date 22.12.2026\nTrustee Service \nYesNoUse Trustee service\nInformation on our Trustee Service.\nMore articles from this seller Seller's Articles on My Wants List General Terms and Conditions\nMagic the Gathering Singles (1)\nName Info. Price \n1x Trouble in Pairs \n#3\nEX\ncomment\n19,95 € \n1"
+    },
+    {
+      "sellerName": "Seller05",
+      "sellerCountry": "Germany",
+      "shippingMethod": "Select shipping method \nStandardbrief (1,25 €) max. Weight: 20g\nNo tracking\nLetter (1,25 €)\nTracked Letter (3,95 €)\nTracked Parcel (3,45 €)\nMore shipping options\nEstimated arrival date 26.12.2026",
+      "trackingStatus": "untracked",
+      "articleValue": null,
+      "shippingValue": null,
+      "trusteeValue": null,
+      "total": null,
+      "items": [
+        {
+          "id": "cardmarket-4-1",
+          "cardName": "Phyrexian Tower",
+          "setName": "#29",
+          "rarity": "",
+          "condition": "NM",
+          "quantity": 1,
+          "price": "18,98 €",
+          "rawLine": "1x Phyrexian Tower \n#29\nNM\ncomment\n18,98 € \n1"
+        },
+        {
+          "id": "cardmarket-4-2",
+          "cardName": "Phyrexian Tower",
+          "setName": "#29",
+          "rarity": "",
+          "condition": "",
+          "quantity": 1,
+          "price": "18,98 €",
+          "rawLine": "1xPhyrexian TowerPhyrexian Tower#29NMcomment18,98 €1"
+        }
+      ],
+      "rawText": "Seller05\nRemove articles from this seller \nNote: This order won't be placed\nSummary\nContents\n1 Articles\nArticle Value\n18,98 €\nShipping\n1,25 €\nTotal\n20,23 €\nSelect shipping method \nStandardbrief (1,25 €) max. Weight: 20g\nNo tracking\nLetter (1,25 €)\nTracked Letter (3,95 €)\nTracked Parcel (3,45 €)\nMore shipping options\nEstimated arrival date 26.12.2026\nTrustee Service \nYesNoUse Trustee service\nInformation on our Trustee Service.\nMore articles from this seller Seller's Articles on My Wants List General Terms and Conditions\nMagic the Gathering Singles (1)\nName Info. Price \n1x Phyrexian Tower \n#29\nNM\ncomment\n18,98 € \n1"
+    },
+    {
+      "sellerName": "Seller06",
+      "sellerCountry": "Italy",
+      "shippingMethod": "Select shipping method \nDPD EXPRESS A0 (8,80 €) max. Weight: 500g\nTracked\nTracked Parcel (8,80 €)\nMore shipping options\nEstimated arrival date 27.12.2026",
+      "trackingStatus": "tracked",
+      "articleValue": null,
+      "shippingValue": null,
+      "trusteeValue": null,
+      "total": null,
+      "items": [
+        {
+          "id": "cardmarket-5-1",
+          "cardName": "Swamp (V.1)",
+          "setName": "#388",
+          "rarity": "",
+          "condition": "NM",
+          "quantity": 7,
+          "price": "0,47 €",
+          "rawLine": "7x Swamp (V.1) \n#388\nNM\n0,47 € \n1\n2\n3\n4\n5\n6\n7"
+        },
+        {
+          "id": "cardmarket-5-2",
+          "cardName": "Swamp (V.2)",
+          "setName": "#389",
+          "rarity": "",
+          "condition": "NM",
+          "quantity": 7,
+          "price": "0,47 €",
+          "rawLine": "7x Swamp (V.2) \n#389\nNM\n0,47 € \n1\n2\n3\n4\n5\n6\n7"
+        },
+        {
+          "id": "cardmarket-5-3",
+          "cardName": "Swamp (V.3)",
+          "setName": "#390",
+          "rarity": "",
+          "condition": "NM",
+          "quantity": 7,
+          "price": "0,35 €",
+          "rawLine": "7x Swamp (V.3) \n#390\nNM\n0,35 € \n1\n2\n3\n4\n5\n6\n7"
+        },
+        {
+          "id": "cardmarket-5-4",
+          "cardName": "Swamp (V.1)",
+          "setName": "#388",
+          "rarity": "",
+          "condition": "",
+          "quantity": 1,
+          "price": "0,47 €",
+          "rawLine": "7xSwamp (V.1)Swamp (V.1)#388NM0,47 €1234567"
+        },
+        {
+          "id": "cardmarket-5-5",
+          "cardName": "Swamp (V.2)",
+          "setName": "#389",
+          "rarity": "",
+          "condition": "",
+          "quantity": 1,
+          "price": "0,47 €",
+          "rawLine": "7xSwamp (V.2)Swamp (V.2)#389NM0,47 €1234567"
+        },
+        {
+          "id": "cardmarket-5-6",
+          "cardName": "Swamp (V.3)",
+          "setName": "#390",
+          "rarity": "",
+          "condition": "",
+          "quantity": 1,
+          "price": "0,35 €",
+          "rawLine": "7xSwamp (V.3)Swamp (V.3)#390NM0,35 €1234567"
+        }
+      ],
+      "rawText": "Seller06\nRemove articles from this seller \nNote: This order won't be placed\nSummary\nContents\n21 Articles\nArticle Value\n9,03 €\nShipping\n8,80 €\nTrustee Service\n0,05 €\nTotal\n17,88 €\nSelect shipping method \nDPD EXPRESS A0 (8,80 €) max. Weight: 500g\nTracked\nTracked Parcel (8,80 €)\nMore shipping options\nEstimated arrival date 27.12.2026\nTrustee Service \nYesNoUse Trustee service\nInformation on our Trustee Service.\nMore articles from this seller Seller's Articles on My Wants List General Terms and Conditions\nMagic the Gathering Singles (21)\nSort by...\nAmount (lowest first)\nAmount (highest first)\nName (A to Z)\nName (Z to A)\nExpansion (oldest first)\nExpansion (newest first)\nExpansion (A-Z)\nExpansion (Z-A)\nRarity (most common first)\nRarity (rarest first)\nCondition (best first)\nCondition (worst first)\nLanguage\nPrice (cheapest first)\nPrice (most expensive first)\nComment (A-Z)\nComment (Z-A)\nName Info. Price \n7x Swamp (V.1) \n#388\nNM\n0,47 € \n1\n2\n3\n4\n5\n6\n7\n7x Swamp (V.2) \n#389\nNM\n0,47 € \n1\n2\n3\n4\n5\n6\n7\n7x Swamp (V.3) \n#390\nNM\n0,35 € \n1\n2\n3\n4\n5\n6\n7"
+    },
+    {
+      "sellerName": "Seller07",
+      "sellerCountry": "Belgium",
+      "shippingMethod": "Select shipping method \nBpost Parcel - Standard 500€ insured (22,65 €) max. Weight: 10000g\nTracked\nTracked Parcel (22,65 €)\nMore shipping options\nEstimated arrival date 27.12.2026",
+      "trackingStatus": "tracked",
+      "articleValue": null,
+      "shippingValue": null,
+      "trusteeValue": null,
+      "total": null,
+      "items": [
+        {
+          "id": "cardmarket-6-1",
+          "cardName": "Nykthos, Shrine to Nyx",
+          "setName": "#223",
+          "rarity": "",
+          "condition": "EX",
+          "quantity": 1,
+          "price": "35,00 €",
+          "rawLine": "1x Nykthos, Shrine to Nyx \n#223\nEX\ncomment\n35,00 € \n1"
+        },
+        {
+          "id": "cardmarket-6-2",
+          "cardName": "Nykthos, Shrine to Nyx",
+          "setName": "#223",
+          "rarity": "",
+          "condition": "",
+          "quantity": 1,
+          "price": "35,00 €",
+          "rawLine": "1xNykthos, Shrine to NyxNykthos, Shrine to Nyx#223EXcomment35,00 €1"
+        }
+      ],
+      "rawText": "Seller07\nRemove articles from this seller \nNote: This order won't be placed\nSummary\nContents\n1 Articles\nArticle Value\n35,00 €\nShipping\n22,65 €\nTrustee Service\n0,18 €\nTotal\n57,83 €\nSelect shipping method \nBpost Parcel - Standard 500€ insured (22,65 €) max. Weight: 10000g\nTracked\nTracked Parcel (22,65 €)\nMore shipping options\nEstimated arrival date 27.12.2026\nTrustee Service \nYesNoUse Trustee service\nInformation on our Trustee Service.\nMore articles from this seller Seller's Articles on My Wants List General Terms and Conditions\nMagic the Gathering Singles (1)\nName Info. Price \n1x Nykthos, Shrine to Nyx \n#223\nEX\ncomment\n35,00 € \n1"
+    },
+    {
+      "sellerName": "Seller08",
+      "sellerCountry": "Germany",
+      "shippingMethod": "Select shipping method \nStandardbrief (1,25 €) max. Weight: 20g\nNo tracking\nLetter (1,25 €)\nTracked Letter (3,95 €)\nTracked Parcel (7,19 €)\nMore shipping options\nEstimated arrival date 21.12.2026",
+      "trackingStatus": "untracked",
+      "articleValue": null,
+      "shippingValue": null,
+      "trusteeValue": null,
+      "total": null,
+      "items": [
+        {
+          "id": "cardmarket-7-1",
+          "cardName": "Talon Gates of Madara",
+          "setName": "#28",
+          "rarity": "",
+          "condition": "NM",
+          "quantity": 1,
+          "price": "17,49 €",
+          "rawLine": "1x Talon Gates of Madara \n#28\nNM\ncomment\n17,49 € \n1"
+        },
+        {
+          "id": "cardmarket-7-2",
+          "cardName": "Talon Gates of Madara",
+          "setName": "#28",
+          "rarity": "",
+          "condition": "",
+          "quantity": 1,
+          "price": "17,49 €",
+          "rawLine": "1xTalon Gates of MadaraTalon Gates of Madara#28NMcomment17,49 €1"
+        }
+      ],
+      "rawText": "Seller08\nRemove articles from this seller \nNote: This order won't be placed\nSummary\nContents\n1 Articles\nArticle Value\n17,49 €\nShipping\n1,25 €\nTotal\n18,74 €\nSelect shipping method \nStandardbrief (1,25 €) max. Weight: 20g\nNo tracking\nLetter (1,25 €)\nTracked Letter (3,95 €)\nTracked Parcel (7,19 €)\nMore shipping options\nEstimated arrival date 21.12.2026\nTrustee Service \nYesNoUse Trustee service\nInformation on our Trustee Service.\nMore articles from this seller Seller's Articles on My Wants List\nMagic the Gathering Singles (1)\nName Info. Price \n1x Talon Gates of Madara \n#28\nNM\ncomment\n17,49 € \n1"
+    },
+    {
+      "sellerName": "Seller09",
+      "sellerCountry": "Spain",
+      "shippingMethod": "Select shipping method \nCarta ordinaria (Priority Letter) (2,60 €) max. Weight: 50g\nNo tracking\nLetter (2,60 €)\nTracked Parcel (16,04 €)\nMore shipping options\nEstimated arrival date 27.12.2026",
+      "trackingStatus": "untracked",
+      "articleValue": null,
+      "shippingValue": null,
+      "trusteeValue": null,
+      "total": null,
+      "items": [
+        {
+          "id": "cardmarket-8-1",
+          "cardName": "Crystalline Entity",
+          "setName": "#261",
+          "rarity": "",
+          "condition": "NM",
+          "quantity": 1,
+          "price": "5,00 €",
+          "rawLine": "1x Crystalline Entity \n#261\nNM\n5,00 € \n1"
+        },
+        {
+          "id": "cardmarket-8-2",
+          "cardName": "Crystalline Entity",
+          "setName": "#261",
+          "rarity": "",
+          "condition": "",
+          "quantity": 1,
+          "price": "5,00 €",
+          "rawLine": "1xCrystalline EntityCrystalline Entity#261NM5,00 €1"
+        }
+      ],
+      "rawText": "Seller09\nRemove articles from this seller \nNote: This order won't be placed\nSummary\nContents\n1 Articles\nArticle Value\n5,00 €\nShipping\n2,60 €\nTotal\n7,60 €\nSelect shipping method \nCarta ordinaria (Priority Letter) (2,60 €) max. Weight: 50g\nNo tracking\nLetter (2,60 €)\nTracked Parcel (16,04 €)\nMore shipping options\nEstimated arrival date 27.12.2026\nTrustee Service \nYesNoUse Trustee service\nInformation on our Trustee Service.\nMore articles from this seller Seller's Articles on My Wants List\nMagic the Gathering Singles (1)\nName Info. Price \n1x Crystalline Entity \n#261\nNM\n5,00 € \n1"
+    },
+    {
+      "sellerName": "Seller10",
+      "sellerCountry": "Netherlands",
+      "shippingMethod": "Select shipping method \nBrievenbuspakje met Track & Trace (Letterbox parcel with Track & Trace) Online (10,75 €) max. Weight: 500g\nTracked\nTracked Letter (10,75 €)\nTracked Parcel (13,50 €)\nMore shipping options\nEstimated arrival date 25.12.2026",
+      "trackingStatus": "tracked",
+      "articleValue": null,
+      "shippingValue": null,
+      "trusteeValue": null,
+      "total": null,
+      "items": [
+        {
+          "id": "cardmarket-9-1",
+          "cardName": "Cavern of Souls",
+          "setName": "#320",
+          "rarity": "",
+          "condition": "NM",
+          "quantity": 1,
+          "price": "34,99 €",
+          "rawLine": "1x Cavern of Souls \n#320\nNM\n34,99 € \n1"
+        },
+        {
+          "id": "cardmarket-9-2",
+          "cardName": "Cavern of Souls",
+          "setName": "#320",
+          "rarity": "",
+          "condition": "",
+          "quantity": 1,
+          "price": "34,99 €",
+          "rawLine": "1xCavern of SoulsCavern of Souls#320NM34,99 €1"
+        }
+      ],
+      "rawText": "Seller10\nRemove articles from this seller \nNote: This order won't be placed\nSummary\nContents\n1 Articles\nArticle Value\n34,99 €\nShipping\n10,75 €\nTrustee Service\n0,35 €\nTotal\n46,09 €\nSelect shipping method \nBrievenbuspakje met Track & Trace (Letterbox parcel with Track & Trace) Online (10,75 €) max. Weight: 500g\nTracked\nTracked Letter (10,75 €)\nTracked Parcel (13,50 €)\nMore shipping options\nEstimated arrival date 25.12.2026\nTrustee Service \nYesNoUse Trustee service\nInformation on our Trustee Service.\nMore articles from this seller Seller's Articles on My Wants List\nMagic the Gathering Singles (1)\nName Info. Price \n1x Cavern of Souls \n#320\nNM\n34,99 € \n1"
+    },
+    {
+      "sellerName": "Seller11",
+      "sellerCountry": "Spain",
+      "shippingMethod": "Select shipping method \nCarta ordinaria (Priority Letter) (2,60 €) max. Weight: 50g\nNo tracking\nLetter (2,60 €)\nTracked Parcel (16,04 €)\nMore shipping options\nEstimated arrival date 29.12.2026",
+      "trackingStatus": "untracked",
+      "articleValue": null,
+      "shippingValue": null,
+      "trusteeValue": null,
+      "total": null,
+      "items": [
+        {
+          "id": "cardmarket-10-1",
+          "cardName": "Minamo, School at Water's Edge",
+          "setName": "#27",
+          "rarity": "",
+          "condition": "NM",
+          "quantity": 1,
+          "price": "16,00 €",
+          "rawLine": "1x Minamo, School at Water's Edge \n#27\nNM\n16,00 € \n1"
+        },
+        {
+          "id": "cardmarket-10-2",
+          "cardName": "Minamo, School at Water's Edge",
+          "setName": "#27",
+          "rarity": "",
+          "condition": "",
+          "quantity": 1,
+          "price": "16,00 €",
+          "rawLine": "1xMinamo, School at Water's EdgeMinamo, School at Water's Edge#27NM16,00 €1"
+        }
+      ],
+      "rawText": "Seller11\nRemove articles from this seller \nNote: This order won't be placed\nSummary\nContents\n1 Articles\nArticle Value\n16,00 €\nShipping\n2,60 €\nTotal\n18,60 €\nSelect shipping method \nCarta ordinaria (Priority Letter) (2,60 €) max. Weight: 50g\nNo tracking\nLetter (2,60 €)\nTracked Parcel (16,04 €)\nMore shipping options\nEstimated arrival date 29.12.2026\nTrustee Service \nYesNoUse Trustee service\nInformation on our Trustee Service.\nMore articles from this seller Seller's Articles on My Wants List\nMagic the Gathering Singles (1)\nName Info. Price \n1x Minamo, School at Water's Edge \n#27\nNM\n16,00 € \n1"
+    }
+  ],
+  "warnings": []
+}

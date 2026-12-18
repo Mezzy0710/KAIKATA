@@ -66,7 +66,11 @@ export function calculateShippingCost({ shippingRecords, country, cardCount, ord
     })
     .sort((left, right) => Number(left.price) - Number(right.price) || Number(recordIsTracked(left)) - Number(recordIsTracked(right)));
 
-  const selected = eligible[0];
+  // Rows marked fallbackOnly (the table rows of a seller whose own shipping dropdown was
+  // read, see shipping-calibration.mjs) only count when none of the seller's own rows fits.
+  const ownRows = eligible.filter((record) => !record.fallbackOnly);
+  const pool = ownRows.length ? ownRows : eligible;
+  const selected = pool[0];
   if (!selected) {
     return unresolvedShipping({
       country,
@@ -88,13 +92,13 @@ export function calculateShippingCost({ shippingRecords, country, cardCount, ord
     cardmarketFeeValue: 0,
     method: selected.method,
     tracked: recordIsTracked(selected),
-    isRegistered: recordIsRegistered(selected),
+    isRegistered: recordIsRegistered(selected) || recordIsTrackedLetter(selected),
     country,
     cardCount,
     orderValue: roundMoney(orderValue),
     estimatedWeight,
     trackedRequired,
-    eligibleCount: eligible.length,
+    eligibleCount: pool.length,
     candidateCount: rows.length,
     cardmarketFeeIncluded: SHIPPING_DATA_INCLUDES_CARDMARKET_FEE,
     reason: trackedRequired
@@ -171,6 +175,14 @@ export function calculateTrusteeFee({ articleValue, shippingMethod, tracked = fa
 
 export function recordIsTracked(record) {
   return record?.tracked === true || record?.tracked === "tracked";
+}
+
+// Trustee rate evidence (real carts 2026-09 and 2026-12): every tracked letter paid 1 %
+// (Tracked Letter, "Brievenbuspakje met Track & Trace", Kompaktbrief + Einschreiben), every
+// tracked parcel paid 0.5 % (DHL Paket, Bpost Parcel, DPD, a 3 kg "registered" parcel).
+// calculateShippingCost reports this as isRegistered, the flag calculateTrusteeFee turns into 1 %.
+export function recordIsTrackedLetter(record) {
+  return recordIsTracked(record) && Boolean(record?.raw?.is_letter ?? record?.is_letter);
 }
 
 export function recordIsRegistered(record) {

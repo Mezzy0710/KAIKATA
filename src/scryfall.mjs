@@ -28,7 +28,7 @@ export async function initScryallCache() {
  * @returns {Promise<{name, price, currency, source, isApproximate, error} | null>}
  */
 export async function getReferencePrice(cardName) {
-  if (!cardName || typeof cardName !== 'string') {
+  if (typeof cardName !== 'string' || cardName.trim() === '') {
     return { error: true, reason: 'invalid_input' };
   }
 

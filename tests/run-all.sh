@@ -38,6 +38,7 @@ TEST_FILES=(
   "tests/importer.mjs"
   "tests/integration-input-paths.mjs"
   "tests/optimizer-seller-moves.mjs"
+  "tests/page-fixtures-2026-12.mjs"
   "tests/parser-mobile-country-aliases.mjs"
   "tests/parser-mobile-inference.mjs"
   "tests/parser-mobile-overview-seller-names.mjs"
@@ -46,6 +47,7 @@ TEST_FILES=(
   "tests/parser-smoke.mjs"
   "tests/price-verdict.mjs"
   "tests/real-cart.mjs"
+  "tests/real-cart-2026-12.mjs"
   "tests/scryfall-lookup.mjs"
   "tests/shipping-calibration.mjs"
   "tests/shipping-costs.mjs"
@@ -88,11 +90,12 @@ for test_file in "${TEST_FILES[@]}"; do
   TOTAL=$((TOTAL + 1))
   test_name=$(basename "$test_file")
 
-  if run_with_timeout 15 node "$test_file" > /dev/null 2>&1; then
+  if test_output=$(run_with_timeout 15 node "$test_file" 2>&1); then
     echo -e "${GREEN}✓${NC} $test_name"
     PASSED=$((PASSED + 1))
   else
     echo -e "${RED}✗${NC} $test_name"
+    echo "$test_output" | tail -n 40 | sed 's/^/    /'
     FAILED=$((FAILED + 1))
   fi
 done

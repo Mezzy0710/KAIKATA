@@ -1,5 +1,5 @@
 import { COUNTRY_OPTIONS, buildShippingIndex, formatMoney, parseMoney } from "./parser.mjs?v=20260924c";
-import { parseObservedShipping } from "./shipping-calibration.mjs?v=20260925a";
+import { parseObservedShipping } from "./shipping-calibration.mjs?v=20261218a";
 
 const CARTFORGE_PAYLOAD_PREFIX = "CARTFORGE_CART=";
 
@@ -90,7 +90,7 @@ function normalizeSellers(sellers, warnings, shippingIndex, extractedAt = null) 
     const shippingMethod = normalizeShippingMethod(seller.shippingMethod || seller.shippingOption || rawText);
     const shippingValue = parseMoney(seller.shippingValue ?? seller.shippingCost ?? seller.shippingPrice) ?? readMoneyNear(rawText, /shipping|shipment|postage/i);
     const articleValue = parseMoney(seller.articleValue ?? seller.itemValue) ?? readMoneyNear(rawText, /article value|articles value|contents/i);
-    const trusteeValue = parseMoney(seller.trusteeValue ?? seller.trusteeFee);
+    const trusteeValue = parseMoney(seller.trusteeValue ?? seller.trusteeFee) ?? readSummaryTrustee(rawText);
     const total = parseMoney(seller.total ?? seller.totalValue) ?? readMoneyNear(rawText, /total|grand total|seller total/i);
     const items = normalizeItems(seller.items || [], sellerName, sellerIndex, warnings);
     const trackingStatus = normalizeTracking(seller.trackingStatus ?? seller.tracked);
@@ -332,6 +332,16 @@ function itemScore(item) {
     item.setName ? 2 : 0,
     item.rarity ? 1 : 0
   ].reduce((sum, value) => sum + value, 0);
+}
+
+// The cart's per-seller summary lists "Shipping", an optional "Trustee Service" and "Total".
+// A summary without a Trustee line means the cart charges none (0), not "unknown".
+function readSummaryTrustee(text) {
+  const match = String(text || "").match(/Shipping\s*\n\s*[\d.,]+\s*€\s*\n(?:\s*Trustee Service\s*\n\s*([\d.,]+)\s*€\s*\n)?\s*Total\s*\n\s*[\d.,]+\s*€/i);
+  if (!match) {
+    return null;
+  }
+  return match[1] === undefined ? 0 : parseMoney(match[1]);
 }
 
 function readMoneyNear(text, labelPattern) {

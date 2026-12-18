@@ -65,12 +65,12 @@ function run(captures, options = {}) {
   return { ...out, text: describeCandidateImpact(out.impact) };
 }
 
-// --- 5. No candidates: the real-cart plan is unchanged (€211.37, 13 sellers).
+// --- 5. No candidates: the real-cart plan is unchanged (€211.69, 13 sellers).
 const none = run([]);
 assert.equal(none.impact.state, "none");
 assert.equal(none.candidateResult, null, "No second run without wants stock.");
 assert.equal(none.result, none.cartResult);
-assert.equal(round(none.result.selectedTotal), 211.37);
+assert.equal(round(none.result.selectedTotal), 211.69);
 assert.deepEqual(sellerNames(none.result), BASELINE_SELLERS);
 assert.equal(none.text.tip, "Tip: load sellers' wants stock from your cart page to compare offers outside your cart.");
 assert.equal(none.text.headline, null);
@@ -84,11 +84,11 @@ assert.equal(improved.impact.state, "improved");
 assert.equal(improved.result, improved.candidateResult, "The candidate plan is shown.");
 const before = round(improved.cartResult.selectedTotal);
 const after = round(improved.candidateResult.selectedTotal);
-assert.equal(before, 211.37);
+assert.equal(before, 211.69);
 assert.equal(improved.impact.before, before);
 assert.equal(improved.impact.after, after);
 assert.equal(improved.impact.savings, round(before - after), "D = A − B");
-assert.equal(improved.impact.savings, 8.18);
+assert.equal(improved.impact.savings, 8.10);
 assert.deepEqual(improved.impact.adds, { articles: 1, sellers: 1, newSellers: 0 });
 assert.equal(improved.impact.removals, 1, "Seller16's Grave Pact is no longer bought.");
 const adds = improved.result.selectedOffers.filter((offer) => offer.source === "candidate");
@@ -97,9 +97,9 @@ assert.ok(!sellerNames(improved.result).includes("Seller16"));
 assert.deepEqual(improved.impact.breakdown, { inCart: 1, otherCards: 0, alreadyInCart: 0 });
 assert.equal(
   headlineText(improved.text.headline),
-  "Checked 1 offer from 1 seller → saves €8.18 (€211.37 → €203.19). Add 1 article from 1 seller (0 new sellers), remove 1."
+  "Checked 1 offer from 1 seller → saves €8.10 (€211.69 → €203.59). Add 1 article from 1 seller (0 new sellers), remove 1."
 );
-assert.equal(improved.text.headline.strong, "saves €8.18");
+assert.equal(improved.text.headline.strong, "saves €8.10");
 assert.equal(improved.text.detail, "Of 1 offer: 1 for cards in your cart, 0 for other wants-list cards (ignored), 0 already in your cart.");
 
 // A new seller counts as a new seller in the add summary.
@@ -118,7 +118,7 @@ const dearer = run([
 ]);
 assert.equal(dearer.impact.state, "nothing-better");
 assert.equal(dearer.result, dearer.cartResult);
-assert.equal(round(dearer.result.selectedTotal), 211.37);
+assert.equal(round(dearer.result.selectedTotal), 211.69);
 assert.deepEqual(sellerNames(dearer.result), BASELINE_SELLERS);
 assert.equal(planKey(dearer.result), planKey(none.result), "Same offers as the cart-only plan.");
 assert.ok(dearer.result.selectedOffers.every((offer) => offer.source === "cart"));

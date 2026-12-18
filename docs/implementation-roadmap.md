@@ -1,0 +1,231 @@
+# KAIKATA implementation roadmap
+
+18 Dec 2026 · derived from `docs/overhaul-backlog.md` after Phase 0
+
+Twelve steps, one Claude Code session each. Every step ends green in CI and is useful on its own; you can stop after any step. Steps 1 and 5 fix correctness problems found in the Dec 2026 fixtures and come before the features that would otherwise build on wrong numbers.
+
+## Order and dependencies
+
+| Step | Scope (backlog ids) | Depends on | Size | Exit criterion |
+| --- | --- | --- | --- | --- |
+| 0 | Merge Phase 0 branch into `main` | — | XS | CI green on the PR, merged |
+| 1 | Shipping model correctness (S4.0) — done 18 Dec 2026 | 0 | S | `real-cart-2026-12` known gaps closed; other snapshots unchanged or explained |
+| 2 | Plan the `app.mjs` split (S1.2, plan only) — plan written 18 Dec 2026, awaiting your approval | 0 | S | `docs/app-split-plan.md` approved by you |
+| 3 | Execute the split, no behavior change (S1.2) | 2 | M | `app.mjs` and every module the split creates < 800 lines; all tests and snapshots identical |
+| 4 | Side panel foundation (S1.1, S1.3, S3.2, S7.1 cart) | 3 | M | Full cart run in the panel without opening the web app |
+| 5 | Demand model: per-product demand, multi-offer fill | 1, 3 | M | Swamp case plans 21 of 21; fuzz gate equal for single-offer demands |
+| 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) | 4, 5 | M | Dropdown lists all wants lists; Wizard read with no paste |
+| 7 | Headroom, flags, savings vs Wizard (S4.1, S4.2, E8) | 1, 6 | M | Flags with euros at stake on the 2026-12 fixtures |
+| 8 | Targeted capture (S5.1, S5.2) | 7 | M | One budgeted, cancellable run over flagged sellers |
+| 9 | Price guide ingestion (E8 trend prices) | 4 | S | Trend lookup per offer from cached guide, tested on the subset |
+| 10 | Pickup optimizer (S2.4, S6.1–S6.3) | 5, 8, 9 | L | Acceptance gate (backlog, Optimization approach) passes |
+| 11 | Independent audit of steps 5 and 10 | 10 | S | Findings report; confirmed bugs fixed or ticketed |
+| 12 | Extras and language (S7.3, remaining E8) | 6 | S each | Chosen by real use |
+
+Steps 2 and 1 can run in parallel; step 9 can run any time after 4.
+
+## How to use the prompts
+
+Start a new session per step on an up-to-date `main`, paste the shared preamble followed by the step prompt. The prompts for later steps were written before the earlier ones landed: the preamble tells the session to check them against the repo and report contradictions before coding.
+
+### Shared preamble (paste before every step prompt)
+
+```text
+You are working on KAIKATA, a Cardmarket cart optimizer (vanilla JS ES modules, no build step, GitHub Pages web app + MV3 Chrome extension).
+
+Before anything else:
+1. Read CLAUDE.md, docs/overhaul-backlog.md and docs/implementation-roadmap.md.
+2. Branch from the latest main. Run `bash tests/run-all.sh` and confirm it is green.
+3. Compare this prompt with the repo. If files, functions or earlier steps differ from what the prompt assumes, list the differences and propose an adjusted plan before writing code.
+
+Rules for every step:
+- No build step, no new runtime dependencies. Logic goes into pure modules under src/ or extension/ with Node tests; UI code stays thin. Do not add logic to src/app.mjs.
+- Tests never load Cardmarket. Use the fixtures in tests/fixtures/ (pages-2026-12/, real-cart-2026-*.txt, price-guide-2026-12.json). New captures go to _private/ and through scripts/anonymize-page.mjs before commit; never commit raw pages.
+- Add every new test file to TEST_FILES in tests/run-all.sh.
+- Existing snapshots (real-cart.mjs 211.69 EUR, optimizer-seller-moves fuzz) must stay identical unless the step says otherwise; any change must be explained in the PR.
+- Anything that loads Cardmarket pages must be user-triggered, sequential, 2–4 s apart, and stop on 429/login/challenge.
+- When done: update CLAUDE.md (status, tests, file structure) and add a dated entry to the backlog's revision log; commit, push, and open a PR to main describing what changed, the test results, and anything left open.
+```
+
+### Step 0 — Merge Phase 0
+
+No session needed: open a PR from `claude/practical-fermi-r7f7s3` to `main`, check that the new Tests workflow runs green, merge.
+
+### Step 1 — Shipping model correctness (S4.0)
+
+```text
+Task: make KAIKATA's per-seller shipping and trustee costs match what the seller actually offers (backlog S4.0).
+
+Context: tests/real-cart-2026-12.mjs logs two known gaps on a real cart:
+- Seller06 (Italy) offers only "DPD EXPRESS A0" tracked parcel 8,80 EUR in its cart dropdown, but the model prices it with the table's "Postapriority Internazionale" letter (4,88 EUR, 6,17 EUR at 21 cards). Cause: src/shipping-calibration.mjs buildSellerShippingRecords keeps all table rows for every seller ("Table rows stay in every list"), and calculateShippingCost picks the cheapest eligible row.
+- Seller10 (Netherlands, "Brievenbuspakje met Track & Trace", 34,99 EUR) pays 0,35 EUR trustee in the cart; the model gives 0,18 (src/shipping.mjs calculateTrusteeFee: 0.5% tracked, 1% registered). Seller06 pays 0,05 EUR trustee on 9,03 EUR, below the 25 EUR threshold the model assumes.
+
+Do:
+1. When a seller's dropdown was read (seller.observedShipping), restrict that seller to the methods its dropdown lists (selected method + category options). Table rows remain the fallback only for sellers whose dropdown was not seen and for card counts/values outside what the dropdown shows (the dropdown reflects the current cart weight; keep table rows for heavier subsets only if the dropdown cannot say). Write down the rule you choose and why in the module header.
+2. Investigate the trustee mismatches from the two fixtures' rawText (and tests/fixtures/real-cart-2026-09.txt). Derive the rule from evidence, not guesses; if the evidence does not determine it, prefer the observed fee for the cart's own selection and report the open question.
+3. Turn the logged gaps in tests/real-cart-2026-12.mjs into assertions (model = cart for all 10 sellers on the cart's own selection).
+
+Acceptance:
+- real-cart-2026-12: all 10 sellers' shipping, method and trustee equal the cart.
+- real-cart.mjs (2026-09) total and seller set unchanged, or the PR explains each difference with the seller's dropdown as evidence.
+- shipping-calibration.mjs tests cover: dropdown-only seller, seller without dropdown, heavier subset than the cart, threshold offers still ignored.
+```
+
+### Step 2 — Plan the app.mjs split
+
+```text
+Task: produce docs/app-split-plan.md, a plan to split src/app.mjs (≈3,100 lines) into modules of under 800 lines each, as the first part of backlog S1.2. Do not move code in this step.
+
+The plan must:
+1. Map every top-level function and state object in src/app.mjs to a target module, grouped by responsibility (state, import/review, optimization orchestration, result rendering, plan confirmation/bridge, formatting helpers). Name each module and its exports.
+2. Separate pure logic (testable in Node, reusable by the extension side panel) from DOM code. List logic that should move into existing pure modules (optimizer-search, plan-cuts, candidates, shipping*) instead of new ones.
+3. Define how `__testing` exports stay available so existing tests keep working unchanged (tests import `__testing` from src/app.mjs today).
+4. Order the moves into small commits, each leaving tests green, starting with leaf helpers.
+5. Note what the side panel (step 4) will need: which modules it imports, which DOM pieces it replaces, and how state moves from module globals to a store that can be backed by chrome.storage.local.
+6. List risks (circular imports, implicit globals, event wiring) and how each commit is verified.
+
+Acceptance: the plan accounts for every function in app.mjs (include the inventory as a table); no code changes besides the new doc.
+```
+
+### Step 3 — Execute the split
+
+```text
+Task: split src/app.mjs following docs/app-split-plan.md, with no behavior change (backlog S1.2).
+
+Do the moves in the plan's commit order; after each commit run `bash tests/run-all.sh`. Keep src/app.mjs as the entry point that wires modules together and re-exports `__testing` with the same members.
+
+Acceptance:
+- `app.mjs` and every module the split creates are under 800 lines. `src/parser.mjs` (1,312 lines) is out of scope; a parser split is a separate, later step.
+- All tests pass with unchanged snapshots (real-cart 211.69 EUR, fuzz results, plan snapshots).
+- index.html works served statically (`python3 -m http.server`): paste a fixture from tests/fixtures/, optimize, and compare the result strip before and after the split; include a screenshot pair in the PR (Playwright is preinstalled).
+- No new logic. If you find bugs, note them in the PR and leave them.
+```
+
+### Step 4 — Side panel foundation
+
+```text
+Task: host KAIKATA in the extension's Chrome side panel (backlog S1.1, S1.3, S3.2, S7.1 for the cart page).
+
+Do:
+1. extension/manifest.json: add the "sidePanel" permission and a side_panel default_path; the toolbar action opens the panel on cardmarket.com pages (chrome.sidePanel.setPanelBehavior). Bump the extension version.
+2. The panel page loads the same src/*.mjs modules as the web app (copy step or relative path: pick the simplest approach that keeps one source of truth without a build, and document it). The GitHub Pages app keeps working unchanged.
+3. Cart read in place (S3.2): a "Read cart" button asks the content script on the active cart tab for extractCartPayload (message passing, not the URL hash). Page fetching stays in content scripts; the panel never fetches Cardmarket itself.
+4. One versioned state store over chrome.storage.local (S1.3). Migrate existing cartforge* keys once; plan schema v1 and v2 still load. Web-app localStorage plans are not migrated (documented loss).
+5. Page health (S7.1, cart): the cart extractor checks its anchors (section[id^="seller"], article rows with data-article-id) and reports "Cardmarket page changed" instead of partial data.
+6. The panel shows the recognized page type (wants list, Wizard results, seller offers, cart, other) from the active tab URL.
+7. Confirming a plan in the panel stores it where content-script.js reads it, so cart row marks keep working.
+
+Tests: Node tests for the store (migration, versioning) and page-type detection; a Playwright check that loads the unpacked extension in Chromium against tests/fixtures/pages-2026-12/cart.html is welcome if it works headless, otherwise document a manual test script in the PR.
+
+Acceptance: a full run (read cart → review → optimize → confirm → row marks) works in the panel without opening the web app; the web app still passes all tests.
+```
+
+### Step 5 — Demand model: per-product demand and multi-offer fill
+
+```text
+Task: fix two demand-model limits found in tests/real-cart-2026-12.mjs, before wants lists build on them.
+
+Problem:
+- buildOfferGroups groups offers by getComparableDisplayName, which strips a trailing "(...)", so Swamp (V.1)/(V.2)/(V.3) become one "Swamp" demand.
+- The optimizer selects exactly one offer per group (selection indexed by group), so a demand larger than any single listing cannot be met (21 Swamps, best listing has 7). Default desired quantity is 1 per card.
+
+Do:
+1. Introduce an explicit demand list: each demand has a key (idProduct when known, else the exact card name incl. version suffix, else the comparable name for legacy paste input), a quantity, and an offer filter (condition/language/foil/expansion). Keep the current behavior available for cart input where the user has not set variant preferences, and document exactly when versions merge.
+2. Let one demand be filled by several offers (possibly several sellers), each up to its available quantity. Extend optimizer-search moves accordingly (move k copies, split/merge fills) without breaking the seller add/remove moves.
+3. Keep scoring (shipping by weight and value per seller) unchanged.
+4. Item-level productId: capture data-product-id in the extension cart extractor (extension/content-script.js extractItem) and carry it through the importer.
+
+Acceptance:
+- On real-cart-2026-12 with desired quantities equal to the cart, the plan covers 21 of 21 Swamps and equals the cart total (336,53 EUR after step 1's fixes).
+- For inputs where every demand is satisfiable by one offer, results equal today's on the 300-cart fuzz set and real-cart.mjs (211.69 EUR).
+- New fuzz: demands requiring 2–3 offers vs brute force on small instances; report the match rate.
+- Performance: 35 cards / 150 offers / 6 sellers stays under 1.5 s in Node.
+```
+
+### Step 6 — Wants lists and Wizard reader
+
+```text
+Task: read wants lists and Wizard results in the side panel (backlog S2.1, S2.2, S2.3, S3.1).
+
+Fixtures: tests/fixtures/pages-2026-12/wants-list.html, wizard-results.html; facts are in tests/page-fixtures-2026-12.mjs and the backlog revision log.
+
+Do:
+1. Pure parser extension/cartforge-wantslist-parser.js (same tiny HTML tree as cartforge-wants-parser.js; parse by structure and attributes, not English labels where possible): list id and name, "N Wants - M Cards", per row amount, card name, idProduct (image path /1/<idExpansion>/<idProduct>/), expansion or Any (/Cards/ vs /Products/Singles/ link), languages, min condition, foil/signed/altered (Any/Yes/No), Buy Price, Email Alarm, idWant. Unparsed fields become warnings, never silent drops.
+2. Other lists come from the Move/Copy dropdowns (names + ids, no counts); counts need the list page itself. S2.1 dropdown: name and card count where known, "not read yet" otherwise; last selection remembered.
+3. S2.2: opening a wants-list page refreshes that list for free; "read 2 h ago" + Refresh; warning when older than 24 h.
+4. Wizard reader (S3.1): pure parser over detailed-result-card blocks (seller link, item location, idArticle/amount inputs, card table); totals must match the summary strip within 0.01 EUR (fixture: 336,28 EUR). Never treat the logged-in user as a seller (the buyer appears under "Sellers with the Most Cards" on the wants page).
+5. Wire into step 5's demand model: required demands come from the Wizard result or cart; the wants list supplies details and quantities per row (amount overrides the default of 1). An offer violating a want's details is never used for it.
+
+Acceptance: parsers pass on the fixtures (12 wants / 30 cards; Wizard 10 sellers, 336,28 EUR); dropdown lists all 13 lists in the panel; Wizard result optimizes with no paste.
+```
+
+### Step 7 — Headroom, flags, savings vs Wizard
+
+```text
+Task: show where extra cards are cheap without loading pages (backlog S4.1, S4.2, E8 "Savings vs Wizard").
+
+Do:
+1. Pure headroom(seller, plan) in a new module: cards and euros left before the next price step (weight brackets 4/17/40 cards and estimate above; value caps per method incl. 25 EUR and 100 EUR steps; uses the seller's own methods from step 1).
+2. Flags (S4.2): headroom flags and consolidation flags (a seller supplying 1–2 cards whose shipping exceeds the price gap to buy those cards at sellers already in the plan). Rank by euros at stake; each flag states its euros and reason. No page loads.
+3. Savings vs Wizard: when the input is a Wizard result, show plan total vs Wizard total on the same data; never show savings that come only from model error (test: the Wizard plan itself re-scored equals the Wizard total within 0.05 EUR per seller on the fixture).
+4. Panel UI: seller rows show "+N cards, +X EUR before shipping goes up"; a ranked flag list with a disabled "Check offers" button (wired in step 8).
+
+Acceptance: on pages-2026-12 (Wizard + cart) flags appear with euros at stake; headroom unit tests cover each bracket and value step; no fetch code added.
+```
+
+### Step 8 — Targeted capture
+
+```text
+Task: capture offers from flagged sellers in one bounded run (backlog S5.1, S5.2), extending walkWantsPages in extension/cartforge-wants-parser.js.
+
+Do:
+1. "Check offers" builds a fetch plan: flagged sellers × (required list + up to 2 pickup lists) × pages, using the "Articles on My Wants List" URL (?idWantslist=<id>&sortBy=name_asc). Show page count and estimated time before starting; budget default 40 pages.
+2. Run it in the content script of an open cardmarket.com tab, sequentially, 2–4 s apart, cancellable, stopping on non-200/429/login/challenge and keeping what it got. Progress in the panel.
+3. Results go into the existing candidates store (cartforgeCandidatesV1 or its step-4 successor) with the 24 h staleness rule, and into the optimizer via src/candidates.mjs (extend it to the step-5 demand model and to cards not in the cart when they come from a pickup list, tagged as optional for step 10).
+
+Tests: walker with fake fetch/sleep (budget, cancel, 429 stop, partial results), plan building from flags, fixture seller-wants-view.html parse.
+Acceptance: one budgeted, cancellable run over flagged sellers; no parallel requests; no background schedule.
+```
+
+### Step 9 — Price guide ingestion
+
+```text
+Task: make Cardmarket trend prices available to the optimizer (backlog E8 trend prices; format and rules documented there).
+
+Do:
+1. Pure module src/price-guide.mjs: build a lookup from price_guide_1.json + products_singles_1.json; trendFor({ idProduct, foil }) uses trend or trend-foil; 0 means no data → fall back to avg30, else null; printingsOf(idMetacard).
+2. Panel: download both files on a user click or the first optimize of the day (manifest host permission https://downloads.s3.cardmarket.com/*), keep only entries for products in the current lists and carts in chrome.storage.local, show the guide's createdAt. Handle download failure without blocking optimization.
+3. Tests on tests/fixtures/price-guide-2026-12.json (scripts/price-guide-subset.mjs makes it).
+
+Acceptance: trend per offer for every product on the fixtures; storage stays small (state the size); no change to optimizer results yet.
+```
+
+### Step 10 — Pickup optimizer
+
+```text
+Task: add optional pickup cards under a price ceiling (backlog S2.4, S6.1, S6.2, S6.3; read "Optimization approach" and "Open questions" 5 in the backlog first).
+
+Do:
+1. Pickup lists: exactly one required list, any number of pickup lists; a card on two lists counts once with the stricter details.
+2. Ceiling per pickup card: its Buy Price if set, else trend of the offered product + 0.40 EUR + 12% of trend (both settings); no ceiling → never taken.
+3. Objective: cards + shipping + trustee − Σ ceilings of pickups taken; new moves add/drop pickup, swap a required card to a seller with headroom; seed with the Wizard plan.
+4. S6.2 explanations per seller: pickups, prices, ceilings, added shipping and trustee for the set; rejected flagged cards with a reason. S6.3: prefer fewer shipments within X EUR (default 1 EUR).
+
+Acceptance gate (all four, on real-cart fixtures and the 300-cart fuzz set): (1) no pickups → totals equal step 5's optimizer; (2) per seller, pickups' combined added cost ≤ sum of their ceilings; (3) removing any single pickup does not lower the score; (4) never worse than the Wizard seed. Add a test per point; include the six calibration scenarios A–F from open question 5 as unit tests of the ceiling rule.
+```
+
+### Step 11 — Independent audit
+
+```text
+Task: audit the optimizer changes from steps 5 and 10 for correctness. Read-only first: do not change code until you have reported findings.
+
+Review src/optimizer-search.mjs, the demand model, the pickup objective and their tests against the backlog's acceptance gate. Look for: objective terms that double-count or miss shipping/trustee steps, moves that can violate available quantities or want details, cases where the Wizard seed is not preserved, non-determinism, and tests that cannot fail. Write adversarial cases (small enough for brute force) and run them.
+
+Deliver: a findings list ranked by severity, each with a failing input or a reason it is only plausible. Then fix confirmed bugs in separate commits with a regression test each, and list the rest as open items in the backlog.
+```
+
+### Step 12 — Extras and language
+
+```text
+Task: implement one item from the backlog's E8/E7 list per session, chosen after real use: S7.3 language-independent parsing (needs a German capture: save the same four pages with Cardmarket set to Deutsch, anonymize, add a fixture test), seller exclusion list, shipping table staleness warning (>90 days since shipping_data.json _meta.updatedAt), plan history (last 5 confirmed plans). Keep each item to its own PR with tests.
+```
