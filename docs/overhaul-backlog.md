@@ -220,7 +220,13 @@ Eight epics; priority is MoSCoW (Must, Should, Could). Your four wants-list stor
 - **Savings vs Wizard** (Should): show what KAIKATA saved compared with the Wizard plan. This is the proof the tool earns its keep.
 - **Seller exclusion list** (Could): never use these sellers.
 - **Shipping table staleness warning** (Could): warn when `shipping_data.json` is older than 90 days.
-- **Trend prices from Cardmarket’s daily price guide** (Must for Phase 5, moved out of extras): the free downloadable product and price lists give trend prices for the markup rule without loading product pages. Source URL and format to verify in Phase 0 (believed to be served from `downloads.s3.cardmarket.com`, unverified). If it cannot be used, Phase 5 ships with Buy-Price ceilings only.
+- **Trend prices from Cardmarket’s daily price guide** (Must for Phase 5, moved out of extras; verified 18 Dec 2026). No login, no page loads:
+  - `https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json` (Magic, ~27 MB, ~131k entries, refreshed daily): `{ version, createdAt, priceGuides: [{ idProduct, idCategory, avg, low, trend, avg1, avg7, avg30, avg-foil, low-foil, trend-foil, avg1-foil, avg7-foil, avg30-foil }] }`.
+  - `https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_1.json` (~21 MB): `{ products: [{ idProduct, name, idCategory, categoryName, idExpansion, idMetacard, dateAdded }] }`. Names have no “(V.n)”: versions are separate products.
+  - Join key `idProduct`: in wants, Wizard and cart pages it is in the product-image path (`/1/<idExpansion>/<idProduct>/`); cart rows also have `data-product-id`. `idMetacard` groups all printings (for “Any expansion” wants).
+  - Rules for the markup ceiling: use the trend of the product actually offered (printings differ, e.g. 43,03 € vs 19,00 €); use `trend-foil` for foil wants; `trend: 0` means no data, not free (fall back to `avg30`, else no ceiling).
+  - Fetch: the panel downloads both once a day on a user click (or on first optimize of the day), stores only the products of the current lists in `chrome.storage.local`, not the 48 MB. Host permission `https://downloads.s3.cardmarket.com/*` is needed in the manifest.
+  - Test fixture: `tests/fixtures/price-guide-2026-12.json` (233 products) from `scripts/price-guide-subset.mjs`.
 - **Plan history** (Could): keep the last 5 confirmed plans to compare runs.
 
 ## Phase order
@@ -229,7 +235,7 @@ Seven phases (0 to 6), each shippable on its own; stop after Phase 4 and you alr
 
 | Phase | Scope | Exit criterion | Suggested model |
 | --- | --- | --- | --- |
-| 0 Baseline | S7.2 CI tests (done), HTML fixtures (wants list, Wizard results, seller offers, wants-list view, cart: done; optional: a wants list with Buy Prices), calibrate the pickup markup (done, open question 5), verify the price guide download | All tests green in CI; fixtures committed; price guide URL and format confirmed or ruled out | Sonnet |
+| 0 Baseline (done 18 Dec 2026) | S7.2 CI tests, HTML fixtures (wants list, Wizard results, seller offers, wants-list view, cart), calibrate the pickup markup (open question 5), verify the price guide download (works, see E8) | All tests green in CI; fixtures committed; price guide URL and format confirmed | Sonnet |
 | 1 Side panel | S1.1, S1.2, S1.3, S3.2, S7.1 for the cart page | Full cart run without opening the web app | Opus for the module split plan, Sonnet to execute |
 | 2 Wants lists | S2.1, S2.2, S2.3, S3.1 | Dropdown lists all wants lists; Wizard results read with no paste | Sonnet |
 | 3 Flagging | S4.1, S4.2, Savings vs Wizard | Flags shown on the real-cart fixture with euros at stake | Opus |
@@ -292,3 +298,9 @@ Phases 2 and 3 can run in either order. Each phase gets its own Claude Code prom
 - Because of the first two, KAIKATA reports a 12,82 € “saving” on this cart without changing a single seller. “Savings vs Wizard” must not ship before S2.3 and S4.0, or it will show savings that are model error.
 - The wants-list view parses with the existing parser (1 hit, wants-list id read from the URL), and that hit is the article the Wizard picked at that seller.
 - In this cart, one card was moved from the Wizard’s seller to another; it costs 0,25 € more than the Wizard’s choice (18,60 € vs 18,35 €).
+
+**18 Dec 2026, price guide verified (Phase 0 closed)**
+
+- Both public downloads work without login (format and rules under E8). Every product on the captured pages has an entry; product ids are recoverable from the pages, so trend lookups need no extra page loads.
+- The anonymizer now keeps product-image tooltips, because they carry the `idProduct`.
+- Still optional: a wants list with Buy Prices set, to test Buy-Price ceilings on real markup (synthetic tests can cover it until then).

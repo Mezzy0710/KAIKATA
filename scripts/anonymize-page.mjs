@@ -9,8 +9,9 @@
 // page and on a seller offers page gets the same alias in both fixtures.
 //
 // - Keeps <title> and <main> only; drops scripts, styles, SVG drawings (the <svg> tag and its
-//   tooltip stay: rarity is an SVG icon), iframes, link/meta tags,
-//   comments, product-image tooltips and inline styles that only carry sprites.
+//   tooltip stay: rarity is an SVG icon), iframes, link/meta tags, comments and inline styles
+//   that only carry sprites. Product-image tooltips stay: their path holds the idProduct
+//   (/1/<idExpansion>/<idProduct>/), the key into Cardmarket's price guide.
 // - The buyer handle becomes "Buyer"; sellers become Seller01, Seller02, … in order of first
 //   appearance; every occurrence is replaced (word boundaries, case-insensitive).
 // - Form tokens (__cmtkn) become "TOKEN"; the Wizard idCalculation becomes a fixed value.
@@ -135,7 +136,6 @@ function slim(html) {
     .replace(/<iframe\b[\s\S]*?<\/iframe>/gi, "")
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/<(link|meta)\b[^>]*>/gi, "")
-    .replace(/\s+data-bs-title="&lt;img[^"]*"/gi, "")
     .replace(/\s+style="[^"]*background-image[^"]*"/gi, "")
     .replace(/\s+srcset="[^"]*"/gi, "")
     .replace(/(<img\b[^>]*\ssrc=")[^"]*(")/gi, "$1$2");

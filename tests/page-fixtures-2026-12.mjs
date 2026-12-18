@@ -183,6 +183,21 @@ check("wants ↔ wizard: the Wizard covers exactly the cards on the wants list",
   wantNames.length === wizardCards.size && wantNames.every((name) => wizardCards.has(name)),
   `${[...wizardCards].filter((name) => !wantNames.includes(name))} | ${wantNames.filter((name) => !wizardCards.has(name))}`);
 
+// ── 6. Price guide subset (tests/fixtures/price-guide-2026-12.json) ─────────
+const priceGuide = JSON.parse(await readFile(new URL("./fixtures/price-guide-2026-12.json", import.meta.url), "utf8"));
+const priceById = new Map(priceGuide.products.map((entry) => [entry.idProduct, entry]));
+const productIdOf = (row) => Number((JSON.stringify(row, (key, value) => (key === "parent" ? undefined : value)).match(/product-images\.s3\.cardmarket\.com\/1\/\d+\/(\d+)\//) || [])[1]);
+const wantProductIds = wantRows.map(productIdOf);
+check("price guide: every want row carries an idProduct in its image path", wantProductIds.every(Number.isInteger), JSON.stringify(wantProductIds));
+check("price guide: every want row's product has a trend entry", wantProductIds.every((id) => priceById.get(id)?.trend !== undefined));
+check("price guide: cart products (data-product-id) all have entries", [...uniqueCartRows.values()].every((row) => priceById.has(Number(row.attrs["data-product-id"]))));
+check("price guide: Hardened Scales 877388 trend 13,18 €", priceById.get(877388)?.trend === 13.18);
+check("price guide: the three Swamp versions are separate products with foil trends",
+  [907348, 907349, 907350].every((id) => priceById.get(id)?.name === "Swamp" && priceById.get(id)["trend-foil"] > 0));
+check("price guide: trend 0 occurs (means no data, not free)", priceGuide.products.some((entry) => entry.trend === 0));
+check("price guide: 'Any' wants get all printings (same idMetacard)",
+  priceGuide.products.filter((entry) => entry.name === "Ancient Tomb").length > 1 && new Set(priceGuide.products.filter((entry) => entry.name === "Ancient Tomb").map((entry) => entry.idMetacard)).size === 1);
+
 if (failures > 0) {
   console.error(`\n❌ ${failures} page-fixture check(s) failed`);
   process.exit(1);
