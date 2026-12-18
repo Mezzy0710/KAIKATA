@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=20260927a">
+    <link rel="stylesheet" href="./styles.css?v=20261218a">
   </head>
   <body>
     <div class="app-shell">
@@ -56,6 +56,18 @@
           </li>
         </ul>
       </nav>
+
+      <section id="panelBar" class="panel panel-bar hidden" aria-live="polite">
+        <div class="panel-bar-row">
+          <span class="eyebrow">Current page</span>
+          <span id="panelPageType" class="status-pill muted">Other page</span>
+        </div>
+        <p id="panelMessage" class="workflow-hint"></p>
+        <div class="panel-bar-actions">
+          <button id="panelReadCartButton" class="primary-button" type="button" disabled>Read cart from this page</button>
+          <button id="panelOpenTabButton" class="ghost-button" type="button">Open in a tab</button>
+        </div>
+      </section>
 
       <main class="workspace">
         <section class="panel input-panel forge-intro-panel">
@@ -151,6 +163,6 @@
       </div>
     </template>
 
-    <script type="module" src="./src/app.mjs?v=20261218b"></script>
+    <script type="module" src="./src/app.mjs?v=20261218c"></script>
   </body>
 </html>

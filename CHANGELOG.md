@@ -3,6 +3,23 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 2.1.0 — 2026-12-18
+
+- Side panel: the toolbar icon opens KAIKATA beside Cardmarket (`sidePanel` permission,
+  `app/panel.html`). It is the same app as the tab, packaged with a surface marker; the
+  GitHub Pages app is unchanged. "Open in a tab" inside the panel keeps the tab route.
+- The panel names the page it is on (cart, wants list, Shopping Wizard, seller offers, other)
+  and reads the cart in place with one click (message to the cart tab's content script, no
+  URL hash, no Cardmarket fetch from the panel).
+- The panel keeps your cart, quantities and variant choices across navigation and reload
+  (`kaikataPanelStateV1`; derived data is recomputed). Extension storage is versioned and
+  migrated once (`kaikataStoreV1`); plan schema v1 and v2 still load. Plans saved by the
+  website live in that site's localStorage and are not migrated.
+- Cart page health check: if the cart markup no longer has seller sections and article rows
+  (`section[id^="seller"]`, `data-article-id`), the extension reports "Cardmarket page
+  changed" and reads nothing, instead of returning partial data.
+- A plan confirmed in the panel shows its row marks on the open cart tab right away.
+
 ## 2.0.0 — 2026-09-24
 
 - KAIKATA runs inside the extension: the toolbar icon opens (or focuses) the KAIKATA tab.

@@ -39,7 +39,8 @@ Item-level:
 2. Open Chrome or another Chromium browser and go to `chrome://extensions`.
 3. Enable Developer mode.
 4. Choose "Load unpacked" and select `dist/kaikata-extension/` (loading `extension/` directly works for the cart and wants pages, but the toolbar icon and "Transfer to KAIKATA" need the packaged `app/`).
-5. Open a Cardmarket shopping cart page and click "Transfer to KAIKATA" (or "Open on website instead" / "Copy to Clipboard").
+5. Open a Cardmarket shopping cart page and click the toolbar icon: KAIKATA opens in the side panel, shows "Cart" as the current page, and "Read cart from this page" imports the cart without leaving the page. ("Transfer to KAIKATA" on the page, "Open in a tab" in the panel, "Open on website instead" and "Copy to Clipboard" still work.)
+6. Changing `extension/` or `src/` needs a new `node scripts/package-extension.mjs` and a reload of the extension in `chrome://extensions`; open Cardmarket tabs must be reloaded to get the new content script.
 
 ## Live Page
 

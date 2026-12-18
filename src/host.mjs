@@ -2,7 +2,8 @@
 // scripts/package-extension.mjs) or as the website (GitHub Pages, localhost, Node tests).
 // app.mjs talks to the extension only through this module.
 //
-//   extension host → reads and writes chrome.storage.local directly
+//   extension host → reads and writes chrome.storage.local directly; on the side panel it also
+//                    reads the active Cardmarket tab (cart in place) and reports its URL
 //   web host       → URL hash (cart) + postMessage bridge (src/extension-bridge.mjs)
 //
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
@@ -15,6 +16,14 @@ export const CONFIRMED_PLAN_KEY = "cartforgeConfirmedPlanV3";
 // Same values as extension/background.js.
 export const PLAN_TTL_MS = 24 * 60 * 60 * 1000;
 export const SUPPORTED_PLAN_SCHEMA_VERSIONS = [1, 2];
+
+export const READ_CART_MESSAGE = "KAIKATA_READ_CART";
+
+// "panel" when the page was opened as the side panel (app/panel.html carries
+// <meta name="kaikata-surface" content="panel">), else "tab".
+export function detectSurface(doc = globalThis.document) {
+  return doc?.querySelector?.('meta[name="kaikata-surface"]')?.getAttribute("content") === "panel" ? "panel" : "tab";
+}
 
 export function detectExtensionHost(scope = globalThis) {
   return scope.location?.protocol === "chrome-extension:" && !!scope.chrome?.storage;
@@ -42,7 +51,7 @@ export function validateConfirmedPlan(plan) {
 
 // flow: globalThis.CartforgeWantsFlow (extension/cartforge-wants-flow.js). The packaged
 // index.html loads it as a classic script before app.mjs, so the filter has one implementation.
-export function createExtensionHost({ chrome, flow, now = () => Date.now() }) {
+export function createExtensionHost({ chrome, flow, now = () => Date.now(), surface = "tab" }) {
   const storage = chrome.storage.local;
 
   async function loadIncomingCart() {
@@ -116,7 +125,74 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now() }) {
     });
   }
 
-  return { kind: "extension", loadIncomingCart, getCandidates, storeConfirmedPlan, onCandidatesChanged, onIncomingCart };
+  // ── Side panel: the active Cardmarket tab ─────────────────────────────────────────────────
+  // tabs.query returns a tab's url only for hosts the extension has permission for (cardmarket.com),
+  // which is also all the panel needs. Reading happens in the page's content script; the panel
+  // never fetches Cardmarket itself.
+  async function getActivePage() {
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      return tab ? { tabId: tab.id, url: tab.url || "" } : { tabId: null, url: "" };
+    } catch {
+      return { tabId: null, url: "" };
+    }
+  }
+
+  // Cart in place (S3.2): ask the cart tab's content script. Codes: "no-tab", "no-script"
+  // (tab not a cart page, or opened before the extension was loaded), "empty", "page-changed".
+  async function readActiveCart() {
+    const { tabId } = await getActivePage();
+    if (tabId === null || tabId === undefined) return { ok: false, code: "no-tab", error: "No active tab." };
+    try {
+      const response = await chrome.tabs.sendMessage(tabId, { type: READ_CART_MESSAGE });
+      if (response && typeof response === "object") return response;
+      return { ok: false, code: "no-script", error: "The page did not answer." };
+    } catch {
+      return {
+        ok: false,
+        code: "no-script",
+        error: "Open your Cardmarket cart in this tab (reload it if it was open before the extension was installed)."
+      };
+    }
+  }
+
+  // The panel follows tab switches and navigation. onUpdated fires for every tab; filter to
+  // the active one in the callback.
+  function onActivePageChanged(callback) {
+    const fire = () => callback();
+    const onUpdated = (_tabId, changeInfo) => {
+      if (changeInfo?.url || changeInfo?.status === "complete") fire();
+    };
+    chrome.tabs.onActivated.addListener(fire);
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    return () => {
+      chrome.tabs.onActivated.removeListener(fire);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+    };
+  }
+
+  async function openInTab() {
+    try {
+      return (await chrome.runtime.sendMessage({ type: "CARTFORGE_V3_OPEN_APP" })) || { ok: false, error: "no answer" };
+    } catch (error) {
+      return { ok: false, error: error?.message || "extension unavailable" };
+    }
+  }
+
+  return {
+    kind: "extension",
+    surface,
+    storage,
+    loadIncomingCart,
+    getCandidates,
+    storeConfirmedPlan,
+    onCandidatesChanged,
+    onIncomingCart,
+    getActivePage,
+    readActiveCart,
+    onActivePageChanged,
+    openInTab
+  };
 }
 
 export function createWebHost({ window: win = globalThis.window, document: doc = globalThis.document } = {}) {
@@ -151,12 +227,27 @@ export function createWebHost({ window: win = globalThis.window, document: doc =
     return () => {};
   }
 
-  return { kind: "web", loadIncomingCart, getCandidates, storeConfirmedPlan, onCandidatesChanged, onIncomingCart };
+  // The website cannot see tabs: no panel features.
+  const unsupported = { ok: false, code: "unsupported", error: "Only available in the KAIKATA extension." };
+  return {
+    kind: "web",
+    surface: "web",
+    storage: null,
+    loadIncomingCart,
+    getCandidates,
+    storeConfirmedPlan,
+    onCandidatesChanged,
+    onIncomingCart,
+    getActivePage: async () => ({ tabId: null, url: "" }),
+    readActiveCart: async () => unsupported,
+    onActivePageChanged: () => () => {},
+    openInTab: async () => unsupported
+  };
 }
 
 export function createHost(scope = globalThis) {
   return detectExtensionHost(scope)
-    ? createExtensionHost({ chrome: scope.chrome, flow: scope.CartforgeWantsFlow })
+    ? createExtensionHost({ chrome: scope.chrome, flow: scope.CartforgeWantsFlow, surface: detectSurface(scope.document) })
     : createWebHost({ window: scope.window, document: scope.document });
 }
 

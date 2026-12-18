@@ -8,7 +8,8 @@
 //
 // <out> defaults to dist/. The web app has no build step; only this copy is changed:
 // index.html gets local Geist (extension pages allow no remote CSS) and loads
-// ../cartforge-wants-flow.js for src/host.mjs. Node built-ins + the system `zip` CLI only.
+// ../cartforge-wants-flow.js for src/host.mjs; app/panel.html (the side panel page) is that
+// same page plus a surface marker. Node built-ins + the system `zip` CLI only.
 import { spawnSync } from "node:child_process";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -39,6 +40,14 @@ export function transformIndexHtml(html) {
   if (!moduleScript.test(out)) throw new Error("index.html: module script not found; update transformIndexHtml.");
   out = out.replace(moduleScript, '$1<script src="../cartforge-wants-flow.js"></script>\n$1<script type="module"');
   return out;
+}
+
+// The side panel is the same app page with one marker: src/host.mjs reads
+// <meta name="kaikata-surface"> to tell "panel" from "tab". One source of truth, no copy to maintain.
+export function transformPanelHtml(packagedIndexHtml) {
+  const head = /<head>[ \t]*\r?\n?/i;
+  if (!head.test(packagedIndexHtml)) throw new Error("index.html: <head> not found; update transformPanelHtml.");
+  return packagedIndexHtml.replace(head, (match) => `${match}    <meta name="kaikata-surface" content="panel">\n`);
 }
 
 async function listFiles(dir, base = dir) {
@@ -88,7 +97,9 @@ export async function packageExtension({ root = DEFAULT_ROOT, outDir = path.join
     await cp(path.join(root, "src", file), path.join(appDir, "src", file));
   }
   const indexPath = path.join(appDir, "index.html");
-  await writeFile(indexPath, transformIndexHtml(await readFile(indexPath, "utf8")));
+  const packagedIndex = transformIndexHtml(await readFile(indexPath, "utf8"));
+  await writeFile(indexPath, packagedIndex);
+  await writeFile(path.join(appDir, "panel.html"), transformPanelHtml(packagedIndex));
 
   const files = (await listFiles(buildDir)).map((file) => file.split(path.sep).join("/")).sort();
   const result = { version, buildDir, files, zipPath: null, zipBytes: 0 };

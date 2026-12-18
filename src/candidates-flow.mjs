@@ -4,7 +4,7 @@ import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-gro
 import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20260926b";
 import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20260927a";
 import { optimizeCart } from "./cart-optimizer.mjs?v=20261218a";
-import { host } from "./host.mjs?v=20260928a";
+import { host } from "./host.mjs?v=20261218c";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
 
 // Cart offers plus wants-page candidates captured by the extension (if any).

@@ -3764,3 +3764,32 @@ input[type="number"] {
   color: var(--text-muted);
   font-size: 0.8rem;
 }
+
+/* Side panel bar (extension side panel only; hidden on the website and in the app tab) */
+.panel-bar {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+
+.panel-bar.hidden {
+  display: none;
+}
+
+.panel-bar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.panel-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.panel-bar .workflow-hint:empty {
+  display: none;
+}

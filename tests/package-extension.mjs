@@ -35,6 +35,8 @@ try {
     "app-assets/fonts/Geist-Variable.woff2",
     "app-assets/fonts/OFL.txt",
     "app/index.html",
+    "app/panel.html",
+    "cartforge-page-health.js",
     "app/styles.css",
     "app/shipping_data.json",
     "app/sample-cart-mobile.txt",
@@ -75,8 +77,21 @@ try {
   assert.match(await readFile(path.join(root, "index.html"), "utf8"), /fonts\.googleapis\.com/);
 
   const packagedManifest = JSON.parse(await readFile(path.join(result.buildDir, "manifest.json"), "utf8"));
-  assert.equal(packagedManifest.action?.default_title, "Open KAIKATA");
-  assert.equal(packagedManifest.action?.default_popup, undefined, "Icon click opens the app tab, no popup.");
+  assert.equal(packagedManifest.action?.default_popup, undefined, "Icon click opens the side panel, no popup.");
+  assert.ok(packagedManifest.permissions.includes("sidePanel"), "sidePanel permission");
+  assert.equal(packagedManifest.side_panel?.default_path, "app/panel.html");
+  assert.ok(files.has(packagedManifest.side_panel.default_path), "side_panel.default_path is packaged");
+
+  // The panel page is the packaged index.html plus the surface marker, nothing else.
+  const panelHtml = await readFile(path.join(result.buildDir, "app", "panel.html"), "utf8");
+  assert.match(panelHtml, /<meta name="kaikata-surface" content="panel">/);
+  assert.equal(panelHtml.replace('    <meta name="kaikata-surface" content="panel">\n', ""), html, "panel.html differs from index.html only by the marker");
+  assert.doesNotMatch(html, /kaikata-surface/, "The tab page carries no panel marker.");
+  assert.ok(
+    packagedManifest.content_scripts.find((entry) => entry.js.includes("content-script.js")).js.indexOf("cartforge-page-health.js")
+      < packagedManifest.content_scripts.find((entry) => entry.js.includes("content-script.js")).js.indexOf("content-script.js"),
+    "Page health loads before the cart content script."
+  );
 
   if (hasZip) {
     assert.equal(path.basename(result.zipPath), `kaikata-extension-${manifest.version}.zip`);
