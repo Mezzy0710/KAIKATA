@@ -314,3 +314,9 @@ Phases 2 and 3 can run in either order. The session-by-session plan, with depend
 - Snapshot change: `real-cart.mjs` and `candidates.mjs` 211.37 → 211.69, same 13 sellers, every shipping value unchanged. The +0.32 is trustee only: Seller17 0.14 → 0.28 (the cart charges 0,28 for the same method) and Seller04’s 12-card subset 0.19 → 0.37 (same Kompaktbrief + Einschreiben method as Seller17/21). The fuzz and plan snapshots are unchanged.
 - **Open question:** Seller06 pays 0,05 EUR trustee on 9,03 EUR, below the 25 EUR threshold. Either “Use Trustee service” was switched on or the seller has fewer than 5 sales; the cart text shows neither. The model keeps the observed fee for the cart’s own selection and charges 0 for other subsets. A capture with the toggle state, or the seller’s sales count, would settle it.
 - Not decided by the evidence: whether a registered parcel pays 1 %. The only registered parcel seen (Seller04, 2026-09) paid 0.5 %.
+
+## Revision log — 18 Dec 2026 (merge of `main` into the Phase 0 / S4.0 work)
+
+- `main` had moved on (extension 2.0.0: wants flow, host adapter, packaging, candidate impact). Merged into this branch; conflicts only in `.gitignore`, `CLAUDE.md`, `index.html`, `src/app.mjs` (importer import + cache-bust strings, now aligned in `app.mjs` and `host.mjs`).
+- `tests/candidate-impact.mjs` came from `main` with the old trustee model: cart-only total 211.37 → 211.69 and the stock-plan saving 8.18 → 8.10 (203.19 → 203.59). Same cause as the `real-cart.mjs` change (tracked letters pay 1 % trustee); the plans themselves (add 1, remove 1) are unchanged.
+- Roadmap: the 211.37 references in the preamble and steps 3 and 5 now say 211.69.

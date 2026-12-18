@@ -22,6 +22,8 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 ✅ **Browser extension**: Extracts structured cart data from Cardmarket, opens in KAIKATA
 ✅ **Cart row marks** (extension 1.0.3): after a plan is confirmed, every article row on the Cardmarket cart gets KEEP / REMOVE / KEEP n OF m / REVIEW / ? (`extension/cartforge-matching.js`, pure, loaded before `content-script.js`). Rows are matched by card name + collector number + condition + price; unmatched rows are never marked REMOVE. The panel shows a live cut counter and an "All / Only removals" filter. `visibleText` strips mark text, so extraction reads the same data with or without marks
 ✅ **Wants-page candidates** (extension 1.1.0): `extension/wants-page.js` + pure `extension/cartforge-wants-parser.js` (tiny HTML tree parser + sequential page walker: 2–4 s pauses, ≤15 pages, stop on non-200/429/login/challenge) capture sellers' "Articles on My Wants List" into `chrome.storage.local` `cartforgeCandidatesV1`. KAIKATA fetches them via the bridge (`CARTFORGE_V3_GET_CANDIDATES`, not the URL hash) after a cart import. `src/candidates.mjs` merges them into the offer groups: only cards already in the cart, existing sellers keep their index/calibration, new sellers are appended, prefilter ≤3 per (card, seller) after variant preferences. Candidate offers have `source: "candidate"` and `itemIndex: "cand:<idArticle>"`. Confirmed plan schema v2 adds `decision: "add"` rows (cart fingerprint unchanged); the extension accepts v1 and v2. Cart-only plans are unchanged
+✅ **Guided wants-stock flow** (extension 1.2.0): pure `extension/cartforge-wants-flow.js` (loaded on the cart page, the wants pages, and via `importScripts` in `background.js`). Cart extraction reads each seller's wants link (href `/Users/<seller>/Offers/Singles?…&idWantslist=<id>`, id taken from the link) into `seller.wantsUrl` / `seller.wantsListId` and `payload.wantsListIds`, and stores `cartforgeCartSnapshotV1` (card names = KAIKATA's `normalizeOfferKey`). Cart panel: **Wants stock** checklist (loaded X of Y, links, "Next seller →", extra sellers) + a send summary. Wants page: prompt → progress bar → result card with K (cart cards in stock) / J (cheaper than the lowest cart price), "Next seller →", "Back to cart"; "Reload" when loaded < 24 h. Transfer rule (`filterCapturesForTransfer`): captures < 24 h old whose `wantsListId` is in the cart's `wantsListIds`; the rest are counted as `excluded: { stale, otherWantsList }`; no ids → 24 h rule only (`fallback`). KAIKATA sends the ids with `CARTFORGE_V3_GET_CANDIDATES`. `src/candidate-impact.mjs` (pure, optimizer injected) runs cart-only and cart + stock, shows the stock plan only when strictly better (optimizer ranking: fewer unresolved sellers, then lower total), else the cart-only plan unchanged; impact card: improved (€D, adds, new sellers, removals vs the cart-only plan) / nothing better / none (tip). `optimizeCart` results now carry `unresolvedCount` / `resolvedTotal`. Second run on the real cart + 8 sellers / 1,480 offers: ~70 ms
+✅ **KAIKATA inside the extension** (extension 2.0.0): `scripts/package-extension.mjs` copies the web app (`index.html`, `styles.css`, `src/*.mjs`, `shipping_data.json`, `sample-cart-mobile.txt`) into `dist/kaikata-extension/app/` next to the extension files and zips `dist/kaikata-extension-<version>.zip` (system `zip`; refuses without a `CHANGELOG.md` entry for the manifest version). Only the packaged `index.html` changes: Google Fonts → `../app-assets/fonts.css` (bundled Geist variable woff2, OFL; also resets Chrome's extension-page `body { system-ui; 75% }` default) and `<script src="../cartforge-wants-flow.js">` before `app.mjs`. `src/host.mjs` is the only transport `app.mjs` uses: on `chrome-extension:` it reads/removes `cartforgeIncomingCartV1`, filters `cartforgeCandidatesV1` with `CartforgeWantsFlow.filterCapturesForTransfer`, writes `cartforgeConfirmedPlanV3` (same envelope/validation as `background.js`), and listens to `storage.onChanged` (captures, new carts); on the website it keeps the URL hash + postMessage bridge + visibilitychange. The toolbar icon and "Transfer to KAIKATA" open or focus the app tab (`CARTFORGE_V3_OPEN_APP`, `runtime.getContexts`, no `tabs` permission); "Open on website instead" keeps the hash route. `?v=` imports work on `chrome-extension://`; Scryfall works via CORS (`*`), no host permission. The website is unchanged
 ✅ **Cut lists in the web app**: "Sellers not in plan" lists each dropped seller's cards; kept sellers show "Remove from this seller:" (`src/plan-cuts.mjs`, matched by itemIndex)
 ✅ **Extension + paste flows**: Both normalize into the same review and optimization model
 ✅ **Optimizer search** (`src/optimizer-search.mjs`): local search with single-card moves, seller removal and seller addition (addition is followed by a removal pass). Matches the brute-force optimum on ~99% of a seeded 300-cart fuzz set; 500-iteration safety limit
@@ -106,7 +108,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 - ✅ Shipping: cost calculation, trustee fee logic
 - ✅ Shipping weight tiers + refreshed prices (`shipping-weight.mjs`)
 - ✅ Shipping calibration: dropdown parsing, price updates, seller rows, threshold offers, bracket dynamics, S4.0 restriction (dropdown-only seller, no dropdown, heavier subset, lighter bracket, untracked hidden ≥25 €, thresholds, trustee class) (`shipping-calibration.mjs`)
-- ✅ Real cart (anonymized, 23 sellers / 35 cards): dedupe, calibration, optimize snapshot €211.69 (`real-cart.mjs`; was 211.37 before the S4.0 trustee rule), fixture `tests/fixtures/real-cart-2026-09.txt`)
+- ✅ Real cart (anonymized, 23 sellers / 35 cards): dedupe, calibration, optimize snapshot €211.69 (`real-cart.mjs`; was 211.69 before the S4.0 trustee rule), fixture `tests/fixtures/real-cart-2026-09.txt`)
 - ✅ Country inference: aliases, mobile parsing
 - ✅ UI: warning copy formatting
 - ✅ UI: dropped sellers + seller cut lists (`ui-dropped-sellers.mjs`)
@@ -116,6 +118,10 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 - ✅ Real pages (`page-fixtures-2026-12.mjs`, fixtures `tests/fixtures/pages-2026-12/`, captured 18 Dec 2026): privacy (only Buyer/SellerNN, no tokens, fixture list/user/seller/shipment ids, redacted address), the wants-page parser on two real seller offer pages (20 offers each, identical to the raw capture) and on the wants-list view (`?idWantslist=`, 1 hit = the article the Wizard picked), cart structure (10 `section[id^=seller]`, 12 articles as `data-*` rows, each twice in the markup), Wizard results structure (10 `detailed-result-card`s, per-seller value + shipping = total, sums = summary strip 336,28 €), wants-list structure (12 wants / 30 cards, columns, move dropdown = 12 other lists, own account under "Sellers with the Most Cards"), wants ↔ Wizard card coverage, and the price-guide subset (`price-guide-2026-12.json`: every want/cart product has an entry; trend 0 = no data). Page facts: the idProduct is in product-image paths (`/1/<idExpansion>/<idProduct>/`) and cart `data-product-id`; an "Any expansion" want links to `/Cards/<name>`, a specific one to `/Products/Singles/<set>/<name>`; rarity is an `<svg>` tooltip
 - ✅ Real cart 2026-12 (`real-cart-2026-12.mjs`, fixture `tests/fixtures/real-cart-2026-12.txt` = what the real content script copies from `pages-2026-12/cart.html`, regenerated with `scripts/extract-cart-fixture.cjs`, Playwright, local only): import, countries, shipping dropdowns, `currentTotal` = cart 336,53 €, per-seller model shipping/method/trustee = cart for all 10 sellers on the cart's own selection (via `scoreSelection`), the trustee rule alone matches 9 of 10 (open: Seller06 pays 0,05 € on 9,03 €, below the 25 € threshold; kept as the observed fee for the cart's own selection). Known gap, documented not fixed: Swamp (V.1)/(V.2)/(V.3) form one group served by one offer, so 7 of 21 are planned
 - ✅ Scryfall: real module with mocked `fetch` (EUR/USD fallback, error mapping, normalized cache, invalid input, bulk dedupe)
+- ✅ Wants flow: wants link from a cart seller block (fixture `cart-seller-block.html`), snapshot normalization = `normalizeOfferKey`, transfer filter + fallback, background `GET_CANDIDATES` via a fake `chrome`, checklist / next seller / send summary, K/J comparison (`wants-flow.mjs`)
+- ✅ Host adapter: incoming cart read once, candidates identical to `filterCapturesForTransfer` and `background.js`, confirmed-plan envelope identical to `background.js`, storage-change and visibility listeners (`host.mjs`, fake `chrome.storage`)
+- ✅ Packaging: file list, no tests/_private/.claude, no inline scripts or `on*=` in the packaged `index.html`, zip root, changelog gate (`package-extension.mjs`)
+- ✅ Candidate impact: real cart + one cheaper stock offer → improved (€8.10, add 1, remove 1), dearer stock → cart-only plan unchanged, no stock → €211.69 / 13 sellers, slow-run flag (`candidate-impact.mjs`)
 
 ### CI/CD
 - ✅ `.github/workflows/tests.yml` runs `bash tests/run-all.sh` on every PR and push to `main`; the runner prints the last 40 lines of any failing test
@@ -139,9 +145,12 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 ├── scripts/anonymize-page.mjs      # Turns saved Cardmarket pages into slim, anonymized HTML fixtures (shared seller aliases)
 ├── scripts/extract-cart-fixture.cjs  # Runs the real content script on a cart page fixture in Playwright → CARTFORGE_CART= payload
 ├── scripts/price-guide-subset.mjs  # Cuts Cardmarket's public price guide to the products of a set of page fixtures
+├── scripts/package-extension.mjs   # Builds dist/kaikata-extension/ (+ app/) and the versioned ZIP
+├── CHANGELOG.md                    # One entry per extension version (packaging requires it)
 │
 ├── src/
 │   ├── app.mjs                     # Main app logic, UI rendering, templates
+│   ├── host.mjs                    # Extension page vs website transports (cart in, candidates, confirmed plan)
 │   ├── optimizer-search.mjs        # Pure local search over seller assignments (cost model injected)
 │   ├── optimizer-score-cache.mjs   # Per-run memoization of per-seller cost
 │   ├── parser.mjs                  # Cart text parsing, country inference
@@ -149,13 +158,16 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── shipping-calibration.mjs    # Cart-observed shipping → per-seller calibrated rows (pure)
 │   ├── plan-cuts.mjs               # Which cart rows to remove/reduce per seller
 │   ├── candidates.mjs              # Wants-page offers → extra optimizer candidates (pure)
+│   ├── candidate-impact.mjs        # Cart-only vs cart + wants stock: which plan to show, impact card copy (pure)
 │   ├── scryfall.mjs                # Reference price lookups (external API)
 │   └── price-verdict.mjs           # Price comparison logic
 │
 ├── extension/                      # Browser extension (extracts from Cardmarket, marks cart rows)
 │   ├── cartforge-matching.js       # Pure row ↔ plan matching, loaded before content-script.js
 │   ├── cartforge-wants-parser.js   # Pure wants-page parser + sequential page walker
-│   ├── wants-page.js               # Wants-page panel: capture, ADD ×N marks, select planned
+│   ├── cartforge-wants-flow.js     # Pure wants-stock helpers: wants links, cart snapshot, transfer filter, K/J
+│   ├── wants-page.js               # Wants-page panel: load prompt, progress, result card, ADD ×N marks
+│   ├── app-assets/                 # Extension-only assets for the packaged app (Geist + fonts.css)
 │
 └── tests/
     ├── fixtures/                   # Sample cart data
@@ -183,6 +195,16 @@ Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 is done (CI, Scryf
 
 ---
 
+## Git routine
+
+1. Work on a new branch from the latest `origin/main` (`git fetch origin && git checkout -b <branch> origin/main`).
+2. When all tests pass (`bash tests/run-all.sh` and the `tests/*.mjs` loop without scryfall), commit. Never commit `.claude/` (local settings, worktrees), `_private/` or `dist/` — `.gitignore` covers them.
+   Extension builds come from `node scripts/package-extension.mjs` (bump `extension/manifest.json` + add a `CHANGELOG.md` entry per release).
+3. Push the branch (`git push -u origin <branch>`) and open a PR against `main` with `gh pr create`; if `gh` is unavailable, print the compare URL `https://github.com/Mezzy0710/KAIKATA/compare/main...<branch>?expand=1`.
+4. Never push to `main`, never merge, never force-push, never delete branches.
+
+---
+
 ## Development Commands
 
 ```bash
@@ -200,6 +222,13 @@ node tests/extension-row-matching.mjs
 node tests/ui-dropped-sellers.mjs
 node tests/wants-parser.mjs
 node tests/candidates.mjs
+node tests/wants-flow.mjs
+node tests/candidate-impact.mjs
+node tests/host.mjs
+node tests/package-extension.mjs
+
+# Extension build → dist/kaikata-extension/ + dist/kaikata-extension-<version>.zip
+node scripts/package-extension.mjs
 
 # New real-cart fixture (keep the raw capture in _private/, never commit it)
 # node scripts/anonymize-cart.mjs _private/<cart>.txt tests/fixtures/<name>.txt

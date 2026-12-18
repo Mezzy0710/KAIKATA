@@ -42,7 +42,7 @@ Rules for every step:
 - No build step, no new runtime dependencies. Logic goes into pure modules under src/ or extension/ with Node tests; UI code stays thin. Do not add logic to src/app.mjs.
 - Tests never load Cardmarket. Use the fixtures in tests/fixtures/ (pages-2026-12/, real-cart-2026-*.txt, price-guide-2026-12.json). New captures go to _private/ and through scripts/anonymize-page.mjs before commit; never commit raw pages.
 - Add every new test file to TEST_FILES in tests/run-all.sh.
-- Existing snapshots (real-cart.mjs 211.37 EUR, optimizer-seller-moves fuzz) must stay identical unless the step says otherwise; any change must be explained in the PR.
+- Existing snapshots (real-cart.mjs 211.69 EUR, optimizer-seller-moves fuzz) must stay identical unless the step says otherwise; any change must be explained in the PR.
 - Anything that loads Cardmarket pages must be user-triggered, sequential, 2–4 s apart, and stop on 429/login/challenge.
 - When done: update CLAUDE.md (status, tests, file structure) and add a dated entry to the backlog's revision log; commit, push, and open a PR to main describing what changed, the test results, and anything left open.
 ```
@@ -96,7 +96,7 @@ Do the moves in the plan's commit order; after each commit run `bash tests/run-a
 
 Acceptance:
 - Every module under src/ is under 800 lines (app.mjs included).
-- All tests pass with unchanged snapshots (real-cart 211.37 EUR, fuzz results, plan snapshots).
+- All tests pass with unchanged snapshots (real-cart 211.69 EUR, fuzz results, plan snapshots).
 - index.html works served statically (`python3 -m http.server`): paste a fixture from tests/fixtures/, optimize, and compare the result strip before and after the split; include a screenshot pair in the PR (Playwright is preinstalled).
 - No new logic. If you find bugs, note them in the PR and leave them.
 ```
@@ -137,7 +137,7 @@ Do:
 
 Acceptance:
 - On real-cart-2026-12 with desired quantities equal to the cart, the plan covers 21 of 21 Swamps and equals the cart total (336,53 EUR after step 1's fixes).
-- For inputs where every demand is satisfiable by one offer, results equal today's on the 300-cart fuzz set and real-cart.mjs (211.37 EUR).
+- For inputs where every demand is satisfiable by one offer, results equal today's on the 300-cart fuzz set and real-cart.mjs (211.69 EUR).
 - New fuzz: demands requiring 2–3 offers vs brute force on small instances; report the match rate.
 - Performance: 35 cards / 150 offers / 6 sellers stays under 1.5 s in Node.
 ```
