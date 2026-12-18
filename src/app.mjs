@@ -18,8 +18,6 @@ import { decodeCartForgePayload, parseExtractedCartPayload } from "./importer.mj
 import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20260926b";
 import { host } from "./host.mjs?v=20260928a";
 import { escapeHtml, escapeAttribute } from "./utils.mjs";
-import { improveSelection } from "./optimizer-search.mjs?v=20260924b";
-import { createSellerCostCache } from "./optimizer-score-cache.mjs?v=20260924b";
 import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261218a";
 import { cartRow, sellerCartCuts } from "./plan-cuts.mjs?v=20260926a";
 import {
@@ -62,9 +60,15 @@ import {
   referenceDeltaTitle,
   updateReferenceTooltips
 } from "./reference-prices.mjs?v=20261218a";
-import { estimateSellerCost, estimateCurrentTotal } from "./seller-cost.mjs?v=20261218a";
-
-const MAX_OPTIMIZATION_ITERATIONS = 500;
+import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261218a";
+import {
+  MAX_OPTIMIZATION_ITERATIONS,
+  buildInitialAssignment,
+  optimizeBySellerMoves,
+  scoreSelection,
+  isBetterScore,
+  groupSelectedOffersBySeller
+} from "./optimizer-search.mjs?v=20261218a";
 
 const ICON_CHART = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"></path><path d="M18 17V9"></path><path d="M13 17V5"></path><path d="M8 17v-4"></path></svg>`;
 const ICON_CART = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.7 13.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"></path></svg>`;
@@ -1793,83 +1797,6 @@ function optimizeCart(sellers, offerGroups) {
   };
 }
 
-function buildInitialAssignment(groups, sellers, shippingRecords) {
-  // Every assignment array below must stay index-aligned with `groups` (one slot per
-  // group, `undefined` for excluded groups) — optimizeBySellerMoves looks up
-  // groups[groupIndex] by that same index, so compacting away empty slots here would
-  // desync the two arrays and cause it to move/overwrite the wrong card's offer.
-  const cheapestByCard = groups.map((group) => group.candidates[0]);
-  const currentCartAssignment = groups.map((group) => group.candidates.find((offer) => offer.sellerIndex === group.offers[0]?.sellerIndex) || group.candidates[0]);
-  const consolidatedAssignments = sellers
-    .map((_, sellerIndex) => groups.map((group) => group.candidates.find((offer) => offer.sellerIndex === sellerIndex)))
-    .filter((assignment) => assignment.length && assignment.every((offer, i) => offer || groups[i].candidates.length === 0));
-  const candidates = [cheapestByCard, currentCartAssignment, ...consolidatedAssignments].filter((assignment) => assignment.length);
-
-  return candidates.reduce((bestAssignment, assignment) => {
-    const candidateScore = scoreSelection(assignment, sellers, shippingRecords);
-    const bestScore = scoreSelection(bestAssignment, sellers, shippingRecords);
-    return isBetterScore(candidateScore, bestScore) ? assignment : bestAssignment;
-  }, candidates[0] || []);
-}
-
-function optimizeBySellerMoves(initialSelection, groups, sellers, shippingRecords) {
-  const estimateCost = createSellerCostCache((sellerIndex, offers) => estimateSellerCost(sellers[sellerIndex], sellerIndex, offers, shippingRecords));
-  const result = improveSelection({
-    selection: initialSelection,
-    groups,
-    sellerCount: sellers.length,
-    scoreSelection: (selection) => scoreSelection(selection, sellers, shippingRecords, estimateCost),
-    isBetterScore,
-    maxIterations: MAX_OPTIMIZATION_ITERATIONS
-  });
-  return { selectedOffers: result.selection.filter(Boolean), score: result.score, iterations: result.iterations };
-}
-
-function scoreSelection(selection, sellers, shippingRecords, estimateCost) {
-  const validSelection = selection.filter(Boolean);
-  const sellerCosts = estimateSelectedSellerCosts(validSelection, sellers, shippingRecords, estimateCost);
-  const cardTotal = validSelection.reduce((sum, offer) => sum + Number(offer.requiredQuantity || offer.quantity || 1) * Number(offer.unitPrice || 0), 0);
-  const fixedTotal = sellerCosts.reduce((sum, cost) => sum + cost.totalCost, 0);
-  const shippingTotal = sellerCosts.reduce((sum, cost) => sum + (Number.isFinite(cost.shippingValue) ? cost.shippingValue : 0), 0);
-  const trusteeTotal = sellerCosts.reduce((sum, cost) => sum + (Number.isFinite(cost.trusteeFeeValue) ? cost.trusteeFeeValue : 0), 0);
-  const unresolvedCount = sellerCosts.filter((cost) => !Number.isFinite(cost.totalCost)).length;
-  const resolvedFixedTotal = sellerCosts.reduce((sum, cost) => sum + (Number.isFinite(cost.totalCost) ? cost.totalCost : 0), 0);
-
-  return {
-    total: cardTotal + fixedTotal,
-    // Lexicographic ranking keys: an unresolved seller makes `total` Infinity, which
-    // would otherwise make every comparison NaN and stall the search.
-    unresolvedCount,
-    resolvedTotal: cardTotal + resolvedFixedTotal,
-    cardTotal,
-    fixedTotal,
-    shippingTotal,
-    trusteeTotal,
-    sellerCount: sellerCosts.length,
-    sellerCosts
-  };
-}
-
-function isBetterScore(candidate, current) {
-  if (candidate.unresolvedCount !== current.unresolvedCount) {
-    return candidate.unresolvedCount < current.unresolvedCount;
-  }
-  if (candidate.resolvedTotal < current.resolvedTotal - 0.005) {
-    return true;
-  }
-  if (Math.abs(candidate.resolvedTotal - current.resolvedTotal) < 0.005 && candidate.sellerCount < current.sellerCount) {
-    return true;
-  }
-  return false;
-}
-
-function estimateSelectedSellerCosts(selection, sellers, shippingRecords, estimateCost) {
-  const grouped = groupSelectedOffersBySeller(selection);
-  return [...grouped.entries()].map(([sellerIndex, offers]) => (estimateCost
-    ? estimateCost(sellerIndex, offers)
-    : estimateSellerCost(sellers[sellerIndex], sellerIndex, offers, shippingRecords)));
-}
-
 function optimizationSummaryTemplate(result) {
   const cardValue = result.cardTotal;
   const shippingTotal = result.shippingTotal;
@@ -2576,17 +2503,6 @@ function recommendationOfferRowTemplate(offer) {
       </td>
     </tr>
   `;
-}
-
-function groupSelectedOffersBySeller(offers) {
-  const grouped = new Map();
-  offers.forEach((offer) => {
-    if (!grouped.has(offer.sellerIndex)) {
-      grouped.set(offer.sellerIndex, []);
-    }
-    grouped.get(offer.sellerIndex).push(offer);
-  });
-  return grouped;
 }
 
 function buildBuyingPlanText(result) {
