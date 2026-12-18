@@ -320,3 +320,8 @@ Phases 2 and 3 can run in either order. The session-by-session plan, with depend
 - `main` had moved on (extension 2.0.0: wants flow, host adapter, packaging, candidate impact). Merged into this branch; conflicts only in `.gitignore`, `CLAUDE.md`, `index.html`, `src/app.mjs` (importer import + cache-bust strings, now aligned in `app.mjs` and `host.mjs`).
 - `tests/candidate-impact.mjs` came from `main` with the old trustee model: cart-only total 211.37 → 211.69 and the stock-plan saving 8.18 → 8.10 (203.19 → 203.59). Same cause as the `real-cart.mjs` change (tracked letters pay 1 % trustee); the plans themselves (add 1, remove 1) are unchanged.
 - Roadmap: the 211.37 references in the preamble and steps 3 and 5 now say 211.69.
+
+## Revision log — 18 Dec 2026 (roadmap step 2: app.mjs split plan)
+
+- `docs/app-split-plan.md` added (no code moved): 123 functions of `src/app.mjs` assigned to 16 new modules plus `optimizer-search.mjs` (extended), 18 commits in dependency order, acyclic import layers, `ui.render` bus instead of direct `render()` imports, `__testing` kept at 22 members, side panel store design.
+- Open point for the owner: step 3's criterion "every module under `src/` < 800 lines" conflicts with `src/parser.mjs` (1,312 lines). The plan assumes the criterion covers `app.mjs` and the modules the split creates; a parser split would be a separate step.
