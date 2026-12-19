@@ -1,6 +1,6 @@
 # KAIKATA implementation roadmap
 
-18 Dec 2026 · derived from `docs/overhaul-backlog.md` after Phase 0
+18 Dec 2026 · derived from `docs/overhaul-backlog.md` after Phase 0 · steps 5a and 5b added 19 Dec 2026 from the side panel flow spec
 
 Twelve steps, one Claude Code session each. Every step ends green in CI and is useful on its own; you can stop after any step. Steps 1 and 5 fix correctness problems found in the Dec 2026 fixtures and come before the features that would otherwise build on wrong numbers.
 
@@ -14,6 +14,8 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 | 3 | Execute the split, no behavior change (S1.2) — done 18 Dec 2026 | 2 | M | `app.mjs` and every module the split creates < 800 lines; all tests and snapshots identical |
 | 4 | Side panel foundation (S1.1, S1.3, S3.2, S7.1 cart) — done 18 Dec 2026 | 3 | M | Full cart run in the panel without opening the web app |
 | 5 | Demand model: per-product demand, multi-offer fill — done 18 Dec 2026 | 1, 3 | M | Swamp case plans 21 of 21; fuzz gate equal for single-offer demands |
+| 5a | Panel step shell (flow spec, 19 Dec 2026) | 4 | M | One open step at a time in the panel; tab and website unchanged |
+| 5b | Live "In cart" badge, remove the floating wants-page box | 5a | S | Seller-page rows show In cart after an add (before/after capture as fixture) |
 | 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) | 4, 5 | M | Dropdown lists all wants lists; Wizard read with no paste |
 | 7 | Headroom, flags, savings vs Wizard (S4.1, S4.2, E8) | 1, 6 | M | Flags with euros at stake on the 2026-12 fixtures |
 | 8 | Targeted capture (S5.1, S5.2) | 7 | M | One budgeted, cancellable run over flagged sellers |
@@ -22,7 +24,15 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 | 11 | Independent audit of steps 5 and 10 | 10 | S | Findings report; confirmed bugs fixed or ticketed |
 | 12 | Extras and language (S7.3, remaining E8) | 6 | S each | Chosen by real use |
 
-Steps 2 and 1 can run in parallel; step 9 can run any time after 4.
+Steps 2 and 1 can run in parallel; step 9 can run any time after 4. Steps 5a and 5b come from the side panel flow spec (19 Dec 2026, Claude Doc "KAIKATA side panel flow spec") and can run before step 6.
+
+**Flow spec decisions that bind later steps (19 Dec 2026):**
+- The panel flow is Cart → Lists and preferences → Sync seller stock → Plan → Seller walk → Verify and lock in. The optimizer runs before the seller walk; the walk only executes the plan's add rows.
+- The side panel never fetches Cardmarket pages: a fetch from the panel gets HTTP 403 (tested by Kevin). Captures keep running in content scripts on Cardmarket tabs (step 8).
+- A seller page visibly changes after an add (toast, header cart count, row), so a live "In cart" badge is feasible (step 5b). The cart re-read stays the final check.
+- At most two wants lists: the first is required, the second is always a pickup list and stays hidden until step 10 (step 6).
+- The floating wants-page box goes; only the row marks stay (step 5b).
+- Headroom shows in the sync step's seller ranking; 25 EUR / 100 EUR warnings in the plan and lock-in steps (step 7).
 
 ## How to use the prompts
 
@@ -141,6 +151,49 @@ Acceptance:
 - New fuzz: demands requiring 2–3 offers vs brute force on small instances; report the match rate.
 - Performance: 35 cards / 150 offers / 6 sellers stays under 1.5 s in Node.
 ```
+
+### Step 5a — Panel step shell
+
+```text
+Task: turn the side panel into a step-by-step flow with one open step at a time (side panel flow spec, 19 Dec 2026). Build only the shell and route the existing views into it.
+
+Steps: cart → lists (lists and preferences) → sync (seller stock) → plan → walk (seller walk) → verify (verify and lock in). Finished steps collapse to a one-line summary, upcoming steps are hidden, one sticky primary button per open step.
+
+Do:
+1. New pure module src/panel-steps.mjs:
+   - deriveStep(state, pageType) returns the current step from existing state, no new source of truth: no parsed cart → cart; cart parsed but not yet accepted for the flow → lists; no usable captures → sync; captures but no confirmed plan → plan; confirmed plan with add rows and page type = seller offers → walk; confirmed plan and page type = cart → verify. A plan without add rows skips walk.
+   - stepSummary(stepId, state) returns the summary line of a finished step, e.g. "Cart · 35 cards · 23 sellers · €336.53".
+   - Reopening a finished step is UI state only; it never deletes captures, preferences or the plan.
+2. Panel DOM, only when host.surface === "panel" (tab and website stay exactly as they are):
+   - A step bar of 6 dots under the page chip (done / current / upcoming).
+   - One card per step; finished steps render as a collapsed summary button (tap to reopen); upcoming steps hidden.
+   - Move existing sections into the step cards instead of duplicating them: input/import → cart; desired-cards review incl. variant preferences → lists; wants-stock checklist and candidate status → sync; impact card, results and seller plan → plan; confirmed-plan add rows for the active seller → walk; cut lists and confirm → verify.
+   - One sticky primary button at the bottom of the open card, existing button classes.
+3. Wire deriveStep into rendering through ui.render() (never import render), and add the open step to kaikataPanelStateV1 so a reload returns to it.
+
+Constraints:
+- No changes to the optimizer, shipping, candidates, parser or extension content scripts.
+- The panel never fetches Cardmarket (HTTP 403). Cart data only via host.readActiveCart().
+- Existing styles.css tokens only (--accent, --status-positive, --text-muted, --bg-panel, --line); panel 360–450 px, single column.
+- Escape all page/user text with escapeHtml / escapeAttribute.
+- Out of scope: live "In cart" badge and wants-page box (5b), headroom (7), capture from the panel (8), pickup list (10).
+- Bump extension/manifest.json to 2.2.0 with a CHANGELOG.md entry.
+
+Files: new src/panel-steps.mjs, tests/panel-steps.mjs; change src/panel-flow.mjs, index.html (step containers, hidden outside the panel), styles.css, tests/run-all.sh, extension/manifest.json, CHANGELOG.md, CLAUDE.md.
+
+Acceptance:
+- In the panel exactly one step card is open; finished steps show a summary row; upcoming steps are hidden.
+- With the 2026-12 cart fixture, after Read cart the panel opens lists with the summary "Cart · … cards · 10 sellers · €336.53".
+- With a confirmed plan that adds cards at a seller, switching to that seller's offers page opens walk; switching to the cart opens verify.
+- Reopening a finished step and going forward keeps captures, preferences and the plan; a panel reload restores the open step.
+- Tab and website render identically to before (scripts/dom-snapshot.cjs --compare, local).
+
+Tests: tests/panel-steps.mjs (pure): deriveStep for every step and page type, plan without add rows skips walk, stepSummary texts, reopen leaves derived data unchanged. Locally: node scripts/package-extension.mjs --no-zip && node scripts/panel-e2e.cjs.
+```
+
+### Step 5b — Live "In cart" badge, remove the floating wants-page box
+
+Needs first: one seller offers page saved just before and just after a real add (to `_private/`, then `scripts/anonymize-page.mjs`). Prompt to be written when the capture exists. Scope: detect the post-add change in `extension/wants-page.js` (no fetch), mark the row "In cart", report it to the panel's walk step; remove the floating panel and keep the ADD ×N row marks.
 
 ### Step 6 — Wants lists and Wizard reader
 
