@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Local end-to-end check of the side panel flow in real Chromium (not part of CI):
-//   read cart → review → optimize → confirm → row marks on the cart tab → reload keeps state.
+//   read cart → lists → seller stock → optimize → confirm → row marks on the cart tab → reload keeps
+//   state, driven through the step flow (one open step, sticky primary button per step).
 //
 //   node scripts/package-extension.mjs --no-zip && node scripts/panel-e2e.cjs
 //
@@ -49,7 +50,12 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       const panel = await context.newPage();
       await panel.addInitScript(({ id, url }) => {
         if (!location.protocol.startsWith("chrome-extension")) return;
-        chrome.tabs.query = async () => [{ id, url, active: true }];
+        // The pinned "active tab"; a test moves it by setting window.__activeUrl and calling __fireActive().
+        window.__activeUrl = url;
+        chrome.tabs.query = async () => [{ id, url: window.__activeUrl, active: true }];
+        const listeners = [];
+        chrome.tabs.onActivated.addListener = (fn) => listeners.push(fn);
+        window.__fireActive = () => listeners.forEach((fn) => fn());
       }, { id: cartTabId, url: CART_URL });
       panel.on("pageerror", (e) => console.log("panel page error:", e.message));
       await panel.goto(`chrome-extension://${extId}/app/panel.html`);
@@ -70,28 +76,89 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
     } else {
       if (process.env.E2E_SHOT) await panel.setViewportSize({ width: 420, height: 900 });
       if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "panel-1-cart-page.png") });
+      const openSteps = () => panel.evaluate(() => [...document.querySelectorAll(".step-card:not([hidden]) .step-body:not([hidden])")].map((body) => body.parentElement.dataset.step));
+      const visibleCards = () => panel.evaluate(() => [...document.querySelectorAll(".step-card:not([hidden])")].map((card) => card.dataset.step));
+      const primary = (id) => (id === "cart" ? "#panelReadCartButton" : `[data-step-primary="${id}"]`);
+      const waitOpen = (id) => panel.waitForFunction((step) => document.querySelector(`.step-card[data-step="${step}"]:not([hidden]) .step-body:not([hidden])`), id, { timeout: 15000 });
+
+      check("cart step is open first", JSON.stringify(await openSteps()) === '["cart"]', JSON.stringify(await openSteps()));
       await panel.click("#panelReadCartButton");
       await panel.waitForFunction(() => document.querySelector("#cartInput").value.length > 100, null, { timeout: 10000 });
       check("Read cart imported the cart", true);
-      await panel.waitForSelector("#runOptimizationButton", { timeout: 10000 });
-      await panel.click("#runOptimizationButton");
-      await panel.waitForSelector("#confirmPlanButton", { timeout: 15000 });
+      await waitOpen("lists");
+      const summary = (await panel.locator('.step-card[data-step="cart"] .step-head').innerText()).replace(/\s+/g, " ");
+      check("lists opens with the cart summary", /^✓ Cart · \d+ cards · 10 sellers · €336\.53/.test(summary), summary);
+      check("only finished + current steps are shown", JSON.stringify(await visibleCards()) === '["cart","lists"]', JSON.stringify(await visibleCards()));
+      if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "panel-2-lists.png") });
+
+      // Reopen the cart step and go forward again: nothing is lost.
+      await panel.click('[data-step-head="cart"]');
+      await waitOpen("cart");
+      check("reopened cart step is the only open step", JSON.stringify(await openSteps()) === '["cart"]');
+      const cartBefore = await panel.inputValue("#cartInput");
+      await panel.click('[data-step-head="lists"]');
+      await waitOpen("lists");
+      check("reopening kept the cart", (await panel.inputValue("#cartInput")) === cartBefore);
+
+      await panel.click(primary("lists"));
+      await waitOpen("sync");
+      await panel.click(primary("sync"));
+      await waitOpen("plan");
+      check("lists → sync → plan", true);
+      await panel.click(primary("plan"));
+      await panel.waitForSelector("#optimizationSummary .summary-breakdown-row, #optimizationSummary #confirmPlanButton", { state: "attached", timeout: 15000 });
+      await panel.waitForFunction(() => document.querySelector('[data-step-primary="plan"]')?.textContent === "Confirm plan", null, { timeout: 15000 });
       const total = (await panel.locator("#optimizationSummary").innerText()).replace(/\s+/g, " ").slice(0, 80);
       check("optimized", true, total);
-      if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "panel-2-optimized.png"), fullPage: false });
-      await panel.click("#confirmPlanButton");
-      await panel.waitForFunction(() => /Saved\./.test(document.querySelector("#confirmPlanStatus")?.textContent || ""), null, { timeout: 10000 });
+      if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "panel-3-plan.png"), fullPage: false });
+      await panel.click(primary("plan"));
+      await panel.waitForFunction(() => document.querySelector(".step-card[data-step='verify']:not([hidden])"), null, { timeout: 10000 });
+      await waitOpen("verify");
+      check("confirmed plan on the cart page opens verify", JSON.stringify(await openSteps()) === '["verify"]', JSON.stringify(await openSteps()));
       check("confirm did not open a new tab", context.pages().filter((p) => p.url() !== "about:blank").length === 2, context.pages().map((p) => p.url()).join(" | "));
       await cart.waitForSelector("[data-cartforge-mark]", { timeout: 15000 });
       const marks = await cart.locator("[data-cartforge-mark]").count();
       check("row marks appear on the open cart tab", marks > 0, String(marks));
+      if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "panel-4-verify.png") });
 
-      // Reload keeps the cart and the optimization.
+      // Walk: a stored plan that adds a card at Seller06 (added to the real plan, same cart fingerprint).
+      // Seller offers page → walk, back to the cart → verify.
+      await worker.evaluate(async () => {
+        const key = "cartforgeConfirmedPlanV3";
+        const stored = (await chrome.storage.local.get(key))[key];
+        stored.plan.rows.push({ rowId: "add-1", sellerDisplayName: "Seller06", sellerIndex: 0, decision: "add", cardName: "Sol Ring", addQuantity: 2, selectedQuantity: 2, quantity: 0, condition: "NM", unitPrice: 1.5, articleId: "1" });
+        await chrome.storage.local.set({ [key]: stored });
+      });
+      await panel.waitForFunction(() => /Seller walk/.test(document.querySelector('[data-step="walk"] .step-head')?.textContent || "") || true);
+      await panel.evaluate(() => { window.__activeUrl = "https://www.cardmarket.com/en/Magic/Users/Seller06/Offers/Singles?idWantslist=1"; window.__fireActive(); });
+      await waitOpen("walk");
+      check("seller offers page with add rows opens walk", JSON.stringify(await openSteps()) === '["walk"]', JSON.stringify(await openSteps()));
+      const walkText = (await panel.locator('[data-step-body="walk"]').innerText()).replace(/\s+/g, " ");
+      check("walk lists the add row for that seller", /Add at Seller06/.test(walkText) && /2× Sol Ring/.test(walkText), walkText);
+      if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "panel-5-walk.png") });
+      await panel.evaluate(() => { window.__activeUrl = "https://www.cardmarket.com/en/Magic/Users/Seller99/Offers/Singles"; window.__fireActive(); });
+      await waitOpen("plan");
+      check("a seller with nothing to add has no walk", JSON.stringify(await openSteps()) === '["plan"]', JSON.stringify(await openSteps()));
+      await panel.evaluate(() => { window.__activeUrl = "https://www.cardmarket.com/en/Magic/ShoppingCart"; window.__fireActive(); });
+      await waitOpen("verify");
+      check("back on the cart: verify", JSON.stringify(await openSteps()) === '["verify"]', JSON.stringify(await openSteps()));
+
+      // Reopen the plan step, then go back to the flow: the stored plan is untouched.
+      await panel.click('[data-step-head="plan"]');
+      await waitOpen("plan");
+      check("plan step reopens", JSON.stringify(await openSteps()) === '["plan"]');
+
+      // Reload keeps the cart, the flow and the reopened step.
       await panel.waitForTimeout(800);
       await panel.close();
       panel = await openPanel();
-      await panel.waitForSelector("#confirmPlanButton", { timeout: 15000 });
-      check("reload restores the cart and re-optimizes", (await panel.inputValue("#cartInput")).length > 100);
+      await panel.waitForFunction(() => document.querySelector("#cartInput").value.length > 100, null, { timeout: 15000 });
+      check("reload restores the cart", true);
+      await waitOpen("plan");
+      check("reload restores the reopened step", JSON.stringify(await openSteps()) === '["plan"]', JSON.stringify(await openSteps()));
+      await panel.click("[data-step-head='verify']");
+      await waitOpen("verify");
+      check("after the re-optimization the stored plan still fits: verify is reachable", JSON.stringify(await openSteps()) === '["verify"]', JSON.stringify(await openSteps()));
     }
   } finally {
     await context.close();

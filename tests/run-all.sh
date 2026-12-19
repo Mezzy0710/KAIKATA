@@ -49,6 +49,7 @@ TEST_FILES=(
   "tests/package-extension.mjs"
   "tests/page-health.mjs"
   "tests/page-type.mjs"
+  "tests/panel-steps.mjs"
   "tests/panel-host.mjs"
   "tests/parser-smoke.mjs"
   "tests/price-verdict.mjs"
