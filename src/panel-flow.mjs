@@ -24,6 +24,8 @@ import { importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=2026121
 import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261218a";
 import { buildOfferGroups } from "./offer-groups.mjs?v=20261218b";
 import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20260926b";
+import { parseExtractedCartPayload } from "./importer.mjs?v=20261218a";
+import { onlyExpectedAdditions } from "./cart-change.mjs?v=20261220a";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -37,9 +39,10 @@ import {
   summarizeConfirmedPlan,
   walkKeyOf,
   walkRowsToShow
-} from "./panel-steps.mjs?v=20261220a";
+} from "./panel-steps.mjs?v=20261220b";
 
 const PERSIST_DELAY_MS = 400;
+const ADD_PROGRESS_KEY = "cartforgeAddProgressV1";
 
 let store = null;
 let persistEnabled = false;
@@ -52,6 +55,7 @@ let flow = { ...INITIAL_FLOW };
 let activePage = { type: "other", seller: "", url: "" };
 let activePageKnown = false;
 let confirmedPlan = null; // summarizeConfirmedPlan() of the stored plan, if it fits the cart
+let cartChangeWarning = false;
 let confirmToken = 0;
 let lastParsed = null;
 let lastCartKey = "";
@@ -91,7 +95,7 @@ export async function initPanel() {
   // The plan is confirmed by a button in the plan card, but the cart tab and other panels
   // write it too: follow the stored plan.
   globalThis.chrome?.storage?.onChanged?.addListener?.((changes, areaName) => {
-    if (areaName === "local" && changes?.[CONFIRMED_PLAN_KEY]) refreshConfirmedPlan();
+    if (areaName === "local" && (changes?.[CONFIRMED_PLAN_KEY] || changes?.[ADD_PROGRESS_KEY])) refreshConfirmedPlan();
   });
 
   await restorePanelState();
@@ -139,8 +143,29 @@ export async function readCartFromActivePage() {
     return result;
   }
   setPanelMessage("");
+  cartChangeWarning = false;
+  if (confirmedPlan) {
+    const parsed = parseExtractedCartPayload(JSON.stringify(result.payload), state.shippingData);
+    if (parsed.ok) {
+      if (stableStringify(buildCanonicalCartSnapshot(state.parsed)) === stableStringify(buildCanonicalCartSnapshot(parsed.parsed))) {
+        cartChangeWarning = false;
+        setPanelMessage("This cart matches your confirmed plan's original cart.");
+        return result;
+      }
+      const stored = await host.storage.get(ADD_PROGRESS_KEY);
+      const progress = stored?.[ADD_PROGRESS_KEY];
+      if (progress?.sessionId === confirmedPlan.sessionId
+        && onlyExpectedAdditions(state.parsed, parsed.parsed, confirmedPlan.addRows, progress)) {
+        cartChangeWarning = false;
+        setPanelMessage("Cart additions match your confirmed plan. The original plan is preserved.");
+        return result;
+      }
+    }
+    cartChangeWarning = true;
+  }
   flow = { ...flow, open: null };
   importCartPayload(result.payload);
+  if (cartChangeWarning) setPanelMessage("Your cart has changes beyond the confirmed additions. Review and optimize it again.");
   return result;
 }
 
@@ -238,8 +263,8 @@ export async function refreshConfirmedPlan() {
   const token = ++confirmToken;
   let summary = null;
   try {
-    const stored = await host.storage.get(CONFIRMED_PLAN_KEY);
-    summary = summarizeConfirmedPlan(stored?.[CONFIRMED_PLAN_KEY]);
+    const stored = await host.storage.get([CONFIRMED_PLAN_KEY, ADD_PROGRESS_KEY]);
+    summary = summarizeConfirmedPlan(stored?.[CONFIRMED_PLAN_KEY], { progress: stored?.[ADD_PROGRESS_KEY] });
     if (summary && state.parsed?.sellers?.length) {
       const fingerprint = await createCartFingerprint(buildCanonicalCartSnapshot(state.parsed));
       if (fingerprint !== summary.cartFingerprint) summary = null;
@@ -251,6 +276,7 @@ export async function refreshConfirmedPlan() {
   }
   if (token !== confirmToken) return;
   if (JSON.stringify(summary) === JSON.stringify(confirmedPlan)) return;
+  if (summary && summary.sessionId !== confirmedPlan?.sessionId) cartChangeWarning = false;
   confirmedPlan = summary;
   ui.render();
 }
@@ -268,7 +294,7 @@ export function renderPanelSteps() {
 
   drawStepBar(steps);
   for (const step of steps) drawCard(step, view);
-  if (elements.panelMessage) elements.panelMessage.hidden = open !== "cart";
+  if (elements.panelMessage) elements.panelMessage.hidden = open !== "cart" && !cartChangeWarning;
   routeSyncStatus();
   routeVerifyList();
   drawWalk(view);
@@ -414,7 +440,7 @@ function drawWalk(view) {
     group.appendChild(el("h3", "step-walk-name", `Add at ${name}`));
     const ul = el("ul", "step-walk-list");
     for (const row of list) {
-      const parts = [`${row.quantity}× ${row.cardName}`, row.condition, row.foil ? "Foil" : "", row.unitPrice ? `€${row.unitPrice.toFixed(2)}` : ""].filter(Boolean);
+      const parts = [`${row.quantity}× ${row.cardName}`, row.condition, row.foil ? "Foil" : "", row.unitPrice ? `€${row.unitPrice.toFixed(2)}` : "", `${row.addedQuantity || 0}/${row.quantity} in cart`].filter(Boolean);
       ul.appendChild(el("li", "", parts.join(" · ")));
     }
     group.appendChild(ul);

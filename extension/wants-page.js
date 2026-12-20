@@ -1,498 +1,135 @@
-// KAIKATA on Cardmarket's "Seller's Articles on My Wants List" pages
-// (/<lang>/<game>/Users/<seller>/Offers/Singles?idWantslist=<id>).
-//
-// - Asks once: "Load <seller>'s wanted cards for KAIKATA?" and loads the seller's offers
-//   only when the user clicks: pages are fetched one at a time, 2–4 s apart, at most 15
-//   pages, and the walk stops at the first error, login redirect, challenge page or HTTP 429.
-// - Ends with a result card: how many of the cart's cards this seller has (and how many
-//   cheaper), with "Next seller →" and "Back to cart" (both plain user-clicked links).
-// - With a confirmed plan, marks the articles the plan adds (ADD ×N) and can tick their
-//   checkboxes / amounts. It never submits anything: the user clicks Cardmarket's button.
+// KAIKATA marks planned seller offers and observes Cardmarket's own DOM after the user adds
+// them. It never submits a cart action or makes a request. The side panel owns the walk UI.
 (() => {
-  const PANEL_ID = "cartforge-wants-panel";
-  const CANDIDATES_KEY = "cartforgeCandidatesV1";
-  const SNAPSHOT_KEY = "cartforgeCartSnapshotV1";
   const PLAN_KEY = "cartforgeConfirmedPlanV3";
-  const STALE_MS = 24 * 60 * 60 * 1000;
-  const SECONDS_PER_PAGE = 3; // average of the 2–4 s pause
-  const Parser = globalThis.CartforgeWantsParser;
-  const Flow = globalThis.CartforgeWantsFlow;
-  const LINK_BUTTON = { background: "none", border: "none", padding: "0", cursor: "pointer", fontFamily: "inherit", fontSize: "12px", color: "#6E6257" };
+  const PROGRESS_KEY = "cartforgeAddProgressV1";
+  const Additions = globalThis.CartforgeAdditions;
+  if (!Additions || !new URL(location.href).searchParams.has("idWantslist")) return;
 
-  const pageUrl = new URL(location.href);
-  if (!pageUrl.searchParams.get("idWantslist") || !Parser || document.getElementById(PANEL_ID)) {
-    return;
-  }
+  let plan = null;
+  let progress = null;
+  let pending = null;
+  let timer = null;
+  let pendingTimeout = null;
+  const seller = decodeURIComponent(location.pathname.match(/\/Users\/([^/]+)\/Offers\/Singles/i)?.[1] || "").toLowerCase();
+  const planned = () => (plan?.rows || []).filter((row) => row.decision === "add"
+    && row.articleId && String(row.sellerDisplayName || "").toLowerCase() === seller);
+  const remaining = (row) => Math.max(0, Number(row.addQuantity || row.selectedQuantity || 1)
+    - (Number(progress?.quantities?.[String(row.articleId)]) || 0));
 
-  const current = Parser.parseWantsPage(document.documentElement.outerHTML, location.href);
-  const meta = current.meta;
-  const sellerKey = normalizeSellerName(meta.sellerName);
-  const pagesToLoad = Math.min(Math.max(1, meta.pages || 1), Parser.MAX_PAGES);
-  let capturing = false;
-  let cancelRequested = false;
-
-  const ui = buildPanel();
-  showStart();
-  refreshCaptureList();
-  applyPlanMarks();
-
-  // ── Storage ───────────────────────────────────────────────────────────────
-
-  function storageGet(key) {
-    return new Promise((resolve) => {
-      try {
-        chrome.storage.local.get([key], (result) => resolve(result?.[key]));
-      } catch {
-        resolve(undefined);
-      }
-    });
-  }
-
-  function storageSet(key, value) {
-    return new Promise((resolve) => {
-      try {
-        chrome.storage.local.set({ [key]: value }, () => resolve(true));
-      } catch {
-        resolve(false);
-      }
-    });
-  }
-
-  // A full load (merge: false) replaces this seller's entry; "this page only" adds to a
-  // fresh entry for the same wants list.
-  async function saveCapture(offers, details, { merge }) {
-    const all = (await storageGet(CANDIDATES_KEY)) || {};
-    const previous = all[sellerKey];
-    const keepPrevious = merge && previous && previous.wantsListId === meta.wantsListId
-      && Date.now() - Date.parse(previous.capturedAt) <= STALE_MS;
-    const byId = new Map((keepPrevious ? previous.offers : []).map((offer) => [offer.idArticle, offer]));
-    offers.forEach((offer) => byId.set(offer.idArticle, offer));
-    all[sellerKey] = {
-      sellerName: meta.sellerName,
-      sellerCountry: meta.sellerCountry || previous?.sellerCountry || "",
-      wantsListId: meta.wantsListId,
-      capturedAt: new Date().toISOString(),
-      hits: meta.hits,
-      totalPages: details.totalPages ?? meta.pages,
-      pagesFetched: details.pagesFetched,
-      stoppedReason: details.stoppedReason || null,
-      offers: [...byId.values()]
-    };
-    await storageSet(CANDIDATES_KEY, all);
-    return all[sellerKey];
-  }
-
-  // This seller's capture for this wants list, if it is less than 24 h old.
-  async function freshCapture() {
-    const entry = ((await storageGet(CANDIDATES_KEY)) || {})[sellerKey];
-    if (!entry || entry.wantsListId !== meta.wantsListId) return null;
-    return Date.now() - Date.parse(entry.capturedAt) <= STALE_MS ? entry : null;
-  }
-
-  // ── Load ──────────────────────────────────────────────────────────────────
-
-  async function loadSeller() {
-    if (capturing) return;
-    capturing = true;
-    cancelRequested = false;
-    showProgress();
-    const result = await Parser.walkWantsPages({
-      startUrl: location.href,
-      fetchPage: (url) => fetch(url, { credentials: "include", redirect: "follow" }),
-      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
-      isCancelled: () => cancelRequested,
-      onProgress: ({ page, totalPages, offers, waitingMs }) => {
-        setProgress(page, totalPages, offers, waitingMs);
-      }
-    });
-    capturing = false;
-    if (result.offers.length) {
-      const saved = await saveCapture(result.offers, result, { merge: false });
-      await showResult(saved, { stoppedReason: result.stoppedReason, pagesFetched: result.pagesFetched });
-    } else {
-      showStart(`Nothing loaded. ${result.stoppedReason || "No offers found."}`);
+  function draw() {
+    const rows = planned();
+    document.querySelectorAll("[data-cartforge-add]").forEach((pill) => pill.remove());
+    for (const row of rows) {
+      const host = document.getElementById(`stockRow${row.articleId}`)?.querySelector(".col-sellerProductInfo");
+      if (!host) continue;
+      const added = Number(progress?.quantities?.[String(row.articleId)]) || 0;
+      if (added) pill(host, row, `In cart ×${added}`, false);
+      if (remaining(row)) pill(host, row, `ADD ×${remaining(row)}`, true);
     }
-    refreshCaptureList();
   }
 
-  async function loadPageOnly() {
-    if (capturing) return;
-    const parsed = Parser.parseWantsPage(document.documentElement.outerHTML, location.href);
-    if (!parsed.offers.length) {
-      setNote("No offers found on this page.", true);
-      return;
-    }
-    const saved = await saveCapture(parsed.offers, { pagesFetched: 1, totalPages: parsed.meta.pages }, { merge: true });
-    await showResult(saved, { pageOnly: parsed.offers.length });
-    refreshCaptureList();
-  }
-
-  // ── Views: start prompt → progress → result card ──────────────────────────
-
-  async function showStart(note = "") {
-    const loaded = await freshCapture();
-    ui.prompt.style.display = "block";
-    ui.progress.style.display = "none";
-    ui.result.style.display = "none";
-    if (loaded) {
-      ui.promptTitle.textContent = `${meta.sellerName}'s wanted cards are loaded`;
-      ui.promptInfo.textContent = `Loaded ${formatAge(Date.now() - Date.parse(loaded.capturedAt))} · ${offersText(loaded.offers.length)}`;
-      ui.loadBtn.textContent = "Reload";
-      // Show what the stored stock means for the cart, with the same next steps.
-      await showResult(loaded, { alreadyLoaded: true });
-      ui.prompt.style.display = "block";
-    } else {
-      ui.promptTitle.textContent = `Load ${meta.sellerName}'s wanted cards for KAIKATA?`;
-      const offers = meta.hits !== null ? `${meta.hits} offers on ` : "";
-      const limit = meta.pages > Parser.MAX_PAGES ? ` (first ${Parser.MAX_PAGES} of ${meta.pages})` : "";
-      ui.promptInfo.textContent = `${offers}${pagesToLoad} page${pagesToLoad === 1 ? "" : "s"}${limit} · takes about ${pagesToLoad * SECONDS_PER_PAGE} s`;
-      ui.loadBtn.textContent = "Load";
-    }
-    setNote(note, Boolean(note));
-  }
-
-  function showProgress() {
-    ui.prompt.style.display = "none";
-    ui.result.style.display = "none";
-    ui.progress.style.display = "block";
-    setProgress(0, pagesToLoad, 0, 0);
-  }
-
-  function setProgress(page, totalPages, offers, waitingMs) {
-    const total = Math.max(1, totalPages || pagesToLoad);
-    ui.progressFill.style.width = `${Math.round((Math.min(page, total) / total) * 100)}%`;
-    ui.progressText.textContent = `Page ${Math.max(page, 1)} of ${total} · ${offers} offers${waitingMs ? ` · pausing ${Math.round(waitingMs / 100) / 10} s` : ""}`;
-  }
-
-  async function showResult(saved, { stoppedReason = null, pageOnly = 0, alreadyLoaded = false } = {}) {
-    ui.progress.style.display = "none";
-    ui.prompt.style.display = alreadyLoaded ? "block" : "none";
-    ui.result.style.display = "block";
-    ui.result.replaceChildren();
-
-    if (!alreadyLoaded) {
-      const done = paragraph(pageOnly
-        ? `✓ Loaded ${offersText(pageOnly)} from this page (${saved.offers.length} for this seller).`
-        : `✓ Loaded ${offersText(saved.offers.length)}.`, { fontWeight: "700", color: "#4F7A5A" });
-      ui.result.append(done);
-    }
-    if (stoppedReason) {
-      ui.result.append(paragraph(`Stopped: ${stoppedReason}`, { color: "#9F2D24" }));
-    }
-    // Fewer offers than hits only means unrecognized rows when every page was read.
-    const hits = Number.isFinite(saved.hits) ? saved.hits : meta.hits;
-    const partial = Boolean(stoppedReason || saved.stoppedReason || pageOnly)
-      || (Number(saved.pagesFetched) || 0) < Math.min(Number(saved.totalPages) || 1, Parser.MAX_PAGES);
-    if (!partial && Number.isFinite(hits) && saved.offers.length < hits) {
-      ui.result.append(paragraph(`The page reports ${hits} offers; ${hits - saved.offers.length} row(s) were not recognized.`, { color: "#9F2D24" }));
-    }
-
-    const snapshot = await storageGet(SNAPSHOT_KEY);
-    if (!snapshot || !Flow) {
-      ui.result.append(paragraph("Open your cart once so KAIKATA can compare.", { color: "#6E6257" }));
-    } else {
-      const comparison = Flow.compareStockToCart(snapshot, saved.offers);
-      if (!comparison.found) {
-        ui.result.append(paragraph("None of your cart's cards are in this seller's stock; KAIKATA will ignore it.", { color: "#6E6257" }));
-      } else {
-        const line = document.createElement("p");
-        css(line, { margin: "6px 0 0" });
-        const strong = document.createElement("strong");
-        strong.textContent = `${comparison.found} of your cart's cards are in this seller's stock`;
-        line.append(strong, document.createTextNode(`, ${comparison.cheaper} of them cheaper than in your cart.`));
-        ui.result.append(line);
-      }
-    }
-
-    const actions = document.createElement("div");
-    css(actions, { display: "flex", flexDirection: "column", gap: "6px", marginTop: "8px" });
-    const captures = (await storageGet(CANDIDATES_KEY)) || {};
-    const next = snapshot && Flow ? Flow.nextUnloadedSeller(snapshot, captures, Date.now(), meta.sellerName) : null;
-    if (next && isCardmarketUrl(next.wantsUrl)) {
-      actions.append(linkButton(`Next seller → ${next.sellerName}`, next.wantsUrl, true));
-    } else if (snapshot && Flow) {
-      ui.result.append(paragraph("All cart sellers with a wants link are loaded ✓", { color: "#4F7A5A", fontWeight: "600" }));
-    }
-    actions.append(linkButton("Back to cart", cartUrl(snapshot), !next));
-    ui.result.append(actions);
-  }
-
-  // ── Planned additions ─────────────────────────────────────────────────────
-
-  async function plannedAdds() {
-    const envelope = await storageGet(PLAN_KEY);
-    const rows = envelope?.plan?.rows || [];
-    return rows.filter((row) => row.decision === "add" && row.articleId
-      && normalizeSellerName(row.sellerDisplayName) === sellerKey);
-  }
-
-  async function applyPlanMarks() {
-    const adds = await plannedAdds();
-    if (!adds.length) return;
-    let onPage = 0;
-    adds.forEach((row) => {
-      const rowEl = document.getElementById(`stockRow${row.articleId}`);
-      if (!rowEl) return;
-      onPage += 1;
-      if (rowEl.querySelector("[data-cartforge-add]")) return;
-      const pill = document.createElement("span");
-      pill.setAttribute("data-cartforge-add", row.articleId);
-      pill.className = "cartforge-add-pill";
-      pill.textContent = `ADD ×${row.addQuantity || row.selectedQuantity || 1}`;
-      css(pill, {
-        display: "inline-block", marginRight: "6px", padding: "1px 8px", borderRadius: "999px",
-        background: "#4F7A5A", color: "#FFFFFF", fontSize: "10.5px", fontWeight: "700", letterSpacing: ".04em",
-        fontFamily: "'Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", verticalAlign: "middle", whiteSpace: "nowrap"
+  function pill(host, row, label, selectable) {
+    const node = document.createElement(selectable ? "button" : "span");
+    node.setAttribute("data-cartforge-add", String(row.articleId));
+    node.textContent = label;
+    if (selectable) {
+      node.type = "button";
+      node.title = "Select this article for Cardmarket's Add to cart button";
+      node.addEventListener("click", () => {
+        const article = document.getElementById(`stockRow${row.articleId}`);
+        const select = article?.querySelector(`select[name="amount[${row.articleId}]"]`);
+        if (select) {
+          const wanted = remaining(row);
+          const available = [...select.options].map((option) => Number(option.value)).filter((value) => value <= wanted);
+          if (available.length) select.value = String(Math.max(...available));
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+        const checkbox = article?.querySelector('input[type="checkbox"]');
+        if (checkbox && !checkbox.checked) checkbox.click();
       });
-      const host = rowEl.querySelector(".col-sellerProductInfo") || rowEl;
-      host.prepend(pill);
-    });
-    ui.planLine.textContent = `Plan: ${adds.length} article${adds.length === 1 ? "" : "s"} to add from ${meta.sellerName} · ${onPage} on this page`;
-    ui.planLine.style.display = "block";
-    ui.selectBtn.style.display = onPage ? "block" : "none";
-  }
-
-  // Ticks the planned rows and sets their amounts. Never submits the form.
-  async function selectPlanned() {
-    const adds = await plannedAdds();
-    let selected = 0;
-    adds.forEach((row) => {
-      const rowEl = document.getElementById(`stockRow${row.articleId}`);
-      if (!rowEl) return;
-      const wanted = String(row.addQuantity || row.selectedQuantity || 1);
-      const select = rowEl.querySelector(`select[name="amount[${row.articleId}]"]`);
-      if (select) {
-        const values = [...select.options].map((option) => option.value);
-        select.value = values.includes(wanted) ? wanted : values[values.length - 1];
-        select.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-      const checkbox = rowEl.querySelector('input[type="checkbox"]');
-      if (checkbox && !checkbox.checked) {
-        checkbox.click();
-      }
-      selected += 1;
-    });
-    const elsewhere = adds.length - selected;
-    setNote(`Selected ${selected} planned article${selected === 1 ? "" : "s"}${elsewhere ? ` (${elsewhere} on other pages)` : ""}. Now use Cardmarket's own button to put them in your cart.`);
-  }
-
-  // ── Panel ─────────────────────────────────────────────────────────────────
-
-  function buildPanel() {
-    const panel = document.createElement("div");
-    panel.id = PANEL_ID;
-    panel.className = "cartforge-wants-panel";
-    css(panel, {
-      position: "fixed", right: "16px", bottom: "16px", zIndex: "2147483647", width: "300px",
-      font: "13px/1.45 'Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", color: "#1C1A17",
-      background: "#FFF9EF", border: "1.5px solid #DED3C2", borderRadius: "12px",
-      boxShadow: "0 4px 16px rgba(28,26,23,0.12)", padding: "12px 14px"
-    });
-
-    const header = document.createElement("div");
-    css(header, { display: "flex", alignItems: "center", gap: "8px", marginBottom: "8px" });
-    const title = document.createElement("strong");
-    title.textContent = "KAIKATA";
-    css(title, { letterSpacing: ".08em", fontSize: "12px", flex: "1" });
-    const collapse = document.createElement("button");
-    collapse.type = "button";
-    collapse.textContent = "–";
-    collapse.setAttribute("aria-label", "Collapse KAIKATA panel");
-    css(collapse, { ...LINK_BUTTON, fontSize: "18px", lineHeight: "1" });
-    header.append(title, collapse);
-
-    const body = document.createElement("div");
-    const info = paragraph([
-      meta.sellerName,
-      meta.sellerCountry || "country unknown",
-      meta.hits !== null ? `${meta.hits} hits` : "",
-      `${meta.pages} page${meta.pages === 1 ? "" : "s"}`
-    ].filter(Boolean).join(" · "), { margin: "0 0 8px", color: "#6E6257", fontSize: "12px" });
-
-    // Start prompt.
-    const prompt = document.createElement("div");
-    const promptTitle = paragraph("", { margin: "0", fontWeight: "700", fontSize: "13.5px" });
-    const promptInfo = paragraph("", { margin: "2px 0 0", color: "#6E6257", fontSize: "12px" });
-    const promptButtons = document.createElement("div");
-    css(promptButtons, { display: "flex", gap: "6px" });
-    const loadBtn = button("Load", true);
-    const notNowBtn = button("Not now", false);
-    promptButtons.append(loadBtn, notNowBtn);
-    const pageBtn = button("Capture this page only", false);
-    css(pageBtn, { ...LINK_BUTTON, display: "block", marginTop: "6px", textDecoration: "underline" });
-    prompt.append(promptTitle, promptInfo, promptButtons, pageBtn);
-
-    // Progress.
-    const progress = document.createElement("div");
-    progress.style.display = "none";
-    const track = document.createElement("div");
-    track.setAttribute("role", "progressbar");
-    css(track, { height: "6px", borderRadius: "999px", background: "#EDE3D4", overflow: "hidden", marginTop: "2px" });
-    const progressFill = document.createElement("div");
-    css(progressFill, { height: "100%", width: "0%", background: "#D84A2B", transition: "width .3s ease" });
-    track.append(progressFill);
-    const progressText = paragraph("", { margin: "6px 0 0", color: "#6E6257", fontSize: "12px" });
-    progressText.setAttribute("role", "status");
-    const stopBtn = button("Stop", false);
-    progress.append(track, progressText, stopBtn);
-
-    // Result card.
-    const result = document.createElement("div");
-    css(result, { marginTop: "8px", padding: "10px 12px", borderRadius: "10px", background: "#FFFFFF", border: "1.5px solid #DED3C2", display: "none" });
-
-    const planLine = paragraph("", { margin: "8px 0 6px", fontWeight: "600", display: "none" });
-    const selectBtn = button("Select planned articles on this page", true);
-    selectBtn.style.display = "none";
-    const note = paragraph("", { margin: "8px 0 0", color: "#6E6257", minHeight: "0" });
-    note.setAttribute("role", "status");
-
-    // Everything loaded so far, for housekeeping.
-    const details = document.createElement("details");
-    css(details, { marginTop: "10px" });
-    const summary = document.createElement("summary");
-    css(summary, { cursor: "pointer", fontWeight: "600", fontSize: "12px" });
-    const list = document.createElement("ul");
-    css(list, { margin: "4px 0 0", padding: "0", listStyle: "none", maxHeight: "140px", overflowY: "auto" });
-    const clearAll = button("Clear all", false);
-    css(clearAll, { ...LINK_BUTTON, marginTop: "4px", color: "#9F2D24" });
-    details.append(summary, list, clearAll);
-
-    body.append(info, prompt, progress, result, planLine, selectBtn, note, details);
-    panel.append(header, body);
-    document.body.append(panel);
-
-    loadBtn.addEventListener("click", loadSeller);
-    pageBtn.addEventListener("click", loadPageOnly);
-    notNowBtn.addEventListener("click", () => setCollapsed(true));
-    stopBtn.addEventListener("click", () => {
-      cancelRequested = true;
-      progressText.textContent = "Stopping after the current page…";
-    });
-    selectBtn.addEventListener("click", selectPlanned);
-    clearAll.addEventListener("click", async () => {
-      await storageSet(CANDIDATES_KEY, {});
-      refreshCaptureList();
-      showStart();
-    });
-    collapse.addEventListener("click", () => setCollapsed(body.style.display !== "none"));
-
-    function setCollapsed(collapsed) {
-      body.style.display = collapsed ? "none" : "block";
-      collapse.textContent = collapsed ? "+" : "–";
     }
-
-    return { prompt, promptTitle, promptInfo, loadBtn, progress, progressFill, progressText, result, planLine, selectBtn, note, summary, list };
-  }
-
-  function paragraph(text, styles = {}) {
-    const el = document.createElement("p");
-    el.textContent = text;
-    css(el, { margin: "6px 0 0", ...styles });
-    return el;
-  }
-
-  function button(label, primary) {
-    const el = document.createElement("button");
-    el.type = "button";
-    el.textContent = label;
-    css(el, {
-      display: "block", width: "100%", marginTop: "8px", padding: "7px 12px", borderRadius: "999px",
-      fontFamily: "inherit", fontSize: "12.5px", fontWeight: "600", cursor: "pointer",
-      ...(primary
-        ? { background: "#D84A2B", color: "#FFFFFF", border: "1.5px solid #D84A2B" }
-        : { background: "transparent", color: "#1C1A17", border: "1.5px solid #DED3C2" })
+    Object.assign(node.style, {
+      display: "inline-block", marginRight: "6px", padding: "1px 8px", borderRadius: "999px",
+      border: "0", background: selectable ? "#4F7A5A" : "#E3F2E6", color: selectable ? "#FFFFFF" : "#225B35",
+      fontSize: "10.5px", fontWeight: "700", fontFamily: "inherit", cursor: selectable ? "pointer" : "default"
     });
-    return el;
+    host.prepend(node);
   }
 
-  // A navigation the user clicks (same tab). Never followed automatically.
-  function linkButton(label, href, primary) {
-    const link = document.createElement("a");
-    link.href = href;
-    link.textContent = label;
-    css(link, {
-      display: "block", textAlign: "center", padding: "7px 10px", borderRadius: "999px", fontSize: "12.5px",
-      fontWeight: "600", textDecoration: "none", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
-      ...(primary
-        ? { background: "#D84A2B", color: "#FFFFFF", border: "1.5px solid #D84A2B" }
-        : { background: "transparent", color: "#1C1A17", border: "1.5px solid #DED3C2" })
-    });
-    return link;
+  function selectedRows(form) {
+    const rows = planned();
+    if (form.id === "BuyAllForm") return rows.filter((row) => {
+      const article = document.getElementById(`stockRow${row.articleId}`);
+      return article?.querySelector('input[type="checkbox"]')?.checked;
+    }).map((row) => ({ articleId: String(row.articleId), quantity: selectedQuantity(row) }));
+    const article = form.closest('[id^="stockRow"]');
+    const row = rows.find((entry) => article?.id === `stockRow${entry.articleId}`);
+    return row ? [{ articleId: String(row.articleId), quantity: selectedQuantity(row) }] : [];
   }
 
-  function setNote(message, warning = false) {
-    ui.note.textContent = message;
-    ui.note.style.display = message ? "block" : "none";
-    ui.note.style.color = warning ? "#9F2D24" : "#6E6257";
+  function selectedQuantity(row) {
+    if (!remaining(row)) return 0;
+    const article = document.getElementById(`stockRow${row.articleId}`);
+    const value = Number(article?.querySelector(`select[name="amount[${row.articleId}]"]`)?.value || 1);
+    return Math.max(1, Math.min(remaining(row), value));
   }
 
-  async function refreshCaptureList() {
-    const all = (await storageGet(CANDIDATES_KEY)) || {};
-    ui.list.replaceChildren();
-    const entries = Object.entries(all).sort((a, b) => Date.parse(b[1].capturedAt) - Date.parse(a[1].capturedAt));
-    ui.summary.textContent = `Loaded sellers (${entries.length})`;
-    if (!entries.length) {
-      const empty = document.createElement("li");
-      empty.textContent = "None yet.";
-      css(empty, { color: "#6E6257" });
-      ui.list.append(empty);
-      return 0;
+  function start(form) {
+    if (!plan || !form) return;
+    const requested = selectedRows(form).filter((row) => row.quantity > 0);
+    if (!requested.length) return;
+    clearTimeout(pendingTimeout);
+    pending = { before: Additions.snapshot(document), requested, credited: {} };
+    pendingTimeout = setTimeout(() => { pending = null; }, 15000);
+  }
+
+  async function check() {
+    if (!pending || !plan) return;
+    const after = Additions.snapshot(document);
+    const changes = Additions.confirmed(pending.before, after, pending.requested)
+      .map((change) => ({ ...change, quantity: change.quantity - (pending.credited[change.articleId] || 0) }))
+      .filter((change) => change.quantity > 0);
+    if (!changes.length) return;
+    for (const change of changes) pending.credited[change.articleId] = (pending.credited[change.articleId] || 0) + change.quantity;
+    if (pending.requested.every((row) => pending.credited[row.articleId] >= row.quantity)) {
+      pending = null;
+      clearTimeout(pendingTimeout);
     }
-    entries.forEach(([key, entry]) => {
-      const item = document.createElement("li");
-      css(item, { display: "flex", gap: "6px", alignItems: "baseline", padding: "2px 0" });
-      const label = document.createElement("span");
-      const ageMs = Date.now() - Date.parse(entry.capturedAt);
-      label.textContent = `${entry.sellerName} · ${offersText(entry.offers.length)} · ${formatAge(ageMs)}${ageMs > STALE_MS ? " (stale)" : ""}`;
-      css(label, { flex: "1", color: ageMs > STALE_MS ? "#9F2D24" : "#1C1A17" });
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.textContent = "Remove";
-      css(remove, LINK_BUTTON);
-      remove.addEventListener("click", async () => {
-        const latest = (await storageGet(CANDIDATES_KEY)) || {};
-        delete latest[key];
-        await storageSet(CANDIDATES_KEY, latest);
-        refreshCaptureList();
-        if (key === sellerKey) showStart();
+    progress = Additions.mergeProgress(progress, plan.optimizationSessionId, changes, planned());
+    await chrome.storage.local.set({ [PROGRESS_KEY]: progress });
+    draw();
+  }
+
+  document.addEventListener("submit", (event) => start(event.target.closest('form[data-ajax-action="ShoppingCart_Add_AddArticlesFromUserOffers"]')), true);
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest('button[type="submit"]');
+    if (button) start(button.closest('form[data-ajax-action="ShoppingCart_Add_AddArticlesFromUserOffers"]'));
+  }, true);
+  new MutationObserver(() => {
+    if (!pending) return;
+    clearTimeout(timer);
+    timer = setTimeout(check, 120);
+  }).observe(document.body, { childList: true, characterData: true, subtree: true });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== "local") return;
+    if (changes[PLAN_KEY]) {
+      plan = changes[PLAN_KEY].newValue?.plan || null;
+      pending = null;
+      chrome.storage.local.get(PROGRESS_KEY, (stored) => {
+        progress = stored[PROGRESS_KEY]?.sessionId === plan?.optimizationSessionId ? stored[PROGRESS_KEY] : null;
+        draw();
       });
-      item.append(label, remove);
-      ui.list.append(item);
-    });
-    return entries.length;
-  }
-
-  // The cart URL from the snapshot, else /<lang>/<game>/ShoppingCart on this site.
-  function cartUrl(snapshot) {
-    if (snapshot?.cartUrl && isCardmarketUrl(snapshot.cartUrl)) return snapshot.cartUrl;
-    const [lang = "en", game = "Magic"] = location.pathname.split("/").filter(Boolean);
-    return `${location.origin}/${lang}/${game}/ShoppingCart`;
-  }
-
-  function isCardmarketUrl(url) {
-    try {
-      const parsed = new URL(url);
-      return parsed.protocol === "https:" && /(^|\.)cardmarket\.com$/i.test(parsed.hostname);
-    } catch {
-      return false;
     }
-  }
-
-  function offersText(count) {
-    return `${count} offer${count === 1 ? "" : "s"}`;
-  }
-
-  function formatAge(ms) {
-    if (Flow) return Flow.formatAge(ms);
-    const minutes = Math.max(0, Math.round(ms / 60000));
-    return minutes < 60 ? `${minutes} min ago` : `${Math.round(minutes / 60)} h ago`;
-  }
-
-  function normalizeSellerName(name) {
-    return String(name || "").trim().toLowerCase();
-  }
-
-  function css(el, styles) {
-    Object.assign(el.style, styles);
-  }
+    if (changes[PROGRESS_KEY]) {
+      progress = changes[PROGRESS_KEY].newValue?.sessionId === plan?.optimizationSessionId ? changes[PROGRESS_KEY].newValue : null;
+      draw();
+    }
+  });
+  chrome.storage.local.get([PLAN_KEY, PROGRESS_KEY], (stored) => {
+    plan = stored[PLAN_KEY]?.plan || null;
+    progress = stored[PROGRESS_KEY]?.sessionId === plan?.optimizationSessionId ? stored[PROGRESS_KEY] : null;
+    draw();
+  });
 })();
