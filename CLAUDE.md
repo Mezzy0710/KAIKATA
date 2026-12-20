@@ -221,7 +221,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 
 ## Next Steps
 
-Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 is done (CI, Scryfall test, docs, page fixtures, price guide verified; format in the backlog under E8). Next: follow `docs/implementation-roadmap.md` (steps 1, 3, 4 and 5 are done; step 6: wants lists and the Wizard reader). **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
+Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 is done (CI, Scryfall test, docs, page fixtures, price guide verified; format in the backlog under E8). Next: follow `docs/implementation-roadmap.md` (steps 1, 3, 4, 5 and 5a are done; next: step 6, wants lists and the Wizard reader; step 5b waits for a before/after capture of one add on a seller page). **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
 
 ---
 
