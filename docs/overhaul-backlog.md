@@ -243,6 +243,8 @@ Proposed, unscheduled. A buyer watching one card should be able to set a target 
 | A5 Buying opportunities | Find delivered-price matches, several watched cards at one seller, or additions to an existing cart with no extra shipping. | Recalculate shipping brackets and trustee fees before and after each change. Show incremental cost. Compare optimized Wants totals only for equivalent demand and constraints, with dated baselines. No automatic purchases or cart edits. |
 | A6 Optional remote alerts | Receive messages while away from the browser. | Evaluate Telegram first, then email, Discord and web push. Document consent, unsubscribe, data retention, credential handling and costs. Unattended listing alerts require an authorized feed with sufficient coverage and freshness. |
 
+**A2 implemented 20 Dec 2026:** `src/watchlist-signals.mjs` requests watched product ids, evaluates printing-specific low and trend metrics in integer cents, keeps foil/nonfoil metrics separate, and returns structured per-entry outcomes with guide date, freshness and explicit reason codes. Stale cache/source dates, missing or zero values, paused rules and rules without exact product ids cannot trigger. Delivered-total targets return unsupported until A5. Guide values are market signals only; seller filters and delivered costs are not applied.
+
 Local checks run on refresh or capture. Show the last successful check and distinguish unavailable data from no matches. Verify usage terms before scheduled downloads or redistribution. Keep the static app usable without a service. Exclude centralized crawling and challenge bypass.
 
 ## Phase order
