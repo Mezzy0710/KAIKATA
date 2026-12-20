@@ -22,7 +22,8 @@
   },
   "host_permissions": [
     "https://www.cardmarket.com/*",
-    "https://*.cardmarket.com/*"
+    "https://*.cardmarket.com/*",
+    "https://downloads.s3.cardmarket.com/*"
   ],
   "background": {
     "service_worker": "background.js"

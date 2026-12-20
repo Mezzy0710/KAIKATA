@@ -53,6 +53,7 @@ TEST_FILES=(
   "tests/panel-host.mjs"
   "tests/parser-smoke.mjs"
   "tests/price-verdict.mjs"
+  "tests/price-guide.mjs"
   "tests/real-cart.mjs"
   "tests/real-cart-2026-12.mjs"
   "tests/scryfall-lookup.mjs"
