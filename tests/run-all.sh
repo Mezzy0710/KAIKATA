@@ -71,6 +71,7 @@ TEST_FILES=(
   "tests/wantslist-parser.mjs"
   "tests/wizard-parser.mjs"
   "tests/watchlist.mjs"
+  "tests/watchlist-offers.mjs"
 )
 
 # Performance test (optional, can be slow)
