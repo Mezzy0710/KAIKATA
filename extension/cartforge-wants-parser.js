@@ -229,7 +229,14 @@
     const conditionCode = clean(textOf(find(find(row, hasClass("article-condition")) || row, hasClass("badge"))));
     const offer = find(row, hasClass("col-offer")) || row;
     const href = String(link?.attrs.href || "").split(/[?#]/)[0];
+    const thumbnail = find(row, hasClass("col-thumbnail"));
+    const image = find(thumbnail || row, (node) => node.attrs?.["data-bs-title"]?.includes("product-images.s3.cardmarket.com/"));
+    const productId = image?.attrs["data-bs-title"].match(/product-images\.s3\.cardmarket\.com\/1\/\d+\/(\d+)\//)?.[1];
+    const stockText = clean(textOf(find(offer, hasClass("item-count"))));
     return {
+      ...(productId ? { productId } : {}),
+      // Preserve the legacy quantity fallback, but never certify it for watch rules.
+      ...(!/^[1-9]\d*$/.test(stockText) ? { stockUnknown: true } : {}),
       idArticle,
       sellerName: context.sellerName,
       sellerCountry: context.sellerCountry,
@@ -243,7 +250,7 @@
       foil: extras.some((value) => /foil/i.test(value)),
       extras,
       price: parseEuro(textOf(find(offer, hasClass("color-primary")))),
-      available: Number.parseInt(clean(textOf(find(offer, hasClass("item-count")))), 10) || 1,
+      available: Number.parseInt(stockText, 10) || 1,
       capturedAt: context.capturedAt,
       wantsListId: context.wantsListId
     };

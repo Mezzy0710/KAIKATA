@@ -187,6 +187,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── offer-groups.mjs            # Demand model: cart sellers → offer groups (merge/split rule), variants, default quantities
 │   ├── demand-fill.mjs             # Demands → search groups (single offer or unit slots), slot merge (pure)
 │   ├── reference-prices.mjs        # Scryfall reference price lookups and formatting
+│   ├── price-guide.mjs             # Cardmarket trend ingestion, compact cache, printing-specific lookup (step 9)
 │   ├── seller-cost.mjs             # Per-seller shipping + trustee estimate (S4.0 trustee rule)
 │   ├── cart-optimizer.mjs          # optimizeCart: one optimization run
 │   ├── candidates-flow.mjs         # Wants-stock candidates: context, run, load from the extension
@@ -236,7 +237,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 
 ## Next Steps
 
-Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 is done (CI, Scryfall test, docs, page fixtures, price guide verified; format in the backlog under E8). Next: follow `docs/implementation-roadmap.md` (steps 1, 3, 4, 5, 5a, 5b, 6A and 6B are implemented; next: 6C demand and optimizer integration). **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
+Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 verified the price-guide source and fixture format; roadmap step 9 now implements ingestion, local caching, freshness, and printing-specific trend lookup in `src/price-guide.mjs`. It does not feed optimizer results or change the panel workflow. Steps 5b, 6A and 6B are implemented. Continue with 6C demand integration in `docs/implementation-roadmap.md`. **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
 
 ---
 

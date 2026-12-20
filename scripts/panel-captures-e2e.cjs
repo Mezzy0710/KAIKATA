@@ -92,11 +92,14 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     assert.match(await review.textContent(), /Seller10/);
     assert.match(await review.textContent(), /Article \d+/);
     await review.getByRole('button', { name: 'Import Wizard result into optimizer', exact: true }).click();
-    await panel.waitForFunction(() => document.querySelector('#desiredCardsReview')?.textContent.includes('30 copies'));
-    assert.match(await panel.locator('#desiredCardsReview').innerText(), /30 copies/);
+    const quantities = panel.locator('#desiredCardsReview [data-card-qty]');
+    await quantities.first().waitFor({ state: 'attached', timeout: 5000 });
+    assert.equal(await quantities.evaluateAll(inputs => inputs.reduce((sum, input) => sum + input.valueAsNumber, 0)), 30);
     assert.match(await panel.locator('#cartInput').inputValue(), /wizard-capture/);
     assert.match(await review.innerText(), /trustee fees remain unknown/);
-    await panel.locator('#runOptimizationButton').click();
+    for (const step of ['lists', 'sync', 'plan']) {
+      await panel.locator(`[data-step-primary="${step}"]`).click({ timeout: 5000 });
+    }
     await panel.waitForFunction(() => document.querySelector('#optimizationSummary')?.textContent.includes('Known-cost subtotal'));
     assert.match(await panel.locator('#optimizationSummary').innerText(), /trustee fees are unknown/);
     assert.doesNotMatch(await panel.locator('#optimizationSummary').innerText(), /saves €|Savings/);

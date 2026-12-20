@@ -115,7 +115,7 @@ export async function initPanelCaptures(host, parent) {
       const data = wizard.data;
       const summary = data.summary;
       review.append(el('p', `Reported articles ${money(summary?.articleValue)} · Shipping ${money(summary?.shipping)} · Total ${money(summary?.total)}`));
-      review.append(el('p', 'Trustee fee is not separately reported. These figures are for review and are not used in optimization yet.', 'workflow-hint'));
+      review.append(el('p', 'Trustee fee is not separately reported. Import uses observed shipping. Trustee fees remain unknown.', 'workflow-hint'));
       warnings(review, data.warnings);
       for (const seller of data.sellers) {
         const group = detail(`${seller.sellerName || 'Unknown seller'} · ${seller.country || 'Unknown country'} · ${money(seller.total)}`);
