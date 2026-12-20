@@ -73,6 +73,7 @@ TEST_FILES=(
   "tests/wizard-parser.mjs"
   "tests/watchlist.mjs"
   "tests/watchlist-signals.mjs"
+  "tests/watchlist-alerts.mjs"
   "tests/watchlist-offers.mjs"
 )
 

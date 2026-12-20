@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watchlist alerts · KAIKATA</title>
+<style>
+body { max-width: 46rem; margin: 3rem auto; padding: 0 1.2rem; font: 16px/1.5 system-ui; color: #18352d; background: #f7faf8 }
+button { font: inherit; margin: .25rem .4rem .25rem 0; border: 1px solid #326250; border-radius: .5rem; padding: .4rem .8rem; color: #195743; background: white; cursor: pointer }
+#desktop { background: #18503e; color: white }
+article { background: white; padding: 1rem; border-radius: .7rem; margin: .8rem 0; border: 1px solid #d5e0dc }
+article:target { outline: 2px solid #326250 }
+h2 { font-size: 1.1rem; margin: 0 }
+p { margin: .5rem 0 }
+small { color: #475f57 }
+</style>
+<script type="module" src="alerts.mjs"></script>
+</head>
+<body>
+<header>KAIKATA</header>
+<h1>Watchlist alerts</h1>
+<p>Checks use saved prices and seller captures. No pages are loaded. Desktop alerts can display card names and prices on your screen.</p>
+<button id="desktop" disabled>Enable desktop alerts</button>
+<button id="check">Check saved data</button>
+<p id="status" role="status"></p>
+<small id="last"></small>
+<section id="muted" aria-label="Muted cards"></section>
+<section id="history" aria-label="Alert history"></section>
+</body></html>

@@ -51,7 +51,7 @@ Read AGENTS.md, CLAUDE.md and E9 in docs/overhaul-backlog.md. Check the current 
 | --- | --- | --- | --- |
 | A1 | Existing Wants capture | Medium | Implement local watch rules and entry points. Verify persistence after reload, duplicate handling, distinct printings and no-cart use. |
 | A2 | A1, step 9 | Medium | Implemented 20 Dec 2026: evaluate exact-printing low and trend thresholds in integer cents, keep foil metrics separate, reject stale or missing prices, and return structured market signals with guide dates. |
-| A3 | A2 | Medium | Add opt-in extension notifications and in-app history. Test permission denial, restart, duplicate suppression and a second threshold crossing. |
+| A3 | A2 | Medium | Implemented in 2.6.0. [Local alert history and optional desktop notifications](watchlist-a3.md) consume A2 and A4 results. |
 | A4 | A1 | High | Match user-captured offers against saved rules. Test partial quantities, unknown filters and stale captures. Connect to A3 when available. |
 | A5 | A4, shipping model and optimizer | High | Calculate delivered and combined opportunities. Test unchanged shipping, a tracking threshold crossing, trustee changes and incompatible comparison baskets. |
 | A6 | A3, A4 for listing alerts | High | Write a feasibility note only. Compare authorized feeds and delivery channels, verify terms and coverage, and document failure handling and privacy. Do not deploy or send messages. |
