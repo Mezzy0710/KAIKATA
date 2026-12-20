@@ -16,7 +16,8 @@
 // and the reference prices are recomputed on restore, so a new app version never reads stale
 // derived data.
 import { state, elements, ui } from "./app-context.mjs?v=20261218a";
-import { host, CONFIRMED_PLAN_KEY } from "./host.mjs?v=20261220a";
+import { host, CONFIRMED_PLAN_KEY } from "./host.mjs?v=20261220b";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261220a";
 import { createStore } from "./store.mjs?v=20261220a";
 import { detectPageType } from "./page-type.mjs?v=20261218a";
 import { setMessage } from "./view-helpers.mjs?v=20261218a";
@@ -105,6 +106,7 @@ export async function initPanel() {
   stepsActive = Boolean(document.querySelector("#stepFlow"));
   await refreshActivePage();
   refreshConfirmedPlan();
+  await initPanelCaptures(host, elements.panelBar);
   return true;
 }
 
@@ -128,7 +130,9 @@ export async function refreshActivePage() {
     ? ""
     : info.type === "other"
       ? "Open your Cardmarket cart, then read it here."
-      : `${info.label} pages are not read yet. Open your Cardmarket cart to continue.`);
+      : ["wants-list", "wizard"].includes(info.type)
+        ? "Use Wants lists and Wizard review above to read this page."
+        : "Open your Cardmarket cart to continue.");
   renderPanelSteps();
   return info;
 }

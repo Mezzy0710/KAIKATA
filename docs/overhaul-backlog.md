@@ -375,3 +375,11 @@ Phases 2 and 3 can run in either order. The session-by-session plan, with depend
 ## Revision log — 18 Dec 2026 (UI/UX parked as roadmap step 13)
 
 - The owner wants a guided flow (empty start state, wants-list selection, "data loaded, approve fetching", a seller-by-seller walk that follows the active seller tab), but only **after** the features exist. Captured in `docs/ui-journey-notes.md`, with the product brief in `docs/designer-brief.md`, and added to the roadmap as step 13 (depends on step 10). A first Figma draft is kept for reference (`docs/screenshots/figma-first-draft-2026-12.webp`); its structure is not to be reused.
+
+## Revision log — 20 Dec 2026 (roadmap Step 6B, extension 2.4.0)
+
+- Combined #73 (`78d1eb4`, wants/Wizard parsers) and #74 (`6afb8d6`, live additions/manual capture); kept both CLAUDE.md conflict contributions. Confirmed 44/44 baseline before implementation.
+- S2.1/S2.2 review and persistence now work in the existing panel: all discovered lists, known counts and explicit unread states, persistent selection, timestamps, manual current-DOM refresh and warnings at 24 hours. Startup reads all already-open wants detail pages; navigation while the panel is open reads new pages. No automatic requests or panel fetches were added.
+- S3.1 now has content-script Wizard capture and seller/article/cost review with all parser warning levels visible. Failed reads preserve the previous capture and show partial diagnostics; save failures offer retry. The fixture has 10 sellers, 30 copies, 276.83 EUR articles + 59.45 EUR shipping = 336.28 EUR. Trustee is not separately available in this reader and is explicitly unknown.
+- Captures live in `kaikataPageCapturesV1`, separate from cart, candidate, plan and seller-addition state. No optimizer changes. S2.3 restriction/quantity application and Wizard optimization remain Step 6C; Step 6 as a whole is not complete.
+- New fixture/malformed-input/persistence tests are registered in `tests/run-all.sh`; host and packaging regressions expanded. Browser checks and limitations are recorded in [the Step 6B handoff](step-6b-handoff.md).

@@ -48,6 +48,8 @@ TEST_FILES=(
   "tests/parser-seller-name-mapping.mjs"
   "tests/package-extension.mjs"
   "tests/page-health.mjs"
+  "tests/page-captures.mjs"
+  "tests/page-capture-content.mjs"
   "tests/page-type.mjs"
   "tests/panel-steps.mjs"
   "tests/panel-host.mjs"

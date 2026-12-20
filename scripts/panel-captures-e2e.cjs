@@ -1,0 +1,156 @@
+#!/usr/bin/env node
+// Fixture-only Step 6B integration. Requires local Playwright + Chromium, no live Cardmarket.
+// node scripts/package-extension.mjs --no-zip && node scripts/panel-captures-e2e.cjs
+// Like panel-e2e.cjs, opens panel.html as a tab and pins only the active-tab query.
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const ROOT = path.resolve(__dirname, '..');
+const EXT = path.join(ROOT, 'dist/kaikata-extension');
+const ORIGIN = 'https://www.cardmarket.com';
+const LIST = `${ORIGIN}/en/Magic/Wants/90000001`;
+const WIZARD = `${ORIGIN}/en/Magic/Wants/ShoppingWizard/Result`;
+const KEY = 'kaikataPageCapturesV1';
+const wantsHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12/wants-list.html'), 'utf8');
+const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12/wizard-results.html'), 'utf8');
+(async () => {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kaikata-captures-e2e-'));
+  const context = await chromium.launchPersistentContext(profile, {
+    channel: 'chromium', headless: true, viewport: { width: 460, height: 1000 },
+    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`]
+  });
+  try {
+    const errors = [];
+    context.on('page', p => p.on('pageerror', e => errors.push(e.message)));
+    let listHtml = wantsHtml;
+    let wizardBody = wizardHtml;
+    let requests = 0;
+    await context.route(/^https?:/, route => {
+      const request = route.request();
+      if (['fetch', 'xhr'].includes(request.resourceType())) requests++;
+      if (request.url() === LIST) return route.fulfill({ contentType: 'text/html', body: listHtml });
+      if (request.url() === WIZARD) return route.fulfill({ contentType: 'text/html', body: wizardBody });
+      return route.abort();
+    });
+    const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    const extId = new URL(worker.url()).host;
+    const wants = await context.newPage();
+    await wants.goto(LIST);
+    const tabId = async url => worker.evaluate(async url => (await chrome.tabs.query({ url }))[0].id, url);
+    const wantsId = await tabId(LIST);
+    const panel = await context.newPage();
+    await panel.addInitScript(({ id, url }) => {
+      if (location.protocol !== 'chrome-extension:') return;
+      const query = chrome.tabs.query.bind(chrome.tabs);
+      window.__activePage = { id, url };
+      chrome.tabs.query = options => options.active ? Promise.resolve([window.__activePage]) : query(options);
+    }, { id: wantsId, url: LIST });
+    await panel.goto(`chrome-extension://${extId}/app/panel.html`);
+    await panel.waitForFunction(() => document.querySelectorAll('#panelWantsList option').length === 13);
+    const review = panel.locator('#panelCaptures');
+    assert.match(await review.innerText(), /30 cards/);
+    assert.match(await review.innerText(), /12 parsed want rows/);
+    const options = await panel.locator('#panelWantsList option').evaluateAll(nodes => nodes.map(n => ({ id: n.value, label: n.textContent })));
+    const unread = options.find(o => /not read yet/.test(o.label));
+    assert.ok(unread);
+    assert.equal(options.filter(o => /not read yet/.test(o.label)).length, 12);
+    await panel.selectOption('#panelWantsList', unread.id);
+    await panel.waitForFunction(id => document.querySelector('#panelCaptureReview')?.textContent.includes('Not read yet') && document.querySelector('#panelWantsList').value === id, unread.id);
+    await review.getByRole('button', { name: 'Refresh selected list', exact: true }).click();
+    assert.match(await review.innerText(), /Open the selected wants list/);
+    await panel.waitForFunction(async ({ key, id }) => (await chrome.storage.local.get(key))[key]?.selectedListId === id, { key: KEY, id: unread.id });
+    await wants.close();
+    await panel.reload();
+    await panel.waitForFunction(() => document.querySelectorAll('#panelWantsList option').length === 13);
+    assert.equal(await panel.inputValue('#panelWantsList'), unread.id);
+    await panel.locator('#panelCaptures > summary').click();
+    await panel.selectOption('#panelWantsList', '90000001');
+    await panel.waitForFunction(async key => (await chrome.storage.local.get(key))[key]?.selectedListId === '90000001', KEY);
+    await worker.evaluate(async key => {
+      const saved = (await chrome.storage.local.get(key))[key];
+      saved.lists['90000001'].capture.capturedAt = new Date(Date.now() - 25 * 3600000).toISOString();
+      await chrome.storage.local.set({ [key]: saved, cartforgeAddProgressV1: { sessionId: 'preserve-me' } });
+    }, KEY);
+    await panel.reload();
+    await panel.waitForFunction(() => document.querySelectorAll('#panelWantsList option').length === 13);
+    await panel.locator('#panelCaptures > summary').click();
+    assert.match(await review.innerText(), /Older than 24 hours/);
+    assert.match(await panel.locator('#panelCaptures > summary').innerText(), /Data older than 24 hours/);
+    const newWants = await context.newPage();
+    await newWants.goto(LIST);
+    await panel.waitForFunction(() => !document.querySelector('#panelCaptureReview').textContent.includes('Older than 24 hours'));
+    console.log('✓ open-page automatic capture, 13 lists, unread state, selection restart, stale warning, navigation refresh');
+
+    const wizardPage = await context.newPage();
+    await wizardPage.goto(WIZARD);
+    const wizardId = await tabId(WIZARD);
+    await panel.evaluate(({ id, url }) => { window.__activePage = { id, url }; }, { id: wizardId, url: WIZARD });
+    await review.getByRole('button', { name: 'Read active Wizard', exact: true }).click();
+    await panel.waitForFunction(() => document.querySelector('#panelCaptureReview').textContent.includes('€336.28'));
+    assert.match(await review.textContent(), /Seller10/);
+    assert.match(await review.textContent(), /Article \d+/);
+    assert.equal(await panel.inputValue('#cartInput'), '', 'Wizard review never imports into the optimizer');
+    assert.equal(await worker.evaluate(async () => (await chrome.storage.local.get('cartforgeAddProgressV1')).cartforgeAddProgressV1.sessionId), 'preserve-me');
+    console.log('✓ Wizard messaging, seller/article/cost review, cart and progress isolation');
+
+    listHtml = '<html><body><h1>Login / changed markup</h1></body></html>';
+    await newWants.reload();
+    await panel.waitForFunction(() => document.querySelector('#panelCaptures').textContent.includes('Cardmarket page changed'));
+    assert.match(await review.innerText(), /Previous captures are kept/);
+    assert.equal(await worker.evaluate(async key => (await chrome.storage.local.get(key))[key].lists['90000001'].capture.data.cardCount, KEY), 30);
+    listHtml = wantsHtml.replace('data-amount="1"', 'data-amount="?"');
+    await newWants.reload();
+    await panel.waitForFunction(() => document.querySelector('#panelCaptureReview').textContent.includes('Missing or unparsed quantity'));
+    listHtml = wantsHtml;
+    await newWants.reload();
+    await panel.waitForFunction(() => !document.querySelector('#panelCaptureReview').textContent.includes('Missing or unparsed quantity'));
+    wizardBody = '<html><h1>No results yet</h1></html>';
+    await wizardPage.reload();
+    await review.getByRole('button', { name: 'Read active Wizard', exact: true }).click();
+    await panel.waitForFunction(() => document.querySelector('#panelCaptureReview').textContent.includes('Last unsuccessful read'));
+    assert.equal(await worker.evaluate(async key => (await chrome.storage.local.get(key))[key].wizard.data.summary.total, KEY), 336.28);
+    wizardBody = wizardHtml;
+    await wizardPage.reload();
+    await review.getByRole('button', { name: 'Read active Wizard', exact: true }).click();
+    await panel.waitForFunction(() => !document.querySelector('#panelCaptureReview').textContent.includes('Last unsuccessful read'));
+    console.log('✓ malformed pages, nested warnings, retained last good capture, explicit retry recovery');
+
+    await panel.evaluate(() => {
+      window.__realSet = chrome.storage.local.set.bind(chrome.storage.local);
+      chrome.storage.local.set = async () => { throw new Error('test quota'); };
+    });
+    await panel.selectOption('#panelWantsList', unread.id);
+    await panel.waitForFunction(() => document.querySelector('#panelCaptures').textContent.includes('Could not save capture review'));
+    await panel.evaluate(() => { chrome.storage.local.set = window.__realSet; });
+    await review.getByRole('button', { name: 'Retry saving', exact: true }).click();
+    await panel.waitForFunction(async ({ key, id }) => (await chrome.storage.local.get(key))[key]?.selectedListId === id, { key: KEY, id: unread.id });
+    // A restore failure must not write an empty state over previous captures.
+    const savedBeforeReadFailure = await worker.evaluate(async key => (await chrome.storage.local.get(key))[key], KEY);
+    await newWants.close();
+    const failedLoadPanel = await context.newPage();
+    await failedLoadPanel.addInitScript(() => {
+      if (location.protocol !== 'chrome-extension:') return;
+      window.__realGet = chrome.storage.local.get.bind(chrome.storage.local);
+      chrome.storage.local.get = key => key === 'kaikataPageCapturesV1'
+        ? Promise.reject(new Error('test read failure')) : window.__realGet(key);
+    });
+    await failedLoadPanel.goto(`chrome-extension://${extId}/app/panel.html`);
+    await failedLoadPanel.getByRole('button', { name: 'Retry loading', exact: true }).waitFor();
+    assert.equal(await failedLoadPanel.getByRole('button', { name: 'Read active Wizard', exact: true }).isDisabled(), true);
+    assert.deepEqual(await worker.evaluate(async key => (await chrome.storage.local.get(key))[key], KEY), savedBeforeReadFailure);
+    await failedLoadPanel.evaluate(() => { chrome.storage.local.get = window.__realGet; });
+    await failedLoadPanel.getByRole('button', { name: 'Retry loading', exact: true }).click();
+    await failedLoadPanel.waitForFunction(() => document.querySelectorAll('#panelWantsList option').length === 13);
+    assert.equal(await failedLoadPanel.inputValue('#panelWantsList'), unread.id);
+    await failedLoadPanel.close();
+    const appTab = await context.newPage();
+    await appTab.goto(`chrome-extension://${extId}/app/index.html`);
+    await appTab.waitForSelector('#cartInput');
+    assert.equal(await appTab.locator('#panelCaptures').count(), 0);
+    assert.equal(requests, 0, 'capture adds no HTTP fetch/XHR');
+    assert.deepEqual(errors, []);
+    console.log('✓ save/restore failures and retries, standalone tab unchanged, no automatic requests or page errors');
+  } finally { await context.close(); fs.rmSync(profile, { recursive: true, force: true }); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

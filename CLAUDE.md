@@ -15,7 +15,7 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 ✅ **Core functionality**: Parser, optimizer, and shipping logic are solid and well-tested
 ✅ **Mobile support**: Mobile cart parsing with seller names and country aliases working
 ✅ **Security**: Proper input escaping (escapeHtml/escapeAttribute) prevents XSS
-✅ **Test coverage**: 42/42 test files pass via `tests/run-all.sh`, which runs in CI on every PR (`.github/workflows/tests.yml`, Node 22). The Scryfall test runs the real module with a mocked `fetch`
+✅ **Test coverage**: 46/46 test files pass via `tests/run-all.sh`, which runs in CI on every PR (`.github/workflows/tests.yml`, Node 22). The Scryfall test runs the real module with a mocked `fetch`
 ✅ **UI/UX**: Mobile-responsive design with intuitive workflow
 ✅ **Card search**: Search functionality in review table (shipped in v1.0)
 ✅ **Result summary strip**: Final Total, Savings, Sellers Used, Item Count (shipped in v1.0)
@@ -43,6 +43,8 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 ✅ **Demand model** (roadmap step 5, 18 Dec 2026): `buildOfferGroups` merges every printing/"(V.n)" version of a card into one demand, except when one seller's cart holds several versions of it (`findSplitCardKeys`; Swamp (V.1)/(V.2)/(V.3) become three demands named with their suffix). `src/demand-fill.mjs` (pure) turns demands into search groups: a demand no single eligible listing can hold, but the listings together can, becomes one unit slot per copy; the search respects each listing's quantity, and `mergeUnitSlots` folds the slots into one plan entry per listing. Demands one listing can hold stay single-offer (results unchanged). `insufficientGroups` is per demand. Extension 2.0.1 captures `productId` / `articleId` per cart item; the demand key is still the card name (candidates have no product id). Known limit: a single-offer demand is never split across cheaper listings
 
 ✅ **Side panel step flow** (extension 2.2.0, 19 Dec 2026): the panel is a step-by-step flow, one open step at a time: cart → lists → sync (seller stock) → plan → walk (seller walk) → verify. Pure `src/panel-steps.mjs` (no imports): `deriveStep(state, pageType)` (no cart → cart; parsed, lists not accepted → lists; no captures and not skipped → sync; no current confirmed plan → plan; plan with add rows on a seller offers page → walk, unless that seller has none; plan on the cart page → verify; otherwise plan; a plan without add rows skips walk), `describeSteps` (status, hidden, skipped, open, summary per step), `stepSummary` ("Cart · 12 cards · 10 sellers · €336.53"), `primaryAction` (label/action per step), `reduceFlow` / `flowForCart` / `cartKeyOf` (UI flags: `listsAccepted`, `syncSkipped`, reopened step; a different cart restarts the flow), `summarizeConfirmedPlan` / `walkRowsFor`. A stored plan counts as current only if its cart fingerprint matches, it has not expired, and its `selectedTotal` equals the plan on screen. `src/panel-flow.mjs` draws it: step cards and the 6-dot step bar are static markup in `index.html` (`#stepFlow`, hidden outside the panel); at init the panel **moves** the existing sections into the cards (input → cart, review → lists, summary/notes/breakdown/advanced → plan), and per render moves the review's `.candidate-status` into sync and the plan view's cut lists + dropped sellers into verify; walk lists the confirmed plan's add rows for the seller of the active offers URL. The sticky primary button of a step clicks the app's own control (`#runOptimizationButton`, `#confirmPlanButton`, both hidden by CSS in the panel), no logic is copied. `renderPanelSteps()` runs from `render()` in `app.mjs` (one line) and after page changes; reopening a step is UI state only (`flow.open`), released by any primary action, a page-type change, or a read cart. Persistence: `openStep` (only a step the user reopened; the current step is re-derived on load), `listsAccepted`, `syncSkipped`, `flowCartKey` in `kaikataPanelStateV1` (additive; a pre-2.2.0 save that had an optimization restores as past lists/sync). Tab and website unchanged (`scripts/dom-snapshot.cjs --compare` identical on 72 regions). Not in this step: live "In cart" badge and wants-page box (5b), headroom (7), capture from the panel (8), pickup list (10)
+
+**Roadmap 6B (20 Dec 2026, extension 2.4.0):** `extension/page-capture-content.js` reads wants-list/Wizard DOM through `KAIKATA_READ_PAGE`; no requests or page mutations. `src/page-captures.mjs` stores independent version-1 review data (`kaikataPageCapturesV1`: selected list, discovered lists with optional captures, latest Wizard). `src/panel-captures.mjs` adds panel-only review controls, startup/open-tab reading, manual refresh, unread/known counts, timestamps and 24-hour warnings. Failed reads retain the previous capture and show diagnostics; failed saves retain in-memory data with Retry saving. Selecting or reading never changes cart/plan/walk state. Wizard review is not an optimizer input until 6C. See `docs/step-6b-handoff.md` for boundaries and verification.
 
 ### Overhaul in progress
 
@@ -113,6 +115,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 ## Testing Strategy
 
 ### Current Test Coverage
+- ✅ Step 6B capture integration: `page-capture-content.mjs` runs content-script handlers against real fixtures and malformed pages with fetch forbidden; `page-captures.mjs` covers 13 discovered lists, known/unread/zero counts, freshness, selection, restart, malformed storage, ordered writes, quota recovery, and plan isolation. `panel-host.mjs` covers capture messaging and page guards. Local browser integration: `scripts/panel-captures-e2e.cjs`.
 - ✅ Side panel step flow (`panel-steps.mjs`): `deriveStep` for every step and page type, plan without add rows skips walk, stale/expired/other-total plan is not current, `stepSummary` texts (incl. the 2026-12 cart: 10 sellers, €336.53), reopen leaves derived data unchanged, cart change restarts the flow, primary action per step, stored-plan summary, seller from the offers URL
 - ✅ Side panel: page-type URLs (`page-type.mjs`), store migration/versioning/panel state (`store.mjs`), cart page health (`page-health.mjs`), panel host: active page, read cart, page-change events (`panel-host.mjs`), packaging of `panel.html` + manifest (`package-extension.mjs`)
 - ✅ Module graph + split guards: one `?v=` specifier per module, no import cycles (`import-versions.mjs`); `__testing` surface, size limit, window hooks (`app-split.mjs`)
@@ -175,6 +178,8 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── page-type.mjs               # Tab URL → cart / wants list / Shopping Wizard / seller offers / other (pure)
 │   ├── store.mjs                   # Versioned extension store: one-time migration, panel state envelope (pure, storage injected)
 │   ├── panel-steps.mjs             # Side panel step flow: deriveStep, summaries, primary actions, flow flags (pure)
+│   ├── page-captures.mjs           # Versioned wants/Wizard review store, list labels and freshness (6B)
+│   ├── panel-captures.mjs          # Panel-only capture controls, open-page reads, warnings and review (6B)
 │   ├── panel-flow.mjs              # Side panel: page chip, Read cart, step cards/bar, restore/persist panel state (DOM + state)
 │   ├── app.mjs                     # Entry point: boot, render, ui.render wiring, __testing (imports the modules below)
 │   ├── app-context.mjs             # The shared `state`, `elements`, `hasDom`, and the `ui = { render }` bus
@@ -210,6 +215,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── cartforge-matching.js       # Pure row ↔ plan matching, loaded before content-script.js
 │   ├── cartforge-wants-parser.js   # Pure wants-page parser + sequential page walker
 │   ├── cartforge-wantslist-parser.js # Pure wants-list rows, restrictions, Move/Copy list discovery (6A)
+│   ├── page-capture-content.js    # DOM-only wants-list/Wizard message handler (6B)
 │   ├── cartforge-wizard-parser.js  # Pure detailed Wizard sellers, articles, totals (6A)
 │   ├── cartforge-stock-capture.js  # Manual seller stock capture and storage (pure)
 │   ├── stock-capture-content.js    # Receives panel capture clicks on a seller tab
@@ -230,7 +236,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 
 ## Next Steps
 
-Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 is done (CI, Scryfall test, docs, page fixtures, price guide verified; format in the backlog under E8). Next: follow `docs/implementation-roadmap.md` (steps 1, 3, 4, 5, 5a, and 6A are done; next: step 6B panel integration, then 6C demand and optimizer integration; step 5b waits for a before/after capture of one add on a seller page). **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
+Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 is done (CI, Scryfall test, docs, page fixtures, price guide verified; format in the backlog under E8). Next: follow `docs/implementation-roadmap.md` (steps 1, 3, 4, 5, 5a, 5b, 6A and 6B are implemented; next: 6C demand and optimizer integration). **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
 
 ---
 
@@ -309,6 +315,9 @@ node tests/scryfall-lookup.mjs   # mocked fetch, no network
 # E2E_SHOT=<dir> writes screenshots.
 # node scripts/package-extension.mjs --no-zip && node scripts/panel-e2e.cjs
 
+# Wants-list/Wizard panel capture integration (local Playwright, intercepted fixtures only):
+# node scripts/package-extension.mjs --no-zip && node scripts/panel-captures-e2e.cjs
+
 # Local development
 open index.html
 # or: python3 -m http.server 8000
@@ -316,5 +325,5 @@ open index.html
 
 ---
 
-Last Updated: December 20, 2026 (live seller additions, extension 2.3.0)
+Last Updated: December 20, 2026 (wants-list/Wizard panel review, extension 2.4.0)
 Branch: `main`

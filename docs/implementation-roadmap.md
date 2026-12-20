@@ -16,7 +16,7 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 | 5 | Demand model: per-product demand, multi-offer fill — done 18 Dec 2026 | 1, 3 | M | Swamp case plans 21 of 21; fuzz gate equal for single-offer demands |
 | 5a | Panel step shell (flow spec, 19 Dec 2026) — done 20 Dec 2026 (PR 69, review fixes PR 71, extension 2.2.1) | 4 | M | One open step at a time in the panel; tab and website unchanged |
 | 5b | Live "In cart" badge, remove the floating wants-page box | 5a | S | Seller-page rows show In cart after an add (before/after capture as fixture) |
-| 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) — 6A parsers done 20 Dec 2026; 6B panel and 6C demand integration pending | 4, 5 | M | Dropdown lists all wants lists; Wizard read with no paste |
+| 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) — 6A parsers and 6B panel done 20 Dec 2026; 6C demand integration pending | 4, 5 | M | Dropdown lists all wants lists; Wizard read with no paste |
 | 7 | Headroom, flags, savings vs Wizard (S4.1, S4.2, E8) | 1, 6 | M | Flags with euros at stake on the 2026-12 fixtures |
 | 8 | Targeted capture (S5.1, S5.2) | 7 | M | One budgeted, cancellable run over flagged sellers |
 | 9 | Price guide ingestion (E8 trend prices) | 4 | S | Trend lookup per offer from cached guide, tested on the subset |
@@ -200,7 +200,7 @@ Implemented in extension 2.3.0. The anonymized before/after captures are represe
 
 ### Step 6 — Wants lists and Wizard reader
 
-**Progress (20 Dec 2026):** 6A implements pure readers for the wants-list table, Move/Copy list discovery, and detailed Wizard results. The readers parse the 2026-12 fixtures (12 wants / 30 copies; 13 lists; 10 sellers / 30 copies; 276,83 € articles + 59,45 € shipping = 336,28 €), warn on missing data and reconciliation errors, and have Node regression tests. No content script, panel, storage, or optimizer path calls them yet. 6B should capture the active wants-list and Wizard pages through content scripts, present the lists and parsed review data in the panel, and persist the selected list and read time. 6C should apply want restrictions and quantities to the demand model and feed Wizard results into optimization. Other-list counts stay unknown until their pages are read.
+**Progress (20 Dec 2026):** 6A implements pure readers for the wants-list table, Move/Copy list discovery, and detailed Wizard results. The readers parse the 2026-12 fixtures (12 wants / 30 copies; 13 lists; 10 sellers / 30 copies; 276,83 € articles + 59,45 € shipping = 336,28 €), warn on missing data and reconciliation errors, and have Node regression tests. 6B now calls them through a DOM-only content-script reader and provides persistent panel review, list selection, read timestamps and 24-hour warnings. Captures remain separate from cart/plan state. 6C should apply want restrictions and quantities to the demand model and feed Wizard results into optimization. Other-list counts stay unknown until their pages are read.
 
 ```text
 Task: read wants lists and Wizard results in the side panel (backlog S2.1, S2.2, S2.3, S3.1).
@@ -215,6 +215,44 @@ Do:
 5. Wire into step 5's demand model: required demands come from the Wizard result or cart; the wants list supplies details and quantities per row (amount overrides the default of 1). An offer violating a want's details is never used for it.
 
 Acceptance: parsers pass on the fixtures (12 wants / 30 cards; Wizard 10 sellers, 336,28 EUR); dropdown lists all 13 lists in the panel; Wizard result optimizes with no paste.
+```
+
+### Step 6B — Panel integration (20 Dec 2026, extension 2.4.0)
+
+Built on both dependency PRs: #73 (`78d1eb4`, 6A parsers) and #74 (`6afb8d6`, 5B additions/manual stock capture). The merge preserves both CLAUDE.md updates; neither dependency PR is modified. Combined baseline: 44/44 test files.
+
+The existing panel has an expandable “Wants lists and Wizard review” area. It reads the active detail/results page through content-script messaging, discovers all lists, distinguishes unread lists from known counts, remembers selection, and reviews parsed rows, costs and warnings. On panel startup it reads already-open wants-list pages; while open it reads newly loaded/navigated wants-list tabs. Refresh re-reads the current DOM, with no tab creation, reload, or fetch. Closed-panel navigation is read next time the panel opens. Errors keep previous successful captures. See [the implementation and handoff](step-6b-handoff.md).
+
+### Step 6C — Demand and Wizard optimizer integration (next)
+
+Recommended: **GPT-6 in Codex, standard speed, high reasoning**. Quantity mapping, restrictions, and observed shipping/trustee values can change correctness and financial comparisons; use deterministic fixtures and preserve legacy snapshots.
+
+Ready-to-paste starting prompt:
+
+```text
+Implement KAIKATA roadmap Step 6C. Read AGENTS.md, CLAUDE.md,
+docs/overhaul-backlog.md, docs/implementation-roadmap.md and docs/step-6b-handoff.md.
+Start from the reviewed combined 6A + 5B + 6B changes and confirm the full test baseline.
+
+Connect the selected captured wants list (kaikataPageCapturesV1) to explicit
+per-want demands, quantities and restrictions. Required cards still come from
+cart or Wizard results; the wants list supplies their details and quantities.
+Do not silently treat missing or unparsed restrictions as unrestricted. Preserve
+printing/version distinctions and expose ambiguous matches for review.
+Convert captured Wizard sellers/articles into the existing import/optimization
+path. Preserve observed costs and missing trustee/shipping-method uncertainty;
+do not invent zero fees or claim savings caused by model error.
+
+Preserve the cart-only optimizer snapshots, website and standalone tab behavior,
+panel step flow, Step 5B seller-walk progress and manual stock capture. No UI
+redesign, pickups, background requests, or direct panel fetches to Cardmarket.
+
+Add fixture and adversarial tests for quantities, ambiguous matching, all want
+restrictions, malformed captures, Wizard intake and cart-only regressions.
+Register new tests in tests/run-all.sh. Run the full suite, package the extension,
+and run fixture browser integrations where available. Update docs/changelog/version.
+Commit and push a new codex/ branch and open a draft PR. Report limitations and
+what Step 7 can safely assume about Wizard costs.
 ```
 
 ### Step 7 — Headroom, flags, savings vs Wizard

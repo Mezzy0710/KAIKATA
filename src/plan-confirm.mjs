@@ -1,7 +1,7 @@
 // Confirmed plan building and sending, plan text.
 import { state } from "./app-context.mjs?v=20261218a";
 import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20260926b";
-import { host } from "./host.mjs?v=20261220a";
+import { host } from "./host.mjs?v=20261220b";
 import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261218b";
 import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261218a";
 import { formatMoney } from "./parser.mjs?v=20260924c";
