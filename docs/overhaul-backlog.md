@@ -224,10 +224,26 @@ Eight epics; priority is MoSCoW (Must, Should, Could). Your four wants-list stor
   - `https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json` (Magic, ~27 MB, ~131k entries, refreshed daily): `{ version, createdAt, priceGuides: [{ idProduct, idCategory, avg, low, trend, avg1, avg7, avg30, avg-foil, low-foil, trend-foil, avg1-foil, avg7-foil, avg30-foil }] }`.
   - `https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_1.json` (~21 MB): `{ products: [{ idProduct, name, idCategory, categoryName, idExpansion, idMetacard, dateAdded }] }`. Names have no “(V.n)”: versions are separate products.
   - Join key `idProduct`: in wants, Wizard and cart pages it is in the product-image path (`/1/<idExpansion>/<idProduct>/`); cart rows also have `data-product-id`. `idMetacard` groups all printings (for “Any expansion” wants).
-  - Rules for the markup ceiling: use the trend of the product actually offered (printings differ, e.g. 43,03 € vs 19,00 €); use `trend-foil` for foil wants; `trend: 0` means no data, not free (fall back to `avg30`, else no ceiling).
+  - Rules for the markup ceiling: use the trend of the product actually offered (printings differ, e.g. 43,03 € vs 19,00 €); use `trend-foil` for foil wants; missing or zero trend means unavailable, with no `avg30` substitution and no ceiling.
   - Fetch: the panel downloads both once a day on a user click (or on first optimize of the day), stores only the products of the current lists in `chrome.storage.local`, not the 48 MB. Host permission `https://downloads.s3.cardmarket.com/*` is needed in the manifest.
   - Test fixture: `tests/fixtures/price-guide-2026-12.json` (233 products) from `scripts/price-guide-subset.mjs`.
+  - **Implemented 20 Dec 2026 (roadmap step 9):** `src/price-guide.mjs` joins the two downloads, stores only requested products and related printings in `kaikataPriceGuideV1`, refreshes after 24 hours or when requested coverage expands, and keeps stale data available with an explicit warning after download failure. Lookup is by `idProduct`, with separate foil trend and `printingsOf(idMetacard)` helpers. Missing or zero trends are unavailable; `avg30` is not substituted. The 233-product fixture subset is 67.9 KB; a two-product request plus a related printing serializes to 357 bytes. The module is independent of optimizer and panel workflow.
 - **Plan history** (Could): keep the last 5 confirmed plans to compare runs.
+
+### E9 Watchlist and price alerts
+
+Proposed, unscheduled. A buyer watching one card should be able to set a target without building a cart. Keep Optimize available independently. Watchlist holds saved rules and Opportunities explains matches. See the [delivery plan](implementation-roadmap.md#watchlist-and-alerts).
+
+| Story | Buyer outcome | Acceptance criteria |
+| --- | --- | --- |
+| A1 Local watchlist | Save a card from Wants or a “Watch with KAIKATA” action on a product page. | Add, edit, pause and delete without a cart or account. Persist printing, finish, quantity, target in cents and optional condition, language, seller country and reputation filters. Distinguish unit price from delivered total. |
+| A2 Daily guide signals | See when a printing’s low or trend reaches my target. | Reuse E8 and show metric, finish and guide date. Missing, zero or stale values cannot trigger. Label as a market signal. Never infer stock, seller filters or delivered prices from aggregates. |
+| A3 Browser notifications | Hear about a new match once. | Opt in, open the matching entry and mute it. Keep in-app results if permission is denied. Repeated imports and restarts do not repeat alerts. Re-arm after a fresh observation above target. |
+| A4 Offer matches | Find qualifying listings in fresh Wants stock imports or offers on pages I open. | Check all requested filters and available copies. Flag unknown fields for review. Show seller, price, capture time and offer link when available. Explain coverage gaps and require a fresh check before buying. |
+| A5 Buying opportunities | Find delivered-price matches, several watched cards at one seller, or additions to an existing cart with no extra shipping. | Recalculate shipping brackets and trustee fees before and after each change. Show incremental cost. Compare optimized Wants totals only for equivalent demand and constraints, with dated baselines. No automatic purchases or cart edits. |
+| A6 Optional remote alerts | Receive messages while away from the browser. | Evaluate Telegram first, then email, Discord and web push. Document consent, unsubscribe, data retention, credential handling and costs. Unattended listing alerts require an authorized feed with sufficient coverage and freshness. |
+
+Local checks run on refresh or capture. Show the last successful check and distinguish unavailable data from no matches. Verify usage terms before scheduled downloads or redistribution. Keep the static app usable without a service. Exclude centralized crawling and challenge bypass.
 
 ## Phase order
 
