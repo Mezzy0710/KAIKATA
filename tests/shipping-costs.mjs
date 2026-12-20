@@ -173,6 +173,49 @@ for (const boundary of oneHundredBoundaries) {
   assert.equal(trustee.fee, boundary.fee, `€${boundary.value} trustee fee`);
 }
 
+// shipping_data.json Germany → Germany: untracked options cap at €25,
+// tracked letters cap at €100, and tracked DHL parcels cover up to €500.
+const germanDomesticBoundaries = [
+  { value: 24.99, method: "Standardbrief", cost: 1.25, fee: 0 },
+  { value: 25.00, method: "Kompaktbrief + Einschreiben EINWURF", cost: 3.95, fee: 0.25 },
+  { value: 25.01, method: "Kompaktbrief + Einschreiben EINWURF", cost: 3.95, fee: 0.26 },
+  { value: 99.99, method: "Kompaktbrief + Einschreiben EINWURF", cost: 3.95, fee: 1.00 },
+  { value: 100.00, method: "Kompaktbrief + Einschreiben EINWURF", cost: 3.95, fee: 1.00 },
+  { value: 100.01, method: "DHL Paket (Online)", cost: 7.19, fee: 0.51 }
+];
+
+for (const boundary of germanDomesticBoundaries) {
+  const shipping = calculateShippingCost({
+    shippingRecords,
+    country: "Germany",
+    cardCount: 1,
+    orderValue: boundary.value
+  });
+  const trustee = calculateTrusteeFee({
+    articleValue: boundary.value,
+    shippingMethod: shipping.method,
+    tracked: shipping.tracked,
+    isRegistered: shipping.isRegistered
+  });
+
+  assert.equal(shipping.method, boundary.method, `German domestic €${boundary.value} shipping method`);
+  assert.equal(shipping.cost, boundary.cost, `German domestic €${boundary.value} shipping cost`);
+  assert.equal(trustee.fee, boundary.fee, `German domestic €${boundary.value} trustee fee`);
+}
+
+// At €24.99 the value trigger is off, but fewer than five completed sales
+// independently applies the trustee fee (rounded up to the next cent).
+const germanLowSalesBelowThreshold = calculateTrusteeFee({
+  articleValue: 24.99,
+  shippingMethod: "Standardbrief",
+  tracked: false,
+  isRegistered: false,
+  sellerLifetimeSales: 4
+});
+assert.equal(germanLowSalesBelowThreshold.valueTrigger, false);
+assert.equal(germanLowSalesBelowThreshold.lowSalesTrigger, true);
+assert.equal(germanLowSalesBelowThreshold.fee, 0.13);
+
 const trusteeLowSales = calculateTrusteeFee({
   articleValue: 10,
   shippingMethod: "Registered Letter",
