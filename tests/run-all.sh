@@ -61,6 +61,7 @@ TEST_FILES=(
   "tests/shipping-costs.mjs"
   "tests/shipping-weight.mjs"
   "tests/store.mjs"
+  "tests/stock-capture.mjs"
   "tests/ui-dropped-sellers.mjs"
   "tests/wants-flow.mjs"
   "tests/wants-parser.mjs"

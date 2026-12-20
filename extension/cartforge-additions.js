@@ -14,7 +14,7 @@
       const id = row.id.match(/^stockRow(\d+)$/)?.[1];
       const count = row.querySelector(".amount-container.d-none .item-count")
         || row.querySelector(".amount-container .item-count");
-      if (id && count) stock[id] = Number(count.textContent.trim());
+      if (id && count && /^\d+$/.test(count.textContent.trim())) stock[id] = Number(count.textContent.trim());
     });
     return { cartCount: badge ? Number(badge.textContent.trim()) || 0 : 0,
       cartValue: euro(cart?.textContent), stock };
@@ -25,7 +25,10 @@
     if (after.cartCount <= before.cartCount || after.cartValue <= before.cartValue + 0.004) return [];
     const changes = requested.map(({ articleId, quantity }) => {
       const previous = before.stock[String(articleId)];
-      const current = after.stock[String(articleId)] ?? 0;
+      const current = after.stock[String(articleId)];
+      // The page can replace or hide a row while an add request is in flight.
+      // A missing count says nothing about whether Cardmarket accepted that article.
+      if (!Number.isSafeInteger(previous) || !Number.isSafeInteger(current)) return { articleId: String(articleId), quantity: 0 };
       const decrease = Number(previous) - Number(current);
       return { articleId: String(articleId), quantity: decrease > Number(quantity) ? 0 : decrease };
     });

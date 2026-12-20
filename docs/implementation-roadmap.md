@@ -196,7 +196,7 @@ Tests: tests/panel-steps.mjs (pure): deriveStep for every step and page type, pl
 
 ### Step 5b — Live "In cart" badge, remove the floating wants-page box
 
-Implemented in extension 2.3.0. The anonymized before/after captures are represented by `tests/fixtures/seller-additions-2026-12/`. A planned row changes to `In cart ×N` only after a user-initiated Cardmarket add causes that row's stock to fall and the cart indicator and total to rise. `cartforgeAddProgressV1` reports copies to the panel walk. Re-reading a cart with only those confirmed additions preserves the original plan; other row changes restart review. The floating wants-page box is removed, with ADD row marks retained. Capture from the panel remains Step 8.
+Implemented in extension 2.3.0. The anonymized before/after captures are represented by `tests/fixtures/seller-additions-2026-12/`. A planned row changes to `In cart ×N` only after a user-initiated Cardmarket add causes that row's stock to fall and the cart indicator and total to rise. A disappearing row is not counted as zero stock. `cartforgeAddProgressV1` reports copies to the panel walk. Re-reading a cart with only confirmed additions at the planned article prices preserves the original plan; other row changes restart review. The floating wants-page box is removed, with ADD row marks retained. User-triggered single-seller stock loading and current-page capture are available from the panel Sync step; Step 8 remains the targeted multi-seller capture flow.
 
 ### Step 6 — Wants lists and Wizard reader
 

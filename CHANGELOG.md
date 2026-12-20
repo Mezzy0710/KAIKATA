@@ -12,8 +12,11 @@ package a version without an entry here.
   all additions are confirmed. Re-reading a cart with exactly those additions preserves
   the confirmed plan; unrelated row changes start a new review.
 - Removed the floating wants-page box. The existing row marks remain; clicking an `ADD`
-  mark selects its article for Cardmarket's own add button. Automatic wants-stock capture
-  from that box is unavailable until panel capture arrives in roadmap Step 8.
+  mark selects its article for Cardmarket's own add button. The panel's Sync step can
+  load a seller's wants stock or capture the open page when the user clicks; no page
+  request starts automatically. Targeted multi-seller capture remains roadmap Step 8.
+- Cart reconciliation checks planned article prices and quantities. A seller row that
+  disappears during an add is no longer treated as zero stock.
 - Added regression fixtures derived from anonymized before/after seller-page captures.
 
 ## 2.2.1 — 2026-12-20

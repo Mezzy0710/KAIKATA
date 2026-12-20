@@ -31,6 +31,9 @@ try {
     "background.js",
     "content-script.js",
     "cartforge-wants-flow.js",
+    "cartforge-wants-parser.js",
+    "cartforge-stock-capture.js",
+    "stock-capture-content.js",
     "app-assets/fonts.css",
     "app-assets/fonts/Geist-Variable.woff2",
     "app-assets/fonts/OFL.txt",
@@ -77,6 +80,9 @@ try {
   assert.match(await readFile(path.join(root, "index.html"), "utf8"), /fonts\.googleapis\.com/);
 
   const packagedManifest = JSON.parse(await readFile(path.join(result.buildDir, "manifest.json"), "utf8"));
+  const sellerScripts = packagedManifest.content_scripts.find((entry) => entry.js.includes("wants-page.js")).js;
+  assert.ok(sellerScripts.indexOf("cartforge-wants-parser.js") < sellerScripts.indexOf("cartforge-stock-capture.js"));
+  assert.ok(sellerScripts.indexOf("cartforge-stock-capture.js") < sellerScripts.indexOf("stock-capture-content.js"));
   assert.equal(packagedManifest.action?.default_popup, undefined, "Icon click opens the side panel, no popup.");
   assert.ok(packagedManifest.permissions.includes("sidePanel"), "sidePanel permission");
   assert.equal(packagedManifest.side_panel?.default_path, "app/panel.html");

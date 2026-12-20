@@ -58,7 +58,7 @@
         "https://www.cardmarket.com/*/*/Users/*/Offers/Singles*",
         "https://*.cardmarket.com/*/*/Users/*/Offers/Singles*"
       ],
-      "js": ["cartforge-additions.js", "wants-page.js"],
+      "js": ["cartforge-wants-parser.js", "cartforge-stock-capture.js", "stock-capture-content.js", "cartforge-additions.js", "wants-page.js"],
       "run_at": "document_idle"
     }
   ]

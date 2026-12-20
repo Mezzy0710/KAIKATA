@@ -16,7 +16,7 @@
 // and the reference prices are recomputed on restore, so a new app version never reads stale
 // derived data.
 import { state, elements, ui } from "./app-context.mjs?v=20261218a";
-import { host, CONFIRMED_PLAN_KEY } from "./host.mjs?v=20261218c";
+import { host, CONFIRMED_PLAN_KEY } from "./host.mjs?v=20261220a";
 import { createStore } from "./store.mjs?v=20261220a";
 import { detectPageType } from "./page-type.mjs?v=20261218a";
 import { setMessage } from "./view-helpers.mjs?v=20261218a";
@@ -25,7 +25,7 @@ import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261218a";
 import { buildOfferGroups } from "./offer-groups.mjs?v=20261218b";
 import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20260926b";
 import { parseExtractedCartPayload } from "./importer.mjs?v=20261218a";
-import { onlyExpectedAdditions } from "./cart-change.mjs?v=20261220a";
+import { onlyExpectedAdditions } from "./cart-change.mjs?v=20261220b";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -56,6 +56,8 @@ let activePage = { type: "other", seller: "", url: "" };
 let activePageKnown = false;
 let confirmedPlan = null; // summarizeConfirmedPlan() of the stored plan, if it fits the cart
 let cartChangeWarning = false;
+let stockCaptureBusy = false;
+let stockCaptureMessage = "";
 let confirmToken = 0;
 let lastParsed = null;
 let lastCartKey = "";
@@ -114,6 +116,7 @@ export async function refreshActivePage() {
   if (stepsActive && activePageKnown && info.type !== activePage.type && flow.open) flow = { ...flow, open: null };
   activePageKnown = true;
   activePage = { type: info.type, seller: info.type === "seller-offers" ? sellerFromOffersUrl(page.url) : "", url: page.url };
+  stockCaptureMessage = "";
   if (elements.panelPageType) {
     elements.panelPageType.textContent = info.label;
     elements.panelPageType.className = `status-pill ${info.type === "other" ? "muted" : "info"}`;
@@ -389,11 +392,32 @@ function performPrimary(stepId) {
 function routeSyncStatus() {
   if (!syncHolder) return;
   const fresh = [...(elements.desiredCardsReview?.querySelectorAll(".candidate-status") || [])];
-  if (fresh.length) {
-    syncHolder.replaceChildren(...fresh);
-  } else if (!syncHolder.querySelector(".candidate-status")) {
-    syncHolder.replaceChildren(el("p", "step-hint", "No wants stock yet. Open a seller's wants page from your cart to load their stock, or skip this step."));
+  const status = fresh.length ? fresh : [...syncHolder.querySelectorAll(".candidate-status")];
+  const nodes = status.length ? status : [el("p", "step-hint", "No wants stock yet. Open a seller's wants page from your cart to load their stock, or skip this step.")];
+  if (activePage.type === "seller-offers" && /[?&]idWantslist=\d+/i.test(activePage.url)) {
+    for (const [mode, label] of [["full", "Load this seller's stock"], ["page", "Capture this page only"]]) {
+      const button = el("button", "btn btn-outline-primary", label);
+      button.type = "button";
+      button.disabled = stockCaptureBusy;
+      button.addEventListener("click", () => captureStock(mode));
+      nodes.push(button);
+    }
   }
+  if (stockCaptureMessage) nodes.push(el("p", "step-hint", stockCaptureMessage));
+  syncHolder.replaceChildren(...nodes);
+}
+
+async function captureStock(mode) {
+  if (stockCaptureBusy) return;
+  stockCaptureBusy = true;
+  stockCaptureMessage = mode === "full" ? "Loading seller stock…" : "Reading this page…";
+  routeSyncStatus();
+  const result = await host.captureActiveSellerStock(mode);
+  stockCaptureBusy = false;
+  stockCaptureMessage = result?.ok
+    ? `Loaded ${result.offerCount} offers from ${result.sellerName}${result.stoppedReason ? ` · Stopped: ${result.stoppedReason}` : ""}.`
+    : result?.error || "Could not read seller stock.";
+  routeSyncStatus();
 }
 
 // Verify card: the cut lists the plan view renders ("Remove from this seller:", dropped
