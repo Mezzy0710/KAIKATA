@@ -99,7 +99,8 @@ export function deriveStep(state, pageType) {
 export function isWalkDone(state) {
   const plan = state?.confirmedPlan;
   const done = state?.panelFlow?.walkDoneFor;
-  return Boolean(plan && done && done === walkKeyOf(plan));
+  return Boolean(plan && ((done && done === walkKeyOf(plan))
+    || (plan.addRows?.length && plan.addRows.every((row) => row.addedQuantity >= row.quantity))));
 }
 
 // Which confirmed plan a "walk done" belongs to: a new confirmation starts the walk again.
@@ -235,8 +236,9 @@ export function stepSummary(stepId, state) {
       const adds = addRowsOf(state);
       if (!adds.length) return "Seller walk · nothing to add";
       const cards = adds.reduce((sum, row) => sum + (Number(row.quantity) || 1), 0);
+      const added = adds.reduce((sum, row) => sum + (Number(row.addedQuantity) || 0), 0);
       const sellerNames = new Set(adds.map((row) => normalizeSeller(row.sellerName)));
-      return `Seller walk · ${plural(cards, "card")} to add at ${plural(sellerNames.size, "seller")}`;
+      return `Seller walk · ${added} / ${cards} copies in cart · ${plural(sellerNames.size, "seller")}`;
     }
     case "verify": {
       const cuts = Number(state?.confirmedPlan?.removeCount);
@@ -252,7 +254,7 @@ export function stepSummary(stepId, state) {
 // ── confirmed plan summary ─────────────────────────────────────────────────────────────────
 // What the panel keeps of the plan stored for the cart tab (cartforgeConfirmedPlanV3): enough
 // to place the flow and to list the walk, never the whole plan.
-export function summarizeConfirmedPlan(envelope, { now = Date.now() } = {}) {
+export function summarizeConfirmedPlan(envelope, { now = Date.now(), progress = null } = {}) {
   const plan = envelope?.plan;
   if (!plan || typeof plan !== "object" || !Array.isArray(plan.rows)) return null;
   const expiresAt = Date.parse(envelope.expiresAt || "");
@@ -269,6 +271,9 @@ export function summarizeConfirmedPlan(envelope, { now = Date.now() } = {}) {
       unitPrice: Number(row.unitPrice) || 0,
       foil: Boolean(row.foil),
       articleId: String(row.articleId || ""),
+      addedQuantity: progress?.sessionId === plan.optimizationSessionId
+        ? Math.min(Number(row.addQuantity || row.selectedQuantity) || 1, Number(progress.quantities?.[String(row.articleId)]) || 0)
+        : 0,
       wantsListId: String(row.wantsListId || "")
     }));
   const removeCount = rows.filter((row) => row.decision === "rejected" && Number(row.quantity) > 0).length;

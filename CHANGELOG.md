@@ -3,6 +3,22 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 2.3.0 — 2026-12-20
+
+- Seller offers pages observe Cardmarket's DOM after a user-initiated add. A planned row
+  changes from `ADD ×N` to `In cart ×N` only when that row's stock falls and the cart
+  indicator and total rise. Partial and multi-copy additions update the remaining count.
+- The side panel's seller walk shows confirmed copies per row and advances to Verify when
+  all additions are confirmed. Re-reading a cart with exactly those additions preserves
+  the confirmed plan; unrelated row changes start a new review.
+- Removed the floating wants-page box. The existing row marks remain; clicking an `ADD`
+  mark selects its article for Cardmarket's own add button. The panel's Sync step can
+  load a seller's wants stock or capture the open page when the user clicks; no page
+  request starts automatically. Targeted multi-seller capture remains roadmap Step 8.
+- Cart reconciliation checks planned article prices and quantities. A seller row that
+  disappears during an add is no longer treated as zero stock.
+- Added regression fixtures derived from anonymized before/after seller-page captures.
+
 ## 2.2.1 — 2026-12-20
 
 - Side panel: a confirmed plan that adds cards now stays on the Seller walk on every page
