@@ -157,6 +157,28 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     }
   }
 
+  // Read only already-open pages; never creates, reloads or fetches a tab.
+  async function getOpenCapturePages() {
+    const tabs = await chrome.tabs.query({ url: ["https://*.cardmarket.com/*"] });
+    return tabs.filter(tab => /\/Wants\/\d+(?:[/?#]|$)/i.test(tab.url || ""))
+      .map(tab => ({ tabId: tab.id, url: tab.url }));
+  }
+
+  async function readCapturePage(kind, page) {
+    const target = page || await getActivePage();
+    if (target.tabId == null) return { ok: false, code: "no-tab", error: "No active tab." };
+    try {
+      const url = new URL(target.url);
+      const path = kind === "wants-list" ? /\/Wants\/\d+(?:\/|$)/i : /\/Wants\/ShoppingWizard(?:\/|$)/i;
+      if (!["wants-list", "wizard"].includes(kind) || url.protocol !== "https:" || !/(^|\.)cardmarket\.com$/i.test(url.hostname) || !path.test(url.pathname)) {
+        return { ok: false, code: "wrong-page", error: "Open the matching wants-list detail page or Wizard results first." };
+      }
+      const result = await chrome.tabs.sendMessage(target.tabId, { type: "KAIKATA_READ_PAGE", kind });
+      if (result && typeof result.ok === "boolean") return result;
+    } catch { /* Missing content script, closed tab, or navigation during the read. */ }
+    return { ok: false, code: "no-script", error: "The page could not be read. Reload that Cardmarket tab, then retry." };
+  }
+
   // Capture is initiated by a panel button. The seller tab's content script owns the
   // sequential page walk; the side panel never requests Cardmarket pages itself.
   async function captureActiveSellerStock(mode = "full") {
@@ -178,9 +200,9 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
   // The panel follows tab switches and navigation. onUpdated fires for every tab; filter to
   // the active one in the callback.
   function onActivePageChanged(callback) {
-    const fire = () => callback();
+    const fire = (event) => callback(event);
     const onUpdated = (_tabId, changeInfo) => {
-      if (changeInfo?.url || changeInfo?.status === "complete") fire();
+      if (changeInfo?.url || changeInfo?.status === "complete") fire({ tabId: _tabId, reload: true });
     };
     chrome.tabs.onActivated.addListener(fire);
     chrome.tabs.onUpdated.addListener(onUpdated);
@@ -209,6 +231,8 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     onIncomingCart,
     getActivePage,
     readActiveCart,
+    readCapturePage,
+    getOpenCapturePages,
     captureActiveSellerStock,
     onActivePageChanged,
     openInTab
@@ -260,6 +284,8 @@ export function createWebHost({ window: win = globalThis.window, document: doc =
     onIncomingCart,
     getActivePage: async () => ({ tabId: null, url: "" }),
     readActiveCart: async () => unsupported,
+    readCapturePage: async () => unsupported,
+    getOpenCapturePages: async () => [],
     captureActiveSellerStock: async () => unsupported,
     onActivePageChanged: () => () => {},
     openInTab: async () => unsupported

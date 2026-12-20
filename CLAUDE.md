@@ -15,7 +15,7 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 ✅ **Core functionality**: Parser, optimizer, and shipping logic are solid and well-tested
 ✅ **Mobile support**: Mobile cart parsing with seller names and country aliases working
 ✅ **Security**: Proper input escaping (escapeHtml/escapeAttribute) prevents XSS
-✅ **Test coverage**: 42/42 test files pass via `tests/run-all.sh`, which runs in CI on every PR (`.github/workflows/tests.yml`, Node 22). The Scryfall test runs the real module with a mocked `fetch`
+✅ **Test coverage**: 46/46 test files pass via `tests/run-all.sh`, which runs in CI on every PR (`.github/workflows/tests.yml`, Node 22). The Scryfall test runs the real module with a mocked `fetch`
 ✅ **UI/UX**: Mobile-responsive design with intuitive workflow
 ✅ **Card search**: Search functionality in review table (shipped in v1.0)
 ✅ **Result summary strip**: Final Total, Savings, Sellers Used, Item Count (shipped in v1.0)
@@ -44,7 +44,11 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 
 ✅ **Side panel step flow** (extension 2.2.0, 19 Dec 2026): the panel is a step-by-step flow, one open step at a time: cart → lists → sync (seller stock) → plan → walk (seller walk) → verify. Pure `src/panel-steps.mjs` (no imports): `deriveStep(state, pageType)` (no cart → cart; parsed, lists not accepted → lists; no captures and not skipped → sync; no current confirmed plan → plan; plan with add rows on a seller offers page → walk, unless that seller has none; plan on the cart page → verify; otherwise plan; a plan without add rows skips walk), `describeSteps` (status, hidden, skipped, open, summary per step), `stepSummary` ("Cart · 12 cards · 10 sellers · €336.53"), `primaryAction` (label/action per step), `reduceFlow` / `flowForCart` / `cartKeyOf` (UI flags: `listsAccepted`, `syncSkipped`, reopened step; a different cart restarts the flow), `summarizeConfirmedPlan` / `walkRowsFor`. A stored plan counts as current only if its cart fingerprint matches, it has not expired, and its `selectedTotal` equals the plan on screen. `src/panel-flow.mjs` draws it: step cards and the 6-dot step bar are static markup in `index.html` (`#stepFlow`, hidden outside the panel); at init the panel **moves** the existing sections into the cards (input → cart, review → lists, summary/notes/breakdown/advanced → plan), and per render moves the review's `.candidate-status` into sync and the plan view's cut lists + dropped sellers into verify; walk lists the confirmed plan's add rows for the seller of the active offers URL. The sticky primary button of a step clicks the app's own control (`#runOptimizationButton`, `#confirmPlanButton`, both hidden by CSS in the panel), no logic is copied. `renderPanelSteps()` runs from `render()` in `app.mjs` (one line) and after page changes; reopening a step is UI state only (`flow.open`), released by any primary action, a page-type change, or a read cart. Persistence: `openStep` (only a step the user reopened; the current step is re-derived on load), `listsAccepted`, `syncSkipped`, `flowCartKey` in `kaikataPanelStateV1` (additive; a pre-2.2.0 save that had an optimization restores as past lists/sync). Tab and website unchanged (`scripts/dom-snapshot.cjs --compare` identical on 72 regions). Not in this step: live "In cart" badge and wants-page box (5b), headroom (7), capture from the panel (8), pickup list (10)
 
+**Roadmap 6B (20 Dec 2026, extension 2.4.0):** `extension/page-capture-content.js` reads wants-list/Wizard DOM through `KAIKATA_READ_PAGE`; no requests or page mutations. `src/page-captures.mjs` stores independent version-1 review data (`kaikataPageCapturesV1`: selected list, discovered lists with optional captures, latest Wizard). `src/panel-captures.mjs` adds panel-only review controls, startup/open-tab reading, manual refresh, unread/known counts, timestamps and 24-hour warnings. Failed reads retain the previous capture and show diagnostics; failed saves retain in-memory data with Retry saving. Selecting or reading never changes cart/plan/walk state. Wizard review is not an optimizer input until 6C. See `docs/step-6b-handoff.md` for boundaries and verification.
+
 ### Overhaul in progress
+
+**Roadmap 6A (20 Dec 2026):** `extension/cartforge-wantslist-parser.js` and `extension/cartforge-wizard-parser.js` are pure HTML readers using the tree from `cartforge-wants-parser.js`. The wants-list reader returns the list ID/name/counts, all desktop want rows and restrictions, and the 13 discovered lists (other-list counts are null). The Wizard reader returns only sellers inside detailed result cards, their articles, quantities, costs and summary reconciliation, including a check that summary Wanted Articles matches parsed copies. Missing or uncertain fields appear in warning arrays. The fixture results are 12 wants / 30 copies, 10 Wizard sellers / 30 copies, and 276,83 € + 59,45 € = 336,28 €. **Handoff:** 6B wires page capture, panel review, selection, and freshness; 6C maps wants restrictions and quantities to demands and Wizard results to the optimizer. No UI or optimizer integration ships in 6A.
 The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases, acceptance gates). Read it before starting any phase; each phase gets its own prompt when it starts.
 
 ---
@@ -111,6 +115,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 ## Testing Strategy
 
 ### Current Test Coverage
+- ✅ Step 6B capture integration: `page-capture-content.mjs` runs content-script handlers against real fixtures and malformed pages with fetch forbidden; `page-captures.mjs` covers 13 discovered lists, known/unread/zero counts, freshness, selection, restart, malformed storage, ordered writes, quota recovery, and plan isolation. `panel-host.mjs` covers capture messaging and page guards. Local browser integration: `scripts/panel-captures-e2e.cjs`.
 - ✅ Side panel step flow (`panel-steps.mjs`): `deriveStep` for every step and page type, plan without add rows skips walk, stale/expired/other-total plan is not current, `stepSummary` texts (incl. the 2026-12 cart: 10 sellers, €336.53), reopen leaves derived data unchanged, cart change restarts the flow, primary action per step, stored-plan summary, seller from the offers URL
 - ✅ Side panel: page-type URLs (`page-type.mjs`), store migration/versioning/panel state (`store.mjs`), cart page health (`page-health.mjs`), panel host: active page, read cart, page-change events (`panel-host.mjs`), packaging of `panel.html` + manifest (`package-extension.mjs`)
 - ✅ Module graph + split guards: one `?v=` specifier per module, no import cycles (`import-versions.mjs`); `__testing` surface, size limit, window hooks (`app-split.mjs`)
@@ -127,6 +132,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 - ✅ UI: dropped sellers + seller cut lists (`ui-dropped-sellers.mjs`)
 - ✅ Extension row matching vs the real-cart plan, twin rows, mark text stripping (`extension-row-matching.mjs`)
 - ✅ Wants-page parser (synthetic fixture `wants-page-sample.html`) + walker limits with fake fetch/sleep (`wants-parser.mjs`)
+- ✅ Wants-list and Wizard pure readers (`wantslist-parser.mjs`, `wizard-parser.mjs`): all fixture fields, 13 list IDs, seller/article totals, malformed fields, reconciliation, buyer regression
 - ✅ Candidates: add at existing seller, ignored non-cart cards, new seller replacing small sellers, cart-only unchanged, calibration weight fallback, plan v2 add rows, 3×220 offers < 1 s (`candidates.mjs`)
 - ✅ Real pages (`page-fixtures-2026-12.mjs`, fixtures `tests/fixtures/pages-2026-12/`, captured 18 Dec 2026): privacy (only Buyer/SellerNN, no tokens, fixture list/user/seller/shipment ids, redacted address), the wants-page parser on two real seller offer pages (20 offers each, identical to the raw capture) and on the wants-list view (`?idWantslist=`, 1 hit = the article the Wizard picked), cart structure (10 `section[id^=seller]`, 12 articles as `data-*` rows, each twice in the markup), Wizard results structure (10 `detailed-result-card`s, per-seller value + shipping = total, sums = summary strip 336,28 €), wants-list structure (12 wants / 30 cards, columns, move dropdown = 12 other lists, own account under "Sellers with the Most Cards"), wants ↔ Wizard card coverage, and the price-guide subset (`price-guide-2026-12.json`: every want/cart product has an entry; trend 0 = no data). Page facts: the idProduct is in product-image paths (`/1/<idExpansion>/<idProduct>/`) and cart `data-product-id`; an "Any expansion" want links to `/Cards/<name>`, a specific one to `/Products/Singles/<set>/<name>`; rarity is an `<svg>` tooltip
 - ✅ Real cart 2026-12 (`real-cart-2026-12.mjs`, fixture `tests/fixtures/real-cart-2026-12.txt` = what the real content script copies from `pages-2026-12/cart.html`, regenerated with `scripts/extract-cart-fixture.cjs`, Playwright, local only): import, countries, shipping dropdowns, `currentTotal` = cart 336,53 €, per-seller model shipping/method/trustee = cart for all 10 sellers on the cart's own selection (via `scoreSelection`), the trustee rule alone matches 9 of 10 (open: Seller06 pays 0,05 € on 9,03 €, below the 25 € threshold; kept as the observed fee for the cart's own selection). Known gap, documented not fixed: Swamp (V.1)/(V.2)/(V.3) form one group served by one offer, so 7 of 21 are planned
@@ -172,6 +178,8 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── page-type.mjs               # Tab URL → cart / wants list / Shopping Wizard / seller offers / other (pure)
 │   ├── store.mjs                   # Versioned extension store: one-time migration, panel state envelope (pure, storage injected)
 │   ├── panel-steps.mjs             # Side panel step flow: deriveStep, summaries, primary actions, flow flags (pure)
+│   ├── page-captures.mjs           # Versioned wants/Wizard review store, list labels and freshness (6B)
+│   ├── panel-captures.mjs          # Panel-only capture controls, open-page reads, warnings and review (6B)
 │   ├── panel-flow.mjs              # Side panel: page chip, Read cart, step cards/bar, restore/persist panel state (DOM + state)
 │   ├── app.mjs                     # Entry point: boot, render, ui.render wiring, __testing (imports the modules below)
 │   ├── app-context.mjs             # The shared `state`, `elements`, `hasDom`, and the `ui = { render }` bus
@@ -207,6 +215,9 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 ├── extension/                      # Browser extension (extracts from Cardmarket, marks cart rows)
 │   ├── cartforge-matching.js       # Pure row ↔ plan matching, loaded before content-script.js
 │   ├── cartforge-wants-parser.js   # Pure wants-page parser + sequential page walker
+│   ├── cartforge-wantslist-parser.js # Pure wants-list rows, restrictions, Move/Copy list discovery (6A)
+│   ├── page-capture-content.js    # DOM-only wants-list/Wizard message handler (6B)
+│   ├── cartforge-wizard-parser.js  # Pure detailed Wizard sellers, articles, totals (6A)
 │   ├── cartforge-stock-capture.js  # Manual seller stock capture and storage (pure)
 │   ├── stock-capture-content.js    # Receives panel capture clicks on a seller tab
 │   ├── cartforge-page-health.js    # Pure cart-page anchor check: "Cardmarket page changed" instead of partial data
@@ -226,7 +237,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 
 ## Next Steps
 
-Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 verified the price-guide source and fixture format; roadmap step 9 now implements ingestion, local caching, freshness, and printing-specific trend lookup in `src/price-guide.mjs`. It does not feed optimizer results or change the panel workflow. Next: follow `docs/implementation-roadmap.md` (steps 1, 3, 4, 5 and 5a are done; next: step 6, wants lists and the Wizard reader; step 5b waits for a before/after capture of one add on a seller page). **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
+Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 verified the price-guide source and fixture format; roadmap step 9 now implements ingestion, local caching, freshness, and printing-specific trend lookup in `src/price-guide.mjs`. It does not feed optimizer results or change the panel workflow. Steps 5b, 6A and 6B are implemented. Continue with 6C demand integration in `docs/implementation-roadmap.md`. **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
 
 ---
 
@@ -305,6 +316,9 @@ node tests/scryfall-lookup.mjs   # mocked fetch, no network
 # E2E_SHOT=<dir> writes screenshots.
 # node scripts/package-extension.mjs --no-zip && node scripts/panel-e2e.cjs
 
+# Wants-list/Wizard panel capture integration (local Playwright, intercepted fixtures only):
+# node scripts/package-extension.mjs --no-zip && node scripts/panel-captures-e2e.cjs
+
 # Local development
 open index.html
 # or: python3 -m http.server 8000
@@ -312,5 +326,5 @@ open index.html
 
 ---
 
-Last Updated: December 20, 2026 (live seller additions, extension 2.3.0)
+Last Updated: December 20, 2026 (wants-list/Wizard panel review, extension 2.4.0)
 Branch: `main`

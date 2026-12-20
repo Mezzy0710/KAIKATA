@@ -3,6 +3,13 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 2.4.0 — 2026-12-20
+
+- Step 6B: read open wants lists and Wizard results through content scripts, without page requests.
+- Review all discovered lists, known counts, unread states, persistent selection, timestamps and 24-hour warnings.
+- Review Wizard sellers, articles and reported costs; preserve parsing warnings and cached data on read errors.
+- Keeps Step 5B stock capture and seller-walk progress. Demand and Wizard optimizer integration remain Step 6C.
+
 ## 2.3.0 — 2026-12-20
 
 - Seller offers pages observe Cardmarket's DOM after a user-initiated add. A planned row

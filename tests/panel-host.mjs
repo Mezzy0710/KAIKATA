@@ -101,3 +101,34 @@ function fakeChrome({ tabs = [], sendMessage } = {}) {
 }
 
 console.log("✓ panel-host: surface, active page, read cart, page-change events, web host");
+
+// Step 6B transports enumerate existing tabs and only message supported detail pages.
+{
+  const messages = [];
+  const tabs = [
+    { id: 1, url: 'https://www.cardmarket.com/en/Magic/Wants/90000001' },
+    { id: 2, url: 'https://www.cardmarket.com/en/Magic/Wants' },
+    { id: 3, url: 'https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard/Result' }
+  ];
+  const chrome = fakeChrome();
+  chrome.tabs.query = async query => query.active ? [tabs[0]] : tabs;
+  chrome.tabs.sendMessage = async (id, message) => { messages.push([id, message]); return { ok: true, capture: {} }; };
+  const host = createExtensionHost({ chrome, surface: 'panel' });
+  assert.deepEqual(await host.getOpenCapturePages(), [{ tabId: 1, url: tabs[0].url }]);
+  assert.equal((await host.readCapturePage('wants-list')).ok, true);
+  assert.deepEqual(messages, [[1, { type: 'KAIKATA_READ_PAGE', kind: 'wants-list' }]]);
+  assert.equal((await host.readCapturePage('wizard', { tabId: 3, url: tabs[2].url })).ok, true);
+  for (const url of ['https://evilcardmarket.com/en/Magic/Wants/1', 'https://www.cardmarket.com/en/Magic/Wants', 'http://www.cardmarket.com/en/Magic/Wants/1']) {
+    assert.equal((await host.readCapturePage('wants-list', { tabId: 4, url })).code, 'wrong-page');
+  }
+  assert.equal(messages.length, 2);
+  chrome.tabs.sendMessage = async () => { throw new Error('closed'); };
+  assert.equal((await host.readCapturePage('wants-list')).code, 'no-script');
+  chrome.tabs.sendMessage = async () => null;
+  assert.equal((await host.readCapturePage('wants-list')).code, 'no-script');
+  chrome.tabs.query = async () => [];
+  assert.equal((await host.readCapturePage('wants-list')).code, 'no-tab');
+  const web = createWebHost();
+  assert.equal((await web.readCapturePage('wizard')).code, 'unsupported');
+  assert.deepEqual(await web.getOpenCapturePages(), []);
+}
