@@ -121,6 +121,58 @@ const trusteeBelowThreshold = calculateTrusteeFee({
 assert.equal(trusteeBelowThreshold.applies, false);
 assert.equal(trusteeBelowThreshold.fee, 0);
 
+// EUR 25 changes both the required shipping method and whether the value-based
+// trustee fee applies. The fee uses the selected method's registered status.
+const twentyFiveBoundaries = [
+  { value: 24.99, method: "Standardbrief", fee: 0 },
+  { value: 25.00, method: "Kompaktbrief + Einschreiben EINWURF", fee: 0.25 },
+  { value: 25.01, method: "Kompaktbrief + Einschreiben EINWURF", fee: 0.26 }
+];
+
+for (const boundary of twentyFiveBoundaries) {
+  const shipping = calculateShippingCost({
+    shippingRecords,
+    country: "Germany",
+    cardCount: 1,
+    orderValue: boundary.value
+  });
+  const trustee = calculateTrusteeFee({
+    articleValue: boundary.value,
+    shippingMethod: shipping.method,
+    tracked: shipping.tracked,
+    isRegistered: shipping.isRegistered
+  });
+
+  assert.equal(shipping.method, boundary.method, `€${boundary.value} shipping method`);
+  assert.equal(trustee.fee, boundary.fee, `€${boundary.value} trustee fee`);
+}
+
+// Austria's tracked letter supports values through €100 inclusive; above that
+// cap the selected method becomes a tracked parcel with the lower trustee rate.
+const oneHundredBoundaries = [
+  { value: 99.99, method: "Brief M Priority Tracked (Einschreiben M)", fee: 1.00 },
+  { value: 100.00, method: "Brief M Priority Tracked (Einschreiben M)", fee: 1.00 },
+  { value: 100.01, method: "International Plus Parcel (Paket Plus International)", fee: 0.51 }
+];
+
+for (const boundary of oneHundredBoundaries) {
+  const shipping = calculateShippingCost({
+    shippingRecords,
+    country: "Austria",
+    cardCount: 1,
+    orderValue: boundary.value
+  });
+  const trustee = calculateTrusteeFee({
+    articleValue: boundary.value,
+    shippingMethod: shipping.method,
+    tracked: shipping.tracked,
+    isRegistered: shipping.isRegistered
+  });
+
+  assert.equal(shipping.method, boundary.method, `€${boundary.value} shipping method`);
+  assert.equal(trustee.fee, boundary.fee, `€${boundary.value} trustee fee`);
+}
+
 const trusteeLowSales = calculateTrusteeFee({
   articleValue: 10,
   shippingMethod: "Registered Letter",
