@@ -29,16 +29,16 @@ KAIKATA is a Chrome side panel that sits beside Cardmarket (the European marketp
 
 ## 4. The core flow (this is what exists today)
 
-The panel today is the existing app in a narrow column: a three-step stepper plus a panel bar. Screenshots: `docs/screenshots/side-panel-cart-page.png`, `docs/screenshots/side-panel-review.png`. Visual language today: warm paper palette (`--bg-rice #F7F1E6`, `--bg-paper #FFF9EF`, ink `#1C1A17`, red-orange primary button), Geist font, pill badges, rounded cards. Treat it as a starting point, not a constraint.
+Updated 20 Dec 2026 for extension 2.2.0 ("side panel step flow"). In the **side panel** the app is already a guided, step-by-step flow: a panel bar (page-type chip) on top, a 6-dot step bar, and **one open step at a time**. Finished steps collapse to a one-line summary (tap to reopen), upcoming steps are hidden, and each open step has one sticky primary button. The step is derived from state (is a cart loaded, are lists accepted, is there stock, is there a confirmed plan, which page is open), never from tabs. The **app tab and the website** still show the older three-step layout (Import, Review, Optimize) and are unchanged. This 2.2.0 work is a **shell only**: the existing views were moved into the step cards, not redesigned, so the content inside each step is still the dense expert-tool UI. Screenshots (older, before the step flow): `docs/screenshots/side-panel-cart-page.png`, `docs/screenshots/side-panel-review.png`. Visual language: warm paper palette (`--bg-rice #F7F1E6`, `--bg-paper #FFF9EF`, ink `#1C1A17`, red-orange primary button), Geist font, pill badges, rounded cards. Treat it as a starting point, not a constraint.
 
-1. **Import** **(Built).** A panel bar names the page the user is on (cart, wants list, Shopping Wizard, seller offers, other) and offers **Read cart from this page** (enabled only on the cart) and **Open in a tab**. Fallback: paste cart text.
-2. **Review** **(Built).** One row per card: name, copies wanted (− / + stepper, default 1), status badge (Ready, only N available, reference price verdict), expandable list of printings and offers with Prefer / Require / Exclude per variant, search box, summary pills (cards, total copies). A "Re-optimize" primary button.
-3. **Optimize / Result** **(Built).** Summary strip: **Final Total, Savings vs the current cart, Sellers Used, Item Count**. Then:
-   - **Warnings & notes** (estimates, unresolved shipping, country needs review).
-   - **What to buy from each seller:** per seller a card with country, shipping method and price, trustee fee, subtotal, the cards to buy, and for cart sellers "Remove from this seller: …".
-   - **Sellers not in plan:** dropped sellers and the cards removed from them.
-   - **Details & assumptions** (collapsed): shipping corrections, data age.
-4. **Confirm plan** **(Built).** Sends the plan to the Cardmarket cart tab. Every cart row then shows a mark: **KEEP**, **REMOVE**, **KEEP n OF m**, **REVIEW** or **?**. The page overlay also has a live "cuts left" counter and an All / Only removals filter. This overlay lives on Cardmarket's page, not in the panel, but it is part of the same experience and should be styled consistently.
+1. **Cart** **(Built).** Page chip names the page (cart, wants list, Shopping Wizard, seller offers, other). Primary button "Read cart from this page" (enabled only on the cart). Fallback: paste cart text. Summary once done: "Cart · 12 cards · 10 sellers · €336.53".
+2. **Lists** **(Built, but this is the review table, not wants-list selection).** One row per card: name, copies wanted (− / + stepper, default 1), status badge (Ready, only N available, reference price verdict), expandable printings with Prefer / Require / Exclude, search, summary pills. Primary button "Continue to seller stock". Choosing which Cardmarket *wants lists* to consider is **not built** (roadmap step 6).
+3. **Sync / seller stock** **(Built, minimal).** Shows the existing wants-stock status (what was captured from sellers' "Articles on My Wants List" pages). Primary button "Skip seller stock" or "Continue to the plan". The capture checklist still lives in an overlay on the Cardmarket cart page; capturing from the panel is roadmap step 8.
+4. **Plan** **(Built).** Summary strip (**Final Total, Savings, Sellers Used, Item Count**), warnings and notes, "What to buy from each seller" (per seller: country, shipping method and price, trustee fee, subtotal, cards), details and assumptions (collapsed). Primary button "Optimize your cart" / "Re-optimize", then "Confirm plan" (sends it to the Cardmarket cart tab).
+5. **Walk** **(Built, basic).** When a confirmed plan has cards to add at a seller and the active tab is that seller's offers page, the panel lists that seller's add rows. A seller without add rows does not open this step. No progress tracking ("done at this seller") yet.
+6. **Verify** **(Built).** On the cart page with a current plan: the cut lists ("Remove from this seller: ...") and dropped sellers, with marks on the cart rows. Primary button "Back to cart". The page overlay shows **KEEP**, **REMOVE**, **KEEP n OF m**, **REVIEW** or **?** per row, a live "cuts left" counter and an All / Only removals filter. This overlay lives on Cardmarket's page, not in the panel, but it is part of the same experience and should be styled consistently.
+
+A plan counts as current only if its cart fingerprint matches, it has not expired and its total equals the plan on screen. Otherwise the flow returns to Plan. Reading a different cart restarts the flow.
 
 ## 5. Feature inventory
 
@@ -73,7 +73,7 @@ Seller exclusion list; shipping-table staleness warning; plan history (last 5 pl
 
 Design these as a set, in the panel width, then show the tab layout:
 
-1. **Panel shell:** panel bar (page-type chip, primary action that changes by page type), navigation between stages, the global status area. Decide whether a stepper is still the right model once wants lists, flags and capture exist, or whether the panel becomes a few persistent sections.
+1. **Panel shell:** the step flow exists (page chip, 6-dot step bar, one open step, one-line summaries of finished steps, one sticky primary button; see section 4). Redesign it visually and decide whether six fixed steps still fit once wants-list selection, flags, a budgeted capture run and pickups exist, or whether some steps merge or become optional.
 2. **Empty / not on Cardmarket / wrong page:** what the panel says on a non-Cardmarket tab, on a cart page not yet read, on a wants-list page.
 3. **Cart read:** loading, success (N sellers, M cards), failure, and **"Cardmarket page changed"** (a trust-critical error; must be unmistakable and must not look like an empty cart).
 4. **Wants lists:** dropdown, freshness per list, refresh, stale warning, "required list" vs "pickup list" roles, per-card detail with "no ceiling" and parse-warning states.
@@ -115,7 +115,7 @@ Design these as a set, in the panel width, then show the tab layout:
 
 ## 10. Open design questions for the designer
 
-1. Is a three-step stepper still the right spine with wants lists, flags, capture and pickups added, or should the panel be sectioned and always-on?
+1. Is the current six-step flow (cart, lists, sync, plan, walk, verify) the right spine once wants-list selection, flags, capture and pickups are added, or should steps merge, become optional, or the panel be sectioned and always-on?
 2. How should the panel show "what page am I on" and "what can I do from here" so the primary action is obvious on each of the five page types?
 3. How do we show a result that mixes cart cards, wants-stock cards and pickups without confusing the user about what is already in their cart?
 4. What is the best way to present a ranked list of sellers with "euros at stake" so the user trusts it and acts on the top item first?
