@@ -42,7 +42,13 @@ export const PANEL_STATE_FIELDS = [
   "lastImportedFingerprint",
   "cardmarketCartUrl",
   "showManualFallback",
-  "wasOptimized"
+  "wasOptimized",
+  // Step flow (src/panel-steps.mjs): which step was open and what the user moved past, for
+  // which cart. Older saves without them restore to the derived step.
+  "openStep",
+  "listsAccepted",
+  "syncSkipped",
+  "flowCartKey"
 ];
 
 // Panel-state migrations: PANEL_MIGRATIONS[n] upgrades schema n to n + 1. None yet; the table
