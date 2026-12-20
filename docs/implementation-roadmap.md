@@ -16,7 +16,7 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 | 5 | Demand model: per-product demand, multi-offer fill — done 18 Dec 2026 | 1, 3 | M | Swamp case plans 21 of 21; fuzz gate equal for single-offer demands |
 | 5a | Panel step shell (flow spec, 19 Dec 2026) — done 20 Dec 2026 (PR 69, review fixes PR 71, extension 2.2.1) | 4 | M | One open step at a time in the panel; tab and website unchanged |
 | 5b | Live "In cart" badge, remove the floating wants-page box | 5a | S | Seller-page rows show In cart after an add (before/after capture as fixture) |
-| 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) | 4, 5 | M | Dropdown lists all wants lists; Wizard read with no paste |
+| 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) — 6A parsers and 6B panel done 20 Dec 2026; 6C demand integration pending | 4, 5 | M | Dropdown lists all wants lists; Wizard read with no paste |
 | 7 | Headroom, flags, savings vs Wizard (S4.1, S4.2, E8) | 1, 6 | M | Flags with euros at stake on the 2026-12 fixtures |
 | 8 | Targeted capture (S5.1, S5.2) | 7 | M | One budgeted, cancellable run over flagged sellers |
 | 9 | Price guide ingestion (E8 trend prices) — implemented 20 Dec 2026 | 4 | S | Printing-specific lookup, compact daily cache, stale-data result; tested on the subset |
@@ -219,9 +219,11 @@ Tests: tests/panel-steps.mjs (pure): deriveStep for every step and page type, pl
 
 ### Step 5b — Live "In cart" badge, remove the floating wants-page box
 
-Known gap from 5a: reading the cart again after the adds changes the cart fingerprint, so the stored plan no longer matches and the flow restarts at Lists; 5b needs a check that tolerates the plan's own adds. Needs first: one seller offers page saved just before and just after a real add (to `_private/`, then `scripts/anonymize-page.mjs`). Prompt to be written when the capture exists. Scope: detect the post-add change in `extension/wants-page.js` (no fetch), mark the row "In cart", report it to the panel's walk step; remove the floating panel and keep the ADD ×N row marks.
+Implemented in extension 2.3.0. The anonymized before/after captures are represented by `tests/fixtures/seller-additions-2026-12/`. A planned row changes to `In cart ×N` only after a user-initiated Cardmarket add causes that row's stock to fall and the cart indicator and total to rise. A disappearing row is not counted as zero stock. `cartforgeAddProgressV1` reports copies to the panel walk. Re-reading a cart with only confirmed additions at the planned article prices preserves the original plan; other row changes restart review. The floating wants-page box is removed, with ADD row marks retained. User-triggered single-seller stock loading and current-page capture are available from the panel Sync step; Step 8 remains the targeted multi-seller capture flow.
 
 ### Step 6 — Wants lists and Wizard reader
+
+**Progress (20 Dec 2026):** 6A implements pure readers for the wants-list table, Move/Copy list discovery, and detailed Wizard results. The readers parse the 2026-12 fixtures (12 wants / 30 copies; 13 lists; 10 sellers / 30 copies; 276,83 € articles + 59,45 € shipping = 336,28 €), warn on missing data and reconciliation errors, and have Node regression tests. 6B now calls them through a DOM-only content-script reader and provides persistent panel review, list selection, read timestamps and 24-hour warnings. Captures remain separate from cart/plan state. 6C should apply want restrictions and quantities to the demand model and feed Wizard results into optimization. Other-list counts stay unknown until their pages are read.
 
 ```text
 Task: read wants lists and Wizard results in the side panel (backlog S2.1, S2.2, S2.3, S3.1).
@@ -236,6 +238,44 @@ Do:
 5. Wire into step 5's demand model: required demands come from the Wizard result or cart; the wants list supplies details and quantities per row (amount overrides the default of 1). An offer violating a want's details is never used for it.
 
 Acceptance: parsers pass on the fixtures (12 wants / 30 cards; Wizard 10 sellers, 336,28 EUR); dropdown lists all 13 lists in the panel; Wizard result optimizes with no paste.
+```
+
+### Step 6B — Panel integration (20 Dec 2026, extension 2.4.0)
+
+Built on both dependency PRs: #73 (`78d1eb4`, 6A parsers) and #74 (`6afb8d6`, 5B additions/manual stock capture). The merge preserves both CLAUDE.md updates; neither dependency PR is modified. Combined baseline: 44/44 test files.
+
+The existing panel has an expandable “Wants lists and Wizard review” area. It reads the active detail/results page through content-script messaging, discovers all lists, distinguishes unread lists from known counts, remembers selection, and reviews parsed rows, costs and warnings. On panel startup it reads already-open wants-list pages; while open it reads newly loaded/navigated wants-list tabs. Refresh re-reads the current DOM, with no tab creation, reload, or fetch. Closed-panel navigation is read next time the panel opens. Errors keep previous successful captures. See [the implementation and handoff](step-6b-handoff.md).
+
+### Step 6C — Demand and Wizard optimizer integration (next)
+
+Recommended: **GPT-6 in Codex, standard speed, high reasoning**. Quantity mapping, restrictions, and observed shipping/trustee values can change correctness and financial comparisons; use deterministic fixtures and preserve legacy snapshots.
+
+Ready-to-paste starting prompt:
+
+```text
+Implement KAIKATA roadmap Step 6C. Read AGENTS.md, CLAUDE.md,
+docs/overhaul-backlog.md, docs/implementation-roadmap.md and docs/step-6b-handoff.md.
+Start from the reviewed combined 6A + 5B + 6B changes and confirm the full test baseline.
+
+Connect the selected captured wants list (kaikataPageCapturesV1) to explicit
+per-want demands, quantities and restrictions. Required cards still come from
+cart or Wizard results; the wants list supplies their details and quantities.
+Do not silently treat missing or unparsed restrictions as unrestricted. Preserve
+printing/version distinctions and expose ambiguous matches for review.
+Convert captured Wizard sellers/articles into the existing import/optimization
+path. Preserve observed costs and missing trustee/shipping-method uncertainty;
+do not invent zero fees or claim savings caused by model error.
+
+Preserve the cart-only optimizer snapshots, website and standalone tab behavior,
+panel step flow, Step 5B seller-walk progress and manual stock capture. No UI
+redesign, pickups, background requests, or direct panel fetches to Cardmarket.
+
+Add fixture and adversarial tests for quantities, ambiguous matching, all want
+restrictions, malformed captures, Wizard intake and cart-only regressions.
+Register new tests in tests/run-all.sh. Run the full suite, package the extension,
+and run fixture browser integrations where available. Update docs/changelog/version.
+Commit and push a new codex/ branch and open a draft PR. Report limitations and
+what Step 7 can safely assume about Wizard costs.
 ```
 
 ### Step 7 — Headroom, flags, savings vs Wizard
@@ -272,7 +312,7 @@ Acceptance: one budgeted, cancellable run over flagged sellers; no parallel requ
 Task: ingest Cardmarket trend prices and expose a printing-specific lookup (backlog E8; format and rules documented there). This step does not change optimizer results or panel workflow.
 
 Do:
-1. `src/price-guide.mjs` joins `price_guide_1.json` and `products_singles_1.json`, retains requested products and their printings, and exports `lowFor({ idProduct, foil })`, `trendFor({ idProduct, foil })` and `printingsOf(idMetacard)`. Missing or zero trend is unavailable; do not substitute `avg30`.
+1. `src/price-guide.mjs` joins `price_guide_1.json` and `products_singles_1.json`, retains requested products and their printings, and exports `trendFor({ idProduct, foil })` plus `printingsOf(idMetacard)`. Missing or zero trend is unavailable; do not substitute `avg30`.
 2. `loadPriceGuide` uses injected fetch and local-storage adapters, caches only requested products and printings under `kaikataPriceGuideV1`, refreshes after 24 hours or when requested coverage expands, and returns stale data plus a warning when a refresh fails. The extension manifest permits the two public downloads. No panel workflow or optimizer wiring is part of this step.
 3. Deterministic tests use `tests/fixtures/price-guide-2026-12.json` (generated by `scripts/price-guide-subset.mjs`) and fake downloads/storage.
 
@@ -324,3 +364,11 @@ Do:
 
 Acceptance: a first-time user can go from an empty panel to confirmed marks without a manual; phase logic tested on the 2026-12 fixtures; existing snapshots unchanged; real-browser check with scripts/panel-e2e.cjs extended for the new flow.
 ```
+
+### A4 — Matching captured seller offers
+
+Call `matchWatchOffers(entry, capture, nowMs)` from `src/watchlist-offers.mjs` with a validated A1 rule, one seller's Wants capture or parsed page and a clock in epoch milliseconds. The pure matcher reads no storage. Each row lists rejection and uncertainty reasons, available copies, seller, article, unit cents, capture time and link information. A product path identifies a printing. Only an explicit offer URL identifies a listing.
+
+A match requires one listing covering the full quantity at or below the unit target. Condition and reputation are inclusive minimums. A matching product ID identifies the printing even when its parent metacard is absent. Metacard-only rules require metacard evidence. Older offers missing IDs need review or recapture. Current Wants pages do not supply a reputation percentage or metacard ID. The matcher accepts enriched sellerReputation (0–100) and idMetacard fields.
+
+Check gaps even for matches. Partial pages cannot prove the absence of offers. Missing, future or 24-hour-old evidence cannot confirm a match. Verify stock and price again before buying. Paused and delivered rules do not signal. UI, notifications (A3) and combined or delivered costs (A5) remain separate. Run `node tests/watchlist-offers.mjs` for fixture and boundary cases.
