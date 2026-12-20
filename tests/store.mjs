@@ -103,6 +103,11 @@ for (const schemaVersion of [1, 2]) {
     cardmarketCartUrl: "https://www.cardmarket.com/en/Magic/ShoppingCart",
     showManualFallback: false,
     wasOptimized: true,
+    openStep: "plan",
+    listsAccepted: true,
+    syncSkipped: false,
+    walkDoneFor: "s1",
+    flowCartKey: "c1x-10",
     optimizationResult: { huge: "derived data must not be stored" },
     priceReferences: { a: 1 }
   });
@@ -114,6 +119,10 @@ for (const schemaVersion of [1, 2]) {
   assert.deepEqual(loaded.state.desiredQuantityByCard, { swamp: 2 });
   assert.equal(loaded.state.wasOptimized, true);
   assert.equal(loaded.state.optimizationResult, undefined);
+  assert.deepEqual([loaded.state.openStep, loaded.state.listsAccepted, loaded.state.syncSkipped, loaded.state.flowCartKey], ["plan", true, false, "c1x-10"], "step flow fields round-trip");
+  await store.savePanelState({ cartText: "CARTFORGE_CART={}", wasOptimized: false });
+  const older = await store.loadPanelState();
+  assert.equal(older.state.openStep, undefined, "a save from before the step flow still loads");
   await store.clearPanelState();
   assert.equal(await store.loadPanelState(), null);
 }

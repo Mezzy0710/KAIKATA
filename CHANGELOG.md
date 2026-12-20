@@ -3,6 +3,28 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 2.2.1 — 2026-12-20
+
+- Side panel: a confirmed plan that adds cards now stays on the Seller walk on every page
+  (the cart included) until you press "Done adding, check my cart"; before, the cart page
+  jumped straight to Verify. On a seller with nothing to add, the walk lists every seller's
+  adds. A new confirmation starts the walk again.
+- The Plan step keeps its "Remove from this seller" lists and "Sellers not in plan" section;
+  Verify shows copies of them (before, they were moved out of the plan).
+
+## 2.2.0 — 2026-12-19
+
+- Side panel: a step-by-step flow with one open step at a time — Cart → Lists → Seller stock →
+  Plan → Seller walk → Verify. A bar of six dots under the page chip shows where you are;
+  finished steps collapse to a one-line summary (tap to reopen), upcoming steps stay hidden,
+  and each open step has one sticky primary button.
+- The step is derived from what you already have (cart read, lists accepted, wants stock,
+  optimized plan, confirmed plan, the page you are on): on a seller's offers page after
+  confirming a plan that adds cards, the panel opens the walk; on the cart it opens Verify.
+  Reopening a finished step never deletes your cart, preferences, captures or plan.
+- The panel remembers a step you reopened, and what you moved past, across reloads
+  (`kaikataPanelStateV1`, additive fields). The website and the app tab are unchanged.
+
 ## 2.1.0 — 2026-12-18
 
 - Side panel: the toolbar icon opens KAIKATA beside Cardmarket (`sidePanel` permission,

@@ -14,7 +14,7 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 | 3 | Execute the split, no behavior change (S1.2) — done 18 Dec 2026 | 2 | M | `app.mjs` and every module the split creates < 800 lines; all tests and snapshots identical |
 | 4 | Side panel foundation (S1.1, S1.3, S3.2, S7.1 cart) — done 18 Dec 2026 | 3 | M | Full cart run in the panel without opening the web app |
 | 5 | Demand model: per-product demand, multi-offer fill — done 18 Dec 2026 | 1, 3 | M | Swamp case plans 21 of 21; fuzz gate equal for single-offer demands |
-| 5a | Panel step shell (flow spec, 19 Dec 2026) | 4 | M | One open step at a time in the panel; tab and website unchanged |
+| 5a | Panel step shell (flow spec, 19 Dec 2026) — done 20 Dec 2026 (PR 69, review fixes PR 71, extension 2.2.1) | 4 | M | One open step at a time in the panel; tab and website unchanged |
 | 5b | Live "In cart" badge, remove the floating wants-page box | 5a | S | Seller-page rows show In cart after an add (before/after capture as fixture) |
 | 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) | 4, 5 | M | Dropdown lists all wants lists; Wizard read with no paste |
 | 7 | Headroom, flags, savings vs Wizard (S4.1, S4.2, E8) | 1, 6 | M | Flags with euros at stake on the 2026-12 fixtures |
@@ -23,11 +23,12 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 | 10 | Pickup optimizer (S2.4, S6.1–S6.3) | 5, 8, 9 | L | Acceptance gate (backlog, Optimization approach) passes |
 | 11 | Independent audit of steps 5 and 10 | 10 | S | Findings report; confirmed bugs fixed or ticketed |
 | 12 | Extras and language (S7.3, remaining E8) | 6 | S each | Chosen by real use |
+| 13 | Guided-flow UI/UX overhaul (parked on purpose until the features exist) | 10 | L | Panel picks its phase from state; journey in `docs/ui-journey-notes.md` implemented and checked in a real browser |
 
 Steps 2 and 1 can run in parallel; step 9 can run any time after 4. Steps 5a and 5b come from the side panel flow spec (19 Dec 2026, Claude Doc "KAIKATA side panel flow spec") and can run before step 6.
 
 **Flow spec decisions that bind later steps (19 Dec 2026):**
-- The panel flow is Cart → Lists and preferences → Sync seller stock → Plan → Seller walk → Verify and lock in. The optimizer runs before the seller walk; the walk only executes the plan's add rows.
+- The panel flow is Cart → Lists and preferences → Sync seller stock → Plan → Seller walk → Verify and lock in. The optimizer runs before the seller walk; the walk only executes the plan's add rows. A plan with add rows stays on the walk on every page until "Done adding, check my cart" (2.2.1).
 - The side panel never fetches Cardmarket pages: a fetch from the panel gets HTTP 403 (tested by Kevin). Captures keep running in content scripts on Cardmarket tabs (step 8).
 - A seller page visibly changes after an add (toast, header cart count, row), so a live "In cart" badge is feasible (step 5b). The cart re-read stays the final check.
 - At most two wants lists: the first is required, the second is always a pickup list and stays hidden until step 10 (step 6).
@@ -152,7 +153,9 @@ Acceptance:
 - Performance: 35 cards / 150 offers / 6 sellers stays under 1.5 s in Node.
 ```
 
-### Step 5a — Panel step shell
+### Step 5a — Panel step shell (done 20 Dec 2026)
+
+Built in PR 69 (2.2.0) with the review fixes in PR 71 (2.2.1); kept for reference.
 
 ```text
 Task: turn the side panel into a step-by-step flow with one open step at a time (side panel flow spec, 19 Dec 2026). Build only the shell and route the existing views into it.
@@ -193,7 +196,7 @@ Tests: tests/panel-steps.mjs (pure): deriveStep for every step and page type, pl
 
 ### Step 5b — Live "In cart" badge, remove the floating wants-page box
 
-Needs first: one seller offers page saved just before and just after a real add (to `_private/`, then `scripts/anonymize-page.mjs`). Prompt to be written when the capture exists. Scope: detect the post-add change in `extension/wants-page.js` (no fetch), mark the row "In cart", report it to the panel's walk step; remove the floating panel and keep the ADD ×N row marks.
+Known gap from 5a: reading the cart again after the adds changes the cart fingerprint, so the stored plan no longer matches and the flow restarts at Lists; 5b needs a check that tolerates the plan's own adds. Needs first: one seller offers page saved just before and just after a real add (to `_private/`, then `scripts/anonymize-page.mjs`). Prompt to be written when the capture exists. Scope: detect the post-add change in `extension/wants-page.js` (no fetch), mark the row "In cart", report it to the panel's walk step; remove the floating panel and keep the ADD ×N row marks.
 
 ### Step 6 — Wants lists and Wizard reader
 
@@ -281,4 +284,20 @@ Deliver: a findings list ranked by severity, each with a failing input or a reas
 
 ```text
 Task: implement one item from the backlog's E8/E7 list per session, chosen after real use: S7.3 language-independent parsing (needs a German capture: save the same four pages with Cardmarket set to Deutsch, anonymize, add a fixture test), seller exclusion list, shipping table staleness warning (>90 days since shipping_data.json _meta.updatedAt), plan history (last 5 confirmed plans). Keep each item to its own PR with tests.
+```
+
+### Step 13 — Guided-flow UI/UX overhaul (parked until step 10 is done)
+
+Start this step only when steps 6 to 10 are merged. Everything the owner wants is written down in `docs/ui-journey-notes.md` (journey, critique of the first Figma draft, open questions) and `docs/designer-brief.md` (product and feature inventory); do not re-ask it.
+
+```text
+Task: turn the side panel into a guided flow (see docs/ui-journey-notes.md): empty start state that says what to do, wants-list selection, "data loaded, approve fetching", then a seller-by-seller walk whose content follows the active seller tab.
+
+Do:
+1. Re-read docs/ui-journey-notes.md and docs/designer-brief.md; compare the journey table with what steps 6-10 actually built and list the differences before coding. Ask the owner for the designer's frames if they exist.
+2. Derive the phase from state (page type, cart loaded, lists chosen, capture status, plan), not from tabs. Pure module for the phase logic with tests; UI stays thin.
+3. Seller walk: match the active tab's seller to the plan and show cards to add and remove at that seller; no automatic cart edits.
+4. Decide the open questions in the notes with the owner first (tab navigation, what the walk shows, currency format, dark theme).
+
+Acceptance: a first-time user can go from an empty panel to confirmed marks without a manual; phase logic tested on the 2026-12 fixtures; existing snapshots unchanged; real-browser check with scripts/panel-e2e.cjs extended for the new flow.
 ```

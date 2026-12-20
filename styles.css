@@ -3793,3 +3793,166 @@ input[type="number"] {
 .panel-bar .workflow-hint:empty {
   display: none;
 }
+
+/* Side panel step flow (extension side panel only: #stepFlow stays hidden on the website and in
+   the app tab, and body.surface-panel is only set in the panel). One card is open at a time;
+   finished steps are one-line summaries, upcoming steps are hidden (src/panel-steps.mjs). */
+.step-bar {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step-dot {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+  transition: background 200ms ease, transform 200ms ease;
+}
+
+.step-dot--done {
+  background: var(--status-positive);
+}
+
+.step-dot--current {
+  background: var(--accent);
+}
+
+.step-dot.is-open {
+  transform: scaleY(1.6);
+}
+
+.step-flow {
+  display: grid;
+  gap: 8px;
+}
+
+.step-flow.hidden {
+  display: none;
+}
+
+.step-card[hidden],
+.step-body[hidden],
+.step-footer[hidden] {
+  display: none;
+}
+
+.step-card {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+}
+
+.step-card.is-open {
+  border-color: var(--line-strong);
+}
+
+.step-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.step-head:hover:not(.is-open) {
+  background: var(--bg-panel-soft);
+}
+
+.step-head.is-open {
+  cursor: default;
+  font-weight: 700;
+}
+
+.step-head-check {
+  color: var(--status-positive);
+  font-weight: 700;
+}
+
+.step-head-index {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.step-head-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.step-head-action {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.step-body {
+  padding: 0 12px 8px;
+}
+
+.step-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: 10px 12px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--bg-panel);
+}
+
+.step-footer .primary-button {
+  width: 100%;
+}
+
+.step-hint {
+  margin: 6px 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+.step-cut,
+.step-walk-seller {
+  margin: 10px 0;
+}
+
+.step-cut-seller,
+.step-walk-name {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+}
+
+.step-walk-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.88rem;
+}
+
+/* The app's own sections inside the cards: no second frame, the card is the frame. */
+.surface-panel #appStepper,
+.surface-panel #desiredCardsSection > summary,
+.surface-panel .review-action-bar .review-cta-group,
+.surface-panel #confirmPlanButton {
+  display: none;
+}
+
+.surface-panel .step-body > .panel,
+.surface-panel .step-body > .secondary-panel {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.surface-panel .step-body > .panel:hover {
+  box-shadow: none;
+}
