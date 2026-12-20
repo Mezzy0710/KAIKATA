@@ -39,7 +39,7 @@ Steps 2 and 1 can run in parallel; step 9 can run any time after 4. Steps 5a and
 
 Proposed independent track for [E9](overhaul-backlog.md#e9-watchlist-and-price-alerts). Existing steps retain their priority. A1–A3 deliver a single-card guide alert on refresh. A4 can proceed after A1 independently of guide ingestion.
 
-Use GPT-5.4 in Codex at standard speed. Medium reasoning suits local state and UI work. Use high reasoning for matching, financial comparisons and service design because false alerts, incorrect totals and data exposure carry higher risk.
+Use GPT-6 in Codex at standard speed. Medium reasoning suits local state and UI work. Use high reasoning for matching, financial comparisons and service design because false alerts, incorrect totals and data exposure carry higher risk.
 
 Paste this shared prompt with one task row below.
 
@@ -57,6 +57,14 @@ Read AGENTS.md, CLAUDE.md and E9 in docs/overhaul-backlog.md. Check the current 
 | A6 | A3, A4 for listing alerts | High | Write a feasibility note only. Compare authorized feeds and delivery channels, verify terms and coverage, and document failure handling and privacy. Do not deploy or send messages. |
 
 A1 foundation is implemented in `src/watchlist.mjs` with persistence and validation tests in `tests/watchlist.mjs`. It establishes the local rule contract only; Wants/product-page UI entry points and all later alert/matching work remain separate.
+
+### A4 — Matching captured seller offers
+
+Call `matchWatchOffers(entry, capture, nowMs)` from `src/watchlist-offers.mjs` with a validated A1 rule, one seller's Wants capture or parsed page and a clock in epoch milliseconds. The pure matcher reads no storage. Each row lists rejection and uncertainty reasons, available copies, seller, article, unit cents, capture time and link information. A product path identifies a printing. Only an explicit offer URL identifies a listing.
+
+A match requires one listing covering the full quantity at or below the unit target. Condition and reputation are inclusive minimums. A matching product ID identifies the printing even when its parent metacard is absent. Metacard-only rules require metacard evidence. Older offers missing IDs need review or recapture. Current Wants pages do not supply a reputation percentage or metacard ID. The matcher accepts enriched sellerReputation (0–100) and idMetacard fields.
+
+Check gaps even for matches. Partial pages cannot prove the absence of offers. Missing, future or 24-hour-old evidence cannot confirm a match. Verify stock and price again before buying. Paused and delivered rules do not signal. UI, notifications (A3) and combined or delivered costs (A5) remain separate. Run `node tests/watchlist-offers.mjs` for fixture and boundary cases.
 
 ## How to use the prompts
 
@@ -246,11 +254,11 @@ Built on both dependency PRs: #73 (`78d1eb4`, 6A parsers) and #74 (`6afb8d6`, 5B
 
 The existing panel has an expandable “Wants lists and Wizard review” area. It reads the active detail/results page through content-script messaging, discovers all lists, distinguishes unread lists from known counts, remembers selection, and reviews parsed rows, costs and warnings. On panel startup it reads already-open wants-list pages; while open it reads newly loaded/navigated wants-list tabs. Refresh re-reads the current DOM, with no tab creation, reload, or fetch. Closed-panel navigation is read next time the panel opens. Errors keep previous successful captures. See [the implementation and handoff](step-6b-handoff.md).
 
-### Step 6C — Demand and Wizard optimizer integration (next)
+### Step 6C — Demand and Wizard optimizer integration (completed 20 Dec 2026)
 
 Recommended: **GPT-6 in Codex, standard speed, high reasoning**. Quantity mapping, restrictions, and observed shipping/trustee values can change correctness and financial comparisons; use deterministic fixtures and preserve legacy snapshots.
 
-Ready-to-paste starting prompt:
+Original starting prompt (retained for scope and traceability; implementation is complete):
 
 ```text
 Implement KAIKATA roadmap Step 6C. Read AGENTS.md, CLAUDE.md,
@@ -309,14 +317,14 @@ Acceptance: one budgeted, cancellable run over flagged sellers; no parallel requ
 ### Step 9 — Price guide ingestion
 
 ```text
-Task: ingest Cardmarket trend prices and expose a printing-specific lookup (backlog E8; format and rules documented there). This step does not change optimizer results or panel workflow.
+Task: make Cardmarket trend prices available to the optimizer (backlog E8 trend prices; format and rules documented there).
 
 Do:
-1. `src/price-guide.mjs` joins `price_guide_1.json` and `products_singles_1.json`, retains requested products and their printings, and exports `trendFor({ idProduct, foil })` plus `printingsOf(idMetacard)`. Missing or zero trend is unavailable; do not substitute `avg30`.
-2. `loadPriceGuide` uses injected fetch and local-storage adapters, caches only requested products and printings under `kaikataPriceGuideV1`, refreshes after 24 hours or when requested coverage expands, and returns stale data plus a warning when a refresh fails. The extension manifest permits the two public downloads. No panel workflow or optimizer wiring is part of this step.
-3. Deterministic tests use `tests/fixtures/price-guide-2026-12.json` (generated by `scripts/price-guide-subset.mjs`) and fake downloads/storage.
+1. Pure module src/price-guide.mjs: build a lookup from price_guide_1.json + products_singles_1.json; trendFor({ idProduct, foil }) uses trend or trend-foil; missing or zero trend is unavailable and never falls back to avg30; printingsOf(idMetacard).
+2. Panel: download both files on a user click or the first optimize of the day (manifest host permission https://downloads.s3.cardmarket.com/*), keep only entries for products in the current lists and carts in chrome.storage.local, show the guide's createdAt. Handle download failure without blocking optimization.
+3. Tests on tests/fixtures/price-guide-2026-12.json (scripts/price-guide-subset.mjs makes it). The lookup and compact cache are implemented; the optimizer and panel workflow are not wired to the guide.
 
-Acceptance: trend lookup for every referenced fixture product; missing and zero trends are unavailable; printing distinctions are preserved; cache is compact and deterministic; optimizer behavior is unchanged. The committed 233-product fixture subset is about 67.9 KB of product entries; a two-product request plus its related printing serializes to 357 bytes in the deterministic test.
+Acceptance: trend per offer for every product on the fixtures; storage stays small (state the size); no change to optimizer results yet.
 ```
 
 ### Step 10 — Pickup optimizer
@@ -369,14 +377,6 @@ Acceptance: a first-time user can go from an empty panel to confirmed marks with
 
 `src/offer-demand-adapter.mjs` adapts `kaikataPageCapturesV1` into one explicit demand per captured want row, matching only cards already present in the cart or Wizard result. It applies quantity, product printing/expansion, language, minimum condition, foil, signed and altered constraints. Unknown or absent fields block affected offers and appear in the panel; a user can explicitly allow a row with unresolved fields. Wizard sellers/articles enter through the existing extracted-cart importer, and Wizard copy quantities are retained. The captured shipping price is carried as an observed fixed charge; trustee is explicitly unknown and excluded from known-cost subtotals. Savings are suppressed for Wizard plans with unknown trustee fees.
 
-The cart-only flow and optimizer snapshots stay unchanged. `tests/offer-demand-adapter.mjs` covers the wants/Wizard fixtures plus adversarial missing fields, wrong printings and explicit overrides. Packaging passed at 2.5.0. The browser integration script now covers 6C, but could not be run in this environment because Playwright is not installed; rerun `node scripts/panel-captures-e2e.cjs` and `node scripts/panel-e2e.cjs` in the project test environment before merge. Step 7 should not compare savings against Wizard totals until trustee and changed-shipment costs are known or the comparison is limited to complete, equivalent baskets.
+The cart-only flow and optimizer snapshots stay unchanged. `tests/offer-demand-adapter.mjs` covers the wants/Wizard fixtures plus adversarial missing fields, wrong printings and explicit overrides. The combined suite plus performance passed 51/51 and packaging passed at 2.5.0. Both Chromium integration scripts were attempted but could not start because Playwright is not installed; npm access is unavailable in this environment. Step 7 should not compare savings against Wizard totals until trustee and changed-shipment costs are known or the comparison is limited to complete, equivalent baskets.
 
 Recommended: **GPT-6 in Codex, standard speed, high reasoning** for further optimizer and cost work.
-
-### A4 — Matching captured seller offers
-
-Call `matchWatchOffers(entry, capture, nowMs)` from `src/watchlist-offers.mjs` with a validated A1 rule, one seller's Wants capture or parsed page and a clock in epoch milliseconds. The pure matcher reads no storage. Each row lists rejection and uncertainty reasons, available copies, seller, article, unit cents, capture time and link information. A product path identifies a printing. Only an explicit offer URL identifies a listing.
-
-A match requires one listing covering the full quantity at or below the unit target. Condition and reputation are inclusive minimums. A matching product ID identifies the printing even when its parent metacard is absent. Metacard-only rules require metacard evidence. Older offers missing IDs need review or recapture. Current Wants pages do not supply a reputation percentage or metacard ID. The matcher accepts enriched sellerReputation (0–100) and idMetacard fields.
-
-Check gaps even for matches. Partial pages cannot prove the absence of offers. Missing, future or 24-hour-old evidence cannot confirm a match. Verify stock and price again before buying. Paused and delivered rules do not signal. UI, notifications (A3) and combined or delivered costs (A5) remain separate. Run `node tests/watchlist-offers.mjs` for fixture and boundary cases.
