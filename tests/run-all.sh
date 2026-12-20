@@ -53,18 +53,22 @@ TEST_FILES=(
   "tests/panel-host.mjs"
   "tests/parser-smoke.mjs"
   "tests/price-verdict.mjs"
+  "tests/price-guide.mjs"
   "tests/real-cart.mjs"
   "tests/real-cart-2026-12.mjs"
   "tests/scryfall-lookup.mjs"
+  "tests/seller-additions.mjs"
   "tests/shipping-calibration.mjs"
   "tests/shipping-costs.mjs"
   "tests/shipping-weight.mjs"
   "tests/store.mjs"
+  "tests/stock-capture.mjs"
   "tests/ui-dropped-sellers.mjs"
   "tests/wants-flow.mjs"
   "tests/wants-parser.mjs"
   "tests/wantslist-parser.mjs"
   "tests/wizard-parser.mjs"
+  "tests/watchlist.mjs"
 )
 
 # Performance test (optional, can be slow)

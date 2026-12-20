@@ -3,6 +3,10 @@ import { readFile } from "node:fs/promises";
 
 const manifestPath = new URL("../extension/manifest.json", import.meta.url);
 const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+assert.ok(
+  manifest.host_permissions?.includes("https://downloads.s3.cardmarket.com/*"),
+  "Manifest permits the public Cardmarket price-guide and product-list downloads."
+);
 
 const cartScript = manifest.content_scripts.find((entry) =>
   Array.isArray(entry.js) && entry.js.includes("content-script.js")

@@ -19,7 +19,7 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 | 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) — 6A parsers done 20 Dec 2026; 6B panel and 6C demand integration pending | 4, 5 | M | Dropdown lists all wants lists; Wizard read with no paste |
 | 7 | Headroom, flags, savings vs Wizard (S4.1, S4.2, E8) | 1, 6 | M | Flags with euros at stake on the 2026-12 fixtures |
 | 8 | Targeted capture (S5.1, S5.2) | 7 | M | One budgeted, cancellable run over flagged sellers |
-| 9 | Price guide ingestion (E8 trend prices) | 4 | S | Trend lookup per offer from cached guide, tested on the subset |
+| 9 | Price guide ingestion (E8 trend prices) — implemented 20 Dec 2026 | 4 | S | Printing-specific lookup, compact daily cache, stale-data result; tested on the subset |
 | 10 | Pickup optimizer (S2.4, S6.1–S6.3) | 5, 8, 9 | L | Acceptance gate (backlog, Optimization approach) passes |
 | 11 | Independent audit of steps 5 and 10 | 10 | S | Findings report; confirmed bugs fixed or ticketed |
 | 12 | Extras and language (S7.3, remaining E8) | 6 | S each | Chosen by real use |
@@ -34,6 +34,29 @@ Steps 2 and 1 can run in parallel; step 9 can run any time after 4. Steps 5a and
 - At most two wants lists: the first is required, the second is always a pickup list and stays hidden until step 10 (step 6).
 - The floating wants-page box goes; only the row marks stay (step 5b).
 - Headroom shows in the sync step's seller ranking; 25 EUR / 100 EUR warnings in the plan and lock-in steps (step 7).
+
+## Watchlist and alerts
+
+Proposed independent track for [E9](overhaul-backlog.md#e9-watchlist-and-price-alerts). Existing steps retain their priority. A1–A3 deliver a single-card guide alert on refresh. A4 can proceed after A1 independently of guide ingestion.
+
+Use GPT-5.4 in Codex at standard speed. Medium reasoning suits local state and UI work. Use high reasoning for matching, financial comparisons and service design because false alerts, incorrect totals and data exposure carry higher risk.
+
+Paste this shared prompt with one task row below.
+
+```text
+Read AGENTS.md, CLAUDE.md and E9 in docs/overhaul-backlog.md. Check the current extension and static app against the roadmap before starting. Complete only the selected E9 task and its acceptance criteria. Reuse existing helpers, keep uncertain data visible, and avoid live marketplace automation. Add deterministic fixture tests, run the relevant repository checks and report results and any unverified browser behavior.
+```
+
+| Task | Requires | Reasoning | Task prompt |
+| --- | --- | --- | --- |
+| A1 | Existing Wants capture | Medium | Implement local watch rules and entry points. Verify persistence after reload, duplicate handling, distinct printings and no-cart use. |
+| A2 | A1, step 9 | Medium | Extend the E8 cache to watched products. Test low and trend thresholds, foil variants, stale data and missing prices with the guide fixture. |
+| A3 | A2 | Medium | Add opt-in extension notifications and in-app history. Test permission denial, restart, duplicate suppression and a second threshold crossing. |
+| A4 | A1 | High | Match user-captured offers against saved rules. Test partial quantities, unknown filters and stale captures. Connect to A3 when available. |
+| A5 | A4, shipping model and optimizer | High | Calculate delivered and combined opportunities. Test unchanged shipping, a tracking threshold crossing, trustee changes and incompatible comparison baskets. |
+| A6 | A3, A4 for listing alerts | High | Write a feasibility note only. Compare authorized feeds and delivery channels, verify terms and coverage, and document failure handling and privacy. Do not deploy or send messages. |
+
+A1 foundation is implemented in `src/watchlist.mjs` with persistence and validation tests in `tests/watchlist.mjs`. It establishes the local rule contract only; Wants/product-page UI entry points and all later alert/matching work remain separate.
 
 ## How to use the prompts
 
@@ -196,7 +219,7 @@ Tests: tests/panel-steps.mjs (pure): deriveStep for every step and page type, pl
 
 ### Step 5b — Live "In cart" badge, remove the floating wants-page box
 
-Known gap from 5a: reading the cart again after the adds changes the cart fingerprint, so the stored plan no longer matches and the flow restarts at Lists; 5b needs a check that tolerates the plan's own adds. Needs first: one seller offers page saved just before and just after a real add (to `_private/`, then `scripts/anonymize-page.mjs`). Prompt to be written when the capture exists. Scope: detect the post-add change in `extension/wants-page.js` (no fetch), mark the row "In cart", report it to the panel's walk step; remove the floating panel and keep the ADD ×N row marks.
+Implemented in extension 2.3.0. The anonymized before/after captures are represented by `tests/fixtures/seller-additions-2026-12/`. A planned row changes to `In cart ×N` only after a user-initiated Cardmarket add causes that row's stock to fall and the cart indicator and total to rise. A disappearing row is not counted as zero stock. `cartforgeAddProgressV1` reports copies to the panel walk. Re-reading a cart with only confirmed additions at the planned article prices preserves the original plan; other row changes restart review. The floating wants-page box is removed, with ADD row marks retained. User-triggered single-seller stock loading and current-page capture are available from the panel Sync step; Step 8 remains the targeted multi-seller capture flow.
 
 ### Step 6 — Wants lists and Wizard reader
 
@@ -248,14 +271,14 @@ Acceptance: one budgeted, cancellable run over flagged sellers; no parallel requ
 ### Step 9 — Price guide ingestion
 
 ```text
-Task: make Cardmarket trend prices available to the optimizer (backlog E8 trend prices; format and rules documented there).
+Task: ingest Cardmarket trend prices and expose a printing-specific lookup (backlog E8; format and rules documented there). This step does not change optimizer results or panel workflow.
 
 Do:
-1. Pure module src/price-guide.mjs: build a lookup from price_guide_1.json + products_singles_1.json; trendFor({ idProduct, foil }) uses trend or trend-foil; 0 means no data → fall back to avg30, else null; printingsOf(idMetacard).
-2. Panel: download both files on a user click or the first optimize of the day (manifest host permission https://downloads.s3.cardmarket.com/*), keep only entries for products in the current lists and carts in chrome.storage.local, show the guide's createdAt. Handle download failure without blocking optimization.
-3. Tests on tests/fixtures/price-guide-2026-12.json (scripts/price-guide-subset.mjs makes it).
+1. `src/price-guide.mjs` joins `price_guide_1.json` and `products_singles_1.json`, retains requested products and their printings, and exports `trendFor({ idProduct, foil })` plus `printingsOf(idMetacard)`. Missing or zero trend is unavailable; do not substitute `avg30`.
+2. `loadPriceGuide` uses injected fetch and local-storage adapters, caches only requested products and printings under `kaikataPriceGuideV1`, refreshes after 24 hours or when requested coverage expands, and returns stale data plus a warning when a refresh fails. The extension manifest permits the two public downloads. No panel workflow or optimizer wiring is part of this step.
+3. Deterministic tests use `tests/fixtures/price-guide-2026-12.json` (generated by `scripts/price-guide-subset.mjs`) and fake downloads/storage.
 
-Acceptance: trend per offer for every product on the fixtures; storage stays small (state the size); no change to optimizer results yet.
+Acceptance: trend lookup for every referenced fixture product; missing and zero trends are unavailable; printing distinctions are preserved; cache is compact and deterministic; optimizer behavior is unchanged. The committed 233-product fixture subset is about 67.9 KB of product entries; a two-product request plus its related printing serializes to 357 bytes in the deterministic test.
 ```
 
 ### Step 10 — Pickup optimizer

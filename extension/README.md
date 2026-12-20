@@ -65,3 +65,14 @@ The next hardening step is to save a sanitized cart DOM sample and add extractor
 ## Privacy
 
 The extension does not send data to a server. "Transfer to KAIKATA" hands the cart to the KAIKATA extension page through `chrome.storage.local`. "Open on website instead" places the payload in the destination URL fragment, which is handled client-side by the static app. Browser history may still retain that fragment, so avoid sharing the resulting URL if it contains private seller/cart data.
+
+## Seller walk additions (2.3.0)
+
+On a seller's wants-filtered offers page, the extension marks planned articles `ADD ×N`.
+Click a mark to select its remaining copies, then use Cardmarket's own add button. After
+the targeted stock falls and the cart indicator rises, the mark shows `In cart ×N`; the
+side panel's Seller walk receives the count through local extension storage. The floating
+wants-page box and its manual stock capture controls were removed. Stock capture from the
+panel is scheduled for roadmap Step 8. The observer uses the existing page DOM and makes
+no request. It cannot confirm adds completed in a different tab, after a page reload, or
+through Cardmarket's mobile modal; use the cart to check those manually.

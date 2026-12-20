@@ -18,6 +18,7 @@ export const PLAN_TTL_MS = 24 * 60 * 60 * 1000;
 export const SUPPORTED_PLAN_SCHEMA_VERSIONS = [1, 2];
 
 export const READ_CART_MESSAGE = "KAIKATA_READ_CART";
+export const CAPTURE_WANTS_STOCK_MESSAGE = "KAIKATA_CAPTURE_WANTS_STOCK";
 
 // "panel" when the page was opened as the side panel (app/panel.html carries
 // <meta name="kaikata-surface" content="panel">), else "tab".
@@ -156,6 +157,24 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     }
   }
 
+  // Capture is initiated by a panel button. The seller tab's content script owns the
+  // sequential page walk; the side panel never requests Cardmarket pages itself.
+  async function captureActiveSellerStock(mode = "full") {
+    const { tabId, url } = await getActivePage();
+    if (tabId === null || tabId === undefined) return { ok: false, code: "no-tab", error: "No active tab." };
+    try {
+      const page = new URL(url);
+      if (!/(^|\.)cardmarket\.com$/i.test(page.hostname)
+        || !/\/Users\/[^/]+\/Offers\/Singles(?:\/|$)/i.test(page.pathname)
+        || !page.searchParams.get("idWantslist")) {
+        return { ok: false, code: "wrong-page", error: "Open a seller's Articles on My Wants List page first." };
+      }
+      return await chrome.tabs.sendMessage(tabId, { type: CAPTURE_WANTS_STOCK_MESSAGE, mode });
+    } catch {
+      return { ok: false, code: "no-script", error: "Reload this seller page so KAIKATA can read it." };
+    }
+  }
+
   // The panel follows tab switches and navigation. onUpdated fires for every tab; filter to
   // the active one in the callback.
   function onActivePageChanged(callback) {
@@ -190,6 +209,7 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     onIncomingCart,
     getActivePage,
     readActiveCart,
+    captureActiveSellerStock,
     onActivePageChanged,
     openInTab
   };
@@ -240,6 +260,7 @@ export function createWebHost({ window: win = globalThis.window, document: doc =
     onIncomingCart,
     getActivePage: async () => ({ tabId: null, url: "" }),
     readActiveCart: async () => unsupported,
+    captureActiveSellerStock: async () => unsupported,
     onActivePageChanged: () => () => {},
     openInTab: async () => unsupported
   };
