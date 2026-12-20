@@ -121,6 +121,9 @@
     };
     if (summary) {
       for (const field of ["articleValue", "shipping", "total"]) if (Math.abs(cents(summary[field]) - cents(totals[field])) > 1) warnings.push(`Summary ${field} does not reconcile with seller cards.`);
+      // The summary's Wanted Articles counts copies; each seller card's field counts
+      // table rows. Compare the summary against the parsed quantities, not row count.
+      if (summary.wantedArticles !== totals.articles) warnings.push(`Summary Wanted Articles (${summary.wantedArticles}) does not match ${totals.articles} parsed copies.`);
       for (const field of ["articles", "shipments"]) if (summary[field] !== totals[field]) warnings.push(`Summary ${field} do not reconcile with seller cards.`);
     }
     if (Math.abs(cents(totals.articleValue) + cents(totals.shipping) - cents(totals.total)) > 1) warnings.push("Wizard total does not reconcile with article value and shipping.");

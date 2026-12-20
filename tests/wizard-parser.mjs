@@ -27,6 +27,13 @@ assert.ok(!parseWizardResults(withBuyer).sellers.some((seller) => seller.sellerN
 const mismatched = parseWizardResults(html.replace("336,28 €", "336,99 €"));
 assert.ok(mismatched.warnings.some((warning) => warning.includes("total does not reconcile")));
 
+const wrongWanted = html.replace(/(<span>Wanted Articles<\/span><\/dt><dd[^>]*>)30(<\/dd>)/, (_match, before, after) => `${before}31${after}`);
+assert.notEqual(wrongWanted, html, "fixture summary Wanted Articles was changed");
+const wantedMismatch = parseWizardResults(wrongWanted);
+assert.equal(wantedMismatch.summary.wantedArticles, 31);
+assert.equal(wantedMismatch.summary.articles, 30);
+assert.ok(wantedMismatch.warnings.some((warning) => warning.includes("Summary Wanted Articles")));
+
 const missing = parseWizardResults(html.replaceAll('name="amount[2226977109]" value="1"', 'name="amount[2226977109]" value="?"'));
 assert.equal(missing.sellers[0].articles[0].quantity, null);
 assert.ok(missing.sellers[0].articles[0].warnings.some((warning) => warning.includes("quantity")));
