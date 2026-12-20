@@ -106,6 +106,7 @@ for (const schemaVersion of [1, 2]) {
     openStep: "plan",
     listsAccepted: true,
     syncSkipped: false,
+    walkDoneFor: "s1",
     flowCartKey: "c1x-10",
     optimizationResult: { huge: "derived data must not be stored" },
     priceReferences: { a: 1 }

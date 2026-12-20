@@ -122,7 +122,7 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "panel-4-verify.png") });
 
       // Walk: a stored plan that adds a card at Seller06 (added to the real plan, same cart fingerprint).
-      // Seller offers page → walk, back to the cart → verify.
+      // A plan with adds stays on the walk on every page; "Done adding" moves on to verify.
       await worker.evaluate(async () => {
         const key = "cartforgeConfirmedPlanV3";
         const stored = (await chrome.storage.local.get(key))[key];
@@ -137,16 +137,25 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       check("walk lists the add row for that seller", /Add at Seller06/.test(walkText) && /2× Sol Ring/.test(walkText), walkText);
       if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "panel-5-walk.png") });
       await panel.evaluate(() => { window.__activeUrl = "https://www.cardmarket.com/en/Magic/Users/Seller99/Offers/Singles"; window.__fireActive(); });
-      await waitOpen("plan");
-      check("a seller with nothing to add has no walk", JSON.stringify(await openSteps()) === '["plan"]', JSON.stringify(await openSteps()));
+      await waitOpen("walk");
+      const otherWalk = (await panel.locator('[data-step-body="walk"]').innerText()).replace(/\s+/g, " ");
+      check("a seller with nothing to add: the walk lists the sellers that do", /Add at Seller06/.test(otherWalk), otherWalk);
       await panel.evaluate(() => { window.__activeUrl = "https://www.cardmarket.com/en/Magic/ShoppingCart"; window.__fireActive(); });
+      await waitOpen("walk");
+      check("on the cart with adds pending: still the walk", JSON.stringify(await openSteps()) === '["walk"]', JSON.stringify(await openSteps()));
+      const pagesBefore = context.pages().length;
+      await panel.click(primary("walk"));
       await waitOpen("verify");
-      check("back on the cart: verify", JSON.stringify(await openSteps()) === '["verify"]', JSON.stringify(await openSteps()));
+      check("Done adding opens verify", JSON.stringify(await openSteps()) === '["verify"]', JSON.stringify(await openSteps()));
+      check("on the cart tab, Done adding opens no new tab", context.pages().length === pagesBefore, String(context.pages().length));
 
       // Reopen the plan step, then go back to the flow: the stored plan is untouched.
       await panel.click('[data-step-head="plan"]');
       await waitOpen("plan");
       check("plan step reopens", JSON.stringify(await openSteps()) === '["plan"]');
+      const cutsInPlan = await panel.locator('[data-step-body="plan"] .seller-cut-list, [data-step-body="plan"] .dropped-sellers-section').count();
+      const cutsInVerify = await panel.locator('[data-step-body="verify"] .seller-cut-list, [data-step-body="verify"] .dropped-sellers-section').count();
+      check("the plan keeps its cut lists; verify shows copies", cutsInPlan > 0 && cutsInPlan === cutsInVerify, `${cutsInPlan} / ${cutsInVerify}`);
 
       // Reload keeps the cart, the flow and the reopened step.
       await panel.waitForTimeout(800);
