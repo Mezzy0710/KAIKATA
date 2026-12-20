@@ -48,6 +48,7 @@ export const PANEL_STATE_FIELDS = [
   "openStep",
   "listsAccepted",
   "syncSkipped",
+  "walkDoneFor",
   "flowCartKey"
 ];
 

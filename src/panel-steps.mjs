@@ -14,7 +14,7 @@
 //   candidateSellers          usable wants-stock captures (already filtered for age / wants list)
 //   candidateStats            optional, "N offers" in the sync summary
 //   optimizationResult / optimizationStale          the plan on screen
-//   panelFlow                 { listsAccepted, syncSkipped }: "the user moved past" flags, UI only
+//   panelFlow                 { listsAccepted, syncSkipped, walkDoneFor }: "the user moved past" flags, UI only
 //   confirmedPlan             summary of the plan stored for the cart tab (see summarizeConfirmedPlan)
 // Reopening a finished step changes only the open step (reduceFlow), never these.
 
@@ -86,14 +86,25 @@ export function deriveStep(state, pageType) {
 
   const type = pageTypeOf(pageType);
   const adds = addRowsOf(state);
-  if (adds.length && type === "seller-offers") {
-    // On a seller who has nothing to add, the walk has nothing to show: stay where the plan is.
-    const seller = normalizeSeller(typeof pageType === "object" ? pageType?.seller : "");
-    if (!seller || adds.some((row) => normalizeSeller(row.sellerName) === seller)) return "walk";
-    return "plan";
+  if (adds.length) {
+    // A plan that adds cards stays on the walk, on every page, until the user says the adds are
+    // done; only then does the cart check (verify) open.
+    return isWalkDone(state) ? "verify" : "walk";
   }
   if (type === "cart") return "verify";
   return "plan";
+}
+
+// The user finished adding the cards of this confirmed plan ("Done adding, check my cart").
+export function isWalkDone(state) {
+  const plan = state?.confirmedPlan;
+  const done = state?.panelFlow?.walkDoneFor;
+  return Boolean(plan && done && done === walkKeyOf(plan));
+}
+
+// Which confirmed plan a "walk done" belongs to: a new confirmation starts the walk again.
+export function walkKeyOf(plan) {
+  return String(plan?.sessionId || plan?.confirmedAt || "plan");
 }
 
 // Whether a step has anything to do at all: a plan without add rows skips the walk.
@@ -134,7 +145,7 @@ export function describeSteps(state, pageType, override = null) {
 
 // cartKey: which cart the two "moved past" flags were given for (see cartKeyOf); a different
 // cart starts the flow again.
-export const INITIAL_FLOW = Object.freeze({ listsAccepted: false, syncSkipped: false, cartKey: "", open: null });
+export const INITIAL_FLOW = Object.freeze({ listsAccepted: false, syncSkipped: false, walkDoneFor: "", cartKey: "", open: null });
 
 // A short stable key of a canonical cart string (djb2): equal carts, equal keys.
 export function cartKeyOf(text) {
@@ -165,6 +176,8 @@ export function reduceFlow(flow, action) {
       return { ...base, listsAccepted: true, cartKey: action.cartKey || base.cartKey, open: null };
     case "skip-sync":
       return { ...base, syncSkipped: true, open: null };
+    case "walk-done":
+      return { ...base, walkDoneFor: String(action.walkKey || ""), open: null };
     case "reset": // a new or cleared cart starts the flow again
       return { ...INITIAL_FLOW };
     default:
@@ -277,6 +290,12 @@ export function walkRowsFor(state, sellerName) {
   return addRowsOf(state).filter((row) => normalizeSeller(row.sellerName) === wanted);
 }
 
+// What the walk card lists: the open seller's adds when that seller has any, else every seller's.
+export function walkRowsToShow(state, sellerName) {
+  const own = sellerName ? walkRowsFor(state, sellerName) : [];
+  return own.length ? own : addRowsOf(state);
+}
+
 // ── the one primary button per open step ───────────────────────────────────────────────────
 // Returns { label, action, disabled }; panel-flow performs the action with the app's own
 // handlers (it clicks the existing buttons, no logic is duplicated).
@@ -299,7 +318,7 @@ export function primaryAction(stepId, state, pageType) {
         ? { label: "Send plan again", action: "confirm", disabled: false }
         : { label: "Confirm plan", action: "confirm", disabled: false };
     case "walk":
-      return { label: "Back to cart", action: "open-cart", disabled: !state?.cardmarketCartUrl };
+      return { label: "Done adding, check my cart", action: "walk-done", disabled: !addRowsOf(state).length };
     case "verify":
       return { label: "Send plan again", action: "confirm", disabled: !state?.optimizationResult };
     default:

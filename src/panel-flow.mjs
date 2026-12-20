@@ -17,7 +17,7 @@
 // derived data.
 import { state, elements, ui } from "./app-context.mjs?v=20261218a";
 import { host, CONFIRMED_PLAN_KEY } from "./host.mjs?v=20261218c";
-import { createStore } from "./store.mjs?v=20261219a";
+import { createStore } from "./store.mjs?v=20261220a";
 import { detectPageType } from "./page-type.mjs?v=20261218a";
 import { setMessage } from "./view-helpers.mjs?v=20261218a";
 import { importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261218a";
@@ -33,9 +33,11 @@ import {
   primaryAction,
   reduceFlow,
   sellerFromOffersUrl,
+  pageTypeOf,
   summarizeConfirmedPlan,
-  walkRowsFor
-} from "./panel-steps.mjs?v=20261219a";
+  walkKeyOf,
+  walkRowsToShow
+} from "./panel-steps.mjs?v=20261220a";
 
 const PERSIST_DELAY_MS = 400;
 
@@ -333,6 +335,13 @@ function performPrimary(stepId) {
     case "skip-sync":
       dispatchFlow({ type: "skip-sync" });
       return;
+    case "walk-done":
+      dispatchFlow({ type: "walk-done", walkKey: walkKeyOf(confirmedPlan) });
+      // Verify is checked on the cart: open it unless the cart tab is already the active one.
+      if (pageTypeOf(activePage) !== "cart" && state.cardmarketCartUrl) {
+        window.open(state.cardmarketCartUrl, "_blank", "noopener,noreferrer");
+      }
+      return;
     case "optimize":
       ui.render();
       elements.runOptimizationButton?.click();
@@ -375,16 +384,17 @@ function routeVerifyList() {
   const output = elements.optimizationOutput;
   const cuts = [...(output?.querySelectorAll("article .seller-cut-list") || [])];
   const dropped = output?.querySelector(".dropped-sellers-section") || null;
-  if (!cuts.length && !dropped && verifyBuiltFor === result) return;
+  // The originals stay in the plan card (it shows what the plan cuts before you confirm);
+  // verify gets copies. The plan view re-renders its HTML on every render, so copy each time.
   verifyBuiltFor = result;
   const nodes = [el("p", "step-hint", "Check these against the marks on your cart (KEEP / REMOVE).")];
   for (const cut of cuts) {
     const group = el("div", "step-cut");
     group.appendChild(el("h3", "step-cut-seller", q(".seller-info-primary h3", cut.closest("article"))?.textContent || "Seller"));
-    group.appendChild(cut);
+    group.appendChild(cut.cloneNode(true));
     nodes.push(group);
   }
-  if (dropped) nodes.push(dropped);
+  if (dropped) nodes.push(dropped.cloneNode(true));
   if (nodes.length === 1) nodes.push(el("p", "step-hint", "Nothing to remove: every row in your cart stays."));
   verifyHolder.replaceChildren(...nodes);
 }
@@ -393,9 +403,7 @@ function routeVerifyList() {
 function drawWalk(view) {
   if (!walkHolder) return;
   const sellers = new Map();
-  const rows = activePage.seller
-    ? walkRowsFor(view, activePage.seller)
-    : (view.confirmedPlan?.addRows || []);
+  const rows = walkRowsToShow(view, pageTypeOf(activePage) === "seller-offers" ? activePage.seller : "");
   for (const row of rows) {
     if (!sellers.has(row.sellerName)) sellers.set(row.sellerName, []);
     sellers.get(row.sellerName).push(row);
@@ -432,6 +440,7 @@ export function buildPanelSnapshot() {
     openStep: flow.open || "",
     listsAccepted: flow.listsAccepted,
     syncSkipped: flow.syncSkipped,
+    walkDoneFor: flow.walkDoneFor,
     flowCartKey: flow.cartKey
   };
 }
@@ -472,6 +481,7 @@ async function restorePanelState() {
     ...INITIAL_FLOW,
     listsAccepted: data.listsAccepted === true || legacyPast,
     syncSkipped: data.syncSkipped === true || legacyPast,
+    walkDoneFor: typeof data.walkDoneFor === "string" ? data.walkDoneFor : "",
     cartKey: typeof data.flowCartKey === "string" ? data.flowCartKey : "",
     open: STEP_IDS.includes(data.openStep) ? data.openStep : null
   };
