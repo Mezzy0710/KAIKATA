@@ -35,6 +35,29 @@ Steps 2 and 1 can run in parallel; step 9 can run any time after 4. Steps 5a and
 - The floating wants-page box goes; only the row marks stay (step 5b).
 - Headroom shows in the sync step's seller ranking; 25 EUR / 100 EUR warnings in the plan and lock-in steps (step 7).
 
+## Watchlist and alerts
+
+Proposed independent track for [E9](overhaul-backlog.md#e9-watchlist-and-price-alerts). Existing steps retain their priority. A1–A3 deliver a single-card guide alert on refresh. A4 can proceed after A1 independently of guide ingestion.
+
+Use GPT-5.4 in Codex at standard speed. Medium reasoning suits local state and UI work. Use high reasoning for matching, financial comparisons and service design because false alerts, incorrect totals and data exposure carry higher risk.
+
+Paste this shared prompt with one task row below.
+
+```text
+Read AGENTS.md, CLAUDE.md and E9 in docs/overhaul-backlog.md. Check the current extension and static app against the roadmap before starting. Complete only the selected E9 task and its acceptance criteria. Reuse existing helpers, keep uncertain data visible, and avoid live marketplace automation. Add deterministic fixture tests, run the relevant repository checks and report results and any unverified browser behavior.
+```
+
+| Task | Requires | Reasoning | Task prompt |
+| --- | --- | --- | --- |
+| A1 | Existing Wants capture | Medium | Implement local watch rules and entry points. Verify persistence after reload, duplicate handling, distinct printings and no-cart use. |
+| A2 | A1, step 9 | Medium | Extend the E8 cache to watched products. Test low and trend thresholds, foil variants, stale data and missing prices with the guide fixture. |
+| A3 | A2 | Medium | Add opt-in extension notifications and in-app history. Test permission denial, restart, duplicate suppression and a second threshold crossing. |
+| A4 | A1 | High | Match user-captured offers against saved rules. Test partial quantities, unknown filters and stale captures. Connect to A3 when available. |
+| A5 | A4, shipping model and optimizer | High | Calculate delivered and combined opportunities. Test unchanged shipping, a tracking threshold crossing, trustee changes and incompatible comparison baskets. |
+| A6 | A3, A4 for listing alerts | High | Write a feasibility note only. Compare authorized feeds and delivery channels, verify terms and coverage, and document failure handling and privacy. Do not deploy or send messages. |
+
+A1 foundation is implemented in `src/watchlist.mjs` with persistence and validation tests in `tests/watchlist.mjs`. It establishes the local rule contract only; Wants/product-page UI entry points and all later alert/matching work remain separate.
+
 ## How to use the prompts
 
 Start a new session per step on an up-to-date `main`, paste the shared preamble followed by the step prompt. The prompts for later steps were written before the earlier ones landed: the preamble tells the session to check them against the repo and report contradictions before coding.
