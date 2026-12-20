@@ -51,6 +51,13 @@ export function optimizeCart(sellers, offerGroups) {
   const unresolvedShippingCosts = score.sellerCosts.filter((cost) => !Number.isFinite(cost.totalCost));
   const costBySellerIndex = new Map(score.sellerCosts.map(c => [c.sellerIndex, c]));
   const unresolvedSellers = usedSellers.filter(({ sellerIndex }) => costBySellerIndex.get(sellerIndex)?.source === "unresolved");
+  const unknownTrusteeSellers = usedSellers.filter(({ seller }) => seller.trusteeUnknown === true);
+  const changedWizardShipping = usedSellers.filter(({ seller, sellerIndex }) => {
+    if (!seller.shippingCostObserved) return false;
+    const cost = costBySellerIndex.get(sellerIndex);
+    const originalCount = (seller.items || []).reduce((sum, item) => sum + Number(item.quantity || 1), 0);
+    return !cost || Math.abs(Number(cost.articleValue) - Number(seller.articleValue)) > 0.005 || cost.quantity !== originalCount;
+  });
 
   if (insufficientGroups.length) {
     insufficientGroups.forEach((group) => {
@@ -79,10 +86,19 @@ export function optimizeCart(sellers, offerGroups) {
     costNotes.push(`Optimization stopped at the ${MAX_OPTIMIZATION_ITERATIONS}-iteration safety limit.`);
   }
 
-  costNotes.push("Trustee fees and final checkout total are estimated. Verify at Cardmarket before purchasing.");
+  if (unknownTrusteeSellers.length) {
+    costNotes.push(`Trustee fee is unknown for ${unknownTrusteeSellers.length} selected Wizard seller(s); excluded from the known-cost subtotal.`);
+  }
+  if (changedWizardShipping.length) {
+    costNotes.push(`Shipping for ${changedWizardShipping.length} changed Wizard shipment(s) is unknown; the Wizard-observed charge is shown as a reference only.`);
+    warnings.push("At least one Wizard shipment changed; its observed shipping price may not apply and savings are not calculated.");
+  }
+  if (!unknownTrusteeSellers.length) {
+    costNotes.push("Trustee fees and final checkout total are estimated. Verify at Cardmarket before purchasing.");
+  }
   const statusLabel = insufficientGroups.length
     ? "Action required"
-    : unresolvedShippingCosts.length || countryWarnings.length
+    : unresolvedShippingCosts.length || countryWarnings.length || unknownTrusteeSellers.length || changedWizardShipping.length
       ? "Needs review"
       : "Best plan ready";
 
@@ -98,7 +114,9 @@ export function optimizeCart(sellers, offerGroups) {
     trusteeTotal: score.trusteeTotal,
     shippingTotal: score.shippingTotal,
     sellerCosts: score.sellerCosts,
-    savings,
+    savings: unknownTrusteeSellers.length || changedWizardShipping.length ? null : savings,
+    totalIncomplete: unknownTrusteeSellers.length > 0 || changedWizardShipping.length > 0,
+    unknownTrustee: unknownTrusteeSellers.length > 0,
     usedSellers,
     droppedSellers,
     selectedOffers,

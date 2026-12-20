@@ -72,16 +72,18 @@ export function optimizationSummaryTemplate(result) {
   const feeTotal = result.sellerCosts.reduce((sum, sellerCost) => sum + Number(sellerCost.cardmarketFeeValue || 0), 0);
   const selectedCardGroups = result.selectedOffers.length;
   const totalCopies = result.selectedOffers.reduce((sum, offer) => sum + Number(offer.requiredQuantity || offer.quantity || 1), 0);
-  const hasEstimatedTrustee = result.sellerCosts.some((sellerCost) => sellerCost.trusteeSource !== "parsed_exact");
-  const trusteeLabel = hasEstimatedTrustee ? "Fees / trustee" : "Fees / trustee";
-  const trusteeNote = hasEstimatedTrustee ? "Estimated · verify at Cardmarket checkout" : "Verify at Cardmarket checkout";
+  const hasUnknownTrustee = result.sellerCosts.some((sellerCost) => sellerCost.trusteeSource === "unknown");
+  const hasEstimatedTrustee = result.sellerCosts.some((sellerCost) => sellerCost.trusteeSource === "estimated_rule");
+  const trusteeLabel = "Fees / trustee";
+  const trusteeText = hasUnknownTrustee ? "Unknown" : `${hasEstimatedTrustee ? "Estimated " : ""}${formatEstimatedMoney(trusteeTotal)}`;
+  const trusteeNote = hasUnknownTrustee ? "Not reported by Wizard; excluded from subtotal" : hasEstimatedTrustee ? "Estimated · verify at Cardmarket checkout" : "Verify at Cardmarket checkout";
   return `
     <div class="summary-hero-card summary-hero-forge">
       <div class="summary-hero-main">
         <div class="summary-hero-copy">
           <span class="eyebrow">STEP 3 — OPTIMIZE</span>
           <h3>${escapeHtml(formatEstimatedMoney(result.selectedTotal))}</h3>
-          <p>Buy the cards below from the selected sellers. Verify final totals at Cardmarket checkout.</p>
+          <p>${result.totalIncomplete ? (result.unknownTrustee ? "Known-cost subtotal only; trustee fees are unknown and savings are not calculated." : "Known-cost subtotal only; Wizard shipping for changed shipments is unknown.") : "Buy the cards below from the selected sellers. Verify final totals at Cardmarket checkout."}</p>
         </div>
         <div class="plan-pill-row" aria-label="Buying plan summary">
           <span class="plan-pill">${escapeHtml(`Sellers to use: ${result.usedSellers.length}`)}</span>
@@ -100,7 +102,7 @@ export function optimizationSummaryTemplate(result) {
         </div>
         <div class="summary-breakdown-row summary-breakdown-row-note">
           <span>${escapeHtml(trusteeLabel)}</span>
-          <strong>${escapeHtml(`Estimated ${formatEstimatedMoney(trusteeTotal)}`)}</strong>
+          <strong>${escapeHtml(trusteeText)}</strong>
           <small>${escapeHtml(trusteeNote)}</small>
         </div>
         ${SHIPPING_DATA_INCLUDES_CARDMARKET_FEE ? "" : `
@@ -129,7 +131,7 @@ export function resultSummaryTemplate(result) {
   return `
     <div class="result-summary-strip">
       <div class="summary-metric summary-metric--total">
-        <div class="summary-metric-label">Total cost</div>
+        <div class="summary-metric-label">${result.totalIncomplete ? "Known-cost subtotal" : "Total cost"}</div>
         <div class="summary-metric-value">${escapeHtml(formatEstimatedMoney(result.selectedTotal))}</div>
       </div>
       <div class="summary-metric">

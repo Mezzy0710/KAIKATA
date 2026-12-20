@@ -229,6 +229,21 @@ Eight epics; priority is MoSCoW (Must, Should, Could). Your four wants-list stor
   - Test fixture: `tests/fixtures/price-guide-2026-12.json` (233 products) from `scripts/price-guide-subset.mjs`.
 - **Plan history** (Could): keep the last 5 confirmed plans to compare runs.
 
+### E9 Watchlist and price alerts
+
+Proposed, unscheduled. A buyer watching one card should be able to set a target without building a cart. Keep Optimize available independently. Watchlist holds saved rules and Opportunities explains matches. See the [delivery plan](implementation-roadmap.md#watchlist-and-alerts).
+
+| Story | Buyer outcome | Acceptance criteria |
+| --- | --- | --- |
+| A1 Local watchlist | Save a card from Wants or a “Watch with KAIKATA” action on a product page. | Add, edit, pause and delete without a cart or account. Persist printing, finish, quantity, target in cents and optional condition, language, seller country and reputation filters. Distinguish unit price from delivered total. |
+| A2 Daily guide signals | See when a printing’s low or trend reaches my target. | Reuse E8 and show metric, finish and guide date. Missing, zero or stale values cannot trigger. Label as a market signal. Never infer stock, seller filters or delivered prices from aggregates. |
+| A3 Browser notifications | Hear about a new match once. | Opt in, open the matching entry and mute it. Keep in-app results if permission is denied. Repeated imports and restarts do not repeat alerts. Re-arm after a fresh observation above target. |
+| A4 Offer matches | Find qualifying listings in fresh Wants stock imports or offers on pages I open. | Check all requested filters and available copies. Flag unknown fields for review. Show seller, price, capture time and offer link when available. Explain coverage gaps and require a fresh check before buying. |
+| A5 Buying opportunities | Find delivered-price matches, several watched cards at one seller, or additions to an existing cart with no extra shipping. | Recalculate shipping brackets and trustee fees before and after each change. Show incremental cost. Compare optimized Wants totals only for equivalent demand and constraints, with dated baselines. No automatic purchases or cart edits. |
+| A6 Optional remote alerts | Receive messages while away from the browser. | Evaluate Telegram first, then email, Discord and web push. Document consent, unsubscribe, data retention, credential handling and costs. Unattended listing alerts require an authorized feed with sufficient coverage and freshness. |
+
+Local checks run on refresh or capture. Show the last successful check and distinguish unavailable data from no matches. Verify usage terms before scheduled downloads or redistribution. Keep the static app usable without a service. Exclude centralized crawling and challenge bypass.
+
 ## Phase order
 
 Seven phases (0 to 6), each shippable on its own; stop after Phase 4 and you already have a clearly better tool. The order puts cheap, no-fetch value first and the account-risk work after the ToS check.
@@ -383,3 +398,10 @@ Phases 2 and 3 can run in either order. The session-by-session plan, with depend
 - S3.1 now has content-script Wizard capture and seller/article/cost review with all parser warning levels visible. Failed reads preserve the previous capture and show partial diagnostics; save failures offer retry. The fixture has 10 sellers, 30 copies, 276.83 EUR articles + 59.45 EUR shipping = 336.28 EUR. Trustee is not separately available in this reader and is explicitly unknown.
 - Captures live in `kaikataPageCapturesV1`, separate from cart, candidate, plan and seller-addition state. No optimizer changes. S2.3 restriction/quantity application and Wizard optimization remain Step 6C; Step 6 as a whole is not complete.
 - New fixture/malformed-input/persistence tests are registered in `tests/run-all.sh`; host and packaging regressions expanded. Browser checks and limitations are recorded in [the Step 6B handoff](step-6b-handoff.md).
+
+## Revision log — 20 Dec 2026 (roadmap Step 6C, extension 2.5.0)
+
+- Added `src/offer-demand-adapter.mjs` as an explicit boundary from `kaikataPageCapturesV1` into existing demand groups. A selected wants row constrains only required cart/Wizard cards; it cannot add demand. Quantities remain per row. Printing, language, minimum condition, foil, signed and altered are checked without defaulting unknown values to unrestricted. The panel exposes unresolved matches and an explicit per-row override.
+- Wizard imports use the existing extracted-cart importer. Seller article rows and quantities are retained, and the Wizard observed shipping cost is preserved as an override. The Wizard does not report trustee fees; these remain unknown, are excluded from known-cost subtotals, and block savings claims. If a Wizard shipment's selected contents change, its observed shipping price is marked as a reference, because the new charge is unknown.
+- `tests/offer-demand-adapter.mjs` adds adversarial and 2026-12 wants/Wizard fixture checks. The core suite plus performance passed 48/48. Extension packaging passed at 2.5.0. Fixture Chromium checks were not run here because local Playwright is unavailable.
+- Step 7 readiness: do not claim savings against Wizard until trustee and changed-shipment costs are known, or constrain comparisons to complete equivalent baskets.

@@ -107,7 +107,7 @@ export function sellerPlanTemplate(seller, sellerIndex, displayNumber, offers, s
       </header>
 
       <div class="seller-total-hero">
-        <span class="seller-total-hero-label">Total cost</span>
+        <span class="seller-total-hero-label">${seller.trusteeUnknown ? "Known-cost subtotal" : "Total cost"}</span>
         <span class="seller-total-hero-amount">${escapeHtml(formatEstimatedMoney(displayTotal))}</span>
         ${heroSubtitle ? `<span class="seller-total-hero-sub">${escapeHtml(heroSubtitle)}</span>` : ""}
       </div>
@@ -127,7 +127,7 @@ export function sellerPlanTemplate(seller, sellerIndex, displayNumber, offers, s
         </div>
         <div class="seller-data-item">
           <span class="seller-data-label">Trustee fee</span>
-          <span class="seller-data-value">${escapeHtml(formatMoney(trusteeTotal))}</span>
+          <span class="seller-data-value">${seller.trusteeUnknown ? "Unknown" : escapeHtml(formatMoney(trusteeTotal))}</span>
         </div>
       </div>
 
@@ -157,7 +157,7 @@ export function sellerPlanTemplate(seller, sellerIndex, displayNumber, offers, s
         </div>
         <div class="breakdown-item">
           <span>Trustee</span>
-          <strong>${escapeHtml(formatMoney(trusteeTotal))}</strong>
+          <strong>${seller.trusteeUnknown ? "Unknown" : escapeHtml(formatMoney(trusteeTotal))}</strong>
         </div>
         ${SHIPPING_DATA_INCLUDES_CARDMARKET_FEE ? "" : `
           <div class="breakdown-item">
@@ -167,7 +167,7 @@ export function sellerPlanTemplate(seller, sellerIndex, displayNumber, offers, s
         `}
         <div class="breakdown-divider"></div>
         <div class="breakdown-item breakdown-total">
-          <span>Total</span>
+          <span>${seller.trusteeUnknown ? "Known-cost subtotal" : "Total"}</span>
           <strong>${escapeHtml(formatEstimatedMoney(displayTotal))}</strong>
         </div>
       </details>

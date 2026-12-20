@@ -49,6 +49,7 @@ TEST_FILES=(
   "tests/package-extension.mjs"
   "tests/page-health.mjs"
   "tests/page-captures.mjs"
+  "tests/offer-demand-adapter.mjs"
   "tests/page-capture-content.mjs"
   "tests/page-type.mjs"
   "tests/panel-steps.mjs"

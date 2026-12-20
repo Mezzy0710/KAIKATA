@@ -16,7 +16,7 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 | 5 | Demand model: per-product demand, multi-offer fill — done 18 Dec 2026 | 1, 3 | M | Swamp case plans 21 of 21; fuzz gate equal for single-offer demands |
 | 5a | Panel step shell (flow spec, 19 Dec 2026) — done 20 Dec 2026 (PR 69, review fixes PR 71, extension 2.2.1) | 4 | M | One open step at a time in the panel; tab and website unchanged |
 | 5b | Live "In cart" badge, remove the floating wants-page box | 5a | S | Seller-page rows show In cart after an add (before/after capture as fixture) |
-| 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) — 6A parsers and 6B panel done 20 Dec 2026; 6C demand integration pending | 4, 5 | M | Dropdown lists all wants lists; Wizard read with no paste |
+| 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) — 6A–6C done 20 Dec 2026 | 4, 5 | M | Dropdown lists all wants lists; Wizard result enters optimizer; per-want constraints are explicit |
 | 7 | Headroom, flags, savings vs Wizard (S4.1, S4.2, E8) | 1, 6 | M | Flags with euros at stake on the 2026-12 fixtures |
 | 8 | Targeted capture (S5.1, S5.2) | 7 | M | One budgeted, cancellable run over flagged sellers |
 | 9 | Price guide ingestion (E8 trend prices) | 4 | S | Trend lookup per offer from cached guide, tested on the subset |
@@ -34,6 +34,27 @@ Steps 2 and 1 can run in parallel; step 9 can run any time after 4. Steps 5a and
 - At most two wants lists: the first is required, the second is always a pickup list and stays hidden until step 10 (step 6).
 - The floating wants-page box goes; only the row marks stay (step 5b).
 - Headroom shows in the sync step's seller ranking; 25 EUR / 100 EUR warnings in the plan and lock-in steps (step 7).
+
+## Watchlist and alerts
+
+Proposed independent track for [E9](overhaul-backlog.md#e9-watchlist-and-price-alerts). Existing steps retain their priority. A1–A3 deliver a single-card guide alert on refresh. A4 can proceed after A1 independently of guide ingestion.
+
+Use GPT-6 in Codex at standard speed. Medium reasoning suits local state and UI work. Use high reasoning for matching, financial comparisons and service design because false alerts, incorrect totals and data exposure carry higher risk.
+
+Paste this shared prompt with one task row below.
+
+```text
+Read AGENTS.md, CLAUDE.md and E9 in docs/overhaul-backlog.md. Check the current extension and static app against the roadmap before starting. Complete only the selected E9 task and its acceptance criteria. Reuse existing helpers, keep uncertain data visible, and avoid live marketplace automation. Add deterministic fixture tests, run the relevant repository checks and report results and any unverified browser behavior.
+```
+
+| Task | Requires | Reasoning | Task prompt |
+| --- | --- | --- | --- |
+| A1 | Existing Wants capture | Medium | Implement local watch rules and entry points. Verify persistence after reload, duplicate handling, distinct printings and no-cart use. |
+| A2 | A1, step 9 | Medium | Extend the E8 cache to watched products. Test low and trend thresholds, foil variants, stale data and missing prices with the guide fixture. |
+| A3 | A2 | Medium | Add opt-in extension notifications and in-app history. Test permission denial, restart, duplicate suppression and a second threshold crossing. |
+| A4 | A1 | High | Match user-captured offers against saved rules. Test partial quantities, unknown filters and stale captures. Connect to A3 when available. |
+| A5 | A4, shipping model and optimizer | High | Calculate delivered and combined opportunities. Test unchanged shipping, a tracking threshold crossing, trustee changes and incompatible comparison baskets. |
+| A6 | A3, A4 for listing alerts | High | Write a feasibility note only. Compare authorized feeds and delivery channels, verify terms and coverage, and document failure handling and privacy. Do not deploy or send messages. |
 
 ## How to use the prompts
 
@@ -341,3 +362,11 @@ Do:
 
 Acceptance: a first-time user can go from an empty panel to confirmed marks without a manual; phase logic tested on the 2026-12 fixtures; existing snapshots unchanged; real-browser check with scripts/panel-e2e.cjs extended for the new flow.
 ```
+
+### Step 6C — Demand and Wizard optimizer integration (20 Dec 2026, extension 2.5.0)
+
+`src/offer-demand-adapter.mjs` adapts `kaikataPageCapturesV1` into one explicit demand per captured want row, matching only cards already present in the cart or Wizard result. It applies quantity, product printing/expansion, language, minimum condition, foil, signed and altered constraints. Unknown or absent fields block affected offers and appear in the panel; a user can explicitly allow a row with unresolved fields. Wizard sellers/articles enter through the existing extracted-cart importer, and Wizard copy quantities are retained. The captured shipping price is carried as an observed fixed charge; trustee is explicitly unknown and excluded from known-cost subtotals. Savings are suppressed for Wizard plans with unknown trustee fees.
+
+The cart-only flow and optimizer snapshots stay unchanged. `tests/offer-demand-adapter.mjs` covers the wants/Wizard fixtures plus adversarial missing fields, wrong printings and explicit overrides. Packaging passed at 2.5.0. The browser integration script now covers 6C, but could not be run in this environment because Playwright is not installed; rerun `node scripts/panel-captures-e2e.cjs` and `node scripts/panel-e2e.cjs` in the project test environment before merge. Step 7 should not compare savings against Wizard totals until trustee and changed-shipment costs are known or the comparison is limited to complete, equivalent baskets.
+
+Recommended: **GPT-6 in Codex, standard speed, high reasoning** for further optimizer and cost work.

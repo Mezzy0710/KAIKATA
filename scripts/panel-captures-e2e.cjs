@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fixture-only Step 6B integration. Requires local Playwright + Chromium, no live Cardmarket.
+// Fixture-only Step 6B/6C integration. Requires local Playwright + Chromium, no live Cardmarket.
 // node scripts/package-extension.mjs --no-zip && node scripts/panel-captures-e2e.cjs
 // Like panel-e2e.cjs, opens panel.html as a tab and pins only the active-tab query.
 const { chromium } = require('playwright');
@@ -91,9 +91,21 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     await panel.waitForFunction(() => document.querySelector('#panelCaptureReview').textContent.includes('€336.28'));
     assert.match(await review.textContent(), /Seller10/);
     assert.match(await review.textContent(), /Article \d+/);
-    assert.equal(await panel.inputValue('#cartInput'), '', 'Wizard review never imports into the optimizer');
+    await review.getByRole('button', { name: 'Import Wizard result into optimizer', exact: true }).click();
+    await panel.waitForFunction(() => document.querySelector('#desiredCardsReview')?.textContent.includes('30 copies'));
+    assert.match(await panel.locator('#desiredCardsReview').innerText(), /30 copies/);
+    assert.match(await panel.locator('#cartInput').inputValue(), /wizard-capture/);
+    assert.match(await review.innerText(), /trustee fees remain unknown/);
+    await panel.locator('#runOptimizationButton').click();
+    await panel.waitForFunction(() => document.querySelector('#optimizationSummary')?.textContent.includes('Known-cost subtotal'));
+    assert.match(await panel.locator('#optimizationSummary').innerText(), /trustee fees are unknown/);
+    assert.doesNotMatch(await panel.locator('#optimizationSummary').innerText(), /saves €|Savings/);
+    await review.getByRole('button', { name: 'Use selected list for required cards', exact: true }).click();
+    await panel.waitForFunction(() => document.querySelector('#desiredCardsReview')?.textContent.includes('Want row'));
+    assert.match(await review.innerText(), /needs review|Use the selected list/);
+    assert.equal(await panel.locator('#desiredCardsReview .card-accordion').count(), 12);
     assert.equal(await worker.evaluate(async () => (await chrome.storage.local.get('cartforgeAddProgressV1')).cartforgeAddProgressV1.sessionId), 'preserve-me');
-    console.log('✓ Wizard messaging, seller/article/cost review, cart and progress isolation');
+    console.log('✓ Wizard import into optimizer, want quantities/restrictions, unknown trustee handling, cart and progress isolation');
 
     listHtml = '<html><body><h1>Login / changed markup</h1></body></html>';
     await newWants.reload();

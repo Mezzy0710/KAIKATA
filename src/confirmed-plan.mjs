@@ -26,9 +26,14 @@ export async function buildConfirmedPlan(parsed, optimizationResult, options = {
     sourceUrl: parsed?.sourceUrl || options.sourceUrl || "",
     cartFingerprint,
     totals: buildTotals(optimizationResult),
+    ...(optimizationResult?.totalIncomplete === true ? { costsIncomplete: true } : {}),
     assumptions: {
-      shipping: "Shipping is based on the selected CartForge shipping model and preserved seller/cart data.",
-      trustee: "Trustee fees are based on parsed exact values when available, otherwise CartForge estimates."
+      shipping: optimizationResult?.totalIncomplete && !optimizationResult?.unknownTrustee
+        ? "At least one Wizard shipping charge is an observed reference because the selected shipment contents changed."
+        : "Shipping is based on the selected CartForge shipping model and preserved seller/cart data.",
+      trustee: optimizationResult?.unknownTrustee
+        ? "Trustee fees are unknown for one or more Wizard sellers; they are excluded from known-cost subtotals."
+        : "Trustee fees are based on parsed exact values when available, otherwise CartForge estimates."
     },
     sellers: sellers.map((seller, sellerIndex) => {
       const sellerCost = sellerCostsByIndex.get(sellerIndex);
@@ -57,7 +62,7 @@ export async function buildConfirmedPlan(parsed, optimizationResult, options = {
           value: finiteNumberOrNull(sellerCost?.shippingValue)
         },
         trusteeAssumption: {
-          value: finiteNumberOrNull(sellerCost?.trusteeFeeValue),
+          value: sellerCost?.trusteeUnknown ? null : finiteNumberOrNull(sellerCost?.trusteeFeeValue),
           source: sellerCost?.trusteeSource || "",
           label: sellerCost?.trusteeSourceLabel || ""
         },
@@ -249,7 +254,7 @@ function buildTotals(result) {
     selectedTotal: finiteNumberOrNull(result?.selectedTotal),
     cardTotal: finiteNumberOrNull(result?.cardTotal),
     shippingTotal: finiteNumberOrNull(result?.shippingTotal),
-    trusteeTotal: finiteNumberOrNull(result?.trusteeTotal),
+    trusteeTotal: result?.unknownTrustee ? null : finiteNumberOrNull(result?.trusteeTotal),
     fixedTotal: finiteNumberOrNull(result?.fixedTotal),
     savings: finiteNumberOrNull(result?.savings)
   };

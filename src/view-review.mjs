@@ -30,6 +30,7 @@ export function desiredCardsTableTemplate(offerGroups) {
 
 export function desiredCardTemplate(group) {
   const cardName = group.cardName;
+  const displayName = group.displayCardName || cardName;
   const desiredQty = state.desiredQuantityByCard[cardName] ?? 1;
   const isAvailable = group.requiredQuantity >= desiredQty;
   const statusLabel = desiredQty === 0 ? "Excluded" : isAvailable ? "Ready" : "Needs review";
@@ -46,8 +47,8 @@ export function desiredCardTemplate(group) {
     <div class="card-accordion ${isExpanded ? "is-expanded" : ""}" data-card-name="${escapeAttribute(cardName)}" role="listitem">
       <div class="card-accordion-header" data-action="toggle-card" role="button" tabindex="0" aria-expanded="${isExpanded}">
         <div class="card-accordion-info">
-          <span class="card-name-label">${escapeHtml(cardName)}</span>
-          <span class="card-variant-hint">${escapeHtml(variantHint)}</span>
+          <span class="card-name-label">${escapeHtml(displayName)}</span>
+          <span class="card-variant-hint">${escapeHtml(group.wantRow ? `Want row ${group.wantRow} · ${variantHint}` : variantHint)}</span>
           <span class="card-price-hint">${escapeHtml(priceHint)}</span>
         </div>
         <div class="card-accordion-controls">
