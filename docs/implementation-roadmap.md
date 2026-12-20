@@ -324,3 +324,11 @@ Do:
 
 Acceptance: a first-time user can go from an empty panel to confirmed marks without a manual; phase logic tested on the 2026-12 fixtures; existing snapshots unchanged; real-browser check with scripts/panel-e2e.cjs extended for the new flow.
 ```
+
+### A4 — Matching captured seller offers
+
+Call `matchWatchOffers(entry, capture, nowMs)` from `src/watchlist-offers.mjs` with a validated A1 rule, one seller's Wants capture or parsed page and a clock in epoch milliseconds. The pure matcher reads no storage. Each row lists rejection and uncertainty reasons, available copies, seller, article, unit cents, capture time and link information. A product path identifies a printing. Only an explicit offer URL identifies a listing.
+
+A match requires one listing covering the full quantity at or below the unit target. Condition and reputation are inclusive minimums. A matching product ID identifies the printing even when its parent metacard is absent. Metacard-only rules require metacard evidence. Older offers missing IDs need review or recapture. Current Wants pages do not supply a reputation percentage or metacard ID. The matcher accepts enriched sellerReputation (0–100) and idMetacard fields.
+
+Check gaps even for matches. Partial pages cannot prove the absence of offers. Missing, future or 24-hour-old evidence cannot confirm a match. Verify stock and price again before buying. Paused and delivered rules do not signal. UI, notifications (A3) and combined or delivered costs (A5) remain separate. Run `node tests/watchlist-offers.mjs` for fixture and boundary cases.

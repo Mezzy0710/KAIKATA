@@ -64,6 +64,7 @@ TEST_FILES=(
   "tests/wants-flow.mjs"
   "tests/wants-parser.mjs"
   "tests/watchlist.mjs"
+  "tests/watchlist-offers.mjs"
 )
 
 # Performance test (optional, can be slow)
