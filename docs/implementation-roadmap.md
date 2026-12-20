@@ -56,7 +56,7 @@ Read AGENTS.md, CLAUDE.md and E9 in docs/overhaul-backlog.md. Check the current 
 | A5 | A4, shipping model and optimizer | High | Calculate delivered and combined opportunities. Test unchanged shipping, a tracking threshold crossing, trustee changes and incompatible comparison baskets. |
 | A6 | A3, A4 for listing alerts | High | Write a feasibility note only. Compare authorized feeds and delivery channels, verify terms and coverage, and document failure handling and privacy. Do not deploy or send messages. |
 
-A1 foundation is implemented in `src/watchlist.mjs` with persistence and validation tests in `tests/watchlist.mjs`. It establishes the local rule contract only; Wants/product-page UI entry points and all later alert/matching work remain separate.
+A1 foundation is implemented in `src/watchlist.mjs` with persistence and validation tests in `tests/watchlist.mjs`. A1b adds the modular management view and Cardmarket Wants/product-page entry points in `src/watchlist-ui.mjs` and `extension/watchlist-content.js`. It keeps the A1 saved rule contract and does not add alerts, price ingestion or optimizer behavior.
 
 A2 is implemented in `src/watchlist-signals.mjs`. It reuses Step 9's cache and lookup, requests exact watched product ids, and returns per-entry threshold outcomes with guide date and freshness. Paused rules, delivered-total targets, stale data, unknown dates, and missing or zero metrics cannot trigger. These are aggregate market signals; seller filters and delivered costs remain unsupported until later work.
 

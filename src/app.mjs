@@ -1,6 +1,7 @@
 import { initScryallCache } from "./scryfall.mjs?v=20260509m";
 import { host } from "./host.mjs?v=20261220b";
 import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261218a";
+import { initWatchlistUi } from "./watchlist-ui.mjs?v=20261220b";
 import {
   buildOfferGroups,
   makeVariantKey,
@@ -46,7 +47,7 @@ import {
 } from "./view-input.mjs?v=20261218a";
 import { desiredCardsTableTemplate } from "./view-review.mjs?v=20261218a";
 import { renderOptimizationViews } from "./optimize-run.mjs?v=20261218a";
-import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261220d";
+import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261220c";
 import {
   renderDesiredCards,
   handleReviewChange,
@@ -88,6 +89,7 @@ async function boot() {
 
   await loadShippingData();
   await initPanel();
+  await initWatchlistUi();
   await loadIncomingCart();
   render();
 }

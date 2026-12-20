@@ -49,6 +49,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   // Cart page "Transfer to KAIKATA": the cart is already in cartforgeIncomingCartV1.
+  if (message.type === "KAIKATA_OPEN_WATCHLIST") {
+    openOrFocusApp()
+      .then((result) => sendResponse(result))
+      .catch((error) => sendResponse({ ok: false, error: error.message || "Could not open KAIKATA." }));
+    return true;
+  }
+
   if (message.type === "CARTFORGE_V3_OPEN_APP") {
     openOrFocusApp()
       .then((result) => sendResponse(result))
