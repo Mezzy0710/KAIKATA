@@ -3,6 +3,12 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 2.5.0 — 2026-12-20
+
+- Step 6C: apply the selected wants list to cart or Wizard demand through an explicit adapter.
+- Enforce per-want quantities, printing, language, minimum condition, foil, signed and altered details; unresolved fields stay visible and require an explicit row override.
+- Import Shopping Wizard sellers/articles into the existing optimizer, preserve observed shipping charges, and label unknown trustee fees and changed-shipment charges as incomplete; suppress savings claims.
+
 ## 2.4.0 — 2026-12-20
 
 - Step 6B: read open wants lists and Wizard results through content scripts, without page requests.

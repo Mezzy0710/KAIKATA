@@ -33,7 +33,11 @@ export const state = {
   // The cart has no wants-list ids (older extension or pasted cart): age rule only.
   candidateFallback: false,
   // Cart-only vs cart + wants stock, from the last optimization (src/candidate-impact.mjs).
-  candidateImpact: null
+  candidateImpact: null,
+  activeDemandGroups: null,
+  demandAmbiguities: [],
+  demandWarnings: [],
+  unknownWizardCosts: false
 };
 
 export const hasDom = typeof document !== "undefined";

@@ -6,12 +6,13 @@ import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20260927a";
 import { optimizeCart } from "./cart-optimizer.mjs?v=20261218b";
 import { host } from "./host.mjs?v=20261220b";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
+import { adaptSelectedWants } from "./offer-demand-adapter.mjs?v=20261220c";
 
 // Cart offers plus wants-page candidates captured by the extension (if any).
 export function offerContext() {
   const sellers = state.parsed.sellers || [];
-  const offerGroups = buildOfferGroups(sellers);
-  if (!state.candidateSellers.length) {
+  const offerGroups = state.activeDemandGroups || buildOfferGroups(sellers);
+  if (!state.candidateSellers.length || state.activeDemandGroups || state.unknownWizardCosts) {
     return { sellers, offerGroups, stats: null };
   }
   const context = mergeCandidateOffers({
@@ -30,8 +31,8 @@ export function offerContext() {
 // only when it beats the cart (src/candidate-impact.mjs). Returns the plan to show.
 export function runPlanOptimization() {
   const sellers = state.parsed.sellers || [];
-  const cart = { sellers, offerGroups: buildOfferGroups(sellers) };
-  const merged = state.candidateSellers.length ? offerContext() : null;
+  const cart = { sellers, offerGroups: state.activeDemandGroups || buildOfferGroups(sellers) };
+  const merged = state.candidateSellers.length && !state.unknownWizardCosts ? offerContext() : null;
   const { result, impact } = optimizeWithCandidates({
     cart,
     merged,
@@ -41,14 +42,32 @@ export function runPlanOptimization() {
     fallback: state.candidateFallback
   });
   state.candidateImpact = impact;
+  if (state.demandAmbiguities.length) {
+    result.warnings.push(`${state.demandAmbiguities.length} want row(s) need review; unresolved restrictions were not relaxed.`);
+  }
   if (impact.timings?.candidateMs !== null) {
     console.info("[KAIKATA] cart-only vs cart + wants stock", impact.state, impact.timings);
   }
   return result;
 }
 
+export function applyWantsCapture(capture, overrides = {}) {
+  const base = buildOfferGroups(state.parsed.sellers || []);
+  const adapted = adaptSelectedWants({ capture, offerGroups: base, overrides });
+  state.activeDemandGroups = adapted.groups;
+  state.desiredQuantityByCard = adapted.desiredQuantityByCard;
+  state.demandAmbiguities = adapted.ambiguities;
+  state.demandWarnings = adapted.warnings;
+  state.optimizationResult = null;
+  state.optimizationStale = true;
+  state.candidateImpact = null;
+  ui.render();
+  return adapted;
+}
+
 // Asks the extension for wants-page captures: after every cart import, and again when
 // captures change (extension page) or the user comes back to this tab (website).
+
 export async function loadCandidatesFromExtension({ onReturn = false } = {}) {
   if (!state.parsed.sellers?.length) return;
   const parsedAtRequest = state.parsed;

@@ -119,3 +119,7 @@ Minimize:
 ## Portability
 This project must be easy to continue in Codex, Claude, or any local editor.
 Avoid tool-specific magic. Prefer normal files, clear function boundaries, and explicit docs.
+
+## Codex task recommendations
+For every KAIKATA development task, recommend a specific ChatGPT Codex model and speed setting, with a brief reason based on complexity and risk. Include the reasoning effort when applicable.
+Provide a ready-to-paste Codex starting prompt for each task covering the goal, relevant context from Claude when available, constraints, and verification steps.

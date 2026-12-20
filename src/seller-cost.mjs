@@ -43,9 +43,10 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
     sellerLifetimeSales: seller.sellerLifetimeSales ?? seller.completedSales ?? null
   });
   const exactParsedTrustee = exactParsedTrusteeValue(seller, articleValue, quantity, trusteeMethod, trusteeTracked);
-  const trusteeFeeValue = roundMoney(exactParsedTrustee ?? trusteeResult.fee);
-  const trusteeSource = exactParsedTrustee !== null ? "parsed_exact" : "estimated_rule";
-  const trusteeSourceLabel = exactParsedTrustee !== null ? "Exact from parsed cart" : "Estimated from trustee rule";
+  const trusteeUnknown = seller.trusteeUnknown === true;
+  const trusteeFeeValue = trusteeUnknown ? 0 : roundMoney(exactParsedTrustee ?? trusteeResult.fee);
+  const trusteeSource = trusteeUnknown ? "unknown" : exactParsedTrustee !== null ? "parsed_exact" : "estimated_rule";
+  const trusteeSourceLabel = trusteeUnknown ? "Unknown (excluded from known-cost subtotal)" : exactParsedTrustee !== null ? "Exact from parsed cart" : "Estimated from trustee rule";
 
   if (!shippingResult.ok) {
     return {
@@ -60,6 +61,7 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
       isRegistered: shippingResult.isRegistered || false,
       cardmarketFeeValue: 0,
       trusteeFeeValue,
+      trusteeUnknown,
       trusteeRate: trusteeResult.rate,
       trusteeMethodCategory: trusteeResult.methodCategory,
       trusteeSource,
@@ -85,6 +87,7 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
     isRegistered: shippingResult.isRegistered || false,
     cardmarketFeeValue: shippingResult.cardmarketFeeValue,
     trusteeFeeValue,
+    trusteeUnknown,
     trusteeRate: trusteeResult.rate,
     trusteeMethodCategory: trusteeResult.methodCategory,
     trusteeSource,

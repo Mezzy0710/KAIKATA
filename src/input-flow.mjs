@@ -94,6 +94,10 @@ export function parseCurrentInput(options = {}) {
   state.scryallLookupInProgress = false;
   state.expandedCards = new Set();
   state.variantPreferences = {};
+  state.activeDemandGroups = null;
+  state.demandAmbiguities = [];
+  state.demandWarnings = [];
+  state.unknownWizardCosts = false;
   const imported = parseExtractedCartPayload(elements.cartInput.value, state.shippingData);
   const extensionDecoded = decodeCartForgePayload(elements.cartInput.value);
   state.inputSource = imported.ok || extensionDecoded.ok ? "extension" : "manual";
@@ -107,6 +111,7 @@ export function parseCurrentInput(options = {}) {
   }
 
   state.parsed = imported.ok ? imported.parsed : parseCart(elements.cartInput.value, state.shippingData);
+  state.unknownWizardCosts = imported.ok && imported.parsed.source === "wizard-capture";
   inferSellerCountryFromShippingMethod(state.parsed.sellers);
   state.reviewUnlocked = autoReveal;
   state.optimizationResult = null;
@@ -115,6 +120,11 @@ export function parseCurrentInput(options = {}) {
   const offerGroups = buildOfferGroups(state.parsed.sellers);
 
   state.desiredQuantityByCard = buildDefaultDesiredQuantities(offerGroups);
+  if (state.unknownWizardCosts) {
+    // The Wizard selection itself defines the required copy counts; preserve those
+    // quantities when its seller rows enter the existing optimizer.
+    state.desiredQuantityByCard = Object.fromEntries(offerGroups.map(group => [group.cardName, group.requiredQuantity]));
+  }
 
   const totalCopies = getTotalCopies(offerGroups);
   if (!state.parsed.sellerCount || !offerGroups.length) {
@@ -150,7 +160,7 @@ export function parseCurrentInput(options = {}) {
   loadCandidatesFromExtension();
 
   // Trigger async Scryfall enrichment (non-blocking)
-  if (state.referenceCheckEnabled && state.parsed.sellers.length > 0) {
+  if (state.parsed.source !== "wizard-capture" && state.referenceCheckEnabled && state.parsed.sellers.length > 0) {
     const lookupToken = state.activeReferenceLookupToken;
     enrichParserResultsWithScryfall(state.parsed.sellers, lookupToken).catch(error => {
       console.error('Scryfall enrichment failed:', error);
@@ -254,6 +264,10 @@ export function clearInput() {
   state.optimizationStale = false;
   state.expandedCards = new Set();
   state.variantPreferences = {};
+  state.activeDemandGroups = null;
+  state.demandAmbiguities = [];
+  state.demandWarnings = [];
+  state.unknownWizardCosts = false;
   state.priceReferences = {}; // Clear reference prices
   state.scryallLookupInProgress = false;
   state.activeReferenceLookupToken += 1;

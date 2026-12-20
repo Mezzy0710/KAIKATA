@@ -282,6 +282,7 @@ node tests/wants-flow.mjs
 node tests/candidate-impact.mjs
 node tests/host.mjs
 node tests/package-extension.mjs
+node tests/offer-demand-adapter.mjs
 node tests/import-versions.mjs
 node tests/page-type.mjs
 node tests/store.mjs
@@ -326,5 +327,8 @@ open index.html
 
 ---
 
-Last Updated: December 20, 2026 (wants-list/Wizard panel review, extension 2.4.0)
-Branch: `main`
+Last Updated: December 20, 2026 (wants-list/Wizard optimizer integration, extension 2.5.0)
+Branch: `codex/step-6c-optimizer-integration`
+
+
+✅ **Step 6C demand and Wizard integration** (20 Dec 2026, extension 2.5.0): `src/offer-demand-adapter.mjs` consumes the selected `kaikataPageCapturesV1` capture through an explicit boundary. It creates per-want demands only for cards already in cart/Wizard input, with each row's quantity and restrictions (printing, language, minimum condition, foil, signed, altered). Unknown fields block matching and are listed in the panel; an explicit row override is required to proceed with unverified details. Wizard captures convert to the existing extracted-cart payload and preserve observed shipping charges and article quantities. Trustee remains unknown; known-cost subtotals are labelled and savings are suppressed. Changed Wizard shipment contents also make shipping unknown. Website, standalone tab, cart-only optimizer snapshots, panel step flow and seller-walk progress remain covered by the core suite. Fixture Chromium checks are in `scripts/panel-captures-e2e.cjs` and `scripts/panel-e2e.cjs`; they were blocked in this environment because Playwright is not installed.

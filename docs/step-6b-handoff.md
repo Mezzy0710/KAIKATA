@@ -80,3 +80,14 @@ fetches, automatic requests, UI redesign or Step 6C implementation. Add focused
 regressions, run tests/run-all.sh, package the extension and run fixture browser
 checks. Report any live-browser limits and update the handoff.
 ```
+
+
+## Step 6C — completed implementation (20 Dec 2026, extension 2.5.0)
+
+`src/offer-demand-adapter.mjs` consumes the selected 6B wants capture and adapts each row to existing required cart/Wizard offers. Demand is one row per want, preserving row quantity. Product wants are matched by `idProduct`; Any-expansion wants do not treat their thumbnail product ID as a restriction. Language, minimum condition, foil, signed and altered are checked against offer fields. Missing or unknown values remain blocking and visible in the panel. A checkbox records the user's explicit choice to allow that row with unresolved fields. Required demand still originates only from cart or Wizard.
+
+The panel's `Import Wizard result into optimizer` button converts captured seller/article rows to the same extracted-cart payload used by the existing import flow. Wizard quantities are retained. Seller observed shipping prices are passed as fixed observed charges, with the original selected basket preserved. The Wizard does not expose trustee fees; these are represented as unknown, excluded from the known-cost subtotal, and prevent savings claims. If a seller's selected articles or value change, the Wizard's observed shipping amount may no longer apply, so the result is marked incomplete.
+
+After integrating main, all 51 checks including performance passed and extension 2.5.0 packaged successfully. Both Chromium fixture scripts passed using the panel as an extension tab. The capture test sums the 30 copies from the quantity inputs, uses the visible step buttons and verifies no automatic HTTP fetches. Wizard imports skip automatic Scryfall enrichment. Native side-panel chrome and live Cardmarket remain unverified.
+
+Step 7 is ready only for plan comparison that does not make savings claims against incomplete Wizard costs. Reconcile trustee fees and changed-shipment shipping, or limit comparisons to complete equivalent baskets first.

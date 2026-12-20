@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs';
+import { parseExtractedCartPayload } from '../src/importer.mjs';
+import { estimateSellerCost } from '../src/seller-cost.mjs';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+
+const offer = (overrides = {}) => ({
+  cardName: 'Island', comparableCardName: 'Island', productId: '101', setName: 'Alpha',
+  language: 'English', condition: 'Near Mint', quantity: 3, unitPrice: 1.25,
+  foil: false, signed: false, altered: false, extras: [], ...overrides
+});
+const base = [{ cardName: 'Island', offers: [offer(), offer({ productId: '202', setName: 'Beta', language: 'German', foil: true })] }];
+const want = (overrides = {}) => ({ idWant: 'w1', row: 1, cardName: 'Island', quantity: 2, idProduct: 101, productPath: 'product', expansion: 'Alpha', languageAny: false, languages: ['English'], minCondition: 'Good', foil: 'no', signed: 'no', altered: 'no', warnings: [], ...overrides });
+let result = adaptSelectedWants({ capture: { data: { wants: [want()], warnings: [] } }, offerGroups: base });
+assert.equal(result.groups.length, 1);
+assert.equal(result.groups[0].offers.length, 1);
+assert.equal(result.desiredQuantityByCard[result.groups[0].cardName], 2);
+assert.equal(result.ambiguities.length, 0);
+
+result = adaptSelectedWants({ capture: { wants: [want({ quantity: null, foil: null })], warnings: [] }, offerGroups: base });
+assert.equal(result.groups.length, 0, 'invalid quantities block the demand');
+assert.ok(result.ambiguities[0].reasons.some(reason => /quantity/.test(reason)));
+
+const unknown = [{ cardName: 'Island', offers: [offer({ language: '', condition: '', foil: null, signed: null, altered: null, extras: [] })] }];
+result = adaptSelectedWants({ capture: { wants: [want()], warnings: [] }, offerGroups: unknown });
+assert.equal(result.groups[0].offers.length, 0, 'unknown fields never pass silently');
+assert.ok(result.ambiguities[0].reasons.length >= 4);
+result = adaptSelectedWants({ capture: { wants: [want()], warnings: [] }, offerGroups: unknown, overrides: { w1: result.ambiguities[0].reasons } });
+assert.equal(result.groups[0].offers.length, 1, 'only a recorded user override admits unknown fields');
+assert.equal(result.ambiguities.length, 0);
+
+result = adaptSelectedWants({ capture: { wants: [want({ productPath: null })], warnings: [] }, offerGroups: [
+  { cardName: 'Island (V.1)', offers: [offer()] }, { cardName: 'Island (V.2)', offers: [offer({ productId: '202' })] }
+] });
+assert.equal(result.groups.length, 0);
+assert.match(result.ambiguities[0].reasons.join(' '), /printing rule/);
+
+const wizard = wizardCaptureToCartPayload({ sourceUrl: 'https://cardmarket.test/wizard', data: {
+  warnings: ['fixture warning'], sellers: [{ sellerName: 'Seller', country: 'Germany', articleValue: 2.5, shipping: 1.2, total: 3.7, articles: [
+    { idArticle: '9', idProduct: 101, cardName: 'Island', expansion: 'Alpha', idExpansion: 4, condition: 'Near Mint', language: 'English', quantity: 2, unitPrice: 1.25, foil: false, extras: [] }
+  ] }]
+} });
+assert.equal(wizard.source, 'wizard-capture');
+assert.equal(wizard.sellers[0].shippingValue, 1.2);
+assert.equal(wizard.sellers[0].shippingCostOverride, 1.2);
+assert.equal(wizard.sellers[0].trusteeValue, null);
+assert.equal(wizard.sellers[0].trusteeUnknown, true);
+assert.equal(wizard.sellers[0].items[0].quantity, 2);
+assert.deepEqual(wizard.warnings, ['fixture warning']);
+assert.throws(() => wizardCaptureToCartPayload({ data: { sellers: [] } }), /no seller rows/);
+const fixtureContext = {};
+for (const name of ['cartforge-wants-parser', 'cartforge-wantslist-parser', 'cartforge-wizard-parser']) {
+  vm.runInNewContext(await readFile(new URL(`../extension/${name}.js`, import.meta.url), 'utf8'), fixtureContext);
+}
+const wizardHtml = await readFile(new URL('fixtures/pages-2026-12/wizard-results.html', import.meta.url), 'utf8');
+const wizardData = JSON.parse(JSON.stringify(fixtureContext.CartforgeWizardParser.parseWizardResults(wizardHtml)));
+const fullPayload = wizardCaptureToCartPayload({ data: wizardData, sourceUrl: 'fixture://wizard' });
+const parsedWizard = parseExtractedCartPayload(JSON.stringify(fullPayload));
+assert.equal(parsedWizard.ok, true);
+assert.equal(parsedWizard.parsed.sellerCount, 10);
+assert.equal(parsedWizard.parsed.sellers.flatMap(seller => seller.items).reduce((sum, item) => sum + item.quantity, 0), 30);
+assert.equal(parsedWizard.parsed.sellers[0].trusteeUnknown, true);
+assert.equal(parsedWizard.parsed.sellers[0].shippingCostOverride, wizardData.sellers[0].shipping);
+assert.equal(parsedWizard.parsed.sellers[0].trusteeValue, null);
+const cost = estimateSellerCost(parsedWizard.parsed.sellers[0], 0, [{ requiredQuantity: 2, quantity: 2, unitPrice: 1.25, setName: 'Alpha', condition: 'Near Mint', language: 'English' }], []);
+assert.equal(cost.trusteeSource, 'unknown');
+assert.equal(cost.trusteeUnknown, true);
+assert.equal(cost.shippingValue, wizardData.sellers[0].shipping, 'observed Wizard shipping is preserved');
+const listHtml = await readFile(new URL('fixtures/pages-2026-12/wants-list.html', import.meta.url), 'utf8');
+const listData = JSON.parse(JSON.stringify(fixtureContext.CartforgeWantsListParser.parseWantsList(listHtml, 'https://cardmarket.test/en/Magic/Wants/90000001')));
+const offersByName = new Map();
+for (const seller of wizardData.sellers) for (const article of seller.articles) {
+  const key = article.cardName;
+  if (!offersByName.has(key)) offersByName.set(key, []);
+  offersByName.get(key).push({ ...article, sellerName: seller.sellerName, unitPrice: article.unitPrice, quantity: article.quantity, setName: article.expansion, productId: article.idProduct, language: article.language, condition: article.condition, foil: article.foil, extras: article.extras || [] });
+}
+const fixtureGroups = [...offersByName].map(([cardName, offers]) => ({ cardName, offers }));
+const fixtureAdapted = adaptSelectedWants({ capture: { data: listData }, offerGroups: fixtureGroups });
+assert.equal(fixtureAdapted.groups.length, listData.wants.length, 'every want row creates an explicit demand, even if blocked');
+assert.ok(fixtureAdapted.ambiguities.every(entry => Array.isArray(entry.reasons) && entry.reasons.length), 'fixture uncertainty is represented, never silently dropped');
+console.log('✓ offer-demand-adapter: per-want quantity, exact printing, restrictions, visible unknowns, explicit override, 2026 fixtures, Wizard observed costs and unknown trustee');
