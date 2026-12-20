@@ -63,6 +63,8 @@ TEST_FILES=(
   "tests/ui-dropped-sellers.mjs"
   "tests/wants-flow.mjs"
   "tests/wants-parser.mjs"
+  "tests/wantslist-parser.mjs"
+  "tests/wizard-parser.mjs"
 )
 
 # Performance test (optional, can be slow)

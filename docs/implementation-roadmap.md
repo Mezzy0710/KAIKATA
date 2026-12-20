@@ -16,7 +16,7 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 | 5 | Demand model: per-product demand, multi-offer fill — done 18 Dec 2026 | 1, 3 | M | Swamp case plans 21 of 21; fuzz gate equal for single-offer demands |
 | 5a | Panel step shell (flow spec, 19 Dec 2026) — done 20 Dec 2026 (PR 69, review fixes PR 71, extension 2.2.1) | 4 | M | One open step at a time in the panel; tab and website unchanged |
 | 5b | Live "In cart" badge, remove the floating wants-page box | 5a | S | Seller-page rows show In cart after an add (before/after capture as fixture) |
-| 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) | 4, 5 | M | Dropdown lists all wants lists; Wizard read with no paste |
+| 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) — 6A parsers done 20 Dec 2026; 6B panel and 6C demand integration pending | 4, 5 | M | Dropdown lists all wants lists; Wizard read with no paste |
 | 7 | Headroom, flags, savings vs Wizard (S4.1, S4.2, E8) | 1, 6 | M | Flags with euros at stake on the 2026-12 fixtures |
 | 8 | Targeted capture (S5.1, S5.2) | 7 | M | One budgeted, cancellable run over flagged sellers |
 | 9 | Price guide ingestion (E8 trend prices) | 4 | S | Trend lookup per offer from cached guide, tested on the subset |
@@ -199,6 +199,8 @@ Tests: tests/panel-steps.mjs (pure): deriveStep for every step and page type, pl
 Known gap from 5a: reading the cart again after the adds changes the cart fingerprint, so the stored plan no longer matches and the flow restarts at Lists; 5b needs a check that tolerates the plan's own adds. Needs first: one seller offers page saved just before and just after a real add (to `_private/`, then `scripts/anonymize-page.mjs`). Prompt to be written when the capture exists. Scope: detect the post-add change in `extension/wants-page.js` (no fetch), mark the row "In cart", report it to the panel's walk step; remove the floating panel and keep the ADD ×N row marks.
 
 ### Step 6 — Wants lists and Wizard reader
+
+**Progress (20 Dec 2026):** 6A implements pure readers for the wants-list table, Move/Copy list discovery, and detailed Wizard results. The readers parse the 2026-12 fixtures (12 wants / 30 copies; 13 lists; 10 sellers / 30 copies; 276,83 € articles + 59,45 € shipping = 336,28 €), warn on missing data and reconciliation errors, and have Node regression tests. No content script, panel, storage, or optimizer path calls them yet. 6B should capture the active wants-list and Wizard pages through content scripts, present the lists and parsed review data in the panel, and persist the selected list and read time. 6C should apply want restrictions and quantities to the demand model and feed Wizard results into optimization. Other-list counts stay unknown until their pages are read.
 
 ```text
 Task: read wants lists and Wizard results in the side panel (backlog S2.1, S2.2, S2.3, S3.1).
