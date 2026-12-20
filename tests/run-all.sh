@@ -50,13 +50,13 @@ TEST_FILES=(
   "tests/page-health.mjs"
   "tests/page-captures.mjs"
   "tests/offer-demand-adapter.mjs"
-  "tests/price-guide.mjs"
   "tests/page-capture-content.mjs"
   "tests/page-type.mjs"
   "tests/panel-steps.mjs"
   "tests/panel-host.mjs"
   "tests/parser-smoke.mjs"
   "tests/price-verdict.mjs"
+  "tests/price-guide.mjs"
   "tests/real-cart.mjs"
   "tests/real-cart-2026-12.mjs"
   "tests/scryfall-lookup.mjs"
@@ -72,6 +72,8 @@ TEST_FILES=(
   "tests/wantslist-parser.mjs"
   "tests/wizard-parser.mjs"
   "tests/watchlist.mjs"
+  "tests/watchlist-signals.mjs"
+  "tests/watchlist-alerts.mjs"
   "tests/watchlist-offers.mjs"
 )
 

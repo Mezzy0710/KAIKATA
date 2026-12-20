@@ -29,6 +29,7 @@ try {
   for (const required of [
     "manifest.json",
     "background.js",
+    "worker.mjs", "alerts.html", "alerts.mjs", "app/src/watchlist-alerts.mjs", "app/src/watchlist-desktop.mjs",
     "content-script.js",
     "cartforge-wants-flow.js",
     "cartforge-wants-parser.js",
@@ -89,6 +90,11 @@ try {
   assert.ok(sellerScripts.indexOf("cartforge-wants-parser.js") < sellerScripts.indexOf("cartforge-stock-capture.js"));
   assert.ok(sellerScripts.indexOf("cartforge-stock-capture.js") < sellerScripts.indexOf("stock-capture-content.js"));
   assert.equal(packagedManifest.action?.default_popup, undefined, "Icon click opens the side panel, no popup.");
+  assert.equal(packagedManifest.options_page, "alerts.html");
+  assert.equal(packagedManifest.background.service_worker, "worker.mjs");
+  assert.equal(packagedManifest.background.type, "module");
+  assert.ok(packagedManifest.optional_permissions.includes("notifications"));
+  assert.ok(!packagedManifest.permissions.includes("notifications"));
   assert.ok(packagedManifest.permissions.includes("sidePanel"), "sidePanel permission");
   assert.equal(packagedManifest.side_panel?.default_path, "app/panel.html");
   assert.ok(files.has(packagedManifest.side_panel.default_path), "side_panel.default_path is packaged");

@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 12972)
+Total output lines: 408
+
 # KAIKATA overhaul backlog
 
 Dec 17, 2026 · @Kevin Sula · revised Dec 18, 2026 after a repo check (see “Revision log” at the end)
@@ -238,39 +241,7 @@ Proposed, unscheduled. A buyer watching one card should be able to set a target 
 | --- | --- | --- |
 | A1 Local watchlist | Save a card from Wants or a “Watch with KAIKATA” action on a product page. | Add, edit, pause and delete without a cart or account. Persist printing, finish, quantity, target in cents and optional condition, language, seller country and reputation filters. Distinguish unit price from delivered total. |
 | A2 Daily guide signals | See when a printing’s low or trend reaches my target. | Reuse E8 and show metric, finish and guide date. Missing, zero or stale values cannot trigger. Label as a market signal. Never infer stock, seller filters or delivered prices from aggregates. |
-| A3 Browser notifications | Hear about a new match once. | Opt in, open the matching entry and mute it. Keep in-app results if permission is denied. Repeated imports and restarts do not repeat alerts. Re-arm after a fresh observation above target. |
-| A4 Offer matches | Find qualifying listings in fresh Wants stock imports or offers on pages I open. | Check all requested filters and available copies. Flag unknown fields for review. Show seller, price, capture time and offer link when available. Explain coverage gaps and require a fresh check before buying. |
-| A5 Buying opportunities | Find delivered-price matches, several watched cards at one seller, or additions to an existing cart with no extra shipping. | Recalculate shipping brackets and trustee fees before and after each change. Show incremental cost. Compare optimized Wants totals only for equivalent demand and constraints, with dated baselines. No automatic purchases or cart edits. |
-| A6 Optional remote alerts | Receive messages while away from the browser. | Evaluate Telegram first, then email, Discord and web push. Document consent, unsubscribe, data retention, credential handling and costs. Unattended listing alerts require an authorized feed with sufficient coverage and freshness. |
-
-Local checks run on refresh or capture. Show the last successful check and distinguish unavailable data from no matches. Verify usage terms before scheduled downloads or redistribution. Keep the static app usable without a service. Exclude centralized crawling and challenge bypass.
-
-## Phase order
-
-Seven phases (0 to 6), each shippable on its own; stop after Phase 4 and you already have a clearly better tool. The order puts cheap, no-fetch value first and the account-risk work after the ToS check.
-
-| Phase | Scope | Exit criterion | Suggested model |
-| --- | --- | --- | --- |
-| 0 Baseline (done 18 Dec 2026) | S7.2 CI tests, HTML fixtures (wants list, Wizard results, seller offers, wants-list view, cart), calibrate the pickup markup (open question 5), verify the price guide download (works, see E8) | All tests green in CI; fixtures committed; price guide URL and format confirmed | Sonnet |
-| 1 Side panel | S1.1, S1.2, S1.3, S3.2, S7.1 for the cart page | Full cart run without opening the web app | Opus for the module split plan, Sonnet to execute |
-| 2 Wants lists | S2.1, S2.2, S2.3, S3.1 | Dropdown lists all wants lists; Wizard results read with no paste | Sonnet |
-| 3 Flagging | S4.1, S4.2, Savings vs Wizard | Flags shown on the real-cart fixture with euros at stake | Opus |
-| 4 Targeted capture | S5.1, S5.2 (extends the existing walker) | One budgeted run over flagged sellers, cancellable | Sonnet |
-| 5 Pickup optimizer | S2.4, S6.1, S6.2, S6.3, price-guide trend prices | Acceptance gate in the optimization section passes | Opus to build, Fable or Opus to audit |
-| 6 Extras and language | S7.3, remaining E8 items | Pick by real use after Phase 5 | Sonnet |
-
-Phases 2 and 3 can run in either order. The session-by-session plan, with dependencies and a starting prompt per step, is `docs/implementation-roadmap.md` (18 Dec 2026). It splits Phase 1 into plan / split / panel, and adds two correctness steps found in the Phase 0 fixtures (S4.0 shipping, per-product demand with multi-offer fill) before the features that depend on them. Each prompt starts by checking itself against the repo, because earlier steps change the files later ones touch.
-
-## Open questions
-
-**Pickup markup rule (calibrated 18 Dec 2026)**
-
-5. **Pickup markup rule.** Ceiling = trend + 0.40 EUR + 12% of trend, applied only when a card has no Buy Price. A single percentage cannot fit your answers (D needs 20% or more, F needs under 15%); a fixed allowance plus a smaller percentage fits all six. The gap includes added shipping and trustee cost, so crossing 25 or 100 EUR at a seller usually blocks a pickup. Both numbers are settings.
-
-| Scenario | Trend | Offer | Gap | Allowed gap | Your answer | Rule says |
-| --- | --- | --- | --- | --- | --- | --- |
-| A | 0.08 EUR | 0.40 EUR | +0.32 EUR | 0.41 EUR | Yes | Yes |
-| B | 0.80 EUR | 1.30 EUR | +0.50 EUR | 0.50 EUR (0.496) | Leaning no | No, borderline |
+| A3 Browser notifications | Hear about a new match once. | Opt in, open the matching entry and mute it. Keep in-app results if permission is denied. Repeated imports and restarts do not repeat alerts. Re-arm af…972 tokens truncated… | 0.80 EUR | 1.30 EUR | +0.50 EUR | 0.50 EUR (0.496) | Leaning no | No, borderline |
 | C | 5.00 EUR | 5.40 EUR | +0.40 EUR | 1.00 EUR | Yes | Yes |
 | D | 5.00 EUR | 6.00 EUR | +1.00 EUR | 1.00 EUR | Yes | Yes, borderline |
 | E | 30.00 EUR | 32.50 EUR | +2.50 EUR | 4.00 EUR | Yes | Yes |
@@ -404,5 +375,5 @@ Phases 2 and 3 can run in either order. The session-by-session plan, with depend
 
 - Added `src/offer-demand-adapter.mjs` as an explicit boundary from `kaikataPageCapturesV1` into existing demand groups. A selected wants row constrains only required cart/Wizard cards; it cannot add demand. Quantities remain per row. Printing, language, minimum condition, foil, signed and altered are checked without defaulting unknown values to unrestricted. The panel exposes unresolved matches and an explicit per-row override.
 - Wizard imports use the existing extracted-cart importer. Seller article rows and quantities are retained, and the Wizard observed shipping cost is preserved as an override. The Wizard does not report trustee fees; these remain unknown, are excluded from known-cost subtotals, and block savings claims. If a Wizard shipment's selected contents change, its observed shipping price is marked as a reference, because the new charge is unknown.
-- `tests/offer-demand-adapter.mjs` adds adversarial and 2026-12 wants/Wizard fixture checks. The combined core suite plus performance passed 51/51. Extension packaging passed at 2.5.0. Both fixture Chromium scripts were attempted; they could not start because Playwright is absent and npm access is unavailable in this environment.
+- `tests/offer-demand-adapter.mjs` adds adversarial and 2026-12 wants/Wizard fixture checks. After reconciling with latest main, the combined suite plus performance passed 53/53. Extension packaging passed at 2.6.0. Both fixture Chromium scripts were attempted; they could not start because Playwright is absent and npm access is unavailable in this environment.
 - Step 7 readiness: do not claim savings against Wizard until trustee and changed-shipment costs are known, or constrain comparisons to complete equivalent baskets.

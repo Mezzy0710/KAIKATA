@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "KAIKATA",
   "description": "KAIKATA — Cardmarket cart optimizer.",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -16,6 +16,8 @@
       "128": "icons/icon128.png"
     }
   },
+  "options_page": "alerts.html",
+  "optional_permissions": ["notifications"],
   "permissions": ["activeTab", "clipboardWrite", "sidePanel", "storage"],
   "side_panel": {
     "default_path": "app/panel.html"
@@ -26,7 +28,8 @@
     "https://downloads.s3.cardmarket.com/*"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "worker.mjs",
+    "type": "module"
   },
   "content_scripts": [
     {

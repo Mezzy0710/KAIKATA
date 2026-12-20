@@ -76,3 +76,7 @@ wants-page box and its manual stock capture controls were removed. Stock capture
 panel is scheduled for roadmap Step 8. The observer uses the existing page DOM and makes
 no request. It cannot confirm adds completed in a different tab, after a page reload, or
 through Cardmarket's mobile modal; use the cart to check those manually.
+
+### Watchlist alerts
+
+Open **Extension options** to check saved data, read past alerts, mute a watch or opt in to desktop notifications. [A3 behavior and testing](../docs/watchlist-a3.md).

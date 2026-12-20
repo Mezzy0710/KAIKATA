@@ -18,6 +18,8 @@ for (const product of referenced) {
 }
 const regular = referenced.find((product) => product.trend > 0 && product["trend-foil"] > 0);
 assert.ok(regular);
+assert.equal(fixtureLookup.lowFor({ idProduct: regular.idProduct }), regular.low);
+assert.equal(fixtureLookup.lowFor({ idProduct: regular.idProduct, foil: true }), regular["low-foil"]);
 assert.equal(fixtureLookup.trendFor({ idProduct: regular.idProduct }), regular.trend);
 assert.equal(fixtureLookup.trendFor({ idProduct: regular.idProduct, foil: true }), regular["trend-foil"]);
 const zeroFoil = fixture.products.find((product) => product["trend-foil"] === 0);
@@ -52,6 +54,8 @@ const compact = buildPriceGuideCache({ priceGuide: sourceGuide, productList: sou
 assert.deepEqual(compact.products.map((product) => product.idProduct), [10, 11], "Keep requested product and distinct printings only.");
 assert.equal(compact.products.find((product) => product.idProduct === 10).idExpansion, 1);
 const compactLookup = createPriceGuideLookup(compact);
+assert.equal(compactLookup.lowFor({ idProduct: 10 }), null, "Zero low is unavailable.");
+assert.equal(compactLookup.lowFor({ idProduct: 10, foil: true }), null);
 assert.equal(compactLookup.trendFor({ idProduct: 10 }), 3.25);
 assert.equal(compactLookup.trendFor({ idProduct: 10, foil: true }), null, "Missing/zero foil trend is unavailable.");
 assert.equal(compactLookup.trendFor({ idProduct: 11 }), 9.5, "A sibling printing retains its own trend.");

@@ -160,7 +160,7 @@ export function parseCurrentInput(options = {}) {
   loadCandidatesFromExtension();
 
   // Trigger async Scryfall enrichment (non-blocking)
-  if (state.referenceCheckEnabled && state.parsed.sellers.length > 0) {
+  if (state.parsed.source !== "wizard-capture" && state.referenceCheckEnabled && state.parsed.sellers.length > 0) {
     const lookupToken = state.activeReferenceLookupToken;
     enrichParserResultsWithScryfall(state.parsed.sellers, lookupToken).catch(error => {
       console.error('Scryfall enrichment failed:', error);

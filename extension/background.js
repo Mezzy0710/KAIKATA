@@ -1,5 +1,5 @@
-// Pure wants-stock helpers (classic service worker → globalThis.CartforgeWantsFlow).
-importScripts("cartforge-wants-flow.js");
+// The module worker preloads these helpers. Classic hosts can still load them directly.
+if (!globalThis.CartforgeWantsFlow) importScripts("cartforge-wants-flow.js");
 
 const PLAN_STORAGE_KEY = "cartforgeConfirmedPlanV3";
 const PLAN_TTL_MS = 24 * 60 * 60 * 1000;
