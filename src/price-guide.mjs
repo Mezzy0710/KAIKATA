@@ -93,6 +93,11 @@ export function createPriceGuideLookup(cache) {
   }
 
   return Object.freeze({
+    lowFor({ idProduct, foil = false } = {}) {
+      const product = byProductId.get(Number(idProduct));
+      if (!product) return null;
+      return finitePositive(product[foil ? "low-foil" : "low"]);
+    },
     trendFor({ idProduct, foil = false } = {}) {
       const product = byProductId.get(Number(idProduct));
       if (!product) return null;
