@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { createAlertService, ALERTS_KEY, OFFERS_KEY } from "../src/watchlist-alerts.mjs";
+import { requestDesktopAlerts, desktopAlert, registerAlertClicks } from "../src/watchlist-desktop.mjs";
+import { WATCHLIST_KEY } from "../src/watchlist.mjs";
+import { PRICE_GUIDE_STORAGE_KEY } from "../src/price-guide.mjs";
+
+let time = Date.parse("2026-12-20T12:00:00Z");
+const iso = () => new Date(time).toISOString();
+const rule = { id: "1", cardName: "Card", printing: { productId: "123" }, finish: "nonfoil",
+  quantity: 2, targetBasis: "unit", targetCents: 500, paused: false, createdAt: iso(), updatedAt: iso() };
+const data = { [WATCHLIST_KEY]: { schemaVersion: 1, entries: [rule] } };
+let fail = false;
+const storage = {
+  async get(keys) { return structuredClone(Object.fromEntries([keys].flat().map(k => [k, data[k]]))); },
+  async set(values) { if (fail) throw new Error("quota"); Object.assign(data, structuredClone(values)); }
+};
+let allowed = false;
+const sent = [];
+let clicked, opened;
+const api = {
+  permissions: { request: async () => allowed, contains: async () => allowed, onAdded: { addListener() {} } },
+  runtime: { getURL: path => "chrome-extension://test/" + path },
+  notifications: {
+    create: async (id, opts) => sent.push({ id, ...opts }),
+    onClicked: { addListener(fn) { clicked = fn; }, hasListener: () => false }
+  },
+  tabs: { create({ url }) { opened = url; } }
+};
+registerAlertClicks(api);
+const restart = () => createAlertService({ storage, now: () => time, notify: item => desktopAlert(api, item) });
+let run = restart();
+const check = () => run({ type: "check" });
+const guide = (low, trend = 0) => {
+  time += 1000;
+  data[PRICE_GUIDE_STORAGE_KEY] = { schemaVersion: 1, savedAt: time, priceGuideCreatedAt: iso(),
+    products: [{ idProduct: 123, low, trend }] };
+  return check();
+};
+assert.equal(await requestDesktopAlerts(api), false);
+assert.equal((await guide(5)).history.length, 1);
+assert.equal(sent.length, 0);
+run = restart();
+allowed = true;
+await run({ type: "enable", value: await requestDesktopAlerts(api) });
+await Promise.all([check(), check()]);
+assert.equal(sent.length, 0);
+await guide(0);
+await guide(4);
+assert.equal(sent.length, 0, "missing data cannot re-arm");
+const stale = structuredClone(data[PRICE_GUIDE_STORAGE_KEY]);
+stale.priceGuideCreatedAt = new Date(time - 86400000).toISOString();
+stale.products[0].low = 6;
+await run({ type: "check", guide: stale });
+await guide(5);
+assert.equal(sent.length, 0);
+await guide(5.01);
+const second = await guide(5);
+assert.equal(second.history.length, 2);
+assert.equal(sent.length, 1);
+assert.match(sent[0].message, /market signal only/);
+clicked(sent[0].id);
+assert.equal(opened, api.runtime.getURL("alerts.html#" + second.history[0].id));
+await run({ type: "acknowledge", id: second.history[0].id });
+run = restart();
+assert.equal((await check()).history[0].acknowledged, true);
+await guide(5, 4);
+assert.equal(sent.length, 2, "trend is independent");
+await run({ type: "mute", ruleId: "1", value: true });
+await guide(6);
+await guide(4);
+await run({ type: "mute", ruleId: "1", value: false });
+await check();
+assert.equal(sent.length, 2, "no replay on unmute");
+const seller = (price, extra = {}) => {
+  time += 1000;
+  data[OFFERS_KEY] = { test: { offers: [{ productId: "123", idArticle: "7", sellerName: "Seller",
+    price, available: 2, foil: false, capturedAt: iso(), ...extra }] } };
+  return check();
+};
+await seller(4, { available: 1 });
+await seller(4, { foil: null });
+assert.equal(sent.length, 2);
+await seller(4);
+assert.equal(sent.length, 3);
+assert.match(sent[2].message, /verify stock/);
+await seller(6, { available: 0 });
+await seller(4);
+assert.equal(sent.length, 3, "ineligible stock cannot re-arm");
+await seller(6);
+allowed = false;
+const denied = await seller(4);
+assert.equal(denied.history[0].kind, "offer");
+assert.equal(denied.history.length, 5);
+assert.equal(sent.length, 3);
+allowed = true;
+await seller(6);
+fail = true;
+await assert.rejects(seller(4), /quota/);
+assert.equal(sent.length, 3);
+fail = false;
+await Promise.all([check(), check()]);
+assert.equal(sent.length, 4, "failed persistence retries once");
+rule.paused = true;
+await guide(6);
+await guide(4);
+assert.equal(sent.length, 4);
+data[ALERTS_KEY].schemaVersion = 2;
+await assert.rejects(check(), /Unreadable/);
+assert.equal(data[ALERTS_KEY].schemaVersion, 2);
+console.log("✓ watchlist alerts: crossings, restart, permission, acknowledgement, mute, offers and retry");

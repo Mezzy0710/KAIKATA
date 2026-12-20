@@ -3,6 +3,11 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 2.6.0 — 2026-12-20
+
+- Extension options now show local watchlist alert history. Desktop notifications are optional.
+- Fresh guide prices and qualifying seller captures trigger independently. Repeated observations stay quiet until a fresh price above the target re-arms that signal.
+
 ## 2.5.0 — 2026-12-20
 
 - Step 6C: apply the selected wants list to cart or Wizard demand through an explicit adapter.
