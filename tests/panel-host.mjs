@@ -1,7 +1,7 @@
 // The side panel's view of the extension host: surface marker, active page, reading the cart
 // in place (backlog S1.1, S3.2). Uses a fake chrome; no browser.
 import assert from "node:assert/strict";
-import { createExtensionHost, createWebHost, detectSurface, READ_CART_MESSAGE } from "../src/host.mjs";
+import { createExtensionHost, createWebHost, detectSurface, READ_CART_MESSAGE, CAPTURE_WANTS_STOCK_MESSAGE } from "../src/host.mjs";
 
 assert.equal(detectSurface({ querySelector: () => ({ getAttribute: () => "panel" }) }), "panel");
 assert.equal(detectSurface({ querySelector: () => null }), "tab");
@@ -48,6 +48,21 @@ function fakeChrome({ tabs = [], sendMessage } = {}) {
   assert.deepEqual(seen, [[3, { type: READ_CART_MESSAGE }]]);
   assert.equal(READ_CART_MESSAGE, "KAIKATA_READ_CART", "same type as content-script.js");
 }
+
+// Stock capture is a panel click sent to the active seller tab, never a panel fetch.
+{
+  const seen = [];
+  const url = "https://www.cardmarket.com/en/Magic/Users/Seller01/Offers/Singles?idWantslist=90000001";
+  const chrome = fakeChrome({ tabs: [{ id: 8, url }], sendMessage: async (tabId, message) => {
+    seen.push([tabId, message]);
+    return { ok: true, offerCount: 3 };
+  } });
+  assert.deepEqual(await createExtensionHost({ chrome }).captureActiveSellerStock("page"), { ok: true, offerCount: 3 });
+  assert.deepEqual(seen, [[8, { type: CAPTURE_WANTS_STOCK_MESSAGE, mode: "page" }]]);
+  assert.equal(CAPTURE_WANTS_STOCK_MESSAGE, "KAIKATA_CAPTURE_WANTS_STOCK");
+  const wrong = fakeChrome({ tabs: [{ id: 8, url: "https://www.cardmarket.com/en/Magic/ShoppingCart" }], sendMessage: () => { throw new Error("must not send"); } });
+  assert.equal((await createExtensionHost({ chrome: wrong }).captureActiveSellerStock()).code, "wrong-page");
+}
 {
   const changed = { ok: false, code: "page-changed", error: "Cardmarket page changed: …" };
   const chrome = fakeChrome({ tabs: [{ id: 3, url: "u" }], sendMessage: async () => changed });
@@ -81,6 +96,7 @@ function fakeChrome({ tabs = [], sendMessage } = {}) {
   const web = createWebHost({ window: undefined, document: undefined });
   assert.equal(web.surface, "web");
   assert.equal((await web.readActiveCart()).code, "unsupported");
+  assert.equal((await web.captureActiveSellerStock()).code, "unsupported");
   assert.deepEqual(await web.getActivePage(), { tabId: null, url: "" });
 }
 
