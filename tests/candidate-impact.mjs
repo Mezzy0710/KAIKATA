@@ -110,6 +110,16 @@ assert.equal(newSeller.impact.state, "improved");
 assert.equal(newSeller.impact.adds.newSellers, 1);
 assert.equal(newSeller.impact.adds.articles, 5);
 assert.equal(newSeller.impact.removals, 5, "Five cart articles are replaced.");
+assert.notEqual(newSeller.result.statusLabel, "Needs review", "A candidate seller does not invalidate the original cart baseline.");
+assert.equal(newSeller.result.currentTotal, none.result.currentTotal, "The displayed baseline remains the cart-only baseline.");
+assert.equal(typeof newSeller.result.savings, "number");
+assert.equal(newSeller.result.savings, round(newSeller.result.currentTotal - newSeller.result.selectedTotal));
+assert.equal(newSeller.impact.savings, round(newSeller.cartResult.selectedTotal - newSeller.candidateResult.selectedTotal));
+assert.equal(
+  newSeller.result.savings,
+  round(newSeller.cartResult.currentTotal - newSeller.cartResult.selectedTotal) + newSeller.impact.savings,
+  "The final comparison savings include the candidate impact shown on the impact card."
+);
 
 // --- 4b. Only dearer candidates → nothing better, and the plan is the cart-only plan.
 const dearer = run([
