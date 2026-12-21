@@ -1,6 +1,43 @@
 import { createWatchlistStore } from "./watchlist.mjs";
+import { PRICE_GUIDE_STORAGE_KEY, createPriceGuideLookup } from "./price-guide.mjs";
 
 export const WATCH_INTENT_KEY = "kaikataWatchIntentV1";
+export const UNRESOLVED_LOOKUP_NOTE = "Load the price guide to watch any printing of this card.";
+
+/**
+ * An "Any expansion" want arrives with `lookupProductId` (a printing's idProduct)
+ * instead of a metacard id. Resolve idMetacard through the stored price guide.
+ * Without a guide entry the intent stays unresolved: no id is guessed, and
+ * `lookupProductId` never reaches the saved entry.
+ */
+export function resolveWatchIntent(intent, guideCache = null) {
+  const { lookupProductId: rawLookup, ...rest } = intent || {};
+  const printing = { ...(rest.printing || {}) };
+  const lookupProductId = String(rawLookup ?? "").trim();
+  if (printing.productId || printing.metacardId || !lookupProductId) {
+    return { intent: { ...rest, printing }, unresolved: false, note: null };
+  }
+  const idMetacard = /^\d+$/.test(lookupProductId) && guideCache
+    ? createPriceGuideLookup(guideCache).productFor(lookupProductId)?.idMetacard
+    : null;
+  if (idMetacard == null || !/^\d+$/.test(String(idMetacard))) {
+    return { intent: { ...rest, printing }, unresolved: true, note: UNRESOLVED_LOOKUP_NOTE };
+  }
+  return { intent: { ...rest, printing: { ...printing, metacardId: String(idMetacard) } }, unresolved: false, note: null };
+}
+
+/** Refuse a save while an "Any expansion" lookup is unresolved and no id was entered. */
+export function assertWatchIdentity(values, { lookupPending = false } = {}) {
+  if (lookupPending && !values?.printing?.productId && !values?.printing?.metacardId) {
+    throw new Error(UNRESOLVED_LOOKUP_NOTE);
+  }
+  return values;
+}
+
+function isWatchIntent(intent) {
+  return Boolean(intent && typeof intent === "object" && intent.cardName && intent.printing
+    && (intent.printing.productId || intent.printing.metacardId || intent.lookupProductId));
+}
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
@@ -63,7 +100,10 @@ function resetForm(form, intent = null) {
   form.elements.quantity.value = String(intent?.quantity || 1);
   form.querySelector('[name="targetBasis"][value="unit"]').checked = true;
   form.elements.cardName.readOnly = Boolean(intent?.cardName);
+  // An "Any expansion" rule is identified by its metacard; no product ID is needed then.
+  form.elements.productId.required = !intent?.printing?.metacardId;
   form.dataset.editId = "";
+  form.dataset.lookupPending = "";
 }
 
 function renderEntries(target, entries) {
@@ -137,7 +177,7 @@ export async function initWatchlistUi({ document: doc = globalThis.document, sto
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
-      const values = formValues(form);
+      const values = assertWatchIdentity(formValues(form), { lookupPending: form.dataset.lookupPending === "1" });
       const id = form.dataset.editId;
       if (id) {
         await store.update(id, values);
@@ -183,10 +223,21 @@ export async function initWatchlistUi({ document: doc = globalThis.document, sto
     try {
       const stored = await storage.get(WATCH_INTENT_KEY);
       const intent = stored?.[WATCH_INTENT_KEY];
-      if (intent && typeof intent === "object" && intent.cardName && intent.printing && (intent.printing.productId || intent.printing.metacardId)) {
+      if (isWatchIntent(intent)) {
         await storage.set({ [WATCH_INTENT_KEY]: null });
-        showWatchlist(); startAdd(intent); form.dataset.source = intent.source === "wants" ? "wants" : "product";
-        announce("Choose a target and confirm this card’s watch rule.", "info");
+        let guide = null;
+        if (intent.lookupProductId && !intent.printing.productId && !intent.printing.metacardId) {
+          guide = await Promise.resolve().then(() => storage.get(PRICE_GUIDE_STORAGE_KEY))
+            .then((data) => data?.[PRICE_GUIDE_STORAGE_KEY] || null).catch(() => null);
+        }
+        const resolved = resolveWatchIntent(intent, guide);
+        showWatchlist(); startAdd(resolved.intent); form.dataset.source = intent.source === "wants" ? "wants" : "product";
+        if (resolved.unresolved) {
+          form.dataset.lookupPending = "1";
+          announce(resolved.note, "error");
+        } else {
+          announce("Choose a target and confirm this card’s watch rule.", "info");
+        }
       }
     } catch (error) { announce(error.message || "Could not read the card to watch.", "error"); }
   }

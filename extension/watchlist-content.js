@@ -45,12 +45,21 @@
       .filter(Boolean));
     const directProductId = findAll(row, (node) => /^\d+$/.test(node.attrs?.["data-product-id"] || ""))[0]?.attrs["data-product-id"] || "";
     const directMetacardId = findAll(row, (node) => /^\d+$/.test(node.attrs?.["data-metacard-id"] || ""))[0]?.attrs["data-metacard-id"] || "";
+    // The image path is /1/<idExpansion>/<idProduct>/. Its first number is the
+    // expansion, never the metacard. An "Any expansion" row therefore only uses an
+    // explicit data-metacard-id; otherwise it hands the image's idProduct to the app,
+    // which resolves the metacard through the price guide.
     const printing = exactProduct
       ? { productId: directProductId || imageIds[0]?.[2] || "" }
-      : { metacardId: directMetacardId || imageIds[0]?.[1] || "" };
+      : (directMetacardId ? { metacardId: directMetacardId } : {});
+    const lookupProductId = !exactProduct && !directMetacardId ? (imageIds[0]?.[2] || "") : "";
+    return { href, cardName, printing, lookupProductId, expansion: expansionOf(row) };
+  }
+
+  function expansionOf(row) {
     const expansionNode = findAll(row, (node) => hasClass(node, "expansion-symbol"))[0];
     const expansion = clean(expansionNode?.attrs?.["data-bs-original-title"] || expansionNode?.attrs?.["data-bs-title"] || expansionNode?.attrs?.["aria-label"] || "");
-    return { href, cardName, printing, expansion };
+    return expansion;
   }
 
   // Returns one logical want target even when Cardmarket renders desktop and
@@ -80,6 +89,7 @@
         const metacardId = details.printing.metacardId || "";
         if (productId) identities.set(`product:${productId}`, { productId });
         if (metacardId) identities.set(`metacard:${metacardId}`, { metacardId });
+        if (details.lookupProductId) identities.set(`lookup:${details.lookupProductId}`, { lookupProductId: details.lookupProductId });
       }
       const cardName = group.details[0]?.cardName || "Card";
       if (identities.size !== 1) {
@@ -92,13 +102,17 @@
         continue;
       }
       const identity = [...identities.values()][0];
-      const details = group.details.find((entry) => entry.printing.productId === identity.productId && entry.printing.metacardId === identity.metacardId) || group.details[0];
+      const details = group.details.find((entry) => entry.printing.productId === identity.productId
+        && entry.printing.metacardId === identity.metacardId
+        && (entry.lookupProductId || undefined) === identity.lookupProductId) || group.details[0];
       const expansion = group.details.map((entry) => entry.expansion).find(Boolean) || "";
+      const { lookupProductId, ...printingIds } = identity;
       targets.push({
         idWant: group.idWant,
         href: details.href,
         cardName,
-        printing: { ...identity, ...(expansion ? { expansion } : {}), name: cardName },
+        printing: { ...printingIds, ...(expansion ? { expansion } : {}), name: cardName },
+        ...(lookupProductId ? { lookupProductId } : {}),
         rows: group.rows
       });
     }
@@ -129,7 +143,7 @@
     return link?.closest?.("td") || row;
   }
 
-  function buttonFor(row, source, cardName, printing) {
+  function buttonFor(row, source, cardName, printing, lookupProductId = "") {
     const host = buttonHost(row);
     if (host.querySelector?.(":scope > .kaikata-watch-button")) return;
     const button = document.createElement("button");
@@ -139,7 +153,10 @@
     button.addEventListener("click", async () => {
       button.disabled = true; button.textContent = "Opening KAIKATA…";
       try {
-        await chrome.storage.local.set({ [INTENT_KEY]: { cardName, printing: { ...printing, name: cardName }, finish: "nonfoil", quantity: 1, source } });
+        await chrome.storage.local.set({ [INTENT_KEY]: {
+          cardName, printing: { ...printing, name: cardName }, finish: "nonfoil", quantity: 1, source,
+          ...(lookupProductId ? { lookupProductId } : {})
+        } });
         await chrome.runtime.sendMessage({ type: "KAIKATA_OPEN_WATCHLIST" });
         button.textContent = "Continue in KAIKATA";
       } catch {
@@ -173,10 +190,13 @@
   }
 
   function scanWants() {
-    const root = CartforgeWantsParser.parseHtml(document.documentElement.outerHTML);
+    // Parse only the wants containers, not the whole document.
+    const containers = [...document.querySelectorAll("#WantsListTable, #MobileWantsList")];
+    if (!containers.length) return;
+    const root = CartforgeWantsParser.parseHtml(containers.map((node) => node.outerHTML).join(""));
     const { targets, skipped } = findWatchTargets(root);
     for (const target of targets) {
-      for (const row of liveWantRows(target.idWant)) buttonFor(row, "wants", target.cardName, target.printing);
+      for (const row of liveWantRows(target.idWant)) buttonFor(row, "wants", target.cardName, target.printing, target.lookupProductId);
     }
     for (const entry of skipped) {
       for (const row of liveWantRows(entry.idWant)) reasonFor(row, entry.reason);
@@ -204,13 +224,13 @@
   }
 
   scan();
-  let scanScheduled = false;
+  // Trailing debounce: rescan 200 ms after the last DOM mutation.
+  let scanTimer = null;
   new MutationObserver(() => {
-    if (scanScheduled) return;
-    scanScheduled = true;
-    requestAnimationFrame(() => {
-      scanScheduled = false;
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(() => {
+      scanTimer = null;
       scan();
-    });
+    }, 200);
   }).observe(document.documentElement, { childList: true, subtree: true });
 })();
