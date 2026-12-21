@@ -3,7 +3,7 @@ import { PRICE_GUIDE_STORAGE_KEY, createPriceGuideLookup } from "./price-guide.m
 import { initPriceGuideControl } from "./price-guide-control.mjs";
 
 export const WATCH_INTENT_KEY = "kaikataWatchIntentV1";
-export const UNRESOLVED_LOOKUP_NOTE = "Load the price guide to watch any printing of this card.";
+export const UNRESOLVED_LOOKUP_NOTE = "This Wants entry is for any expansion, but its product ID could not be matched to a metacard. Load the price guide to resolve it, or enter a verified product ID for one exact printing.";
 
 /**
  * An "Any expansion" want arrives with `lookupProductId` (a printing's idProduct)
@@ -121,6 +121,17 @@ function resetForm(form, intent = null) {
   form.dataset.lookupPending = "";
 }
 
+export function setLanguageSelect(select, value, doc) {
+  const saved = String(value || "");
+  if (saved && ![...select.options].some((option) => option.value === saved)) {
+    const option = doc.createElement("option");
+    option.value = saved;
+    option.textContent = `${saved} (saved)`;
+    select.append(option);
+  }
+  select.value = saved;
+}
+
 function renderEntries(target, entries) {
   target.replaceChildren();
   for (const entry of entries) {
@@ -220,7 +231,7 @@ export async function initWatchlistUi({ document: doc = globalThis.document, sto
       } else if (button.dataset.action === "edit") {
         resetForm(form, entry); form.elements.target.value = (entry.targetCents / 100).toFixed(2);
         form.elements.targetBasis.value = entry.targetBasis; form.elements.condition.value = entry.filters.condition || "";
-        form.elements.language.value = entry.filters.language || ""; form.elements.sellerCountry.value = entry.filters.sellerCountry || "";
+        setLanguageSelect(form.elements.language, entry.filters.language, doc); form.elements.sellerCountry.value = entry.filters.sellerCountry || "";
         form.elements.reputationMin.value = entry.filters.reputationMin ?? ""; form.dataset.editId = entry.id;
         doc.getElementById("watchlistFormHeading").textContent = `Edit ${entry.cardName}`;
         formPanel.classList.remove("hidden"); form.querySelector("[name=target]").focus(); return;
@@ -251,7 +262,7 @@ export async function initWatchlistUi({ document: doc = globalThis.document, sto
         if (resolved.unresolved) {
           pendingIntent = intent;
           form.dataset.lookupPending = "1";
-          announce(resolved.note, "error");
+          announce(`${resolved.note} The guide download is user-started and about 50 MB.`, "error");
         } else {
           announce("Choose a target and confirm this card’s watch rule.", "info");
         }

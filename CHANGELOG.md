@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.7.2 — 2026-12-21
+- Recover product-page Watch identity only from the image block beside the product title; conflicting image IDs leave the action unavailable.
+- Resolve Any expansion Wants identities from the cached product map when available, with clear price-guide and verified-ID recovery when the match is unavailable.
+- Use Cardmarket's exact language values in the watch filter, including Simplified and Traditional Chinese; preserve older saved values as selectable options.
+- Add an anonymized product-page fixture with other printings visible and deterministic identity checks.
+
+
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 

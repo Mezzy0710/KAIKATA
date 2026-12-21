@@ -123,18 +123,38 @@
     return /\/Products\/Singles\/[^/]+\/[^/]+\/?$/i.test(String(pathname || ""));
   }
 
-  globalThis.KaikataWatchActions = Object.freeze({ findWatchTargets, isSingleProductPage });
+  // Product detail pages often put idProduct only in the image URL, not a
+  // data attribute or tooltip. Accept only Cardmarket's documented image path;
+  // card names and URL slugs are never converted into guessed IDs.
+  function productIdFromEvidence({ imageUrls = [] } = {}) {
+    const ids = new Set();
+    for (const value of imageUrls) {
+      const match = String(value || "").match(/product-images\.s3\.cardmarket\.com\/1\/\d+\/(\d+)(?:\/|\?|$)/i);
+      if (match) ids.add(match[1]);
+    }
+    return ids.size === 1 ? [...ids][0] : "";
+  }
+
+  function productImageBlockFor(heading) {
+    const main = heading?.closest?.("main");
+    // Cardmarket's single-product page keeps its hero image in this column.
+    // Fail closed if that page structure is absent; searching all of <main>
+    // would mix in other printings from the versions list.
+    return main?.querySelector?.("#mainContent > #image") || null;
+  }
+
+  globalThis.KaikataWatchActions = Object.freeze({ findWatchTargets, isSingleProductPage, productIdFromEvidence, productImageBlockFor });
   if (!globalThis.document || !globalThis.location || globalThis.__kaikataWatchActionsInstalled) return;
   globalThis.__kaikataWatchActionsInstalled = true;
 
   const INTENT_KEY = "kaikataWatchIntentV1";
   const productIdFrom = (node) => {
-    const direct = node?.getAttribute?.("data-product-id") || node?.querySelector?.("[data-product-id]")?.getAttribute("data-product-id");
-    if (direct && /^\d+$/.test(direct)) return direct;
-    const image = node?.querySelector?.("[data-bs-title*='product-images.s3.cardmarket.com'], [data-bs-original-title*='product-images.s3.cardmarket.com']");
-    const encoded = image?.getAttribute("data-bs-title") || image?.getAttribute("data-bs-original-title") || "";
-    const match = encoded.match(/product-images\.s3\.cardmarket\.com\/1\/\d+\/(\d+)\//);
-    return match?.[1] || "";
+    const images = [...(node?.querySelectorAll?.("img, [data-bs-title], [data-bs-original-title]") || [])];
+    const imageUrls = images.flatMap((image) => [
+      image.getAttribute?.("src"), image.getAttribute?.("data-src"), image.getAttribute?.("data-original"),
+      image.getAttribute?.("srcset"), image.getAttribute?.("data-bs-title"), image.getAttribute?.("data-bs-original-title")
+    ]).filter(Boolean);
+    return globalThis.KaikataWatchActions.productIdFromEvidence({ imageUrls });
   };
 
   function buttonHost(row) {
@@ -171,7 +191,7 @@
     if (host.querySelector?.(":scope > .kaikata-watch-unavailable")) return;
     const note = document.createElement("span");
     note.className = "kaikata-watch-unavailable";
-    note.textContent = "Watch unavailable: Cardmarket ID missing.";
+    note.textContent = reason || "Watch unavailable: Cardmarket did not expose a product ID. Open this card's product page and try again.";
     note.title = reason;
     note.setAttribute("aria-label", reason);
     note.style.cssText = "display:block;margin:4px 0;color:#666;font:11px/1.3 system-ui;";
@@ -205,11 +225,14 @@
 
   function scanProduct() {
     if (!isSingleProductPage(location.pathname)) return;
-    const scope = document.querySelector("main") || document;
-    const productId = productIdFrom(scope);
-    if (!productId) return;
     const heading = document.querySelector("main h1, h1");
+    const imageBlock = globalThis.KaikataWatchActions.productImageBlockFor(heading);
+    const productId = productIdFrom(imageBlock);
     const cardName = heading?.textContent.trim().replace(/\s+/g, " ") || "Cardmarket product";
+    if (!productId) {
+      reasonFor(heading?.parentElement || document.querySelector("main") || document.body, "Watch unavailable: Cardmarket product ID was not found on this page. Reload the product page, or add this card manually in KAIKATA using a verified product ID.");
+      return;
+    }
     const expansion = [...document.querySelectorAll(".breadcrumb-item")].map((item) => item.textContent.trim()).filter(Boolean).at(-2) || "";
     const host = heading?.parentElement || document.querySelector("main") || document.body;
     buttonFor(host, "product", cardName, { productId, ...(expansion ? { expansion } : {}) });
