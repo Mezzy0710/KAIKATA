@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KAIKATA · Side panel concept v2</title>
+  <style>
+    @font-face {
+      font-family: Geist;
+      src: url("../extension/app-assets/fonts/Geist-Variable.woff2") format("woff2");
+      font-style: normal;
+      font-weight: 100 900;
+      font-display: swap;
+    }
+    :root {
+      --background: #fff;
+      --foreground: #09090b;
+      --card: #fff;
+      --muted: #f4f4f5;
+      --muted-foreground: #71717a;
+      --border: #e4e4e7;
+      --input: #e4e4e7;
+      --ring: #18181b;
+      --primary: #18181b;
+      --primary-foreground: #fafafa;
+      --secondary: #f4f4f5;
+      --accent: #f4f4f5;
+      --destructive: #dc2626;
+      --success: #16a34a;
+      --warning: #d97706;
+      --radius: 0.5rem;
+      --card-radius: 0.75rem;
+      --shadow-sm: 0 1px 2px rgb(9 9 11 / 0.06);
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --text-body: 14px;
+      --text-small: 12px;
+      --text-heading: 16px;
+      --text-title: 18px;
+    }
+    * { box-sizing: border-box; }
+    html { min-width: 360px; background: var(--background); }
+    body {
+      width: 100%; min-width: 360px; max-width: 420px; min-height: 100vh; margin: 0 auto;
+      background: var(--background); color: var(--foreground);
+      font: 400 var(--text-body)/1.45 Geist, Inter, ui-sans-serif, system-ui, sans-serif;
+    }
+    button, select, input { color: inherit; font: inherit; }
+    button { cursor: pointer; }
+    button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 2px solid var(--ring); outline-offset: 2px;
+    }
+    .icon-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .icon { width: 16px; height: 16px; flex: 0 0 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .icon-lg { width: 20px; height: 20px; flex-basis: 20px; }
+    .app-header { position: sticky; z-index: 3; top: 0; background: var(--background); border-bottom: 1px solid var(--border); }
+    .topbar { height: 52px; display: flex; align-items: center; gap: var(--space-2); padding: 0 var(--space-4); }
+    .brand { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+    .brand-mark { width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--radius); background: var(--primary); color: var(--primary-foreground); }
+    .brand-name { font-size: var(--text-body); font-weight: 600; letter-spacing: -.02em; }
+    .header-spacer { flex: 1; }
+    .header-action { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--radius); color: var(--muted-foreground); background: transparent; }
+    .header-action:hover { background: var(--accent); color: var(--foreground); }
+    main { padding: var(--space-4); }
+    .view { display: none; }
+    .view.active { display: block; }
+    .eyebrow { margin: 0 0 var(--space-1); color: var(--muted-foreground); font-size: var(--text-small); font-weight: 500; }
+    h1 { margin: 0; font-size: var(--text-title); line-height: 1.3; font-weight: 600; letter-spacing: -.02em; }
+    h2 { margin: 0; font-size: var(--text-heading); line-height: 1.35; font-weight: 600; }
+    h3 { margin: 0; font-size: var(--text-body); font-weight: 600; }
+    p { margin: 0; }
+    .muted { color: var(--muted-foreground); }
+    .small { font-size: var(--text-small); }
+    .page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); margin: var(--space-2) 0 var(--space-4); }
+    .page-heading p:not(.eyebrow) { margin-top: var(--space-1); color: var(--muted-foreground); font-size: var(--text-small); }
+    .back-button { display: inline-flex; align-items: center; gap: var(--space-1); min-height: 32px; padding: 0 var(--space-2); margin: -4px 0 var(--space-2) -8px; border: 0; border-radius: var(--radius); background: transparent; color: var(--muted-foreground); font-size: var(--text-small); }
+    .back-button:hover { background: var(--accent); color: var(--foreground); }
+    .card { border: 1px solid var(--border); border-radius: var(--card-radius); background: var(--card); box-shadow: var(--shadow-sm); }
+    .card-pad { padding: var(--space-4); }
+    .stack { display: grid; gap: var(--space-3); }
+    .row { display: flex; align-items: center; gap: var(--space-2); }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+    .button { min-height: 36px; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); padding: 0 var(--space-3); border: 1px solid transparent; border-radius: var(--radius); font-size: var(--text-small); font-weight: 500; white-space: nowrap; }
+    .button-sm { min-height: 32px; padding: 0 var(--space-2); }
+    .button-default { background: var(--primary); color: var(--primary-foreground); }
+    .button-default:hover { opacity: .9; }
+    .button-secondary { border-color: var(--border); background: var(--secondary); color: var(--foreground); }
+    .button-outline { border-color: var(--input); background: var(--background); color: var(--foreground); }
+    .button-outline:hover, .button-secondary:hover { background: var(--accent); }
+    .button-ghost { background: transparent; color: var(--foreground); }
+    .button-ghost:hover { background: var(--accent); }
+    .button-destructive { background: var(--destructive); color: var(--primary-foreground); }
+    .button-full { width: 100%; }
+    .badge { min-height: 22px; display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px; background: var(--background); color: var(--foreground); font-size: var(--text-small); font-weight: 500; white-space: nowrap; }
+    .badge-muted { border-color: transparent; background: var(--muted); color: var(--muted-foreground); }
+    .badge-success { border-color: color-mix(in srgb, var(--success) 24%, var(--border)); background: color-mix(in srgb, var(--success) 8%, var(--background)); color: var(--success); }
+    .badge-warning { border-color: color-mix(in srgb, var(--warning) 24%, var(--border)); background: color-mix(in srgb, var(--warning) 8%, var(--background)); color: var(--warning); }
+    .badge-danger { border-color: color-mix(in srgb, var(--destructive) 24%, var(--border)); background: color-mix(in srgb, var(--destructive) 8%, var(--background)); color: var(--destructive); }
+    .separator { height: 1px; border: 0; margin: var(--space-3) 0; background: var(--border); }
+    .alert { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); font-size: var(--text-small); }
+    .alert-warning { border-color: color-mix(in srgb, var(--warning) 30%, var(--border)); background: color-mix(in srgb, var(--warning) 6%, var(--background)); }
+    .alert-success { border-color: color-mix(in srgb, var(--success) 25%, var(--border)); background: color-mix(in srgb, var(--success) 5%, var(--background)); }
+    .status-icon { color: var(--success); }
+    .status-warning { color: var(--warning); }
+    .status-danger { color: var(--destructive); }
+
+    /* Home feature tiles */
+    .home-intro { margin: var(--space-3) 0 var(--space-5); }
+    .home-intro p { margin-top: var(--space-1); color: var(--muted-foreground); }
+    .tile-list { display: grid; gap: var(--space-3); }
+    .feature-tile { width: 100%; min-height: 108px; display: grid; grid-template-columns: 40px minmax(0, 1fr) 16px; align-items: start; gap: var(--space-3); padding: var(--space-4); text-align: left; border: 1px solid var(--border); border-radius: var(--card-radius); background: var(--card); box-shadow: var(--shadow-sm); }
+    .feature-tile:hover { border-color: var(--ring); }
+    .tile-icon { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); }
+    .tile-copy { min-width: 0; display: grid; gap: var(--space-1); }
+    .tile-title { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-weight: 600; }
+    .tile-description, .tile-status { font-size: var(--text-small); line-height: 1.4; }
+    .tile-description { color: var(--muted-foreground); }
+    .tile-status { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: 500; }
+    .tile-chevron { margin-top: 3px; color: var(--muted-foreground); }
+    .home-foot { margin-top: var(--space-5); text-align: center; color: var(--muted-foreground); font-size: var(--text-small); }
+
+    /* Tabs and step flow */
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius); background: var(--muted); }
+    .tab { height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); border: 0; border-radius: calc(var(--radius) - 2px); background: transparent; color: var(--muted-foreground); font-size: var(--text-small); font-weight: 500; }
+    .tab[aria-selected="true"] { background: var(--background); color: var(--foreground); box-shadow: var(--shadow-sm); }
+    .optimizer-top { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+    .optimizer-top .page-heading { margin: 0; }
+    .step-list { display: grid; gap: var(--space-2); }
+    .step-shell { overflow: hidden; border: 1px solid var(--border); border-radius: var(--card-radius); background: var(--card); box-shadow: var(--shadow-sm); }
+    .step-shell.current { border-color: color-mix(in srgb, var(--ring) 40%, var(--border)); }
+    .step-trigger { width: 100%; min-height: 56px; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); text-align: left; border: 0; background: transparent; }
+    .step-number { width: 24px; height: 24px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%; color: var(--muted-foreground); font-size: var(--text-small); font-weight: 600; }
+    .step-shell.done .step-number { border-color: var(--success); background: var(--success); color: var(--primary-foreground); }
+    .step-shell.current .step-number { border-color: var(--ring); color: var(--foreground); }
+    .step-labels { min-width: 0; display: grid; gap: 1px; }
+    .step-name { font-weight: 500; }
+    .step-summary { overflow: hidden; color: var(--muted-foreground); font-size: var(--text-small); text-overflow: ellipsis; white-space: nowrap; }
+    .step-status { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--muted-foreground); font-size: var(--text-small); }
+    .step-shell.current .step-status { color: var(--foreground); font-weight: 600; }
+    .step-shell.done .step-status { color: var(--success); }
+    .step-body { display: none; padding: 0 var(--space-3) var(--space-3); }
+    .step-shell.open .step-body { display: grid; gap: var(--space-3); }
+    .step-shell.open .step-trigger { min-height: 52px; }
+    .step-detail { padding-top: var(--space-3); border-top: 1px solid var(--border); }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+    .section-heading .muted { font-size: var(--text-small); }
+    .step-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+    .cart-switch { display: flex; align-items: center; gap: var(--space-2); }
+    .switch { appearance: none; width: 36px; height: 20px; margin: 0; border: 1px solid var(--input); border-radius: 999px; background: var(--muted); position: relative; cursor: pointer; }
+    .switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--background); box-shadow: var(--shadow-sm); transition: transform .15s ease; }
+    .switch:checked { background: var(--primary); border-color: var(--primary); }
+    .switch:checked::after { transform: translateX(16px); background: var(--primary-foreground); }
+
+    /* Lists table */
+    .accordion-trigger { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) 0; border: 0; background: transparent; text-align: left; }
+    .accordion-label { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+    .accordion-trigger .chevron { transition: transform .15s ease; }
+    .accordion-trigger[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+    .accordion-content[hidden] { display: none; }
+    .table-wrap { width: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); }
+    table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: var(--text-small); }
+    th, td { padding: var(--space-2); text-align: left; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+    th { background: var(--muted); color: var(--muted-foreground); font-weight: 500; }
+    tbody tr:last-child td { border-bottom: 0; }
+    th:first-child, td:first-child { width: 34%; }
+    .table-value { display: inline-flex; align-items: center; gap: var(--space-1); }
+    .pickup-slot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3); border: 1px dashed var(--border); border-radius: var(--radius); }
+
+    /* Stock progress */
+    .stock-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); }
+    .metric { padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius); }
+    .metric-label { color: var(--muted-foreground); font-size: var(--text-small); }
+    .metric-value { margin-top: 2px; font-size: var(--text-body); font-weight: 600; }
+    .progress { height: 8px; overflow: hidden; border-radius: 999px; background: var(--muted); }
+    .progress-value { width: 34%; height: 100%; border-radius: inherit; background: var(--primary); transition: width .2s ease; }
+    .progress.complete .progress-value { width: 100%; background: var(--success); }
+    .partial-result { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius); background: var(--muted); }
+    .hint { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--muted-foreground); font-size: var(--text-small); }
+
+    /* Plan */
+    .totals { display: grid; gap: var(--space-2); }
+    .total-row { display: flex; justify-content: space-between; gap: var(--space-2); }
+    .total-strong { padding-top: var(--space-2); border-top: 1px solid var(--border); font-weight: 600; }
+    .saving-value { font-size: var(--text-title); font-weight: 600; }
+    .seller-list { display: grid; gap: var(--space-2); }
+    .seller-item { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .seller-trigger { width: 100%; min-height: 44px; display: grid; grid-template-columns: 1fr auto 16px; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 0; background: var(--background); text-align: left; }
+    .seller-content { padding: 0 var(--space-3) var(--space-3); color: var(--muted-foreground); font-size: var(--text-small); }
+    .seller-content[hidden] { display: none; }
+    .state-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+    .state-buttons .button { min-height: 36px; white-space: normal; }
+    .state-panel { display: none; }
+    .state-panel.active { display: block; }
+
+    /* Walk and verify */
+    .seller-progress { display: flex; align-items: center; gap: var(--space-2); }
+    .seller-progress .progress { flex: 1; }
+    .legend { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+    .legend-item { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-small); }
+    .mark { padding: 2px var(--space-2); border-radius: 4px; background: var(--success); color: var(--primary-foreground); font-size: var(--text-small); font-weight: 600; }
+    .mark-neutral { background: var(--muted); color: var(--foreground); }
+    .verify-counts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+    .verify-count { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); }
+
+    /* Watchlist and controls */
+    .form-grid { display: grid; gap: var(--space-3); }
+    .field { display: grid; gap: var(--space-1); }
+    .field label { font-size: var(--text-small); font-weight: 500; }
+    .select { width: 100%; min-height: 36px; padding: 0 32px 0 var(--space-3); border: 1px solid var(--input); border-radius: var(--radius); background: var(--background); font-size: var(--text-small); }
+    .radio-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+    .radio-card { min-height: 56px; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; }
+    .radio-card:has(input:checked) { border-color: var(--ring); background: var(--muted); }
+    .radio-card input { accent-color: var(--primary); }
+    .tooltip-wrap { position: relative; display: inline-flex; }
+    .tooltip-trigger { width: 28px; height: 28px; display: grid; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--background); color: var(--muted-foreground); }
+    .tooltip-content { position: absolute; z-index: 4; bottom: calc(100% + 8px); right: 0; width: 240px; padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--primary); color: var(--primary-foreground); font-size: var(--text-small); box-shadow: var(--shadow-sm); }
+    .tooltip-content[hidden] { display: none; }
+    .footer-note { margin-top: var(--space-4); color: var(--muted-foreground); font-size: var(--text-small); text-align: center; }
+    .toast { position: fixed; z-index: 5; left: 50%; bottom: var(--space-4); width: calc(100% - 32px); max-width: 388px; padding: var(--space-3); transform: translateX(-50%); border: 1px solid var(--border); border-radius: var(--radius); background: var(--foreground); color: var(--primary-foreground); box-shadow: var(--shadow-sm); font-size: var(--text-small); }
+    .toast[hidden] { display: none; }
+    @media (max-width: 375px) {
+      main { padding: var(--space-3); }
+      .step-trigger { grid-template-columns: 28px minmax(0, 1fr) auto; padding-inline: var(--space-2); }
+      .step-status { gap: 2px; }
+      .stock-metrics { gap: var(--space-1); }
+      .metric { padding: var(--space-1); }
+    }
+  </style>
+</head>
+<body>
+  <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-mark" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/><path d="m17 15 3 2-3 2"/></symbol>
+    <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1"/><circle cx="19" cy="20" r="1"/><path d="M3 4h2l2.4 11.4a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 8H6"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M7 14l4-4 3 3 6-7"/><path d="M16 6h4v4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M5 12h14m-7-7 7 7-7 7"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-skip" viewBox="0 0 24 24"><path d="M5 5v14l11-7L5 5Zm12 0v14"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+    <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9h6v6H9z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M20 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 1.4 1.1-1.4 2.4-1.7-.5a8 8 0 0 1-2 1.2l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-2-1.2l-1.7.5-1.4-2.4L8.6 15a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.5a8 8 0 0 1 2-1.2l.3-1.8h2.8l.3 1.8a8 8 0 0 1 2 1.2l1.7-.5 1.4 2.4L19.4 13a8 8 0 0 1 0 2Z" transform="translate(-2 -2)"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 1 4 17.5z"/><path d="M4 17.5A2.5 2.5 0 0 1 6.5 15H20M8 7h8"/></symbol>
+  </svg>
+
+  <header class="app-header">
+    <div class="topbar">
+      <div class="brand"><span class="brand-mark"><svg class="icon"><use href="#i-mark"/></svg></span><span class="brand-name">KAIKATA</span></div>
+      <span class="header-spacer"></span>
+      <button class="header-action" id="homeButton" aria-label="Home" title="Home"><svg class="icon"><use href="#i-home"/></svg></button>
+      <button class="header-action" id="settingsButton" aria-label="Settings" title="Settings"><svg class="icon"><use href="#i-settings"/></svg></button>
+    </div>
+  </header>
+  <main>
+    <section class="view active" id="homeView" aria-label="Home">
+      <div class="home-intro"><p class="eyebrow">YOUR CARDMARKET COMPANION</p><h1>What are you working on?</h1><p>Choose a feature to pick up where you left off.</p></div>
+      <div class="tile-list">
+        <button class="feature-tile" data-open="optimizer" aria-label="Open Cart Optimizer">
+          <span class="tile-icon"><svg class="icon icon-lg"><use href="#i-cart"/></svg></span>
+          <span class="tile-copy"><span class="tile-title">Cart Optimizer</span><span class="tile-description">Find the best seller plan for your cart.</span><span class="tile-status"><svg class="icon status-icon"><use href="#i-check"/></svg>Plan ready · €12.40 saved</span></span>
+          <svg class="icon tile-chevron"><use href="#i-right"/></svg>
+        </button>
+        <button class="feature-tile" data-open="watchlist" aria-label="Open Watchlist">
+          <span class="tile-icon"><svg class="icon icon-lg"><use href="#i-eye"/></svg></span>
+          <span class="tile-copy"><span class="tile-title">Watchlist</span><span class="tile-description">Track card prices and market offers.</span><span class="tile-status"><svg class="icon status-icon"><use href="#i-check"/></svg>3 watches · 1 hit</span></span>
+          <svg class="icon tile-chevron"><use href="#i-right"/></svg>
+        </button>
+        <button class="feature-tile" data-open="guide" aria-label="Open Price Guide preview">
+          <span class="tile-icon"><svg class="icon icon-lg"><use href="#i-chart"/></svg></span>
+          <span class="tile-copy"><span class="tile-title">Price Guide <span class="badge badge-muted"><svg class="icon"><use href="#i-clock"/></svg>Coming later</span></span><span class="tile-description">Explore price trends and statistics.</span><span class="tile-status"><svg class="icon"><use href="#i-clock"/></svg>Guide from 20 Dec</span></span>
+          <svg class="icon tile-chevron"><use href="#i-right"/></svg>
+        </button>
+      </div>
+      <p class="home-foot">Cart data · 10 sellers · 30 cards · €336.53</p>
+    </section>
+
+    <section class="view" id="optimizerView" aria-label="Cart Optimizer">
+      <button class="back-button" data-home><svg class="icon"><use href="#i-chevron"/></svg>Home</button>
+      <div class="optimizer-top">
+        <div class="page-heading"><div><p class="eyebrow">FEATURE</p><h1>Cart Optimizer</h1></div></div>
+        <span class="badge badge-success"><svg class="icon"><use href="#i-check"/></svg>Plan ready</span>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Cart source">
+        <button class="tab" role="tab" aria-selected="true" data-source="cart"><svg class="icon"><use href="#i-cart"/></svg>Cart</button>
+        <button class="tab" role="tab" aria-selected="false" data-source="wizard"><svg class="icon"><use href="#i-book"/></svg>Wizard</button>
+      </div>
+      <div class="row-between small muted" style="margin: var(--space-2) 0 var(--space-3)">
+        <span id="sourceSummary">Cart · 12 wants · 30 cards</span><span>Cart total <strong style="color:var(--foreground)">€336.53</strong></span>
+      </div>
+      <div class="row" style="margin-bottom:var(--space-3)">
+        <button class="button button-secondary button-sm" id="resumeButton"><svg class="icon"><use href="#i-right"/></svg>Resume plan</button>
+        <button class="button button-outline button-sm" id="newPlanButton">Start new plan</button>
+      </div>
+      <div class="alert" id="newPlanNotice" hidden><svg class="icon"><use href="#i-info"/></svg><span>Starts a fresh plan from the selected source. Your current plan is replaced; watches and settings stay.</span></div>
+
+      <div class="step-list" id="stepList" aria-label="Optimization steps">
+        <article class="step-shell done" data-step="cart">
+          <button class="step-trigger" aria-expanded="false"><span class="step-number"><svg class="icon"><use href="#i-check"/></svg></span><span class="step-labels"><span class="step-name">Cart</span><span class="step-summary">12 wants · 30 cards · 10 sellers · €336.53</span></span><span class="step-status"><svg class="icon"><use href="#i-check"/></svg>Done</span></button>
+          <div class="step-body"><div class="step-detail stack"><div class="row-between"><span>10 sellers · 30 cards</span><strong>€336.53</strong></div><p class="small muted">Cart read successfully from the current Cardmarket tab.</p><div class="step-actions"><button class="button button-outline button-sm" data-open-step="lists">Review lists</button></div></div></div>
+        </article>
+        <article class="step-shell done" data-step="lists">
+          <button class="step-trigger" aria-expanded="false"><span class="step-number"><svg class="icon"><use href="#i-check"/></svg></span><span class="step-labels"><span class="step-name">Lists</span><span class="step-summary">12 wants · 2 need review</span></span><span class="step-status"><svg class="icon"><use href="#i-check"/></svg>Done</span></button>
+          <div class="step-body">
+            <div class="step-detail stack">
+              <div class="card card-pad">
+                <button class="accordion-trigger" id="restrictionTrigger" aria-expanded="false" aria-controls="restrictionContent">
+                  <span><span class="accordion-label"><svg class="icon"><use href="#i-list"/></svg>Want restrictions</span><span class="small muted">12 wants · 2 need review</span></span>
+                  <span class="row"><span class="badge badge-warning"><svg class="icon"><use href="#i-info"/></svg>Review 2</span><svg class="icon chevron"><use href="#i-chevron"/></svg></span>
+                </button>
+                <div class="accordion-content" id="restrictionContent" hidden>
+                  <div class="table-wrap"><table><thead><tr><th>Want</th><th><span class="table-value"><svg class="icon"><use href="#i-layers"/></svg>Expansion</span></th><th><span class="table-value"><svg class="icon"><use href="#i-book"/></svg>Language</span></th><th><span class="table-value"><svg class="icon"><use href="#i-shield"/></svg>Condition</span></th><th><span class="table-value"><svg class="icon"><use href="#i-eye"/></svg>Foil</span></th></tr></thead><tbody>
+                    <tr><td>Sol Ring</td><td>Any</td><td>English</td><td>EX+</td><td>Any</td></tr>
+                    <tr><td>Arcane Signet</td><td>Any</td><td>Any</td><td>Good+</td><td>No</td></tr>
+                    <tr><td>Command Tower</td><td>Any</td><td>English</td><td>Played+</td><td>No</td></tr>
+                    <tr><td>Rhystic Study</td><td>Review</td><td>English</td><td>NM</td><td>Any</td></tr>
+                    <tr><td>Swiftfoot Boots</td><td>Review</td><td>Any</td><td>EX+</td><td>No</td></tr>
+                  </tbody></table></div>
+                  <p class="hint" style="margin-top:var(--space-2)"><svg class="icon status-warning"><use href="#i-info"/></svg>Two wants have restrictions that need a quick check.</p>
+                </div>
+              </div>
+              <div class="pickup-slot"><span class="row"><svg class="icon"><use href="#i-plus"/></svg><span><strong>Pickup list</strong><br><span class="small muted">Optional · add a second list</span></span></span><button class="button button-outline button-sm" id="pickupButton">Add list</button></div>
+              <div class="step-actions"><button class="button button-default button-sm" data-open-step="sync">Continue to stock</button></div>
+            </div>
+          </div>
+        </article>
+        <article class="step-shell" data-step="sync">
+          <button class="step-trigger" aria-expanded="false"><span class="step-number">3</span><span class="step-labels"><span class="step-name">Stock</span><span class="step-summary">Seller stock · 10 sellers · 214 offers</span></span><span class="step-status"><svg class="icon"><use href="#i-check"/></svg>Done</span></button>
+          <div class="step-body"><div class="step-detail stack">
+            <div class="section-heading"><h2>Check seller stock</h2><span class="badge badge-muted">Sequential</span></div>
+            <div class="stock-metrics"><div class="metric"><div class="metric-label">Sellers</div><div class="metric-value">10</div></div><div class="metric"><div class="metric-label">Page budget</div><div class="metric-value">40 max</div></div><div class="metric"><div class="metric-label">Estimate</div><div class="metric-value">~2 min</div></div></div>
+            <div class="row-between"><span class="small">Checking Seller 4 of 10 · page 2 of 4</span><span class="small muted" id="progressText">34%</span></div>
+            <div class="progress" id="stockProgress" role="progressbar" aria-label="Seller stock progress" aria-valuenow="34" aria-valuemin="0" aria-valuemax="100"><div class="progress-value"></div></div>
+            <div class="hint"><svg class="icon"><use href="#i-database"/></svg><span>Partial result saved: 3 sellers · 214 offers. It remains available if you stop.</span></div>
+            <div class="row-between"><span class="badge badge-warning" id="stockState"><svg class="icon"><use href="#i-clock"/></svg>Running</span><button class="button button-destructive button-sm" id="stopButton"><svg class="icon"><use href="#i-stop"/></svg>Stop</button></div>
+            <div class="alert alert-warning"><svg class="icon status-warning"><use href="#i-info"/></svg><span>Keep this Cardmarket tab open while stock is checked.</span></div>
+            <div class="step-actions"><button class="button button-outline button-sm" id="skipStockButton">Skip stock</button><button class="button button-default button-sm" data-open-step="plan">View plan</button></div>
+          </div></div>
+        </article>
+        <article class="step-shell current open" data-step="plan">
+          <button class="step-trigger" aria-expanded="true"><span class="step-number">4</span><span class="step-labels"><span class="step-name">Plan</span><span class="step-summary">€324.13 · 8 sellers · €12.40 saved</span></span><span class="step-status"><svg class="icon"><use href="#i-clock"/></svg>Current</span></button>
+          <div class="step-body"><div class="step-detail stack">
+            <div class="section-heading"><h2>Buying plan</h2><button class="button button-ghost button-sm" id="adjustButton"><svg class="icon"><use href="#i-settings"/></svg>Adjust settings</button></div>
+            <div class="card card-pad totals">
+              <div class="total-row"><span class="muted">Current cart</span><strong>€336.53</strong></div>
+              <div class="total-row"><span class="muted">Recommended plan</span><strong>€324.13</strong></div>
+              <hr class="separator" style="margin:var(--space-1) 0">
+              <div class="row-between"><span><span class="saving-value">€12.40 saved</span><br><span class="small muted">Across the full plan</span></span><span class="badge badge-success"><svg class="icon"><use href="#i-shield"/></svg>High confidence</span></div>
+            </div>
+            <div class="state-buttons"><button class="button button-outline" data-state="suppressed">Savings suppressed</button><button class="button button-outline" data-state="review">Needs review</button></div>
+            <div class="state-panel" id="suppressedState"><div class="alert alert-warning"><svg class="icon status-warning"><use href="#i-info"/></svg><span><strong>Savings suppressed.</strong> The plan has incomplete stock data, so KAIKATA cannot compare totals reliably.</span></div></div>
+            <div class="state-panel" id="reviewState"><div class="alert alert-warning"><svg class="icon status-warning"><use href="#i-info"/></svg><span><strong>Needs review.</strong> Two wants have unresolved restrictions. Check Lists before confirming.</span></div></div>
+            <div class="section-heading"><h3>Sellers in this plan</h3><span class="badge badge-muted">8 sellers</span></div>
+            <div class="seller-list">
+              <div class="seller-item"><button class="seller-trigger" aria-expanded="false"><strong>Seller 01</strong><span>€82.60</span><svg class="icon"><use href="#i-chevron"/></svg></button><div class="seller-content" hidden>6 cards · €71.20 articles · €11.40 shipping · plan total €82.60</div></div>
+              <div class="seller-item"><button class="seller-trigger" aria-expanded="false"><strong>Seller 04</strong><span>€46.18</span><svg class="icon"><use href="#i-chevron"/></svg></button><div class="seller-content" hidden>4 cards · €39.00 articles · €7.18 shipping · plan total €46.18</div></div>
+              <div class="seller-item"><button class="seller-trigger" aria-expanded="false"><strong>Seller 06</strong><span>€38.25</span><svg class="icon"><use href="#i-chevron"/></svg></button><div class="seller-content" hidden>3 cards · €31.80 articles · €6.45 shipping · plan total €38.25</div></div>
+            </div>
+            <div class="step-actions"><button class="button button-default button-sm" id="confirmPlanButton">Confirm plan</button></div>
+          </div></div>
+        </article>
+        <article class="step-shell" data-step="walk">
+          <button class="step-trigger" aria-expanded="false"><span class="step-number">5</span><span class="step-labels"><span class="step-name">Walk</span><span class="step-summary">Seller walk · 2 sellers · 5 cards to add</span></span><span class="step-status" data-walk-status><svg class="icon"><use href="#i-clock"/></svg>Next</span></button>
+          <div class="step-body"><div class="step-detail stack">
+            <div class="seller-progress"><strong id="walkCount">Seller 1 of 2</strong><div class="progress"><div class="progress-value" id="walkProgress" style="width:50%"></div></div></div>
+            <div class="card card-pad stack"><div class="row-between"><h3 id="walkSeller">Seller 03</h3><span class="badge badge-muted">Next seller: Seller 08</span></div><p>Open this seller's offers page and use the marks on each listing.</p><div class="legend"><span class="legend-item"><span class="mark">ADD</span>Planned addition</span><span class="legend-item"><span class="mark mark-neutral">IN CART</span>Already added</span></div></div>
+            <div class="step-actions"><button class="button button-outline button-sm" id="skipWalkButton">Skip walk</button><button class="button button-default button-sm" id="nextSellerButton">Next seller <svg class="icon"><use href="#i-right"/></svg></button></div>
+          </div></div>
+        </article>
+        <article class="step-shell" data-step="verify">
+          <button class="step-trigger" aria-expanded="false"><span class="step-number">6</span><span class="step-labels"><span class="step-name">Verify</span><span class="step-summary">KEEP 24 · REMOVE 6 · 30 cards checked</span></span><span class="step-status">Verify</span></button>
+          <div class="step-body"><div class="step-detail stack">
+            <div class="section-heading"><h2>Cart check</h2><span class="badge badge-success"><svg class="icon"><use href="#i-check"/></svg>Plan confirmed</span></div>
+            <div class="verify-counts"><div class="verify-count"><span class="mark">KEEP</span><strong>24</strong><span class="small muted">cards</span></div><div class="verify-count"><span class="mark mark-neutral">REMOVE</span><strong>6</strong><span class="small muted">cards</span></div></div>
+            <p class="small muted">Check the row marks in Cardmarket before you change the cart.</p>
+            <div class="step-actions"><button class="button button-outline button-sm" id="verifyButton">Check cart marks</button></div>
+          </div></div>
+        </article>
+      </div>
+      <p class="footer-note">KAIKATA never changes the cart or places an order.</p>
+    </section>
+
+    <section class="view" id="watchlistView" aria-label="Watchlist">
+      <button class="back-button" data-home><svg class="icon"><use href="#i-chevron"/></svg>Home</button>
+      <div class="page-heading"><div><p class="eyebrow">FEATURE</p><h1>Watchlist</h1><p>3 watches · 1 hit</p></div><span class="badge badge-success"><svg class="icon"><use href="#i-check"/></svg>Active</span></div>
+      <div class="card card-pad stack">
+        <div class="section-heading"><h2>New watch</h2><span class="badge badge-muted">Any printing</span></div>
+        <p class="small muted">Track this card across printings, then narrow by condition, language or foil.</p>
+        <fieldset style="border:0;padding:0;margin:0" class="form-grid"><legend class="small" style="font-weight:500;margin-bottom:var(--space-1)">Printing</legend>
+          <div class="radio-row"><label class="radio-card"><input type="radio" name="printing" value="any" checked><span><strong>Any printing</strong><br><span class="small muted">Default</span></span></label><label class="radio-card"><input type="radio" name="printing" value="exact"><span><strong>Exact printing</strong><br><span class="small muted">Choose one set</span></span></label></div>
+        </fieldset>
+        <div class="form-grid">
+          <div class="field"><label for="conditionSelect">Condition</label><select class="select" id="conditionSelect"><option>Any condition</option><option>Near Mint or better</option><option>Excellent or better</option><option>Good or better</option></select></div>
+          <div class="field"><label for="languageSelect">Language</label><select class="select" id="languageSelect"><option>Any language</option><option>English</option><option>German</option><option>French</option><option>Japanese</option></select></div>
+          <div class="field"><label for="foilSelect">Foil</label><select class="select" id="foilSelect"><option>Any finish</option><option>Non-foil only</option><option>Foil only</option></select></div>
+        </div>
+        <button class="button button-default button-full" id="saveWatchButton"><svg class="icon"><use href="#i-plus"/></svg>Save watch</button>
+      </div>
+      <div class="card card-pad stack" style="margin-top:var(--space-3)">
+        <div class="row-between"><div><h2>Price guide</h2><p class="small muted" style="margin-top:var(--space-1)">Last loaded 20 Dec 2026</p></div><span class="badge badge-warning"><svg class="icon"><use href="#i-clock"/></svg>Stale · 1 day</span></div>
+        <div class="hint"><svg class="icon"><use href="#i-chart"/></svg><span>Guide prices add market context to a watch; they are not a seller offer or a guaranteed future price.</span>
+          <span class="tooltip-wrap"><button class="tooltip-trigger" id="guideTipButton" aria-label="About price guide" aria-expanded="false"><svg class="icon"><use href="#i-info"/></svg></button><span class="tooltip-content" id="guideTooltip" hidden>Price guide statistics summarize reported market prices over time. Use them as context alongside live offers.</span></span>
+        </div>
+        <div class="row-between"><span class="small">Guide date</span><span class="small" style="font-weight:600">20 Dec 2026</span></div>
+      </div>
+      <div class="stack" style="margin-top:var(--space-3)">
+        <div class="section-heading"><h2>Your watches</h2><span class="badge badge-muted">3 total</span></div>
+        <div class="seller-item"><button class="seller-trigger" aria-expanded="false"><strong>Sol Ring · any printing</strong><span class="badge badge-success"><svg class="icon"><use href="#i-check"/></svg>Hit</span><svg class="icon"><use href="#i-chevron"/></svg></button><div class="seller-content" hidden>English · Near Mint or better · non-foil · target €1.50</div></div>
+        <div class="seller-item"><button class="seller-trigger" aria-expanded="false"><strong>Rhystic Study · any printing</strong><span class="badge badge-muted">Watching</span><svg class="icon"><use href="#i-chevron"/></svg></button><div class="seller-content" hidden>Any language · any condition · any finish</div></div>
+      </div>
+    </section>
+
+    <section class="view" id="guideView" aria-label="Price Guide preview">
+      <button class="back-button" data-home><svg class="icon"><use href="#i-chevron"/></svg>Home</button>
+      <div class="page-heading"><div><p class="eyebrow">FEATURE PREVIEW</p><h1>Price Guide</h1><p>Coming later</p></div><span class="tile-icon"><svg class="icon icon-lg"><use href="#i-chart"/></svg></span></div>
+      <div class="card card-pad stack"><span class="badge badge-muted" style="width:max-content">Coming later</span><h2>Price statistics for better timing</h2><p class="muted">The future guide will help you compare market trends and historical prices when deciding whether to buy now or wait.</p><div class="alert"><svg class="icon"><use href="#i-info"/></svg><span>Current guide snapshot: 20 Dec 2026. Statistics are context, not a promise of future prices.</span></div><button class="button button-outline" data-home>Back to features</button></div>
+    </section>
+  </main>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script>
+    const views = [...document.querySelectorAll('.view')];
+    const toast = document.querySelector('#toast');
+    let toastTimer;
+    function showView(name) {
+      views.forEach((view) => view.classList.toggle('active', view.id === `${name}View`));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function notify(message) {
+      toast.textContent = message;
+      toast.hidden = false;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
+    }
+    document.querySelectorAll('[data-open]').forEach((tile) => tile.addEventListener('click', () => showView(tile.dataset.open)));
+    document.querySelectorAll('[data-home]').forEach((button) => button.addEventListener('click', () => showView('home')));
+    document.querySelector('#homeButton').addEventListener('click', () => showView('home'));
+    document.querySelector('#settingsButton').addEventListener('click', () => notify('Settings stay available across plans.'));
+    document.querySelectorAll('.tab').forEach((tab) => tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach((item) => item.setAttribute('aria-selected', String(item === tab)));
+      document.querySelector('#sourceSummary').textContent = tab.dataset.source === 'cart' ? 'Cart · 12 wants · 30 cards' : 'Wizard · 12 wants · 30 cards';
+    }));
+    function openStep(stepName) {
+      document.querySelectorAll('.step-shell').forEach((step) => {
+        const open = step.dataset.step === stepName;
+        step.classList.toggle('open', open);
+        step.querySelector('.step-trigger').setAttribute('aria-expanded', String(open));
+      });
+    }
+    document.querySelectorAll('.step-trigger').forEach((trigger) => trigger.addEventListener('click', () => openStep(trigger.closest('.step-shell').dataset.step)));
+    document.querySelectorAll('[data-open-step]').forEach((button) => button.addEventListener('click', () => openStep(button.dataset.openStep)));
+    const restrictionTrigger = document.querySelector('#restrictionTrigger');
+    restrictionTrigger.addEventListener('click', () => {
+      const expanded = restrictionTrigger.getAttribute('aria-expanded') !== 'true';
+      restrictionTrigger.setAttribute('aria-expanded', String(expanded));
+      document.querySelector('#restrictionContent').hidden = !expanded;
+    });
+    document.querySelectorAll('.seller-trigger').forEach((trigger) => trigger.addEventListener('click', () => {
+      const expanded = trigger.getAttribute('aria-expanded') !== 'true';
+      trigger.setAttribute('aria-expanded', String(expanded));
+      trigger.nextElementSibling.hidden = !expanded;
+    }));
+    document.querySelector('#newPlanButton').addEventListener('click', () => {
+      const notice = document.querySelector('#newPlanNotice');
+      notice.hidden = !notice.hidden;
+      notify('New plan started. Watches and settings are kept.');
+    });
+    document.querySelector('#resumeButton').addEventListener('click', () => { openStep('plan'); notify('Resumed the current plan.'); });
+    document.querySelector('#pickupButton').addEventListener('click', (event) => { event.currentTarget.textContent = 'List added'; notify('Second pickup list slot added.'); });
+    document.querySelector('#stopButton').addEventListener('click', () => {
+      const button = document.querySelector('#stopButton');
+      button.disabled = true;
+      button.textContent = 'Stopped';
+      document.querySelector('#stockState').innerHTML = '<svg class="icon status-warning"><use href="#i-info"/></svg>Stopped · partial saved';
+      document.querySelector('#progressText').textContent = 'Partial';
+      notify('Stock check stopped. Partial results are kept.');
+    });
+    document.querySelector('#skipStockButton').addEventListener('click', () => { notify('Seller stock skipped; existing plan data stays available.'); openStep('plan'); });
+    document.querySelectorAll('[data-state]').forEach((button) => button.addEventListener('click', () => {
+      document.querySelectorAll('.state-panel').forEach((panel) => panel.classList.remove('active'));
+      document.querySelector(`#${button.dataset.state}State`).classList.add('active');
+    }));
+    document.querySelector('#adjustButton').addEventListener('click', () => notify('Plan settings opened for quantities and printing preferences.'));
+    document.querySelector('#confirmPlanButton').addEventListener('click', () => { notify('Plan confirmed. Continue with the seller walk.'); openStep('walk'); });
+    let sellerIndex = 1;
+    document.querySelector('#nextSellerButton').addEventListener('click', () => {
+      sellerIndex = sellerIndex % 2 + 1;
+      document.querySelector('#walkCount').textContent = `Seller ${sellerIndex} of 2`;
+      document.querySelector('#walkSeller').textContent = sellerIndex === 1 ? 'Seller 03' : 'Seller 08';
+      document.querySelector('#walkProgress').style.width = sellerIndex === 1 ? '50%' : '100%';
+      document.querySelector('#nextSellerButton').innerHTML = sellerIndex === 1 ? 'Next seller <svg class="icon"><use href="#i-right"/></svg>' : 'Finish walk';
+      if (sellerIndex === 1) notify('Seller walk complete. Ready to verify the cart.');
+    });
+    document.querySelector('#verifyButton').addEventListener('click', () => notify('24 KEEP and 6 REMOVE marks are ready to check on the cart.'));
+    document.querySelector('#skipWalkButton').addEventListener('click', () => {
+      document.querySelector('[data-walk-status]').innerHTML = '<svg class="icon"><use href="#i-skip"/></svg>Skipped';
+      notify('Seller walk skipped. Verify the cart marks next.');
+      openStep('verify');
+    });
+    document.querySelector('#saveWatchButton').addEventListener('click', () => notify('Watch saved with your selected filters.'));
+    document.querySelector('#guideTipButton').addEventListener('click', () => {
+      const button = document.querySelector('#guideTipButton');
+      const tip = document.querySelector('#guideTooltip');
+      const expanded = button.getAttribute('aria-expanded') !== 'true';
+      button.setAttribute('aria-expanded', String(expanded));
+      tip.hidden = !expanded;
+    });
+    document.addEventListener('keydown', (event) => { if (event.key === 'Escape') document.querySelector('#guideTooltip').hidden = true; });
+  </script>
+</body>
+</html>
