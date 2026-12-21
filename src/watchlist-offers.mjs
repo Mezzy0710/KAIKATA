@@ -40,7 +40,7 @@ function freshness(at, now) {
   return now - time >= DAY ? "stale" : null;
 }
 
-function evaluate(rule, offer, capturedAt, now) {
+function evaluate(rule, offer, capturedAt, now, { checkUnitTarget = true, checkQuantity = true } = {}) {
   const rejected = [];
   const uncertain = [];
   function check(field, actual, expected, passes = (a, b) => a === b) {
@@ -69,10 +69,12 @@ function evaluate(rule, offer, capturedAt, now) {
 
   const cents = Number.isFinite(offer.price) ? Math.round(offer.price * 100) : null;
   const unitCents = Number.isSafeInteger(cents) && cents > 0 && cents / 100 === offer.price ? cents : null;
-  check("price", unitCents, rule.targetCents, (a, b) => a <= b);
+  if (checkUnitTarget) check("price", unitCents, rule.targetCents, (a, b) => a <= b);
+  else if (unitCents === null) uncertain.push("price");
   const available = !offer.stockUnknown && Number.isSafeInteger(offer.available) && offer.available >= 0
     ? offer.available : null;
-  check("quantity", available, rule.quantity, (a, b) => a >= b);
+  if (checkQuantity) check("quantity", available, rule.quantity, (a, b) => a >= b);
+  else if (available === null) uncertain.push("quantity");
   const time = offer.capturedAt ?? capturedAt;
   const issue = freshness(time, now);
   if (issue) uncertain.push(issue);
@@ -83,6 +85,14 @@ function evaluate(rule, offer, capturedAt, now) {
   return { status, rejected, uncertain, articleId, seller: offer.sellerName ?? null,
     unitCents, available, requested: rule.quantity, capturedAt: time,
     productPath: offer.productPath ?? null, offerUrl: offer.offerUrl ?? null };
+}
+
+// A5 uses the same printing and filter checks as A4 but applies its price ceiling to
+// the delivered basket and allocates stock across several watches itself. Keep A4's
+// one-listing/full-quantity/unit-price contract in matchWatchOffers below unchanged.
+export function inspectWatchOffer(entry, offer, capturedAt, now) {
+  const rule = validateWatchEntry(entry);
+  return evaluate(rule, offer ?? {}, capturedAt, now, { checkUnitTarget: false, checkQuantity: false });
 }
 
 // One rule and one user capture. Never aggregate listings or infer coverage outside this capture.
