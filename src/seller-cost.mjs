@@ -1,5 +1,5 @@
 // Per-seller shipping + trustee estimate for a set of offers, including the trustee-observed rule (S4.0).
-import { roundMoney, offerSubtotal } from "./format.mjs?v=20261218a";
+import { roundMoney, offerSubtotal } from "./format.mjs?v=20261221a";
 import { applyShippingOverride } from "./shipping-override.mjs?v=20261218a";
 import { calculateShippingCost, calculateTrusteeFee } from "./shipping.mjs?v=20261218a";
 
@@ -23,7 +23,23 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
   const quantity = offers.reduce((sum, offer) => sum + Number(offer.requiredQuantity || offer.quantity || 1), 0);
 
   const hasOverride = seller.shippingCostOverride !== null && seller.shippingCostOverride !== undefined && Number.isFinite(seller.shippingCostOverride);
-  const shippingResult = hasOverride
+  const wizardShipmentChanged = seller.shippingCostObserved === true && !isEquivalentObservedShipment(seller, offers);
+  const shippingResult = wizardShipmentChanged
+    ? {
+        ok: false,
+        cost: null,
+        method: "Wizard-observed shipping (reference only)",
+        tracked: seller.trackingStatus === "tracked",
+        isRegistered: false,
+        country: seller.sellerCountry || "",
+        cardCount: quantity,
+        estimatedWeight: null,
+        trackedRequired: false,
+        eligibleCount: 0,
+        candidateCount: 0,
+        reason: "Wizard shipment contents changed; observed shipping cannot be applied to this basket"
+      }
+    : hasOverride
     ? applyShippingOverride(seller, offers)
     : calculateShippingCost({
         // A Map holds calibrated per-seller rows (see shipping-calibration.mjs).
@@ -66,7 +82,9 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
       trusteeMethodCategory: trusteeResult.methodCategory,
       trusteeSource,
       trusteeSourceLabel,
-      shippingValue: Number.POSITIVE_INFINITY,
+      shippingValue: wizardShipmentChanged ? null : Number.POSITIVE_INFINITY,
+      shippingUnknown: wizardShipmentChanged,
+      shippingReferenceValue: wizardShipmentChanged && Number.isFinite(seller.shippingValue) ? seller.shippingValue : null,
       totalCost: Number.POSITIVE_INFINITY,
       shippingDebug: shippingResult,
       trusteeDebug: trusteeResult
@@ -93,6 +111,8 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
     trusteeSource,
     trusteeSourceLabel,
     shippingValue,
+    shippingUnknown: false,
+    shippingReferenceValue: null,
     totalCost: roundMoney(shippingValue + trusteeFeeValue),
     shippingDebug: shippingResult,
     trusteeDebug: trusteeResult
@@ -100,15 +120,80 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
 }
 
 export function estimateCurrentTotal(sellers) {
-  const sellerTotals = sellers.map((seller) => Number(seller.total)).filter(Number.isFinite);
-  if (sellerTotals.length) {
-    return sellerTotals.reduce((sum, total) => sum + total, 0);
+  const cartSellers = sellers.filter((seller) => seller?.source !== "candidate");
+  // A partial set of seller totals is not a cart baseline. In particular,
+  // Number(null) is zero and would silently drop a seller from the comparison.
+  // Candidate sellers are appended for optimization, but never belonged to the
+  // original cart whose captured totals make up this baseline.
+  if (!cartSellers.length || cartSellers.some((seller) => seller.total === null || seller.total === undefined || seller.total === "" || !Number.isFinite(Number(seller.total)))) {
+    return null;
   }
+  return cartSellers.reduce((sum, seller) => sum + Number(seller.total), 0);
+}
 
-  return sellers.reduce((sum, seller) => {
-    const cardTotal = seller.items.reduce((itemSum, item) => itemSum + Number(item.quantity || 1) * Number(item.price || 0), 0);
-    return sum + cardTotal + sellerFixedCost(seller);
-  }, 0);
+export function isEquivalentObservedShipment(seller, offers) {
+  const items = Array.isArray(seller?.items) ? seller.items : [];
+  if (!items.length || !Array.isArray(offers) || !offers.length) return false;
+  const byIndex = new Map();
+  for (const offer of offers) {
+    const itemIndex = Number(offer.itemIndex);
+    if (!Number.isInteger(itemIndex) || itemIndex < 0) return false;
+    if (!byIndex.has(itemIndex)) byIndex.set(itemIndex, []);
+    byIndex.get(itemIndex).push(offer);
+  }
+  if (byIndex.size !== items.length) return false;
+  return items.every((item, itemIndex) => {
+    const groupedOffers = byIndex.get(itemIndex);
+    if (!groupedOffers?.length) return false;
+    const offer = groupedOffers[0];
+    if (groupedOffers.some((other) => !sameOfferIdentity(offer, other))) return false;
+    const originalQuantity = Number(item.quantity || 1);
+    const selectedQuantity = groupedOffers.reduce((sum, selected) => {
+      const quantity = Number(selected.requiredQuantity ?? selected.quantity ?? 1);
+      return Number.isFinite(quantity) ? sum + quantity : Number.NaN;
+    }, 0);
+    const originalPrice = Number(item.price);
+    const selectedPrice = Number(offer.unitPrice);
+    return selectedQuantity === originalQuantity
+      && Number.isFinite(originalPrice)
+      && Number.isFinite(selectedPrice)
+      && Math.abs(originalPrice - selectedPrice) < 0.005
+      && sameKnownText(item.cardName, offer.cardName)
+      && sameKnownText(item.setName, offer.setName)
+      && sameKnownText(item.collectorNumber, offer.collectorNumber)
+      && sameKnownText(item.language, offer.language)
+      && sameKnownText(item.condition, offer.condition)
+      && (!item.articleId || String(item.articleId) === String(offer.articleId || ""))
+      && (!item.productId || String(item.productId) === String(offer.productId || ""))
+      && sameKnownFlag(item.foil, offer.foil)
+      && sameKnownFlag(item.signed, offer.signed)
+      && sameKnownFlag(item.altered, offer.altered);
+  });
+}
+
+function sameOfferIdentity(left, right) {
+  const textFields = ["cardName", "setName", "collectorNumber", "language", "condition"];
+  if (textFields.some((field) => normalizeIdentityText(left[field]) !== normalizeIdentityText(right[field]))) return false;
+  if (String(left.articleId ?? "") !== String(right.articleId ?? "")) return false;
+  if (String(left.productId ?? "") !== String(right.productId ?? "")) return false;
+  return left.foil === right.foil && left.signed === right.signed && left.altered === right.altered
+    && Number.isFinite(Number(left.unitPrice))
+    && Number.isFinite(Number(right.unitPrice))
+    && Math.abs(Number(left.unitPrice) - Number(right.unitPrice)) < 0.005;
+}
+
+function normalizeIdentityText(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+function sameKnownText(original, selected) {
+  if (original === null || original === undefined || original === "") return true;
+  return String(original).trim().toLowerCase() === String(selected ?? "").trim().toLowerCase();
+}
+
+function sameKnownFlag(original, selected) {
+  if (typeof original !== "boolean") return true;
+  return original === selected;
 }
 
 export function exactParsedTrusteeValue(seller, articleValue, quantity, shippingMethod, tracked) {

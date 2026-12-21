@@ -1,6 +1,6 @@
 // Explicit boundary between 6B page captures and the existing cart offer groups.
 // Every unresolved field remains a blocking ambiguity until the user records an override.
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261218b';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261221a';
 
 const CONDITION_ORDER = ['Poor', 'Played', 'Light Played', 'Good', 'Excellent', 'Near Mint'];
 const norm = value => String(value ?? '').trim().toLocaleLowerCase();
@@ -59,7 +59,7 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }
   const warnings = [...(data.warnings || [])];
   for (const want of data.wants) {
     const key = String(want.idWant || `row-${want.row || groups.length + 1}`);
-    let sourceGroups = offerGroups.filter(group => normalizeOfferKey(group.cardName) === normalizeOfferKey(want.cardName));
+    let sourceGroups = offerGroups.filter(group => group.offers.some(offer => normalizeOfferKey(offer.cardName) === normalizeOfferKey(want.cardName)));
     if (!sourceGroups.length) {
       ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: ['no required card with this name exists in the cart or Wizard result'] });
       continue;
@@ -90,7 +90,7 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }
     if (blocking.length) ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: blocking });
     const eligible = checked.filter(item => item.check.eligible || (item.check.reasons.length > 0 && item.check.reasons.every(reason => allowed.has(reason)))).map(item => item.offer);
     const demandKey = `want:${key}:${base.cardName}`;
-    groups.push({ ...base, cardName: demandKey, displayCardName: base.cardName, offers: eligible, requiredQuantity: want.quantity, variantCount: new Set(eligible.map(o => `${o.productId}|${o.setName}|${o.language}|${o.condition}|${o.foil}`)).size || 1, wantRow: want.row, wantId: key });
+    groups.push({ ...base, cardName: demandKey, displayCardName: base.cardName, offers: eligible, requiredQuantity: want.quantity, variantCount: new Set(eligible.map(o => `${o.productId}|${o.setName}|${o.language}|${o.condition}|${o.foil}`)).size || 1, wantRow: want.row, wantId: key, exactPrinting: want.productPath === "product" });
     desiredQuantityByCard[demandKey] = want.quantity;
   }
   return { groups, desiredQuantityByCard, ambiguities, warnings };
@@ -101,11 +101,13 @@ export function wizardCaptureToCartPayload(capture) {
   if (!Array.isArray(data?.sellers) || !data.sellers.length) throw new Error('Wizard capture has no seller rows.');
   const warnings = [...(data.warnings || [])];
   const sellers = data.sellers.map((seller, index) => {
+    const sellerName = seller.sellerName || `Wizard seller ${index + 1}`;
     const required = ['sellerName', 'country', 'articleValue', 'shipping', 'total'];
     const missing = required.filter(field => !has(seller[field]));
-    if (missing.length) warnings.push(`${seller.sellerName || `Seller ${index + 1}`}: Wizard costs/details unknown (${missing.join(', ')}).`);
+    if (missing.length) warnings.push(`${sellerName}: Wizard costs/details unknown (${missing.join(', ')}).`);
+    for (const warning of seller.warnings || []) warnings.push(`${sellerName}: ${warning}`);
     return {
-      sellerName: seller.sellerName || `Wizard seller ${index + 1}`,
+      sellerName,
       sellerCountry: seller.country || 'Unknown',
       articleValue: seller.articleValue,
       // The Wizard observed this shipment price. Keep it as an observed fixed cost;
@@ -118,14 +120,20 @@ export function wizardCaptureToCartPayload(capture) {
       trusteeValue: null,
       trusteeUnknown: true,
       total: seller.total,
-      items: (seller.articles || []).map(article => ({
-        articleId: article.idArticle, productId: article.idProduct, cardName: article.cardName,
-        setName: article.expansion, expansionId: article.idExpansion, condition: article.condition,
-        language: article.language, quantity: article.quantity, price: article.unitPrice,
-        foil: article.foil, signed: Array.isArray(article.extras) ? article.extras.some(value => /signed/i.test(value)) : null,
-        altered: Array.isArray(article.extras) ? article.extras.some(value => /altered/i.test(value)) : null,
-        comment: (article.extras || []).join(', '), extras: article.extras || []
-      }))
+      items: (seller.articles || []).map((article, articleIndex) => {
+        const label = article.cardName || `article ${article.idArticle || articleIndex + 1}`;
+        for (const warning of article.warnings || []) {
+          warnings.push(`${sellerName}: ${label}${article.idArticle ? ` (article ${article.idArticle})` : ''}: ${warning}`);
+        }
+        return {
+          articleId: article.idArticle, productId: article.idProduct, cardName: article.cardName,
+          setName: article.expansion, expansionId: article.idExpansion, condition: article.condition,
+          language: article.language, quantity: article.quantity, price: article.unitPrice,
+          foil: article.foil, signed: Array.isArray(article.extras) ? article.extras.some(value => /signed/i.test(value)) : null,
+          altered: Array.isArray(article.extras) ? article.extras.some(value => /altered/i.test(value)) : null,
+          comment: (article.extras || []).join(', '), extras: article.extras || []
+        };
+      })
     };
   });
   return { source: 'wizard-capture', url: capture?.sourceUrl || '', sellers, warnings };

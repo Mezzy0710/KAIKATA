@@ -1,17 +1,31 @@
 // Confirmed plan building and sending, plan text.
 import { state } from "./app-context.mjs?v=20261218a";
-import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20260926b";
+import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261221a";
 import { host } from "./host.mjs?v=20261220b";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261218b";
-import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261218a";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261221a";
+import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261221a";
 import { formatMoney } from "./parser.mjs?v=20260924c";
 import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261218a";
+import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261221a";
 
 export async function buildCurrentConfirmedPlan() {
+  const unresolved = unresolvedOfferRows(state.parsed.sellers || []);
+  if (unresolved.length) {
+    return {
+      ok: false,
+      error: `Resolve missing quantity and price fields before confirming: ${unresolved.map(row => `${row.context} (${row.field})`).join("; ")}.`
+    };
+  }
   if (!state.optimizationResult) {
     return {
       ok: false,
       error: "Build an optimized buying plan before creating a confirmed plan."
+    };
+  }
+  if (state.optimizationResult.insufficientGroups?.length) {
+    return {
+      ok: false,
+      error: "This plan is incomplete. Fill or remove every unresolved demand before sending it to Cardmarket."
     };
   }
 
@@ -74,10 +88,10 @@ export function buildBuyingPlanText(result) {
     const offers = groupedOffers.get(sellerIndex) || [];
     const sellerCost = (result.sellerCosts || []).find((cost) => cost.sellerIndex === sellerIndex) || {};
     const cardTotal = sellerCost.articleValue ?? offerSubtotal(offers);
-    const shippingTotal = sellerCost.shippingValue ?? 0;
-    const trusteeTotal = sellerCost.trusteeFeeValue ?? 0;
+    const shippingTotal = sellerCost.shippingValue;
+    const trusteeTotal = sellerCost.trusteeUnknown ? null : sellerCost.trusteeFeeValue;
     const feeTotal = sellerCost.cardmarketFeeValue ?? 0;
-    const fixedTotal = sellerCost.totalCost ?? (shippingTotal + trusteeTotal + feeTotal);
+    const fixedTotal = sellerCost.totalCost ?? (Number(shippingTotal || 0) + Number(trusteeTotal || 0) + feeTotal);
     const displayTotal = Number.isFinite(fixedTotal) ? roundMoney(cardTotal + fixedTotal) : Number.POSITIVE_INFINITY;
 
     lines.push(`Seller ${index + 1}: ${seller?.sellerName || `Seller ${sellerIndex + 1}`}`);
@@ -86,8 +100,11 @@ export function buildBuyingPlanText(result) {
       lines.push(`- ${qty}x ${offer.cardName} (${offer.condition}) @ ${formatMoney(offer.unitPrice)}`);
     });
     lines.push(`Cards: ${formatMoney(cardTotal)}`);
-    lines.push(`Shipping: ${formatMoney(shippingTotal)}`);
-    lines.push(`Trustee: ${formatMoney(trusteeTotal)}`);
+    const shippingLabel = sellerCost.shippingUnknown
+      ? `Unknown${Number.isFinite(sellerCost.shippingReferenceValue) ? ` (Wizard reference ${formatMoney(sellerCost.shippingReferenceValue)})` : ""}`
+      : Number.isFinite(shippingTotal) ? formatMoney(shippingTotal) : "Unknown";
+    lines.push(`Shipping: ${shippingLabel}`);
+    lines.push(`Trustee: ${sellerCost.trusteeUnknown ? "Unknown (excluded from known-cost subtotal)" : formatMoney(trusteeTotal)}`);
     if (!SHIPPING_DATA_INCLUDES_CARDMARKET_FEE) {
       lines.push(`Fees: ${formatMoney(feeTotal)}`);
     }

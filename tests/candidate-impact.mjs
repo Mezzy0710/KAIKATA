@@ -110,6 +110,16 @@ assert.equal(newSeller.impact.state, "improved");
 assert.equal(newSeller.impact.adds.newSellers, 1);
 assert.equal(newSeller.impact.adds.articles, 5);
 assert.equal(newSeller.impact.removals, 5, "Five cart articles are replaced.");
+assert.notEqual(newSeller.result.statusLabel, "Needs review", "A candidate seller does not invalidate the original cart baseline.");
+assert.equal(newSeller.result.currentTotal, none.result.currentTotal, "The displayed baseline remains the cart-only baseline.");
+assert.equal(typeof newSeller.result.savings, "number");
+assert.equal(newSeller.result.savings, round(newSeller.result.currentTotal - newSeller.result.selectedTotal));
+assert.equal(newSeller.impact.savings, round(newSeller.cartResult.selectedTotal - newSeller.candidateResult.selectedTotal));
+assert.equal(
+  newSeller.result.savings,
+  round(newSeller.cartResult.currentTotal - newSeller.cartResult.selectedTotal) + newSeller.impact.savings,
+  "The final comparison savings include the candidate impact shown on the impact card."
+);
 
 // --- 4b. Only dearer candidates → nothing better, and the plan is the cart-only plan.
 const dearer = run([
@@ -153,6 +163,50 @@ const resolved = buildCandidateImpact({ cartResult: fakeResult(1, 50), candidate
 assert.equal(resolved.state, "improved");
 assert.equal(resolved.savings, null);
 assert.match(headlineText(describeCandidateImpact(resolved).headline), /fewer sellers needing shipping review/);
+const incompleteBaseline = buildCandidateImpact({
+  cartResult: { ...fakeResult(0, 50), totalIncomplete: true },
+  candidateResult: { ...fakeResult(0, 40), totalIncomplete: true },
+  captures: [{ offers: [{}] }],
+  stats: { received: 1, beforeFilter: 1, notInCart: 0, alreadyInCart: 0 }
+});
+assert.equal(incompleteBaseline.savings ?? null, null, "partial or unknown cost totals never produce savings");
+
+// Candidate comparisons never report savings for partial demand coverage. Filling a
+// previously missing demand is still surfaced as a more complete plan.
+const partialDemand = {
+  unresolvedCount: 0,
+  resolvedTotal: 10,
+  selectedTotal: 10,
+  partialPlan: true,
+  insufficientGroups: [{ desiredQuantity: 2, allocatedQuantity: 1, missingQuantity: 1 }],
+  selectedOffers: []
+};
+const completeDemand = {
+  unresolvedCount: 0,
+  resolvedTotal: 20,
+  selectedTotal: 20,
+  partialPlan: false,
+  insufficientGroups: [],
+  selectedOffers: [{ source: "candidate", sellerIndex: 1, itemIndex: "cand:1", requiredQuantity: 1, quantity: 1 }]
+};
+const completed = buildCandidateImpact({
+  cartResult: partialDemand,
+  candidateResult: completeDemand,
+  captures: [{ offers: [{}] }],
+  stats: { received: 1, beforeFilter: 1, notInCart: 0, alreadyInCart: 0 },
+  cartSellerCount: 1
+});
+assert.equal(completed.state, "improved");
+assert.equal(completed.savings, null);
+assert.equal(completed.demandCompletenessImproved, true);
+assert.match(headlineText(describeCandidateImpact(completed).headline), /more complete plan/);
+const stillPartial = buildCandidateImpact({
+  cartResult: partialDemand,
+  candidateResult: { ...partialDemand, selectedTotal: 5, resolvedTotal: 5 },
+  captures: [{ offers: [{}] }],
+  stats: { received: 1, beforeFilter: 1, notInCart: 0, alreadyInCart: 0 }
+});
+assert.equal(stillPartial.state, "nothing-better", "Lower partial subtotal must not be presented as savings.");
 
 // --- Timing on a real-size cart with a realistic amount of wants stock.
 const cards = [...new Set(none.result.selectedOffers.map((offer) => offer.comparableCardName || offer.cardName))];

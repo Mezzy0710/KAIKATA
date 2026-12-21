@@ -7,7 +7,7 @@
 //   web host       → URL hash (cart) + postMessage bridge (src/extension-bridge.mjs)
 //
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
-import { decodeCartForgeHash } from "./importer.mjs?v=20261218a";
+import { decodeCartForgeHash } from "./importer.mjs?v=20261221a";
 import { requestCandidatesFromExtension, sendConfirmedPlanToExtension } from "./extension-bridge.mjs?v=20260927a";
 
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";

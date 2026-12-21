@@ -87,10 +87,17 @@ export function buildCandidateImpact({
   };
   const before = scoreOf(cartResult);
   const after = scoreOf(candidateResult);
-  const sameResolution = after.unresolvedCount === before.unresolvedCount;
+  const sameResolution = after.unresolvedCount === before.unresolvedCount
+    && cartResult?.totalIncomplete !== true
+    && candidateResult?.totalIncomplete !== true;
+  const beforeMissing = missingDemandCopies(cartResult);
+  const afterMissing = missingDemandCopies(candidateResult);
+  const demandCompletenessImproved = afterMissing < beforeMissing;
+  const bothDemandPlansComplete = beforeMissing === 0 && afterMissing === 0;
   const improved = candidateResult !== cartResult && (
-    after.unresolvedCount < before.unresolvedCount ||
-    (sameResolution && before.total - after.total > SAVINGS_EPSILON)
+    demandCompletenessImproved ||
+    (beforeMissing === afterMissing && after.unresolvedCount < before.unresolvedCount) ||
+    (bothDemandPlansComplete && sameResolution && before.total - after.total > SAVINGS_EPSILON)
   );
 
   const shared = { ...base, offersChecked, sellersChecked: captures.length, breakdown };
@@ -103,10 +110,12 @@ export function buildCandidateImpact({
   return {
     ...shared,
     state: "improved",
-    // Only a like-for-like comparison yields a savings figure.
-    savings: sameResolution ? roundMoney(before.total - after.total) : null,
-    before: sameResolution ? roundMoney(before.total) : null,
-    after: sameResolution ? roundMoney(after.total) : null,
+    // Savings require full demand coverage and the same shipping resolution.
+    savings: bothDemandPlansComplete && sameResolution ? roundMoney(before.total - after.total) : null,
+    before: bothDemandPlansComplete && sameResolution ? roundMoney(before.total) : null,
+    after: bothDemandPlansComplete && sameResolution ? roundMoney(after.total) : null,
+    demandCompletenessImproved,
+    remainingDemandCopies: Number.isFinite(afterMissing) ? afterMissing : null,
     adds: {
       articles: adds.reduce((sum, offer) => sum + quantityOf(offer), 0),
       sellers: addSellers.size,
@@ -146,7 +155,7 @@ export function describeCandidateImpact(impact, formatMoney = (value) => `€${N
   const { adds } = impact;
   const actions = ` Add ${plural(adds.articles, "article")} from ${plural(adds.sellers, "seller")} (${plural(adds.newSellers, "new seller")}), remove ${impact.removals}.`;
   lines.headline = impact.savings === null
-    ? { lead: `${checked} → `, strong: "a plan with fewer sellers needing shipping review", tail: `.${actions}` }
+    ? { lead: `${checked} → `, strong: impact.demandCompletenessImproved ? "a more complete plan" : "a plan with fewer sellers needing shipping review", tail: `.${actions}` }
     : { lead: `${checked} → `, strong: `saves ${formatMoney(impact.savings)}`, tail: ` (${formatMoney(impact.before)} → ${formatMoney(impact.after)}).${actions}` };
   return lines;
 }
@@ -172,6 +181,13 @@ function scoreOf(result) {
   const unresolvedCount = Number.isFinite(result?.unresolvedCount) ? result.unresolvedCount : (result?.unresolvedSellers?.length || 0);
   const total = Number.isFinite(result?.resolvedTotal) ? result.resolvedTotal : Number(result?.selectedTotal);
   return { unresolvedCount, total };
+}
+
+function missingDemandCopies(result) {
+  const groups = result?.insufficientGroups || [];
+  if (!groups.length) return result?.partialPlan ? Number.POSITIVE_INFINITY : 0;
+  return groups.reduce((sum, group) => sum + Number(group.missingQuantity
+    ?? Math.max(0, Number(group.desiredQuantity || 0) - Number(group.allocatedQuantity || 0))), 0);
 }
 
 function droppedCartArticles(cartResult, candidateResult) {

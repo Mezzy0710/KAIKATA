@@ -2,13 +2,14 @@
 import { state, ui, elements } from "./app-context.mjs?v=20261218a";
 import { host } from "./host.mjs?v=20261220b";
 import { setMessage, updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
-import { parseExtractedCartPayload, decodeCartForgePayload } from "./importer.mjs?v=20261218a";
+import { parseExtractedCartPayload, decodeCartForgePayload } from "./importer.mjs?v=20261221a";
 import { parseCart, buildShippingIndex, inferSellerCountry } from "./parser.mjs?v=20260924c";
 import {
   buildOfferGroups,
   buildDefaultDesiredQuantities,
-  getTotalCopies
-} from "./offer-groups.mjs?v=20261218b";
+  getTotalCopies,
+  unresolvedOfferRows
+} from "./offer-groups.mjs?v=20261221a";
 import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261218a";
 import { enrichCardsWithReferencePrices } from "./scryfall.mjs?v=20260509m";
 import { updateReferenceTooltips } from "./reference-prices.mjs?v=20261218a";
@@ -127,6 +128,7 @@ export function parseCurrentInput(options = {}) {
   }
 
   const totalCopies = getTotalCopies(offerGroups);
+  const unresolvedQuantityCount = unresolvedOfferRows(state.parsed.sellers).filter(row => row.field === "quantity").length;
   if (!state.parsed.sellerCount || !offerGroups.length) {
     if (!imported.ok && /CARTFORGE_CART=|^\s*\{/.test(String(elements.cartInput.value || "").trim())) {
       setMessage("Cart payload could not be read. Please re-import from the extension or paste plain cart text.");
@@ -142,7 +144,10 @@ export function parseCurrentInput(options = {}) {
     ? "Cart received from Cardmarket. No copy-paste required."
     : "Cart detected. No spreadsheet required.";
   const shippingDetected = state.parsed.sellers.some((seller) => seller.shippingMethod || Number.isFinite(Number(seller.shippingValue)));
-  setMessage(`${sourceText} We found ${state.parsed.sellerCount} seller(s), ${offerGroups.length} card(s), ${totalCopies} total copies. Shipping data ${shippingDetected ? "was" : "was not"} detected.${warningText}`);
+  const copySummary = unresolvedQuantityCount
+    ? `${totalCopies} known copies; ${unresolvedQuantityCount} row(s) need a quantity`
+    : `${totalCopies} total copies`;
+  setMessage(`${sourceText} We found ${state.parsed.sellerCount} seller(s), ${offerGroups.length} card(s), ${copySummary}. Shipping data ${shippingDetected ? "was" : "was not"} detected.${warningText}`);
   if (!autoReveal && imported.ok) {
     updateWorkflowStatus("Ready to review", state.parsed.warnings.length ? "warning" : "good", "Click Review cart to open Step 2.");
   } else {

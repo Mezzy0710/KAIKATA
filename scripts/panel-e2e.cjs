@@ -32,7 +32,7 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
     channel: "chromium",
     headless: true,
     viewport: { width: 1400, height: 1000 },
-    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`]
+    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--host-resolver-rules=MAP * ~NOTFOUND']
   });
   try {
     let worker = context.serviceWorkers()[0] || await context.waitForEvent("serviceworker");

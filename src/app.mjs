@@ -1,21 +1,22 @@
 import { initScryallCache } from "./scryfall.mjs?v=20260509m";
 import { host } from "./host.mjs?v=20261220b";
 import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261218a";
+import { initWatchlistUi } from "./watchlist-ui.mjs?v=20261221a";
 import {
   buildOfferGroups,
   makeVariantKey,
   buildDefaultDesiredQuantities,
   getTotalCopies,
   normalizeOfferKey
-} from "./offer-groups.mjs?v=20261218b";
+} from "./offer-groups.mjs?v=20261221a";
 import { normalizeReferenceKey } from "./reference-prices.mjs?v=20261218a";
 import {
   buildInitialAssignment,
   scoreSelection,
   isBetterScore,
   groupSelectedOffersBySeller
-} from "./optimizer-search.mjs?v=20261218b";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261218b";
+} from "./optimizer-search.mjs?v=20261221a";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261221a";
 import { sellerPlanTemplate, recommendationOfferRowTemplate } from "./view-seller-plan.mjs?v=20261218a";
 import {
   optimizationSummaryTemplate,
@@ -24,12 +25,12 @@ import {
   buildResultWarnings,
   droppedSellersTemplate,
   advancedDetailsTemplate
-} from "./view-results.mjs?v=20261218a";
+} from "./view-results.mjs?v=20261221a";
 import {
   buildCurrentConfirmedPlan,
   sendCurrentConfirmedPlanToExtension,
   buildBuyingPlanText
-} from "./plan-confirm.mjs?v=20261218a";
+} from "./plan-confirm.mjs?v=20261221a";
 import { offerContext, loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261218a";
 import {
   loadIncomingCart,
@@ -44,8 +45,8 @@ import {
   renderInputState,
   renderSummary
 } from "./view-input.mjs?v=20261218a";
-import { desiredCardsTableTemplate } from "./view-review.mjs?v=20261218a";
-import { renderOptimizationViews } from "./optimize-run.mjs?v=20261218a";
+import { desiredCardsTableTemplate } from "./view-review.mjs?v=20261221a";
+import { renderOptimizationViews } from "./optimize-run.mjs?v=20261221a";
 import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261220d";
 import {
   renderDesiredCards,
@@ -88,6 +89,7 @@ async function boot() {
 
   await loadShippingData();
   await initPanel();
+  await initWatchlistUi();
   await loadIncomingCart();
   render();
 }

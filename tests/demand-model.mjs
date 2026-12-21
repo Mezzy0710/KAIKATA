@@ -92,7 +92,7 @@ const copiesOf = (result, cardName) => result.selectedOffers.filter((offer) => o
   // Together still not enough -> insufficient, best partial offers, honest warning.
   const short = run(sellers, { Mountain: 9 });
   assert.equal(short.result.insufficientGroups.length, 1);
-  assert.ok(short.result.warnings.some((w) => w.includes("Mountain") && w.includes("only 8 available")));
+  assert.ok(short.result.warnings.some((w) => w.includes("Mountain") && w.includes("8 of 9 requested copies allocated") && w.includes("1 missing")));
 
   // One listing is enough -> single-offer mode (today's behavior), even when two cheaper
   // listings could share the demand: that keeps results identical for single-offer inputs.

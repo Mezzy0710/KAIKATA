@@ -20,12 +20,20 @@ PASSED=0
 FAILED=0
 SKIPPED=0
 TOTAL=0
+RUN_PERF=0
+RUN_BROWSER=0
+for arg in "$@"; do
+  if [ "$arg" = "--perf" ] || [ "$arg" = "-p" ]; then RUN_PERF=1; fi
+  if [ "$arg" = "--browser" ]; then RUN_BROWSER=1; fi
+done
 
 # Test files to run
 TEST_FILES=(
   "tests/app-split.mjs"
   "tests/candidate-impact.mjs"
+  "tests/cost-baselines.mjs"
   "tests/demand-model.mjs"
+  "tests/optimizer-exhaustive.mjs"
   "tests/candidates.mjs"
   "tests/correctness-optimizer.mjs"
   "tests/optimizer-dynamic-basket-costs.mjs"
@@ -40,6 +48,7 @@ TEST_FILES=(
   "tests/import-versions.mjs"
   "tests/importer.mjs"
   "tests/integration-input-paths.mjs"
+  "tests/listing-capacity.mjs"
   "tests/optimizer-seller-moves.mjs"
   "tests/page-fixtures-2026-12.mjs"
   "tests/parser-mobile-country-aliases.mjs"
@@ -71,10 +80,13 @@ TEST_FILES=(
   "tests/wants-parser.mjs"
   "tests/wantslist-parser.mjs"
   "tests/wizard-parser.mjs"
+  "tests/wizard-import-regressions.mjs"
   "tests/watchlist.mjs"
   "tests/watchlist-signals.mjs"
   "tests/watchlist-alerts.mjs"
   "tests/watchlist-offers.mjs"
+  "tests/watchlist-ui.mjs"
+  "tests/watchlist-targets.mjs"
 )
 
 # Performance test (optional, can be slow)
@@ -124,7 +136,7 @@ echo ""
 echo "────────────────────────────────────────────────────────────────"
 
 # Optional performance test
-if [ "$1" = "--perf" ] || [ "$1" = "-p" ]; then
+if [ "$RUN_PERF" -eq 1 ]; then
   echo ""
   echo "📊 Running performance test..."
   echo "────────────────────────────────────────────────────────────────"
@@ -140,6 +152,16 @@ if [ "$1" = "--perf" ] || [ "$1" = "-p" ]; then
     cat /tmp/perf_test.log
   fi
   echo "────────────────────────────────────────────────────────────────"
+fi
+
+if [ "$RUN_BROWSER" -eq 1 ]; then
+  echo ""
+  echo "🌐 Running Chromium watchlist test..."
+  if run_with_timeout 60 node "$TESTS_DIR/watchlist-browser.mjs"; then
+    PASSED=$((PASSED + 1)); TOTAL=$((TOTAL + 1))
+  else
+    FAILED=$((FAILED + 1)); TOTAL=$((TOTAL + 1))
+  fi
 fi
 
 # Summary

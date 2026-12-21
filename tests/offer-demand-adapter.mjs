@@ -63,7 +63,23 @@ assert.equal(parsedWizard.parsed.sellers.flatMap(seller => seller.items).reduce(
 assert.equal(parsedWizard.parsed.sellers[0].trusteeUnknown, true);
 assert.equal(parsedWizard.parsed.sellers[0].shippingCostOverride, wizardData.sellers[0].shipping);
 assert.equal(parsedWizard.parsed.sellers[0].trusteeValue, null);
-const cost = estimateSellerCost(parsedWizard.parsed.sellers[0], 0, [{ requiredQuantity: 2, quantity: 2, unitPrice: 1.25, setName: 'Alpha', condition: 'Near Mint', language: 'English' }], []);
+const cost = estimateSellerCost(parsedWizard.parsed.sellers[0], 0, parsedWizard.parsed.sellers[0].items.map((item, itemIndex) => ({
+  sellerIndex: 0,
+  itemIndex,
+  articleId: item.articleId,
+  productId: item.productId,
+  cardName: item.cardName,
+  setName: item.setName,
+  collectorNumber: item.collectorNumber,
+  language: item.language,
+  condition: item.condition,
+  foil: item.foil,
+  signed: item.signed,
+  altered: item.altered,
+  requiredQuantity: item.quantity,
+  quantity: item.quantity,
+  unitPrice: item.price
+})), []);
 assert.equal(cost.trusteeSource, 'unknown');
 assert.equal(cost.trusteeUnknown, true);
 assert.equal(cost.shippingValue, wizardData.sellers[0].shipping, 'observed Wizard shipping is preserved');

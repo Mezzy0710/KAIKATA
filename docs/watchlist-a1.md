@@ -16,6 +16,12 @@ Optional saved filters are condition, language, seller country and minimum selle
 - `update(id, patch)`, `setPaused(id, paused)` and `remove(id)` edit, pause/resume and delete local rules.
 - `validateWatchEntry(entry)` performs strict normalization and validation before writes.
 
-This foundation does not add UI entry points, price-guide ingestion, alerts, network requests, matching or optimizer integration. The A1 UI can call this adapter from Wants and product-page actions in a later UI task without changing the saved rule contract.
+## A1b interface
+
+The standalone Watchlist view uses the same adapter in a browser tab or extension side panel. It is available without a cart. Rules can be added manually or started from a Cardmarket product or personal Wants page using “Watch with KAIKATA”; those actions open a prefilled form, where the buyer sets the finish, quantity and target before saving. Printing identity comes from the Cardmarket product ID. Optional condition, language, country and seller-reputation filters use the A1 validator.
+
+The target basis is shown as either a per-card unit price or the delivered total for the requested quantity. Delivered targets are stored as user-entered targets only; this interface does not calculate shipping or fees. Pause, resume, edit and delete use the A1 store methods. Extension state is kept in `chrome.storage.local`; standalone app state uses `localStorage` with the same versioned key.
+
+This interface does not add notifications, price ingestion, matching, network requests or optimizer integration.
 
 Run the model and persistence checks with `node tests/watchlist.mjs`; the test is also part of `bash tests/run-all.sh`.

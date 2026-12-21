@@ -1,21 +1,21 @@
 // The Optimize action, preview refresh, result views, unresolved-seller handlers.
 import { state, elements, ui } from "./app-context.mjs?v=20261218a";
-import { candidateImpactTemplate } from "./view-review.mjs?v=20261218a";
+import { candidateImpactTemplate } from "./view-review.mjs?v=20261221a";
 import {
   optimizationSummaryTemplate,
   buildResultWarnings,
   warningBannerTemplate,
   recommendationsTemplate,
   advancedDetailsTemplate
-} from "./view-results.mjs?v=20261218a";
-import { handleConfirmPlan } from "./plan-confirm.mjs?v=20261218a";
+} from "./view-results.mjs?v=20261221a";
+import { handleConfirmPlan } from "./plan-confirm.mjs?v=20261221a";
 import {
   offerContext,
   runPlanOptimization,
   candidateCaptureForSeller
 } from "./candidates-flow.mjs?v=20261218a";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
-import { buildOfferGroups } from "./offer-groups.mjs?v=20261218b";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261221a";
 import { renderSummary } from "./view-input.mjs?v=20261218a";
 
 export function renderOptimizationViews() {
@@ -67,6 +67,15 @@ export function runOptimizationPlaceholder() {
     return;
   }
 
+  const unresolved = unresolvedOfferRows(sellers);
+  if (unresolved.length) {
+    state.optimizationResult = null;
+    state.optimizationStale = true;
+    updateWorkflowStatus("Resolve missing values", "warning", `Enter a valid quantity and price for ${unresolved.map(row => `${row.context} (${row.field})`).join("; ")} before optimizing.`);
+    renderOptimizationViews();
+    return;
+  }
+
   if (optimizationInProgress) return;
   optimizationInProgress = true;
   updateWorkflowStatus("Optimizing", "muted", "Checking sellers, shipping, and the usual Cardmarket chaos…");
@@ -109,6 +118,9 @@ export function updateOptimizationPreview() {
   elements.optimizationOutput.innerHTML = "";
   const sellers = state.parsed.sellers;
   const offerGroups = buildOfferGroups(sellers);
+  if (state.parsed.source === "wizard-capture" && !state.activeDemandGroups) {
+    state.desiredQuantityByCard = Object.fromEntries(offerGroups.map(group => [group.cardName, group.requiredQuantity]));
+  }
   renderSummary(sellers, state.parsed.itemCount, offerGroups, sellers.reduce((sum, seller) => sum + Number(seller.total || 0), 0));
   elements.notesPanel.classList.add("hidden");
 }

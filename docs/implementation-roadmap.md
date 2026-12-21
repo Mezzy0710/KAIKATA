@@ -27,6 +27,8 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 
 Steps 2 and 1 can run in parallel; step 9 can run any time after 4. Steps 5a and 5b come from the side panel flow spec (19 Dec 2026, Claude Doc "KAIKATA side panel flow spec") and can run before step 6.
 
+**Capacity audit correction (21 Dec 2026):** the Step 6C adapter creates separate demands for selected wants rows, so `optimizer-search.mjs` treats `(sellerIndex, itemIndex)` as shared stock across every demand. Narrower overlapping demands are seeded first; partial allocation is reported per demand, savings are suppressed, and incomplete plans cannot be confirmed. See the `demand-fill.mjs` feasibility contract and `tests/listing-capacity.mjs`.
+
 **Flow spec decisions that bind later steps (19 Dec 2026):**
 - The panel flow is Cart → Lists and preferences → Sync seller stock → Plan → Seller walk → Verify and lock in. The optimizer runs before the seller walk; the walk only executes the plan's add rows. A plan with add rows stays on the walk on every page until "Done adding, check my cart" (2.2.1).
 - The side panel never fetches Cardmarket pages: a fetch from the panel gets HTTP 403 (tested by Kevin). Captures keep running in content scripts on Cardmarket tabs (step 8).
@@ -56,7 +58,7 @@ Read AGENTS.md, CLAUDE.md and E9 in docs/overhaul-backlog.md. Check the current 
 | A5 | A4, shipping model and optimizer | High | Calculate delivered and combined opportunities. Test unchanged shipping, a tracking threshold crossing, trustee changes and incompatible comparison baskets. |
 | A6 | A3, A4 for listing alerts | High | Write a feasibility note only. Compare authorized feeds and delivery channels, verify terms and coverage, and document failure handling and privacy. Do not deploy or send messages. |
 
-A1 foundation is implemented in `src/watchlist.mjs` with persistence and validation tests in `tests/watchlist.mjs`. It establishes the local rule contract only; Wants/product-page UI entry points and all later alert/matching work remain separate.
+A1 foundation is implemented in `src/watchlist.mjs` with persistence and validation tests in `tests/watchlist.mjs`. A1b adds the modular management view and Cardmarket Wants/product-page entry points in `src/watchlist-ui.mjs` and `extension/watchlist-content.js`. It keeps the A1 saved rule contract and does not add alerts, price ingestion or optimizer behavior.
 
 A2 is implemented in `src/watchlist-signals.mjs`. It reuses Step 9's cache and lookup, requests exact watched product ids, and returns per-entry threshold outcomes with guide date and freshness. Paused rules, delivered-total targets, stale data, unknown dates, and missing or zero metrics cannot trigger. These are aggregate market signals; seller filters and delivered costs remain unsupported until later work.
 
@@ -248,11 +250,11 @@ Built on both dependency PRs: #73 (`78d1eb4`, 6A parsers) and #74 (`6afb8d6`, 5B
 
 The existing panel has an expandable “Wants lists and Wizard review” area. It reads the active detail/results page through content-script messaging, discovers all lists, distinguishes unread lists from known counts, remembers selection, and reviews parsed rows, costs and warnings. On panel startup it reads already-open wants-list pages; while open it reads newly loaded/navigated wants-list tabs. Refresh re-reads the current DOM, with no tab creation, reload, or fetch. Closed-panel navigation is read next time the panel opens. Errors keep previous successful captures. See [the implementation and handoff](step-6b-handoff.md).
 
-### Step 6C — Demand and Wizard optimizer integration (next)
+### Step 6C — Demand and Wizard optimizer integration (completed 20 Dec 2026)
 
 Recommended: **GPT-6 in Codex, standard speed, high reasoning**. Quantity mapping, restrictions, and observed shipping/trustee values can change correctness and financial comparisons; use deterministic fixtures and preserve legacy snapshots.
 
-Ready-to-paste starting prompt:
+Original starting prompt (retained for scope and traceability; implementation is complete):
 
 ```text
 Implement KAIKATA roadmap Step 6C. Read AGENTS.md, CLAUDE.md,
@@ -371,7 +373,7 @@ Acceptance: a first-time user can go from an empty panel to confirmed marks with
 
 `src/offer-demand-adapter.mjs` adapts `kaikataPageCapturesV1` into one explicit demand per captured want row, matching only cards already present in the cart or Wizard result. It applies quantity, product printing/expansion, language, minimum condition, foil, signed and altered constraints. Unknown or absent fields block affected offers and appear in the panel; a user can explicitly allow a row with unresolved fields. Wizard sellers/articles enter through the existing extracted-cart importer, and Wizard copy quantities are retained. The captured shipping price is carried as an observed fixed charge; trustee is explicitly unknown and excluded from known-cost subtotals. Savings are suppressed for Wizard plans with unknown trustee fees.
 
-The cart-only flow and optimizer snapshots stay unchanged. `tests/offer-demand-adapter.mjs` covers the wants/Wizard fixtures plus adversarial missing fields, wrong printings and explicit overrides. Packaging passed at 2.5.0. The browser integration script now covers 6C, but could not be run in this environment because Playwright is not installed; rerun `node scripts/panel-captures-e2e.cjs` and `node scripts/panel-e2e.cjs` in the project test environment before merge. Step 7 should not compare savings against Wizard totals until trustee and changed-shipment costs are known or the comparison is limited to complete, equivalent baskets.
+The cart-only flow and optimizer snapshots stay unchanged. `tests/offer-demand-adapter.mjs` covers the wants/Wizard fixtures plus adversarial missing fields, wrong printings and explicit overrides. The combined suite plus performance passed 53/53; extension packaging passed at 2.6.0 (78 files). Both Chromium panel fixture scripts passed in a separate checkout with cached Playwright. Live Cardmarket remains unverified. Step 7 should not compare savings against Wizard totals until trustee and changed-shipment costs are known or the comparison is limited to complete, equivalent baskets.
 
 Recommended: **GPT-6 in Codex, standard speed, high reasoning** for further optimizer and cost work.
 

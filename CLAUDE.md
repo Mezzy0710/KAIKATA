@@ -40,7 +40,7 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 
 ✅ **Live seller additions** (extension 2.3.0, roadmap step 5b): `extension/cartforge-additions.js` compares seller-page DOM snapshots after a user-initiated Cardmarket add. It confirms only a planned article whose stock fell while the cart indicator and total rose; a disappearing/unreadable row is not counted as zero stock. Partial/multi-copy progress is stored as `cartforgeAddProgressV1` for the panel walk. The row shows `In cart ×N` and any remaining `ADD ×N`; clicking ADD selects the row for Cardmarket's own submit button. The floating wants-page box was removed. `src/cart-change.mjs` lets a cart re-read preserve the confirmed plan when its observed additions have the planned quantities and unit prices; unrelated changes restart review. Fixtures from the two anonymized seller captures live in `tests/fixtures/seller-additions-2026-12/`. The panel Sync step now starts a user-triggered stock load or current-page capture through the seller tab's content script; targeted multi-seller capture remains step 8.
 
-✅ **Demand model** (roadmap step 5, 18 Dec 2026): `buildOfferGroups` merges every printing/"(V.n)" version of a card into one demand, except when one seller's cart holds several versions of it (`findSplitCardKeys`; Swamp (V.1)/(V.2)/(V.3) become three demands named with their suffix). `src/demand-fill.mjs` (pure) turns demands into search groups: a demand no single eligible listing can hold, but the listings together can, becomes one unit slot per copy; the search respects each listing's quantity, and `mergeUnitSlots` folds the slots into one plan entry per listing. Demands one listing can hold stay single-offer (results unchanged). `insufficientGroups` is per demand. Extension 2.0.1 captures `productId` / `articleId` per cart item; the demand key is still the card name (candidates have no product id). Known limit: a single-offer demand is never split across cheaper listings
+✅ **Demand model and shared listing capacity** (roadmap step 5; Step 6C correction, 21 Dec 2026): `buildOfferGroups` merges every printing/"(V.n)" version of a card into one demand, except when one seller's cart holds several versions of it (`findSplitCardKeys`; Swamp (V.1)/(V.2)/(V.3) become three demands named with their suffix). `src/demand-fill.mjs` keeps a demand atomic when one eligible listing can satisfy it; otherwise it creates copy slots up to eligible stock, including partial shortages. Search groups keep a `demandId`; `optimizer-search.mjs` shares capacity by `(sellerIndex, itemIndex)` across all groups, assigns narrower overlapping demands first, checks every move against aggregate stock, and exposes `assertListingCapacity` for aligned selections and merged plan rows. Excluded variants never return through a fallback. `insufficientGroups` is based on actual per-demand allocation, the subtotal prices allocated copies only, savings (including candidate comparisons) are suppressed for partial plans, and incomplete plans cannot be confirmed. Extension 2.0.1 captures `productId` / `articleId` per cart item; the cart demand key remains the card name (candidates have no product id). A demand one listing can hold is still never split across cheaper listings.
 
 ✅ **Side panel step flow** (extension 2.2.0, 19 Dec 2026): the panel is a step-by-step flow, one open step at a time: cart → lists → sync (seller stock) → plan → walk (seller walk) → verify. Pure `src/panel-steps.mjs` (no imports): `deriveStep(state, pageType)` (no cart → cart; parsed, lists not accepted → lists; no captures and not skipped → sync; no current confirmed plan → plan; plan with add rows on a seller offers page → walk, unless that seller has none; plan on the cart page → verify; otherwise plan; a plan without add rows skips walk), `describeSteps` (status, hidden, skipped, open, summary per step), `stepSummary` ("Cart · 12 cards · 10 sellers · €336.53"), `primaryAction` (label/action per step), `reduceFlow` / `flowForCart` / `cartKeyOf` (UI flags: `listsAccepted`, `syncSkipped`, reopened step; a different cart restarts the flow), `summarizeConfirmedPlan` / `walkRowsFor`. A stored plan counts as current only if its cart fingerprint matches, it has not expired, and its `selectedTotal` equals the plan on screen. `src/panel-flow.mjs` draws it: step cards and the 6-dot step bar are static markup in `index.html` (`#stepFlow`, hidden outside the panel); at init the panel **moves** the existing sections into the cards (input → cart, review → lists, summary/notes/breakdown/advanced → plan), and per render moves the review's `.candidate-status` into sync and the plan view's cut lists + dropped sellers into verify; walk lists the confirmed plan's add rows for the seller of the active offers URL. The sticky primary button of a step clicks the app's own control (`#runOptimizationButton`, `#confirmPlanButton`, both hidden by CSS in the panel), no logic is copied. `renderPanelSteps()` runs from `render()` in `app.mjs` (one line) and after page changes; reopening a step is UI state only (`flow.open`), released by any primary action, a page-type change, or a read cart. Persistence: `openStep` (only a step the user reopened; the current step is re-derived on load), `listsAccepted`, `syncSkipped`, `flowCartKey` in `kaikataPanelStateV1` (additive; a pre-2.2.0 save that had an optimization restores as past lists/sync). Tab and website unchanged (`scripts/dom-snapshot.cjs --compare` identical on 72 regions). Not in this step: live "In cart" badge and wants-page box (5b), headroom (7), capture from the panel (8), pickup list (10)
 
@@ -186,9 +186,9 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── format.mjs                  # Money/country/field formatting and coercion (pure)
 │   ├── offer-groups.mjs            # Demand model: cart sellers → offer groups (merge/split rule), variants, default quantities
 │   ├── demand-fill.mjs             # Demands → search groups (single offer or unit slots), slot merge (pure)
-│   ├── reference-prices.mjs        # Scryfall reference price lookups and formatting
 │   ├── price-guide.mjs             # Cardmarket low/trend ingestion, compact cache, printing-specific lookup (step 9)
 │   ├── watchlist-signals.mjs       # Exact-printing daily low/trend market signals for E9/A2
+│   ├── reference-prices.mjs        # Scryfall reference price lookups and formatting
 │   ├── seller-cost.mjs             # Per-seller shipping + trustee estimate (S4.0 trustee rule)
 │   ├── cart-optimizer.mjs          # optimizeCart: one optimization run
 │   ├── candidates-flow.mjs         # Wants-stock candidates: context, run, load from the extension
@@ -238,7 +238,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 
 ## Next Steps
 
-Follow the phase order in `docs/overhaul-backlog.md`. Phase 0 verified the price-guide source and fixture format; roadmap step 9 implements ingestion, local caching, freshness, and printing-specific low/trend lookup in `src/price-guide.mjs`. E9/A2 evaluates those aggregate metrics as market signals only; it does not infer stock, seller eligibility, or delivered costs and does not change the panel workflow. Steps 5b, 6A and 6B are implemented. Continue with 6C demand integration in `docs/implementation-roadmap.md`. **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
+Follow the phase order in `docs/overhaul-backlog.md`. Roadmap steps 1, 3, 4, 5, 5a, 5b, 6A–6C, and 9 are implemented; E9/A1 storage, A2, A3 and A4 are implemented. Resolve the demand and cost audit findings before Step 7 savings comparisons. **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
 
 ---
 
@@ -284,6 +284,11 @@ node tests/candidate-impact.mjs
 node tests/host.mjs
 node tests/package-extension.mjs
 node tests/offer-demand-adapter.mjs
+node tests/price-guide.mjs
+node tests/watchlist.mjs
+node tests/watchlist-offers.mjs
+node tests/watchlist-signals.mjs
+node tests/watchlist-alerts.mjs
 node tests/import-versions.mjs
 node tests/page-type.mjs
 node tests/store.mjs
@@ -321,6 +326,12 @@ node tests/scryfall-lookup.mjs   # mocked fetch, no network
 # Wants-list/Wizard panel capture integration (local Playwright, intercepted fixtures only):
 # node scripts/package-extension.mjs --no-zip && node scripts/panel-captures-e2e.cjs
 
+# Ubuntu browser CI (GitHub Actions job "browser"): runs tests/run-all.sh --browser plus
+# panel-e2e.cjs, panel-captures-e2e.cjs and watchlist-entry-e2e.cjs. It starts non-blocking;
+# later, remove continue-on-error from that job and require the "browser" check in main branch
+# protection.
+# node scripts/watchlist-entry-e2e.cjs
+
 # Local development
 open index.html
 # or: python3 -m http.server 8000
@@ -328,8 +339,8 @@ open index.html
 
 ---
 
-Last Updated: December 20, 2026 (wants-list/Wizard optimizer integration, extension 2.5.0)
+Last Updated: December 20, 2026 (Step 6C reconciliation with latest main, extension 2.6.0)
 Branch: `codex/step-6c-optimizer-integration`
 
 
-✅ **Step 6C demand and Wizard integration** (20 Dec 2026, extension 2.5.0): `src/offer-demand-adapter.mjs` consumes the selected `kaikataPageCapturesV1` capture through an explicit boundary. It creates per-want demands only for cards already in cart/Wizard input, with each row's quantity and restrictions (printing, language, minimum condition, foil, signed, altered). Unknown fields block matching and are listed in the panel; an explicit row override is required to proceed with unverified details. Wizard captures convert to the existing extracted-cart payload and preserve observed shipping charges and article quantities. Trustee remains unknown; known-cost subtotals are labelled and savings are suppressed. Changed Wizard shipment contents also make shipping unknown. Website, standalone tab, cart-only optimizer snapshots, panel step flow and seller-walk progress remain covered by the core suite. Fixture Chromium checks are in `scripts/panel-captures-e2e.cjs` and `scripts/panel-e2e.cjs`; they were blocked in this environment because Playwright is not installed.
+✅ **Step 6C demand and Wizard integration** (20 Dec 2026, extension 2.5.0): `src/offer-demand-adapter.mjs` consumes the selected `kaikataPageCapturesV1` capture through an explicit boundary. It creates per-want demands only for cards already in cart/Wizard input, with each row's quantity and restrictions (printing, language, minimum condition, foil, signed, altered). Unknown fields block matching and are listed in the panel; an explicit row override is required to proceed with unverified details. Wizard captures convert to the existing extracted-cart payload and preserve observed shipping charges and article quantities. Trustee remains unknown; known-cost subtotals are labelled and savings are suppressed. Changed Wizard shipment contents are identified as uncertain and suppress savings. Wizard imports skip Scryfall enrichment, preserving the no-background-request boundary. Website, standalone tab, cart-only optimizer snapshots, panel step flow and seller-walk progress remain covered. Against latest main, the suite plus performance passes 53/53 and packaging passes at 2.6.0 (78 files). Both Chromium panel fixture scripts passed in a separate checkout with cached Playwright. Live Cardmarket remains unverified.

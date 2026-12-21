@@ -22,10 +22,10 @@ import { createStore } from "./store.mjs?v=20261220a";
 import { detectPageType } from "./page-type.mjs?v=20261218a";
 import { setMessage } from "./view-helpers.mjs?v=20261218a";
 import { importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261218a";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261218a";
-import { buildOfferGroups } from "./offer-groups.mjs?v=20261218b";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20260926b";
-import { parseExtractedCartPayload } from "./importer.mjs?v=20261218a";
+import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261221a";
+import { buildOfferGroups } from "./offer-groups.mjs?v=20261221a";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261221a";
+import { parseExtractedCartPayload } from "./importer.mjs?v=20261221a";
 import { onlyExpectedAdditions } from "./cart-change.mjs?v=20261220b";
 import {
   STEP_IDS,
