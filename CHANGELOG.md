@@ -3,6 +3,17 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 2.7.0 — 2026-12-21
+
+- **Watchlist** (#83): a standalone watchlist in the app. Save a specific printing and finish with your own price target, with optional condition, language, seller-country and reputation filters, and pause, resume, edit or delete rules without a cart. "Watch with KAIKATA" on Cardmarket product and wants-list pages adds a card to it.
+- **Any expansion watches need the price guide loaded** (#94, loader in this release): an "Any expansion" want is identified by its card (metacard) id, which is only known from Cardmarket's price guide data. Until you click **Load price guide** in the watchlist view, such a watch cannot be saved and the form says so. The price guide and product list are two public files from `downloads.s3.cardmarket.com`, downloaded only when you click (about 47 MB, stored as roughly 4.5 MiB). The row shows "Price guide from <date>" and offers a manual refresh. Nothing is fetched in the background; a failed download or a full storage quota shows an error and saves nothing. Exact-printing watches do not need it.
+- **Delivered and combined watchlist costs** (#92): delivered targets and combined seller baskets are calculated with calibrated shipping and trustee costs, shared article stock, and review reasons for incomplete stock, stale captures and uncertain costs. Calculation layer only; no new screens or alerts.
+- **Costs and savings** (#85, #89): shipping, trustee and comparison baselines were corrected; savings are suppressed for incomplete plans and uncertain costs.
+- **Shopping Wizard intake** (#86, #89): Wizard sellers and articles with missing or uncertain fields are handled explicitly instead of being guessed.
+- **Shared listing capacity** (#87, #89): stock limits are enforced across overlapping wants, so exact-printing wants keep eligible copies; partial plans price only the copies that exist and cannot be confirmed until every want is filled.
+- **Small-cart search** (#88, merged through #89): carts of up to eight groups are searched exhaustively within a 20,000-combination bound, which fixed a case that was €3 too expensive; larger carts keep the heuristic search.
+- **Docs and CI** (#84, #93, #95): roadmap reconciled with step 6C; browser checks now run on Ubuntu in a separate non-blocking CI job.
+
 ## 2.6.0 — 2026-12-20
 
 - Extension options now show local watchlist alert history. Desktop notifications are optional.
