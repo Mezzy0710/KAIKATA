@@ -101,8 +101,12 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
       await panel.locator(`[data-step-primary="${step}"]`).click({ timeout: 5000 });
     }
     await panel.waitForFunction(() => document.querySelector('#optimizationSummary')?.textContent.includes('Known-cost subtotal'));
-    assert.match(await panel.locator('#optimizationSummary').innerText(), /trustee fees are unknown/);
-    assert.doesNotMatch(await panel.locator('#optimizationSummary').innerText(), /saves €|Savings/);
+    const summary = await panel.locator('#optimizationSummary').innerText();
+    assert.match(summary, /trustee fees are unknown/);
+    assert.match(summary, /Savings are not calculated[.]/);
+    assert.doesNotMatch(summary.replace('Savings are not calculated.', ''), /saves?\s+(?:€|EUR)|savings/i);
+    assert.match(summary, /EUR 336\.28/);
+    assert.match(summary, /Total copies: 30\b/);
     await review.getByRole('button', { name: 'Use selected list for required cards', exact: true }).click();
     await panel.waitForFunction(() => document.querySelector('#desiredCardsReview')?.textContent.includes('Want row'));
     assert.match(await review.innerText(), /needs review|Use the selected list/);
