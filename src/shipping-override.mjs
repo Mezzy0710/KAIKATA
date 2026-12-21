@@ -8,14 +8,19 @@ import { estimateShipmentWeight } from "./shipping.mjs?v=20261218a";
 export function applyShippingOverride(seller, offers) {
   const quantity = offers.reduce((sum, o) => sum + Number(o.requiredQuantity || o.quantity || 1), 0);
   const overrideCost = seller.shippingCostOverride;
+  const method = seller.shippingMethod || "Manual override";
+  // A fixed price changes the cost source, not the identity of the selected
+  // shipping method. Registered mail has a different trustee rate from other
+  // tracked mail, so retain that fact for manually priced shipments.
+  const isRegistered = /\bregistered\b|\beinschreiben\b/i.test(method);
   return {
     ok: true,
     cost: overrideCost,
     basePrice: overrideCost,
     cardmarketFeeValue: 0,
-    method: seller.shippingMethod || "Manual override",
+    method,
     tracked: seller.trackingStatus === "tracked",
-    isRegistered: false,
+    isRegistered,
     country: seller.sellerCountry || "",
     cardCount: quantity,
     estimatedWeight: estimateShipmentWeight(offers.length),

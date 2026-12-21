@@ -153,6 +153,13 @@ const resolved = buildCandidateImpact({ cartResult: fakeResult(1, 50), candidate
 assert.equal(resolved.state, "improved");
 assert.equal(resolved.savings, null);
 assert.match(headlineText(describeCandidateImpact(resolved).headline), /fewer sellers needing shipping review/);
+const incompleteBaseline = buildCandidateImpact({
+  cartResult: { ...fakeResult(0, 50), totalIncomplete: true },
+  candidateResult: { ...fakeResult(0, 40), totalIncomplete: true },
+  captures: [{ offers: [{}] }],
+  stats: { received: 1, beforeFilter: 1, notInCart: 0, alreadyInCart: 0 }
+});
+assert.equal(incompleteBaseline.savings ?? null, null, "partial or unknown cost totals never produce savings");
 
 // --- Timing on a real-size cart with a realistic amount of wants stock.
 const cards = [...new Set(none.result.selectedOffers.map((offer) => offer.comparableCardName || offer.cardName))];

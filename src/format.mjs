@@ -48,6 +48,7 @@ export function formatSavings(value) {
 }
 
 export function formatEstimatedMoney(value) {
+  if (value === null || value === undefined || value === "") return "Needs review";
   return Number.isFinite(Number(value)) ? formatMoney(value) : "Needs review";
 }
 
