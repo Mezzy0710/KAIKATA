@@ -16,6 +16,7 @@ const watchScript = manifest.content_scripts.find((entry) => Array.isArray(entry
 assert.ok(watchScript, "Manifest should register Watchlist actions for Cardmarket.");
 assert.ok(watchScript.matches.some((pattern) => pattern.includes("/Wants/")), "Watchlist can start from personal Wants pages.");
 assert.ok(watchScript.matches.some((pattern) => pattern.includes("/Products/")), "Watchlist can start from product pages.");
+assert.ok(watchScript.js.indexOf("cartforge-wants-parser.js") < watchScript.js.indexOf("watchlist-content.js"), "The pure HTML tree parser loads before Watchlist actions.");
 
 const matches = cartScript.matches || [];
 assert.ok(

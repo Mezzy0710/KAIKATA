@@ -120,24 +120,38 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
 }
 
 export function estimateCurrentTotal(sellers) {
+  const cartSellers = sellers.filter((seller) => seller?.source !== "candidate");
   // A partial set of seller totals is not a cart baseline. In particular,
   // Number(null) is zero and would silently drop a seller from the comparison.
-  if (!sellers.length || sellers.some((seller) => seller.total === null || seller.total === undefined || seller.total === "" || !Number.isFinite(Number(seller.total)))) {
+  // Candidate sellers are appended for optimization, but never belonged to the
+  // original cart whose captured totals make up this baseline.
+  if (!cartSellers.length || cartSellers.some((seller) => seller.total === null || seller.total === undefined || seller.total === "" || !Number.isFinite(Number(seller.total)))) {
     return null;
   }
-  return sellers.reduce((sum, seller) => sum + Number(seller.total), 0);
+  return cartSellers.reduce((sum, seller) => sum + Number(seller.total), 0);
 }
 
 export function isEquivalentObservedShipment(seller, offers) {
   const items = Array.isArray(seller?.items) ? seller.items : [];
-  if (!items.length || offers.length !== items.length) return false;
-  const byIndex = new Map(offers.map((offer) => [Number(offer.itemIndex), offer]));
+  if (!items.length || !Array.isArray(offers) || !offers.length) return false;
+  const byIndex = new Map();
+  for (const offer of offers) {
+    const itemIndex = Number(offer.itemIndex);
+    if (!Number.isInteger(itemIndex) || itemIndex < 0) return false;
+    if (!byIndex.has(itemIndex)) byIndex.set(itemIndex, []);
+    byIndex.get(itemIndex).push(offer);
+  }
   if (byIndex.size !== items.length) return false;
   return items.every((item, itemIndex) => {
-    const offer = byIndex.get(itemIndex);
-    if (!offer) return false;
+    const groupedOffers = byIndex.get(itemIndex);
+    if (!groupedOffers?.length) return false;
+    const offer = groupedOffers[0];
+    if (groupedOffers.some((other) => !sameOfferIdentity(offer, other))) return false;
     const originalQuantity = Number(item.quantity || 1);
-    const selectedQuantity = Number(offer.requiredQuantity || offer.quantity || 1);
+    const selectedQuantity = groupedOffers.reduce((sum, selected) => {
+      const quantity = Number(selected.requiredQuantity ?? selected.quantity ?? 1);
+      return Number.isFinite(quantity) ? sum + quantity : Number.NaN;
+    }, 0);
     const originalPrice = Number(item.price);
     const selectedPrice = Number(offer.unitPrice);
     return selectedQuantity === originalQuantity
@@ -155,6 +169,21 @@ export function isEquivalentObservedShipment(seller, offers) {
       && sameKnownFlag(item.signed, offer.signed)
       && sameKnownFlag(item.altered, offer.altered);
   });
+}
+
+function sameOfferIdentity(left, right) {
+  const textFields = ["cardName", "setName", "collectorNumber", "language", "condition"];
+  if (textFields.some((field) => normalizeIdentityText(left[field]) !== normalizeIdentityText(right[field]))) return false;
+  if (String(left.articleId ?? "") !== String(right.articleId ?? "")) return false;
+  if (String(left.productId ?? "") !== String(right.productId ?? "")) return false;
+  return left.foil === right.foil && left.signed === right.signed && left.altered === right.altered
+    && Number.isFinite(Number(left.unitPrice))
+    && Number.isFinite(Number(right.unitPrice))
+    && Math.abs(Number(left.unitPrice) - Number(right.unitPrice)) < 0.005;
+}
+
+function normalizeIdentityText(value) {
+  return String(value ?? "").trim().toLowerCase();
 }
 
 function sameKnownText(original, selected) {

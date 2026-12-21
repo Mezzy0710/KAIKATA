@@ -86,6 +86,7 @@ TEST_FILES=(
   "tests/watchlist-alerts.mjs"
   "tests/watchlist-offers.mjs"
   "tests/watchlist-ui.mjs"
+  "tests/watchlist-targets.mjs"
 )
 
 # Performance test (optional, can be slow)

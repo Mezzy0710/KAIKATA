@@ -122,6 +122,14 @@ function optimize(sellers, desired = {}) {
   assert.equal(changedArticles.length, originalOffers.length);
   assert.equal(changedArticles.reduce((sum, offer) => sum + offer.unitPrice, 0), 12);
   assert.equal(isEquivalentObservedShipment(original, changedArticles), false);
+  const changedQuantity = [{ ...originalOffers[0], requiredQuantity: 2 }];
+  assert.equal(isEquivalentObservedShipment(original, changedQuantity), false, "A changed copy count cannot reuse the observed shipment charge.");
+
+  const disagreeingSlots = [
+    { ...originalOffers[0], requiredQuantity: 1 },
+    { ...originalOffers[0], requiredQuantity: 1, productId: "different-product" }
+  ];
+  assert.equal(isEquivalentObservedShipment(original, disagreeingSlots), false, "Grouped unit slots must agree on identity.");
 
   const changedValue = [{ ...originalOffers[0], requiredQuantity: 1, unitPrice: 8 }];
   const unknownShippingCost = estimateSellerCost(original, 0, changedValue, []);
@@ -129,6 +137,45 @@ function optimize(sellers, desired = {}) {
   assert.equal(unknownShippingCost.shippingValue, null);
   assert.equal(unknownShippingCost.shippingReferenceValue, 2);
   assert.equal(Number.isFinite(unknownShippingCost.totalCost), false);
+}
+
+// A multi-copy Wizard item can be split into unit slots during search. Those
+// slots retain one itemIndex, and the original observed shipping remains valid
+// only when every grouped identity and unit price agrees.
+{
+  const sharedProduct = (sellerName, articleId, shipping) => ({
+    sellerName,
+    country: "Germany",
+    articleValue: 10,
+    shipping,
+    total: 10 + shipping,
+    warnings: [],
+    articles: [{
+      idArticle: articleId,
+      idProduct: "island-print-1",
+      cardName: "Island",
+      expansion: "Test set",
+      condition: "Near Mint",
+      language: "English",
+      quantity: 2,
+      unitPrice: 5,
+      foil: false,
+      extras: [],
+      warnings: []
+    }]
+  });
+  const parsed = wizardCart([
+    sharedProduct("Seller A", "island-a", 2),
+    sharedProduct("Seller B", "island-b", 3)
+  ]);
+  const result = optimize(parsed.sellers, { Island: 4 });
+  assert.equal(result.selectedOffers.reduce((sum, offer) => sum + offer.requiredQuantity, 0), 4);
+  assert.equal(result.unresolvedCount, 0);
+  assert.ok(result.sellerCosts.every((cost) => cost.shippingUnknown === false));
+  assert.deepEqual(result.sellerCosts.map((cost) => cost.shippingValue).sort((a, b) => a - b), [2, 3]);
+  assert.equal(result.shippingTotal, 5, "Both unchanged Wizard shipping charges remain in the selected subtotal.");
+  assert.equal(result.selectedTotal, 25);
+  assert.equal(result.warnings.some((warning) => /Wizard shipment changed/i.test(warning)), false);
 }
 
 // The optimizer emits only a known-cost subtotal when changed Wizard shipping

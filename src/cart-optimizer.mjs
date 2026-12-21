@@ -10,7 +10,7 @@ import {
   assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
 } from "./optimizer-search.mjs?v=20261221a";
-import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261218a";
+import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261221b";
 
 export function optimizeCart(sellers, offerGroups) {
   const shippingRecords = buildShippingIndex(state.shippingData);

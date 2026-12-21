@@ -105,6 +105,7 @@
         "https://*.cardmarket.com/*/*/Products/*"
       ],
       "js": [
+        "cartforge-wants-parser.js",
         "watchlist-content.js"
       ],
       "run_at": "document_idle"
