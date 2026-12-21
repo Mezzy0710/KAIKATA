@@ -18,6 +18,7 @@
 // (moved out of app.mjs, S1.2) wires it to `seller-cost.mjs`.
 import { createSellerCostCache } from "./optimizer-score-cache.mjs?v=20260924b";
 import { estimateSellerCost } from "./seller-cost.mjs?v=20261218a";
+import { improveSmallCartSelection } from "./optimizer-small-cart.mjs?v=20261221a";
 
 const IMPROVEMENT_EPSILON = 0.005;
 
@@ -45,6 +46,17 @@ export function improveSelection({ selection, groups, sellerCount, scoreSelectio
     score = move.score;
     assertListingCapacity(current, groups);
   }
+
+  const bounded = improveSmallCartSelection({
+    selection: current,
+    score,
+    groups,
+    scoreSelection: evaluate,
+    isBetterScore,
+    assertFeasible: (candidate) => assertListingCapacity(candidate, groups)
+  });
+  current = bounded.selection;
+  score = bounded.score;
 
   return { selection: current, score, iterations };
 }
