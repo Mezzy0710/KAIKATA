@@ -27,9 +27,11 @@ export async function buildConfirmedPlan(parsed, optimizationResult, options = {
     cartFingerprint,
     totals: buildTotals(optimizationResult),
     ...(optimizationResult?.totalIncomplete === true ? { costsIncomplete: true } : {}),
+    ...(optimizationResult?.shippingIncomplete === true ? { shippingIncomplete: true } : {}),
+    ...(optimizationResult?.trusteeIncomplete === true ? { trusteeIncomplete: true } : {}),
     assumptions: {
-      shipping: optimizationResult?.totalIncomplete && !optimizationResult?.unknownTrustee
-        ? "At least one Wizard shipping charge is an observed reference because the selected shipment contents changed."
+      shipping: optimizationResult?.shippingIncomplete
+        ? "One or more selected shipping charges are unknown; any Wizard-observed charge for changed contents is a reference only."
         : "Shipping is based on the selected CartForge shipping model and preserved seller/cart data.",
       trustee: optimizationResult?.unknownTrustee
         ? "Trustee fees are unknown for one or more Wizard sellers; they are excluded from known-cost subtotals."
@@ -59,7 +61,8 @@ export async function buildConfirmedPlan(parsed, optimizationResult, options = {
           country: seller.sellerCountry || "Unknown",
           method: sellerCost?.shippingMethod || seller.shippingMethod || "",
           trackingStatus: sellerCost?.trackingStatus || seller.trackingStatus || "unknown",
-          value: finiteNumberOrNull(sellerCost?.shippingValue)
+          value: finiteNumberOrNull(sellerCost?.shippingValue),
+          observedReferenceValue: finiteNumberOrNull(sellerCost?.shippingReferenceValue)
         },
         trusteeAssumption: {
           value: sellerCost?.trusteeUnknown ? null : finiteNumberOrNull(sellerCost?.trusteeFeeValue),
@@ -290,6 +293,7 @@ function rowKey(sellerIndex, itemIndex) {
 }
 
 function finiteNumberOrNull(value) {
+  if (value === null || value === undefined || value === "") return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }
