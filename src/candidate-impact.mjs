@@ -87,7 +87,9 @@ export function buildCandidateImpact({
   };
   const before = scoreOf(cartResult);
   const after = scoreOf(candidateResult);
-  const sameResolution = after.unresolvedCount === before.unresolvedCount;
+  const sameResolution = after.unresolvedCount === before.unresolvedCount
+    && cartResult?.totalIncomplete !== true
+    && candidateResult?.totalIncomplete !== true;
   const improved = candidateResult !== cartResult && (
     after.unresolvedCount < before.unresolvedCount ||
     (sameResolution && before.total - after.total > SAVINGS_EPSILON)
