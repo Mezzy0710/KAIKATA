@@ -3,7 +3,7 @@
 import { validateWatchEntry } from "./watchlist.mjs";
 import { inspectWatchOffer, matchWatchOffers } from "./watchlist-offers.mjs";
 import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261218a";
-import { estimateSellerCost } from "./seller-cost.mjs?v=20261218a";
+import { estimateSellerCost } from "./seller-cost.mjs?v=20261221b";
 
 const DAY = 24 * 60 * 60 * 1000;
 
