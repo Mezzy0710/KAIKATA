@@ -258,7 +258,8 @@ assert.equal(sellerOf("C1"), sellerOf("C2"), "C1 and C2 should come from one Ger
 assert.ok(["A", "B"].includes(sellerOf("C1")));
 assert.equal(unresolved.unresolvedSellers.length, 1);
 assert.equal(unresolved.unresolvedSellers[0].seller.sellerName, "U");
-assert.ok(!Number.isFinite(unresolved.selectedTotal), "A plan with an unresolved seller still displays as unresolved.");
+assert.ok(Number.isFinite(unresolved.selectedTotal), "The displayed total is the known-cost subtotal.");
+assert.equal(unresolved.totalIncomplete, true, "Unknown shipping remains visible as an incomplete plan cost.");
 
 // --- Unresolved fuzz: brute force minimizing (unresolvedCount, resolvedTotal).
 function lexBruteForce(sellers, groups) {
