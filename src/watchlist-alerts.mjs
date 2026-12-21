@@ -1,5 +1,5 @@
 // A3 consumes local observations only. Browser delivery is deliberately separate from history.
-import { PRICE_GUIDE_STORAGE_KEY, createPriceGuideLookup } from "./price-guide.mjs";
+import { PRICE_GUIDE_STORAGE_KEY, cacheProducts, createPriceGuideLookup } from "./price-guide.mjs";
 import { evaluateWatchlistSignals } from "./watchlist-signals.mjs";
 import { matchWatchOffers } from "./watchlist-offers.mjs";
 import { createWatchlistStore } from "./watchlist.mjs";
@@ -11,7 +11,7 @@ const initial = () => ({ schemaVersion: 1, enabled: false, muted: [], history: [
 
 function observations(entries, guide, captures, now) {
   const events = [];
-  if (guide?.schemaVersion === 1 && Array.isArray(guide.products)) {
+  if (guide?.schemaVersion === 1 && cacheProducts(guide).length > 0) {
     const signals = evaluateWatchlistSignals(entries, {
       cache: guide, lookup: createPriceGuideLookup(guide), freshness: "fresh"
     }, { now });
