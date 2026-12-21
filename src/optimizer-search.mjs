@@ -269,12 +269,48 @@ function fillAssignment(groups, orderOf, { strict = false } = {}) {
     const { preferred, fallback } = orderOf(group);
     const pick = preferred.find((offer) => fits(assignment, groups, groupIndex, offer))
       || (strict ? undefined : fallback.find((offer) => fits(assignment, groups, groupIndex, offer)));
+    if (!pick && group.requiredQuantity === 1 &&
+        reassignCopy(assignment, groups, groupIndex, orderOf, strict)) continue;
     if (!pick && strict) {
       return null;
     }
     if (pick) assignment[groupIndex] = pick;
   }
   return assignment;
+}
+
+// A greedy seed can strand a demand even when every copy fits. Walk from the
+// unfilled slot through occupied listings to a spare copy. Only change the
+// assignment after finding a complete path, keeping earlier demands filled.
+function reassignCopy(assignment, groups, start, orderOf, strict) {
+  const queue = [start];
+  const parent = new Map();
+  const visited = new Set();
+  for (const index of queue) {
+    const { preferred, fallback } = orderOf(groups[index]);
+    for (const offer of strict ? preferred : [...preferred, ...fallback]) {
+      const key = offerKey(offer);
+      if (visited.has(key)) continue;
+      visited.add(key);
+      if (fits(assignment, groups, index, offer)) {
+        assignment[index] = offer;
+        let child = index;
+        while (child !== start) {
+          const step = parent.get(child);
+          assignment[step.index] = step.offer;
+          child = step.index;
+        }
+        return true;
+      }
+      assignment.forEach((used, slot) => {
+        if (!used || parent.has(slot) || offerKey(used) !== key ||
+            allocationQuantity(groups[slot], used) !== 1) return;
+        parent.set(slot, { index, offer });
+        queue.push(slot);
+      });
+    }
+  }
+  return false;
 }
 
 // Reorder only positions belonging to groups that compete for a listing. Existing cart
@@ -319,7 +355,7 @@ function constrainedAssignmentOrder(groups) {
     const ranked = [...component].sort((a, b) => {
       const countA = new Set((groups[a].candidates || []).map(offerKey)).size;
       const countB = new Set((groups[b].candidates || []).map(offerKey)).size;
-      return countA - countB || a - b;
+      return countA - countB || Number(!!groups[b].exactPrinting) - Number(!!groups[a].exactPrinting) || a - b;
     });
     positions.forEach((position, index) => { order[position] = ranked[index]; });
   }

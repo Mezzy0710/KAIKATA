@@ -108,10 +108,11 @@ function optimizeWants(sellers, wants) {
   const sellers = [seller("One copy", [{ cardName: "Island", setName: "Alpha", productId: "10", quantity: 1, price: 1 }])];
   const { result } = optimizeWants(sellers, [want("any", 1), want("exact", 2, "product", 10)]);
   assert.equal(result.selectedOffers.length, 1);
+  assert.equal(result.selectedOffers[0].productId, "10", "the only copy goes to the exact printing");
   assert.equal(result.cardTotal, 1);
   assert.equal(result.insufficientGroups.length, 1);
-  assert.equal(result.insufficientGroups[0].wantId, "exact", "the unfilled wants row is retained by identity");
-  assert.equal(result.insufficientGroups[0].wantRow, 2);
+  assert.equal(result.insufficientGroups[0].wantId, "any", "reserve the only copy for the exact printing");
+  assert.equal(result.insufficientGroups[0].wantRow, 1);
   assert.equal(result.insufficientGroups[0].allocatedQuantity, 0);
   assert.equal(result.insufficientGroups[0].missingQuantity, 1);
   assert.equal(result.partialPlan, true);
@@ -124,6 +125,50 @@ function optimizeWants(sellers, wants) {
   const confirmation = await buildCurrentConfirmedPlan();
   assert.equal(confirmation.ok, false);
   assert.match(confirmation.error, /plan is incomplete/i);
+}
+
+// A listing can fill the flexible demand alone, but doing so strands the exact row.
+{
+  const stock = [
+    seller("Alpha", [{ cardName: "Island", setName: "Alpha", productId: "10", quantity: 2, price: 1 }]),
+    seller("Beta", [{ cardName: "Island", setName: "Beta", productId: "20", quantity: 1, price: 2 }])
+  ];
+  const flex = { ...want("any", 1), quantity: 2 };
+  const exact = want("exact", 2, "product", 10);
+  for (const rows of [[flex, exact], [exact, flex]]) {
+    const { result } = optimizeWants(stock, rows);
+    assert.equal(result.partialPlan, false);
+    assert.equal(result.cardTotal, 4);
+    assert.deepEqual(result.selectedOffers.map(o => o.requiredQuantity).sort(), [1, 2]);
+    assertListingCapacity(result.selectedOffers);
+  }
+}
+
+// Compare all 343 nonempty language subsets for three wants with a brute-force
+// maximum-fill oracle. Equal-sized candidate sets can require reassignment.
+{
+  const languages = ["English", "German", "French"];
+  const stock = languages.map((language, i) => {
+    const s = seller(language, [{ cardName: "Island", productId: "10", quantity: 1, price: i + 1 }]);
+    s.items[0].language = language;
+    return s;
+  });
+  const subsets = Array.from({ length: 7 }, (_, i) => languages.filter((_, j) => (i + 1) & (1 << j)));
+  function maxFill(rows, used = []) {
+    if (!rows.length) return 0;
+    const [first, ...rest] = rows;
+    return Math.max(maxFill(rest, used), ...first.filter(lang => !used.includes(lang))
+      .map(lang => 1 + maxFill(rest, [...used, lang])));
+  }
+  for (const a of subsets) for (const b of subsets) for (const c of subsets) {
+    const choices = [a, b, c];
+    const rows = choices.map((allowed, i) => ({
+      ...want("row" + i, i + 1), languageAny: false, languages: allowed
+    }));
+    const { result } = optimizeWants(stock, rows);
+    assert.equal(result.selectedOffers.length, maxFill(choices), JSON.stringify(choices));
+    assertListingCapacity(result.selectedOffers);
+  }
 }
 
 // Search moves cannot move the flexible copy onto a listing already used by the exact row.
