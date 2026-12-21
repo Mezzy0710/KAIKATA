@@ -5,6 +5,9 @@ const CONFIRMED_PLAN_SCHEMA_VERSION = 2;
 const CANONICAL_CART_SCHEMA_VERSION = 1;
 
 export async function buildConfirmedPlan(parsed, optimizationResult, options = {}) {
+  if (optimizationResult?.insufficientGroups?.length) {
+    throw new Error("This plan is incomplete. Resolve every unfilled demand before confirming it to Cardmarket.");
+  }
   const sellers = parsed?.sellers || [];
   const selectedOffers = optimizationResult?.selectedOffers || [];
   const usedSellerIndexes = new Set((optimizationResult?.usedSellers || []).map(({ sellerIndex }) => sellerIndex));

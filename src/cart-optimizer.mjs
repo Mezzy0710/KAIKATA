@@ -1,14 +1,15 @@
 // One optimization run: sellers + offer groups -> result object. Reads state.shippingData, desiredQuantityByCard and variantPreferences (an explicit context is roadmap step 5).
 import { buildShippingIndex } from "./parser.mjs?v=20260924c";
 import { state } from "./app-context.mjs?v=20261218a";
-import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261218b";
+import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261221a";
 import { makeVariantKey } from "./offer-groups.mjs?v=20261221a";
 import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261218a";
 import {
   buildInitialAssignment,
   optimizeBySellerMoves,
+  assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
-} from "./optimizer-search.mjs?v=20261218b";
+} from "./optimizer-search.mjs?v=20261221a";
 import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261218a";
 
 export function optimizeCart(sellers, offerGroups) {
@@ -20,10 +21,6 @@ export function optimizeCart(sellers, offerGroups) {
   });
   const warnings = [];
   const costNotes = [];
-  // Per demand, not per search group: a demand is short only when the eligible offers together cannot cover it.
-  const insufficientGroups = demands
-    .filter((demand) => demand.desiredQuantity > 0 && demand.availableQuantity < demand.desiredQuantity)
-    .map((demand) => demand.group);
   // Official table calibrated with the shipping options seen in the cart; one row list per seller.
   const shippingCalibration = buildSellerShippingRecords({
     shippingRecords,
@@ -33,7 +30,28 @@ export function optimizeCart(sellers, offerGroups) {
   const sellerShippingRecords = shippingCalibration.recordsBySellerIndex;
   const initialOffers = buildInitialAssignment(groups, sellers, sellerShippingRecords);
   const optimization = optimizeBySellerMoves(initialOffers, groups, sellers, sellerShippingRecords);
+  const allocatedByDemand = new Map();
+  optimization.selectedOffers.forEach((offer) => {
+    if (!offer.demandId) return;
+    const quantity = offer.unitSlot ? 1 : Number(offer.requiredQuantity || 1);
+    allocatedByDemand.set(offer.demandId, (allocatedByDemand.get(offer.demandId) || 0) + quantity);
+  });
+  const demandStatus = demands.map((demand) => ({
+    ...demand,
+    allocatedQuantity: allocatedByDemand.get(demand.demandId) || 0,
+    missingQuantity: Math.max(0, demand.desiredQuantity - (allocatedByDemand.get(demand.demandId) || 0))
+  }));
+  const insufficientGroups = demandStatus
+    .filter((demand) => demand.missingQuantity > 0)
+    .map((demand) => ({
+      ...demand.group,
+      allocatedQuantity: demand.allocatedQuantity,
+      missingQuantity: demand.missingQuantity,
+      desiredQuantity: demand.desiredQuantity,
+      availableQuantity: demand.availableQuantity
+    }));
   const selectedOffers = mergeUnitSlots(optimization.selectedOffers);
+  assertListingCapacity(selectedOffers);
   const score = optimization.score;
   const currentTotal = estimateCurrentTotal(sellers);
   const usedSellerIndexes = new Set(selectedOffers.map((offer) => offer.sellerIndex));
@@ -58,8 +76,8 @@ export function optimizeCart(sellers, offerGroups) {
 
   if (insufficientGroups.length) {
     insufficientGroups.forEach((group) => {
-      const maxAvailable = demands.find((demand) => demand.group === group)?.availableQuantity ?? 0;
-      warnings.push(`⚠️ ${group.cardName}: only ${maxAvailable} available, but desired quantity is ${group.desiredQuantity}.`);
+      const label = group.wantRow ? `Wants row ${group.wantRow} (${group.displayCardName || group.cardName})` : (group.displayCardName || group.cardName);
+      warnings.push(`⚠️ ${label}: ${group.allocatedQuantity} of ${group.desiredQuantity} requested copies allocated; ${group.missingQuantity} missing.`);
     });
   }
 
@@ -68,7 +86,7 @@ export function optimizeCart(sellers, offerGroups) {
   }
 
   if (insufficientGroups.length) {
-    costNotes.push(`${insufficientGroups.length} card(s) could not be fully covered by the available offers.`);
+    costNotes.push(`${insufficientGroups.length} demand(s) are incomplete. Totals include allocated copies only; savings are not calculated.`);
   }
 
   if (countryWarnings.length) {
@@ -99,7 +117,8 @@ export function optimizeCart(sellers, offerGroups) {
   if (!unknownTrusteeSellers.length) {
     costNotes.push("Trustee fees and final checkout total are estimated. Verify at Cardmarket before purchasing.");
   }
-  const statusLabel = insufficientGroups.length
+  const partialPlan = insufficientGroups.length > 0;
+  const statusLabel = partialPlan
     ? "Action required"
     : unresolvedShippingCosts.length || countryWarnings.length || unknownTrusteeSellers.length || changedWizardShipping.length || !Number.isFinite(currentTotal)
       ? "Needs review"
@@ -125,6 +144,7 @@ export function optimizeCart(sellers, offerGroups) {
     shippingIncomplete,
     trusteeIncomplete,
     comparisonIncomplete,
+    partialPlan,
     unknownTrustee: unknownTrusteeSellers.length > 0,
     usedSellers,
     droppedSellers,

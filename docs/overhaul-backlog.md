@@ -417,3 +417,9 @@ Reproduced against main at `56d2d9a`. The current fixtures pass, but the followi
 - Honor explicit exclusions, share capacity across overlapping wants and price only allocated stock. Keep shortages visible.
 - Exclude uncertain shipping from known costs, preserve registered-mail status for manual shipping overrides and reject incomplete comparison baselines.
 - The four-card search counterexample costs €40 versus an enumerated €37 minimum. Distinguish this search gap from infeasible allocations and the existing split-offer limitation.
+
+## Revision log — 21 Dec 2026 (Step 6C listing capacity audit)
+
+- Corrected three audited demand-allocation defects: all-excluded variants stay excluded; overlapping wants rows now share physical listing stock; short demands allocate only available copies and retain the unfilled quantity by demand.
+- Initial assignment handles shared-listing groups narrow-first, while search moves and merged result rows pass the same aggregate listing-capacity invariant. The ordinary single-listing demand rule and its price model remain intact.
+- Partial subtotals include allocated copies only, savings are suppressed (including the wants-stock comparison), and the confirmed-plan path rejects incomplete demand. Candidate stock can be surfaced as a more complete plan without inventing a savings figure. `tests/listing-capacity.mjs` covers both wants-row orders, reassignment, search moves, result merging, exclusions, partial totals and confirmation.

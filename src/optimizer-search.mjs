@@ -2,8 +2,17 @@
 // `scoreSelection` / `isBetterScore`, so this module knows nothing about app state,
 // shipping tables or the DOM.
 //
-// `selection` is index-aligned with `groups` (one slot per group, `undefined` for
-// excluded groups). Every trial built here keeps that alignment.
+// Feasibility contract for the assignment search:
+// - `selection` is index-aligned with `groups`; an undefined entry means that demand
+//   copy was not allocated.
+// - `group.candidates` contains only offers allowed for that demand, and each offer's
+//   `quantity` is the available stock on its (sellerIndex, itemIndex) listing.
+// - A normal group is atomic and consumes `group.requiredQuantity` copies from one
+//   listing. A `unitSlot` consumes one copy. Different groups, including different
+//   wants rows, share the same listing capacity.
+// - Every seed and move must satisfy `assertListingCapacity`; `fits` is the local check
+//   used before adding a group to a listing. Search code may leave a group undefined to
+//   report a partial result, but must never fabricate stock or relax a candidate filter.
 //
 // `improveSelection` itself stays cost-model free. Below it, the scoring and assignment glue
 // (moved out of app.mjs, S1.2) wires it to `seller-cost.mjs`.
@@ -13,9 +22,14 @@ import { estimateSellerCost } from "./seller-cost.mjs?v=20261218a";
 const IMPROVEMENT_EPSILON = 0.005;
 
 export function improveSelection({ selection, groups, sellerCount, scoreSelection, isBetterScore, maxIterations = 500 }) {
-  const context = { groups, sellerCount, scoreSelection, isBetterScore };
+  const evaluate = (candidateSelection) => ({
+    ...scoreSelection(candidateSelection),
+    allocatedQuantity: allocatedQuantity(candidateSelection, groups)
+  });
+  const context = { groups, sellerCount, scoreSelection: evaluate, isBetterScore };
   let current = [...selection];
-  let score = scoreSelection(current);
+  assertListingCapacity(current, groups);
+  let score = evaluate(current);
   let iterations = 0;
 
   while (iterations < maxIterations) {
@@ -29,6 +43,7 @@ export function improveSelection({ selection, groups, sellerCount, scoreSelectio
     }
     current = move.selection;
     score = move.score;
+    assertListingCapacity(current, groups);
   }
 
   return { selection: current, score, iterations };
@@ -37,6 +52,10 @@ export function improveSelection({ selection, groups, sellerCount, scoreSelectio
 // Fewer unresolved sellers wins outright; otherwise compare the resolved total.
 // Scores without these fields fall back to `total`.
 function isImprovement(trialScore, score) {
+  if (Number.isFinite(trialScore.allocatedQuantity) && Number.isFinite(score.allocatedQuantity)
+    && trialScore.allocatedQuantity !== score.allocatedQuantity) {
+    return trialScore.allocatedQuantity > score.allocatedQuantity;
+  }
   const trialUnresolved = trialScore.unresolvedCount ?? 0;
   const currentUnresolved = score.unresolvedCount ?? 0;
   if (trialUnresolved !== currentUnresolved) {
@@ -45,25 +64,27 @@ function isImprovement(trialScore, score) {
   return (trialScore.resolvedTotal ?? trialScore.total) - (score.resolvedTotal ?? score.total) < -IMPROVEMENT_EPSILON;
 }
 
-// Multi-offer demands are expanded into unit slots (`group.unitSlot`, requiredQuantity 1, one
-// slot per copy). A listing can serve at most `offer.quantity` slots; other groups are
-// unconstrained, exactly as before.
 function offerKey(offer) {
   return `${offer.sellerIndex}:${offer.itemIndex}`;
 }
 
+function allocationQuantity(group, offer) {
+  return group?.unitSlot ? 1 : Number(offer?.requiredQuantity ?? group?.requiredQuantity ?? 1);
+}
+
+function allocatedQuantity(selection, groups) {
+  return selection.reduce((sum, offer, groupIndex) => sum + (offer ? allocationQuantity(groups[groupIndex], offer) : 0), 0);
+}
+
 function fits(selection, groups, groupIndex, offer) {
-  if (!groups[groupIndex]?.unitSlot) {
-    return true;
-  }
   const key = offerKey(offer);
   let used = 0;
   for (let index = 0; index < selection.length; index += 1) {
-    if (index !== groupIndex && groups[index]?.unitSlot && selection[index] && offerKey(selection[index]) === key) {
-      used += 1;
+    if (index !== groupIndex && selection[index] && offerKey(selection[index]) === key) {
+      used += allocationQuantity(groups[index], selection[index]);
     }
   }
-  return used < Number(offer.quantity || 1);
+  return used + allocationQuantity(groups[groupIndex], offer) <= Number(offer.quantity || 1);
 }
 
 function candidateFor(selection, groups, groupIndex, sellerIndex) {
@@ -228,9 +249,9 @@ export const MAX_OPTIMIZATION_ITERATIONS = 500;
 // Returns null when a non-empty group cannot be filled (a seller that lacks a card or capacity).
 function fillAssignment(groups, orderOf, { strict = false } = {}) {
   const assignment = new Array(groups.length);
-  for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
+  for (const groupIndex of constrainedAssignmentOrder(groups)) {
     const group = groups[groupIndex];
-    if (!group.candidates.length) {
+    if (!group.candidates?.length) {
       continue;
     }
     const { preferred, fallback } = orderOf(group);
@@ -239,9 +260,58 @@ function fillAssignment(groups, orderOf, { strict = false } = {}) {
     if (!pick && strict) {
       return null;
     }
-    assignment[groupIndex] = pick || group.candidates[0];
+    if (pick) assignment[groupIndex] = pick;
   }
   return assignment;
+}
+
+// Reorder only positions belonging to groups that compete for a listing. Existing cart
+// groups have disjoint listings, so their assignment order and search seeds stay unchanged.
+// Within a shared-listing component, narrow demands are assigned first so a flexible want
+// can use its alternate listing instead of starving a later exact-printing want.
+function constrainedAssignmentOrder(groups) {
+  const parents = groups.map((_, index) => index);
+  const find = (index) => {
+    while (parents[index] !== index) {
+      parents[index] = parents[parents[index]];
+      index = parents[index];
+    }
+    return index;
+  };
+  const union = (left, right) => {
+    const rootLeft = find(left);
+    const rootRight = find(right);
+    if (rootLeft !== rootRight) parents[rootRight] = rootLeft;
+  };
+  const firstGroupByListing = new Map();
+
+  groups.forEach((group, groupIndex) => {
+    const listingKeys = new Set((group.candidates || []).map(offerKey));
+    for (const key of listingKeys) {
+      if (firstGroupByListing.has(key)) union(groupIndex, firstGroupByListing.get(key));
+      else firstGroupByListing.set(key, groupIndex);
+    }
+  });
+
+  const components = new Map();
+  groups.forEach((group, groupIndex) => {
+    const root = find(groupIndex);
+    if (!components.has(root)) components.set(root, []);
+    components.get(root).push(groupIndex);
+  });
+
+  const order = groups.map((_, index) => index);
+  for (const component of components.values()) {
+    if (component.length < 2) continue;
+    const positions = [...component].sort((a, b) => a - b);
+    const ranked = [...component].sort((a, b) => {
+      const countA = new Set((groups[a].candidates || []).map(offerKey)).size;
+      const countB = new Set((groups[b].candidates || []).map(offerKey)).size;
+      return countA - countB || a - b;
+    });
+    positions.forEach((position, index) => { order[position] = ranked[index]; });
+  }
+  return order;
 }
 
 export function buildInitialAssignment(groups, sellers, shippingRecords) {
@@ -263,12 +333,39 @@ export function buildInitialAssignment(groups, sellers, shippingRecords) {
     .filter(Boolean)
     .filter((assignment) => assignment.length);
   const candidates = [cheapestByCard, currentCartAssignment, ...consolidatedAssignments].filter((assignment) => assignment.length);
+  candidates.forEach((assignment) => assertListingCapacity(assignment, groups));
 
   return candidates.reduce((bestAssignment, assignment) => {
+    const assigned = allocatedQuantity(assignment, groups);
+    const bestAssigned = allocatedQuantity(bestAssignment, groups);
+    if (assigned !== bestAssigned) return assigned > bestAssigned ? assignment : bestAssignment;
     const candidateScore = scoreSelection(assignment, sellers, shippingRecords);
     const bestScore = scoreSelection(bestAssignment, sellers, shippingRecords);
     return isBetterScore(candidateScore, bestScore) ? assignment : bestAssignment;
   }, candidates[0] || []);
+}
+
+// Runtime invariant for both index-aligned search selections and compact/merged plan rows.
+// It sums allocations by listing identity and rejects any result that invents copies.
+export function assertListingCapacity(selection, groups = null) {
+  const allocations = new Map();
+  selection.forEach((offer, index) => {
+    if (!offer) return;
+    const group = groups?.[index];
+    const key = offerKey(offer);
+    const quantity = allocationQuantity(group, offer);
+    const capacity = Number(offer.quantity || 1);
+    const current = allocations.get(key) || { allocated: 0, capacity };
+    current.allocated += quantity;
+    current.capacity = Math.min(current.capacity, capacity);
+    allocations.set(key, current);
+  });
+  for (const [key, { allocated, capacity }] of allocations) {
+    if (!Number.isFinite(allocated) || !Number.isFinite(capacity) || allocated > capacity) {
+      throw new Error(`Listing capacity exceeded for ${key}: allocated ${allocated}, available ${capacity}.`);
+    }
+  }
+  return true;
 }
 
 export function optimizeBySellerMoves(initialSelection, groups, sellers, shippingRecords) {
