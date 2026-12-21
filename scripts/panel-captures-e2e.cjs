@@ -107,6 +107,13 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     assert.doesNotMatch(summary.replace('Savings are not calculated.', ''), /saves?\s+(?:€|EUR)|savings/i);
     assert.match(summary, /EUR 336\.28/);
     assert.match(summary, /Total copies: 30\b/);
+    const comparison = await panel.locator('.wizard-comparison-panel').innerText();
+    assert.match(comparison, /Original Wizard known amount/);
+    assert.match(comparison, /Selected plan known amount/);
+    assert.match(comparison, /276\.83/);
+    assert.match(comparison, /59\.45/);
+    assert.match(comparison, /Trustee fees are missing from the original Wizard total/);
+    assert.doesNotMatch(comparison, /Lower by|Higher by|Same known total/);
     await review.getByRole('button', { name: 'Use selected list for required cards', exact: true }).click();
     await panel.waitForFunction(() => document.querySelector('#desiredCardsReview')?.textContent.includes('Want row'));
     assert.match(await review.innerText(), /needs review|Use the selected list/);

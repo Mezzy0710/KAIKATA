@@ -30,6 +30,8 @@ export function parseExtractedCartPayload(rawInput, shippingData = null) {
       source: decoded.payload.source || "cartforge-extracted-cart",
       sourceUrl: decoded.payload.url || decoded.payload.sourceUrl || "",
       extractedAt: decoded.payload.extractedAt || "",
+      wizardCapturedAt: decoded.payload.source === "wizard-capture" ? decoded.payload.wizardCapturedAt || null : null,
+      wizardSummary: decoded.payload.source === "wizard-capture" ? decoded.payload.wizardSummary || null : null,
       // The cart's wants list(s), read from each seller's wants link (extension ≥ 1.2).
       // Empty for older payloads: wants stock then falls back to the 24 h rule only.
       wantsListIds: readWantsListIds(decoded.payload, sellers)

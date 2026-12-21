@@ -32,6 +32,7 @@ TEST_FILES=(
   "tests/app-split.mjs"
   "tests/candidate-impact.mjs"
   "tests/cost-baselines.mjs"
+  "tests/wizard-comparison.mjs"
   "tests/demand-model.mjs"
   "tests/optimizer-exhaustive.mjs"
   "tests/candidates.mjs"

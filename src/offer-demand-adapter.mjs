@@ -136,7 +136,14 @@ export function wizardCaptureToCartPayload(capture) {
       })
     };
   });
-  return { source: 'wizard-capture', url: capture?.sourceUrl || '', sellers, warnings };
+  return {
+    source: 'wizard-capture',
+    url: capture?.sourceUrl || '',
+    wizardCapturedAt: capture?.capturedAt || null,
+    wizardSummary: data.summary || null,
+    sellers,
+    warnings
+  };
 }
 
 export function wantAmbiguityOverrides(want, offers) {

@@ -6,7 +6,7 @@ import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261221a";
 import { optimizeCart } from "./cart-optimizer.mjs?v=20261221a";
 import { host } from "./host.mjs?v=20261220b";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
-import { adaptSelectedWants } from "./offer-demand-adapter.mjs?v=20261221a";
+import { adaptSelectedWants } from "./offer-demand-adapter.mjs?v=20261221b";
 
 // Cart offers plus wants-page candidates captured by the extension (if any).
 export function offerContext() {

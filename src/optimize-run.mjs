@@ -17,6 +17,8 @@ import {
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
 import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261221a";
 import { renderSummary } from "./view-input.mjs?v=20261218a";
+import { compareWizardBasket } from "./wizard-comparison.mjs?v=20261221a";
+import { wizardComparisonTemplate } from "./view-wizard-comparison.mjs?v=20261221a";
 
 export function renderOptimizationViews() {
   if (!state.optimizationResult) {
@@ -31,7 +33,20 @@ export function renderOptimizationViews() {
     return;
   }
 
-  elements.optimizationSummary.innerHTML = candidateImpactTemplate() + optimizationSummaryTemplate(state.optimizationResult);
+  const { offerGroups } = offerContext();
+  const comparison = state.parsed.source === "wizard-capture"
+    ? compareWizardBasket({
+      source: state.parsed.source,
+      capturedAt: state.parsed.wizardCapturedAt,
+      summary: state.parsed.wizardSummary,
+      sellers: state.parsed.sellers,
+      warnings: state.parsed.warnings,
+      result: state.optimizationResult,
+      demandGroups: offerGroups,
+      variantPreferences: state.variantPreferences
+    })
+    : null;
+  elements.optimizationSummary.innerHTML = candidateImpactTemplate() + optimizationSummaryTemplate(state.optimizationResult) + wizardComparisonTemplate(comparison);
   elements.optimizationSummary.querySelector("#confirmPlanButton")?.addEventListener("click", handleConfirmPlan);
   const warningEntries = buildResultWarnings(state.optimizationResult);
 
@@ -44,7 +59,6 @@ export function renderOptimizationViews() {
 
   elements.optimizationOutput.innerHTML = recommendationsTemplate(state.optimizationResult);
 
-  const { offerGroups } = offerContext();
   const advancedContent = advancedDetailsTemplate(state.optimizationResult, offerGroups);
   if (elements.advancedDetails) {
     elements.advancedDetails.innerHTML = advancedContent;

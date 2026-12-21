@@ -2,7 +2,7 @@
 import { state, ui, elements } from "./app-context.mjs?v=20261218a";
 import { host } from "./host.mjs?v=20261220b";
 import { setMessage, updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
-import { parseExtractedCartPayload, decodeCartForgePayload } from "./importer.mjs?v=20261221a";
+import { parseExtractedCartPayload, decodeCartForgePayload } from "./importer.mjs?v=20261221b";
 import { parseCart, buildShippingIndex, inferSellerCountry } from "./parser.mjs?v=20260924c";
 import {
   buildOfferGroups,
