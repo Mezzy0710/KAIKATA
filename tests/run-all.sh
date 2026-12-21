@@ -71,6 +71,7 @@ TEST_FILES=(
   "tests/wants-parser.mjs"
   "tests/wantslist-parser.mjs"
   "tests/wizard-parser.mjs"
+  "tests/wizard-import-regressions.mjs"
   "tests/watchlist.mjs"
   "tests/watchlist-signals.mjs"
   "tests/watchlist-alerts.mjs"

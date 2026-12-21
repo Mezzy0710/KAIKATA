@@ -11,7 +11,7 @@ export function parseExtractedCartPayload(rawInput, shippingData = null) {
 
   const warnings = Array.isArray(decoded.payload.warnings) ? decoded.payload.warnings.filter(Boolean) : [];
   const shippingIndex = buildShippingIndex(shippingData);
-  const sellers = normalizeSellers(decoded.payload.sellers || [], warnings, shippingIndex, decoded.payload.extractedAt || null);
+  const sellers = normalizeSellers(decoded.payload.sellers || [], warnings, shippingIndex, decoded.payload.extractedAt || null, decoded.payload.source || "");
 
   return {
     ok: true,
@@ -83,7 +83,7 @@ export function decodeCartForgePayload(value) {
   return { ok: false, error: "Payload is not valid CartForge cart JSON." };
 }
 
-function normalizeSellers(sellers, warnings, shippingIndex, extractedAt = null) {
+function normalizeSellers(sellers, warnings, shippingIndex, extractedAt = null, payloadSource = "") {
   return sellers.map((seller, sellerIndex) => {
     const sellerName = cleanupValue(seller.sellerName) || `Seller ${sellerIndex + 1}`;
     const rawText = seller.rawText || "";
@@ -135,7 +135,7 @@ function normalizeSellers(sellers, warnings, shippingIndex, extractedAt = null) 
       items,
       rawText,
       sourceLine: null,
-      source: "page_extractor"
+      source: seller.source || payloadSource || "page_extractor"
     };
   });
 }
@@ -144,7 +144,11 @@ function normalizeItems(items, sellerName, sellerIndex, warnings) {
   const normalized = items.map((item, itemIndex) => {
     const cardName = cleanupValue(item.cardName || item.name);
     const rawSetName = cleanupValue(item.setName || item.set || item.expansion || "");
-    const quantity = Math.max(1, Number.parseInt(item.quantity ?? item.qty ?? 1, 10) || 1);
+    const rawQuantity = item.quantity ?? item.qty;
+    const parsedQuantity = rawQuantity === null || rawQuantity === undefined || rawQuantity === ""
+      ? null
+      : Number(rawQuantity);
+    const quantity = Number.isInteger(parsedQuantity) && parsedQuantity > 0 ? parsedQuantity : null;
     const price = parseStructuredMoney(item.price ?? item.unitPrice ?? item.unit_price);
 
     if (!cardName) {
@@ -152,6 +156,13 @@ function normalizeItems(items, sellerName, sellerIndex, warnings) {
     }
     if (price === null) {
       warnings.push(`${sellerName}: ${cardName || `item ${itemIndex + 1}`} is missing a price.`);
+    }
+    if (quantity === null) {
+      warnings.push(`${sellerName}: ${cardName || `item ${itemIndex + 1}`} is missing or has an invalid quantity${item.articleId || item.idArticle ? ` (article ${item.articleId || item.idArticle})` : ""}.`);
+    }
+    for (const warning of Array.isArray(item.warnings) ? item.warnings : []) {
+      const context = `${sellerName}: ${cardName || `item ${itemIndex + 1}`}${item.articleId || item.idArticle ? ` (article ${item.articleId || item.idArticle})` : ""}: ${warning}`;
+      if (!warnings.includes(context)) warnings.push(context);
     }
 
     return {
@@ -178,6 +189,7 @@ function normalizeItems(items, sellerName, sellerIndex, warnings) {
       comment: cleanupValue(item.comment || ""),
       rawLine: item.rawLine || buildRawLine(item),
       sourceLine: null,
+      source: item.source || "cart",
       warnings: Array.isArray(item.warnings) ? item.warnings : []
     };
   });

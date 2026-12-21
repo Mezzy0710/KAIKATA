@@ -85,6 +85,7 @@ export function toReviewData() {
 }
 
 export function buildOfferGroups(sellers) {
+  const wizardSelection = sellers.some((seller) => seller.source === "wizard-capture");
   const groups = new Map();
   const splitKeys = findSplitCardKeys(sellers);
 
@@ -93,8 +94,13 @@ export function buildOfferGroups(sellers) {
       const baseKey = normalizeOfferKey(item.cardName);
       if (!baseKey) return;
       const version = splitKeys.has(baseKey) ? versionOf(item.cardName) : "";
-      const cardKey = version ? `${baseKey} ${version}` : baseKey;
-      const cardName = version ? `${getComparableDisplayName(item.cardName)} (${version.slice(1, -1).toUpperCase()})` : getComparableDisplayName(item.cardName);
+      const ordinaryCardKey = version ? `${baseKey} ${version}` : baseKey;
+      const exactProductKey = wizardSelection
+        ? `${item.productId || `unknown:${sellerIndex}:${itemIndex}`}|${item.foil === true ? "foil" : item.foil === false ? "nonfoil" : `foil-unknown:${sellerIndex}:${itemIndex}`}`
+        : "";
+      const cardKey = wizardSelection ? `${ordinaryCardKey}|wizard:${exactProductKey}` : ordinaryCardKey;
+      const baseCardName = version ? `${getComparableDisplayName(item.cardName)} (${version.slice(1, -1).toUpperCase()})` : getComparableDisplayName(item.cardName);
+      const cardName = wizardSelection ? `${baseCardName} [${item.productId ? `product ${item.productId}` : `article ${item.articleId || itemIndex + 1}`}, ${item.foil === true ? "foil" : item.foil === false ? "nonfoil" : "foil unknown"}]` : baseCardName;
 
       if (!groups.has(cardKey)) {
         groups.set(cardKey, {
@@ -107,8 +113,8 @@ export function buildOfferGroups(sellers) {
       }
 
       const group = groups.get(cardKey);
-      const quantity = Number(item.quantity || 1);
-      const unitPrice = Number(item.price || 0);
+      const quantity = Number.isInteger(item.quantity) && item.quantity > 0 ? item.quantity : 0;
+      const unitPrice = Number.isFinite(item.price) && item.price >= 0 ? item.price : null;
 
       // If the parser embedded the set name inside the card name as "(Set Name)",
       // extract it so variant deduplication and the variant table both work correctly.
@@ -118,10 +124,16 @@ export function buildOfferGroups(sellers) {
 
       // Track max qty per unique variant — same variant from competing sellers does not add up
       const vk = makeVariantKey({ ...item, setName: effectiveSetName });
-      group.variantMaxQty.set(vk, Math.max(group.variantMaxQty.get(vk) || 0, quantity));
+      if (wizardSelection) {
+        group.variantMaxQty.set(vk, (group.variantMaxQty.get(vk) || 0) + quantity);
+      } else {
+        group.variantMaxQty.set(vk, Math.max(group.variantMaxQty.get(vk) || 0, quantity));
+      }
 
-      group.lowestUnitPrice = Math.min(group.lowestUnitPrice, unitPrice);
-      group.highestUnitPrice = Math.max(group.highestUnitPrice, unitPrice);
+      if (unitPrice !== null) {
+        group.lowestUnitPrice = Math.min(group.lowestUnitPrice, unitPrice);
+        group.highestUnitPrice = Math.max(group.highestUnitPrice, unitPrice);
+      }
       group.offers.push({
         sellerName: seller.sellerName,
         sellerId: seller.sellerId || "",
@@ -151,6 +163,8 @@ export function buildOfferGroups(sellers) {
         comment: item.comment || "",
         quantity,
         unitPrice,
+        unresolvedQuantity: quantity === 0,
+        unresolvedPrice: unitPrice === null,
         sellerCountry: seller.sellerCountry,
         shippingMethod: seller.shippingMethod,
         tracked: seller.trackingStatus,
@@ -167,12 +181,27 @@ export function buildOfferGroups(sellers) {
         requiredQuantity,
         variantCount: group.variantMaxQty.size,
         sellerCount: new Set(group.offers.map((o) => o.sellerName)).size,
-        lowestUnitPrice: Number.isFinite(group.lowestUnitPrice) ? group.lowestUnitPrice : 0,
+        lowestUnitPrice: Number.isFinite(group.lowestUnitPrice) ? group.lowestUnitPrice : null,
         highestUnitPrice: Number.isFinite(group.highestUnitPrice) ? group.highestUnitPrice : 0,
+        wizardSelection,
+        unresolvedQuantity: group.offers.some((offer) => offer.unresolvedQuantity),
+        unresolvedPrice: group.offers.some((offer) => offer.unresolvedPrice),
         offers: group.offers
       };
     })
     .sort((a, b) => a.cardName.localeCompare(b.cardName));
+}
+
+export function unresolvedOfferRows(sellers) {
+  const unresolved = [];
+  sellers.forEach((seller, sellerIndex) => {
+    (seller.items || []).forEach((item, itemIndex) => {
+      const context = `${seller.sellerName || `Seller ${sellerIndex + 1}`} · ${item.cardName || `row ${itemIndex + 1}`}${item.articleId ? ` · article ${item.articleId}` : ""}`;
+      if (!Number.isInteger(item.quantity) || item.quantity < 1) unresolved.push({ sellerIndex, itemIndex, field: "quantity", context });
+      if (!Number.isFinite(item.price) || item.price < 0) unresolved.push({ sellerIndex, itemIndex, field: "price", context });
+    });
+  });
+  return unresolved;
 }
 
 export function makeVariantKey(item) {

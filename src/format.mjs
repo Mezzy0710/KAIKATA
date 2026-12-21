@@ -60,10 +60,16 @@ export function coerceSellerField(field, value) {
 
 export function coerceItemField(field, value) {
   if (field === "quantity") {
-    return Math.max(1, Number.parseInt(value, 10) || 1);
+    const parsed = String(value).trim() === "" ? null : Number(value);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
   }
   if (field === "price") {
-    return parseMoney(value) ?? 0;
+    const text = String(value).trim();
+    if (!text) return null;
+    const parsed = parseMoney(text);
+    if (parsed !== null) return parsed;
+    const normalized = text.replace(",", ".");
+    return /^\d+(?:\.\d+)?$/.test(normalized) ? Number(normalized) : null;
   }
   return value;
 }

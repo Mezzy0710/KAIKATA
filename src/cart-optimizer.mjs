@@ -2,7 +2,7 @@
 import { buildShippingIndex } from "./parser.mjs?v=20260924c";
 import { state } from "./app-context.mjs?v=20261218a";
 import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261218b";
-import { makeVariantKey } from "./offer-groups.mjs?v=20261218b";
+import { makeVariantKey } from "./offer-groups.mjs?v=20261221a";
 import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261218a";
 import {
   buildInitialAssignment,

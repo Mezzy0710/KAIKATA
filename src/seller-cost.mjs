@@ -1,5 +1,5 @@
 // Per-seller shipping + trustee estimate for a set of offers, including the trustee-observed rule (S4.0).
-import { roundMoney, offerSubtotal } from "./format.mjs?v=20261218a";
+import { roundMoney, offerSubtotal } from "./format.mjs?v=20261221a";
 import { applyShippingOverride } from "./shipping-override.mjs?v=20261218a";
 import { calculateShippingCost, calculateTrusteeFee } from "./shipping.mjs?v=20261218a";
 

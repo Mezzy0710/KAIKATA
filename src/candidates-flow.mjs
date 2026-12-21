@@ -1,12 +1,12 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
 import { state, ui } from "./app-context.mjs?v=20261218a";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261218b";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261221a";
 import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20260926b";
 import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20260927a";
 import { optimizeCart } from "./cart-optimizer.mjs?v=20261218b";
 import { host } from "./host.mjs?v=20261220b";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
-import { adaptSelectedWants } from "./offer-demand-adapter.mjs?v=20261220c";
+import { adaptSelectedWants } from "./offer-demand-adapter.mjs?v=20261221a";
 
 // Cart offers plus wants-page candidates captured by the extension (if any).
 export function offerContext() {

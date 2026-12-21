@@ -1,7 +1,7 @@
 // Input step: copy, stepper, extension import section, input state, summary strip.
 import { elements, state, ui } from "./app-context.mjs?v=20261218a";
-import { getTotalCopies } from "./offer-groups.mjs?v=20261218b";
-import { formatExtractedAtClock } from "./format.mjs?v=20261218a";
+import { getTotalCopies } from "./offer-groups.mjs?v=20261221a";
+import { formatExtractedAtClock } from "./format.mjs?v=20261221a";
 import { escapeHtml } from "./utils.mjs";
 import { formatMoney } from "./parser.mjs?v=20260924c";
 import { clearInput } from "./input-flow.mjs?v=20261218a";

@@ -2,7 +2,7 @@
 import { state } from "./app-context.mjs?v=20261218a";
 import { formatMoney } from "./parser.mjs?v=20260924c";
 import { escapeAttribute, escapeHtml } from "./utils.mjs";
-import { hasAnyPreference, makeVariantKey } from "./offer-groups.mjs?v=20261218b";
+import { hasAnyPreference, makeVariantKey } from "./offer-groups.mjs?v=20261221a";
 import { tooltipChip } from "./view-helpers.mjs?v=20261218a";
 import {
   getReferenceData,
@@ -31,15 +31,17 @@ export function desiredCardsTableTemplate(offerGroups) {
 export function desiredCardTemplate(group) {
   const cardName = group.cardName;
   const displayName = group.displayCardName || cardName;
-  const desiredQty = state.desiredQuantityByCard[cardName] ?? 1;
+  const desiredQty = group.unresolvedQuantity ? "" : (state.desiredQuantityByCard[cardName] ?? 1);
   const isAvailable = group.requiredQuantity >= desiredQty;
-  const statusLabel = desiredQty === 0 ? "Excluded" : isAvailable ? "Ready" : "Needs review";
-  const statusClass = desiredQty === 0 ? "muted" : isAvailable ? "good" : "warning";
+  const statusLabel = group.unresolvedQuantity ? "Quantity needed" : desiredQty === 0 ? "Excluded" : isAvailable ? "Ready" : "Needs review";
+  const statusClass = group.unresolvedQuantity ? "warning" : desiredQty === 0 ? "muted" : isAvailable ? "good" : "warning";
   const isExpanded = state.expandedCards.has(cardName);
-  const variantHint = cardVariantHint(group, desiredQty);
+  const variantHint = group.unresolvedQuantity ? "Wizard selected copies · quantity needs correction" : cardVariantHint(group, desiredQty);
 
   const hasRange = group.highestUnitPrice > group.lowestUnitPrice + 0.005;
-  const priceHint = hasRange
+  const priceHint = group.lowestUnitPrice === null
+    ? "Price unknown"
+    : hasRange
     ? `Lowest: ${formatMoney(group.lowestUnitPrice)} · Range: ${formatMoney(group.lowestUnitPrice)}–${formatMoney(group.highestUnitPrice)}`
     : `${formatMoney(group.lowestUnitPrice)}`;
 
@@ -173,8 +175,8 @@ export function variantRowTemplate(cardName, variantKey, offer, hasEnriched, sho
         <td>${escapeHtml(offer.language || "—")}</td>
       ` : ""}
       <td>${escapeHtml(offer.condition || "Unknown")}</td>
-      <td>${escapeHtml(String(offer.quantity))}</td>
-      <td class="price-cell">${escapeHtml(formatMoney(offer.unitPrice))}</td>
+      <td>${escapeHtml(offer.unresolvedQuantity ? "Unknown" : String(offer.quantity))}</td>
+      <td class="price-cell">${escapeHtml(offer.unresolvedPrice ? "Unknown" : formatMoney(offer.unitPrice))}</td>
       ${refCells}
       <td class="variant-seller-cell">${escapeHtml(sellers)}${candidateCell}</td>
       <td>
