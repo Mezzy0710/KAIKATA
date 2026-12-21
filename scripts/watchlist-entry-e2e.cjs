@@ -6,7 +6,7 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
 (async () => {
   const context = await chromium.launchPersistentContext("", {
     channel: "chromium", headless: true,
-    args: ["--disable-extensions-except=" + ext, "--load-extension=" + ext]
+    args: ["--disable-extensions-except=" + ext, "--load-extension=" + ext, "--host-resolver-rules=MAP * ~NOTFOUND"]
   });
   try {
     context.setDefaultTimeout(8000);

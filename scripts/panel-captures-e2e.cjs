@@ -19,7 +19,7 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kaikata-captures-e2e-'));
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium', headless: true, viewport: { width: 460, height: 1000 },
-    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`]
+    args: [`--disable-extensions-except=${EXT}`, `--load-extension=${EXT}`, '--host-resolver-rules=MAP * ~NOTFOUND']
   });
   try {
     const errors = [];
@@ -97,6 +97,7 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     assert.equal(await quantities.evaluateAll(inputs => inputs.reduce((sum, input) => sum + input.valueAsNumber, 0)), 30);
     assert.match(await panel.locator('#cartInput').inputValue(), /wizard-capture/);
     assert.match(await review.innerText(), /trustee fees remain unknown/);
+    await panel.bringToFront();
     for (const step of ['lists', 'sync', 'plan']) {
       await panel.locator(`[data-step-primary="${step}"]`).click({ timeout: 5000 });
     }
@@ -107,6 +108,7 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     assert.doesNotMatch(summary.replace('Savings are not calculated.', ''), /saves?\s+(?:€|EUR)|savings/i);
     assert.match(summary, /EUR 336\.28/);
     assert.match(summary, /Total copies: 30\b/);
+    await panel.bringToFront();
     await review.getByRole('button', { name: 'Use selected list for required cards', exact: true }).click();
     await panel.waitForFunction(() => document.querySelector('#desiredCardsReview')?.textContent.includes('Want row'));
     assert.match(await review.innerText(), /needs review|Use the selected list/);
@@ -127,11 +129,13 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     await panel.waitForFunction(() => !document.querySelector('#panelCaptureReview').textContent.includes('Missing or unparsed quantity'));
     wizardBody = '<html><h1>No results yet</h1></html>';
     await wizardPage.reload();
+    await panel.bringToFront();
     await review.getByRole('button', { name: 'Read active Wizard', exact: true }).click();
     await panel.waitForFunction(() => document.querySelector('#panelCaptureReview').textContent.includes('Last unsuccessful read'));
     assert.equal(await worker.evaluate(async key => (await chrome.storage.local.get(key))[key].wizard.data.summary.total, KEY), 336.28);
     wizardBody = wizardHtml;
     await wizardPage.reload();
+    await panel.bringToFront();
     await review.getByRole('button', { name: 'Read active Wizard', exact: true }).click();
     await panel.waitForFunction(() => !document.querySelector('#panelCaptureReview').textContent.includes('Last unsuccessful read'));
     console.log('✓ malformed pages, nested warnings, retained last good capture, explicit retry recovery');
@@ -143,6 +147,7 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     await panel.selectOption('#panelWantsList', unread.id);
     await panel.waitForFunction(() => document.querySelector('#panelCaptures').textContent.includes('Could not save capture review'));
     await panel.evaluate(() => { chrome.storage.local.set = window.__realSet; });
+    await panel.bringToFront();
     await review.getByRole('button', { name: 'Retry saving', exact: true }).click();
     await panel.waitForFunction(async ({ key, id }) => (await chrome.storage.local.get(key))[key]?.selectedListId === id, { key: KEY, id: unread.id });
     // A restore failure must not write an empty state over previous captures.

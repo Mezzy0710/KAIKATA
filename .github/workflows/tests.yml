@@ -45,7 +45,7 @@ jobs:
 
       - name: Install Playwright and Chromium
         run: |
-          npm install --no-save --package-lock=false --no-audit --no-fund playwright
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.57.0
           npx playwright install --with-deps chromium
 
       - name: Configure Chromium and failure screenshots
@@ -64,7 +64,7 @@ jobs:
 
       - name: Watchlist browser flow
         if: ${{ !cancelled() }}
-        run: bash tests/run-all.sh --browser
+        run: node tests/watchlist-browser.mjs
 
       - name: Side panel flow
         if: ${{ !cancelled() }}

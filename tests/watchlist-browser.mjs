@@ -38,6 +38,7 @@ const browser = spawn(chrome, [
   "--disable-gpu",
   ...(process.platform === "linux" ? ["--no-sandbox"] : []),
   "--no-first-run",
+  "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
   "--no-default-browser-check",
   "--remote-debugging-port=0",
   `--user-data-dir=${profile}`,
