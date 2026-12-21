@@ -19,7 +19,7 @@ import { state, elements, ui } from "./app-context.mjs?v=20261218a";
 import { host, CONFIRMED_PLAN_KEY, SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from "./host.mjs?v=20261221b";
 import { initPanelCaptures } from "./panel-captures.mjs?v=20261220a";
 import { CAPTURES_KEY } from "./page-captures.mjs?v=20261220a";
-import { buildSellerStockPlan, deriveSellerStockSource } from "./seller-stock-sync.mjs?v=20261221b";
+import { adoptedSellerStockRun, buildSellerStockPlan, deriveSellerStockSource } from "./seller-stock-sync.mjs?v=20261221c";
 import { createStore } from "./store.mjs?v=20261220a";
 import { detectPageType } from "./page-type.mjs?v=20261218a";
 import { setMessage } from "./view-helpers.mjs?v=20261218a";
@@ -131,8 +131,9 @@ export async function initPanel() {
 
 function adoptSellerStockSyncLock(lock) {
   stockSyncLock = lock;
-  stockSyncRunId = lock?.runId || "";
-  stockSyncTabId = lock?.tabId ?? null;
+  ({ runId: stockSyncRunId, tabId: stockSyncTabId } = adoptedSellerStockRun({
+    lock, busy: stockSyncBusy, runId: stockSyncRunId, tabId: stockSyncTabId
+  }));
 }
 
 export async function refreshActivePage() {
@@ -341,9 +342,17 @@ function drawStepBar(steps) {
   }
   steps.forEach((step, index) => {
     const dot = bar.children[index];
-    dot.className = `step-dot step-dot--${step.skipped ? "done" : step.status}${step.open ? " is-open" : ""}`;
-    dot.title = step.label;
-    dot.setAttribute("aria-label", `${step.label}: ${step.open ? "open" : step.skipped ? "skipped" : step.status}`);
+    const firstUpcoming = step.status === "upcoming"
+      && !steps.slice(0, index).some((previous) => previous.status === "upcoming");
+    const status = step.skipped ? "skipped" : firstUpcoming ? "next" : step.status;
+    const label = step.label.replace("Seller stock", "Stock").replace("Seller walk", "Walk");
+    dot.className = `step-dot step-dot--${status}${step.open ? " is-open" : ""}`;
+    const statusLabel = status === "skipped" ? "Skipped" : status === "done" ? "Done" : status === "current" ? "Current" : status === "next" ? "Next" : "";
+    dot.replaceChildren(
+      ...(statusLabel ? [el("span", "step-dot-status", statusLabel)] : []),
+      el("span", "step-dot-label", label)
+    );
+    dot.setAttribute("aria-label", `${label}: ${status}`);
     if (step.open) dot.setAttribute("aria-current", "step");
     else dot.removeAttribute("aria-current");
   });

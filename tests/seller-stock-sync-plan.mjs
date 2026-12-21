@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture } from "../src/seller-stock-sync.mjs";
+import { adoptedSellerStockRun, buildSellerStockPlan, deriveSellerStockSource, reusableCapture } from "../src/seller-stock-sync.mjs";
 
 const now = Date.parse("2026-12-21T18:00:00Z");
 const parsedSellers = [
@@ -57,5 +57,10 @@ assert.equal(reusableCapture({ ...partial, hits: 0 }, "90000001", now), true, "c
 const noList = buildSellerStockPlan({ sellers: parsedSellers, wantsListId: "" });
 assert.equal(noList.targets.length, 0, "no seller URL is generated without the selected list id");
 assert.equal(noList.canRun, false);
+
+assert.deepEqual(adoptedSellerStockRun({ lock: null, busy: true, runId: "own-1", tabId: 7 }), { runId: "own-1", tabId: 7 }, "own run keeps its id while the lock is not written yet");
+assert.deepEqual(adoptedSellerStockRun({ lock: null, busy: false, runId: "old", tabId: 7 }), { runId: "", tabId: null }, "no lock and no own run clears the id");
+assert.deepEqual(adoptedSellerStockRun({ lock: { runId: "other", tabId: 3 }, busy: false }), { runId: "other", tabId: 3 }, "a reopened panel follows the live lock");
+assert.deepEqual(adoptedSellerStockRun({ lock: { runId: "own-1", tabId: 7 }, busy: true, runId: "own-1", tabId: 7 }), { runId: "own-1", tabId: 7 });
 
 console.log("✓ seller-stock-sync-plan: cart/Wizard names, freshness, URL plan, selected list and bounded estimate");

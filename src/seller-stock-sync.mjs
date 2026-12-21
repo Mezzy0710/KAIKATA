@@ -77,6 +77,14 @@ export function buildSellerStockPlan({ sellers = [], source = "cart", wantsListI
   };
 }
 
+// Which run the panel follows after reading the cross-tab lock. A live lock wins. Without one,
+// the panel keeps its own run while it is still waiting for the tab's answer: the content script
+// writes the lock only after it receives the start message, so a missing lock then is normal.
+export function adoptedSellerStockRun({ lock = null, busy = false, runId = "", tabId = null } = {}) {
+  if (lock?.runId) return { runId: String(lock.runId), tabId: lock.tabId ?? null };
+  return busy ? { runId, tabId } : { runId: "", tabId: null };
+}
+
 export function reusableCapture(capture, wantsListId, now = Date.now()) {
   const time = Date.parse(capture?.capturedAt || "");
   const age = now - time;

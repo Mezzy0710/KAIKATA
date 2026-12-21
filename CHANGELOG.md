@@ -8,6 +8,18 @@ package a version without an entry here.
 - **Step 8 seller stock sync**: one panel action builds seller-specific `Articles on My Wants List` URLs from the selected Wants list and the current cart or Wizard sellers. It runs only in an already-open Cardmarket tab's content script, sequentially, with 2–4 second spacing and a shared 40-page ceiling. The panel previews sellers, page budget and estimated spacing time, reports progress, and can cancel the run.
 - Fresh complete captures (and confirmed zero-hit results) from the same Wants list are reused; partial captures are fetched again. A shared cross-tab run lock, 60-second page heartbeat, Stop control, and saved-seller navigation message prevent overlapping checks. Offers captured before cancellation, a rate limit, a login redirect, or a challenge remain in `cartforgeCandidatesV1` for the optimizer; manual single-seller capture remains available. Selected Wants rules are checked on fetched offers, and the flow never submits a form or purchase.
 
+## 2.7.2 — 2026-12-21
+- Product pages: the Watch action reads the printing from the page's own `idProduct` form fields (all must agree), never from images. The image slideshow beside the title also shows the previous and next products of the set. All-printings `/Cards/` pages still show no Watch button; they become "any printing" watches in a later release.
+- Resolve Any expansion Wants identities from the cached product map when available, with clear price-guide and verified-ID recovery when the match is unavailable.
+- Use Cardmarket's exact language values in the watch filter, including Simplified and Traditional Chinese; preserve older saved values as selectable options.
+- Add an anonymized real Singles page fixture (Cavern of Souls (V.1)) with identity checks.
+
+## 2.7.1 — 2026-12-21
+
+- Side panel: compacted typography, buttons and spacing without changing website or tab styles.
+- Side panel: replaced the ambiguous step count with all six labeled steps and clear done, current and next states.
+- Side panel: step colors are paired with visible status labels.
+
 ## 2.7.0 — 2026-12-21
 
 - **Watchlist** (#83): a standalone watchlist in the app. Save a specific printing and finish with your own price target, with optional condition, language, seller-country and reputation filters, and pause, resume, edit or delete rules without a cart. "Watch with KAIKATA" on Cardmarket product and wants-list pages adds a card to it.
