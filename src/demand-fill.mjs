@@ -1,6 +1,6 @@
 // Demand -> search groups (pure). A demand is one cart card or one selected wants row.
 //
-// Search groups carry a stable `demandId` into every candidate. A demand that one
+// Search groups carry a stable `demandId` into every candidate. An independent demand that one
 // eligible listing can fill stays atomic (one listing, the requested quantity), preserving
 // the existing price model. If no listing can fill it alone, the demand becomes one unit
 // slot per available copy, including partial shortages. Slots from different demands may
@@ -8,6 +8,30 @@
 export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantPreferences, makeVariantKey }) {
   const groups = [];
   const demands = [];
+
+  // Detect competition after filtering. A whole listing can appear sufficient
+  // until a different want needs part of it. Only shared demands need to split.
+  const owners = new Map();
+  const prepared = offerGroups.map(sourceGroup => {
+    const preferences = variantPreferences[sourceGroup.cardName] || {};
+    const hasRequiredVariant = Object.values(preferences).some((preference) => preference === "require");
+    const eligibleOffers = (sourceGroup.offers || []).filter((offer) => {
+      const preference = preferences[makeVariantKey(offer)] || "any";
+      if (preference === "exclude") return false;
+      if (hasRequiredVariant) return preference === "require";
+      return true;
+    });
+    const row = { preferences, eligibleOffers, sharesStock: false };
+    if (desiredQuantityByCard[sourceGroup.cardName] !== 0) {
+      for (const offer of eligibleOffers) {
+        const key = `${offer.sellerIndex}:${offer.itemIndex}`;
+        const owner = owners.get(key);
+        if (owner && owner !== row) owner.sharesStock = row.sharesStock = true;
+        owners.set(key, row);
+      }
+    }
+    return row;
+  });
 
   for (const [demandIndex, sourceGroup] of offerGroups.entries()) {
     const desiredQuantity = desiredQuantityByCard[sourceGroup.cardName] ?? 1;
@@ -28,14 +52,7 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
       continue;
     }
 
-    const preferences = variantPreferences[sourceGroup.cardName] || {};
-    const hasRequiredVariant = Object.values(preferences).some((preference) => preference === "require");
-    const eligibleOffers = (sourceGroup.offers || []).filter((offer) => {
-      const preference = preferences[makeVariantKey(offer)] || "any";
-      if (preference === "exclude") return false;
-      if (hasRequiredVariant) return preference === "require";
-      return true;
-    });
+    const { preferences, eligibleOffers, sharesStock } = prepared[demandIndex];
     const availableQuantity = eligibleOffers.reduce((sum, offer) => sum + listingQuantity(offer), 0);
     const wholeOffers = eligibleOffers.filter((offer) => listingQuantity(offer) >= desiredQuantity);
     const sortOffers = (offers, requiredQuantity = desiredQuantity, unitSlot = false) => offers
@@ -54,7 +71,7 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
         return a.unitPrice - b.unitPrice;
       });
 
-    if (wholeOffers.length) {
+    if (wholeOffers.length && (!sharesStock || desiredQuantity === 1)) {
       const whole = {
         ...sourceGroup,
         requiredQuantity: desiredQuantity,
@@ -69,7 +86,7 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
     }
 
     if (availableQuantity > 0) {
-      // When no single offer can hold the demand, model only copies that can possibly be
+      // For split or competing demands, model only copies that can possibly be
       // allocated. Other demands may share these same listings, so the search can leave
       // some of these slots empty; the demand record below retains the full requested amount.
       const slotCount = Math.min(desiredQuantity, availableQuantity);
