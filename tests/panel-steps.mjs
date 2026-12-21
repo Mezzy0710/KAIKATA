@@ -28,6 +28,10 @@ import {
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
 const styles = await readFile(new URL("../styles.css", import.meta.url), "utf8");
 const panelFlowSource = await readFile(new URL("../src/panel-flow.mjs", import.meta.url), "utf8");
+assert.match(panelFlowSource, /status === "skipped" \? "Skipped"/);
+assert.match(panelFlowSource, /firstUpcoming/);
+assert.match(panelFlowSource, /statusLabel \? \[el\("span", "step-dot-status", statusLabel\)\] : \[\]/);
+assert.match(panelFlowSource, /step\.skipped \? "skipped"/);
 const cartText = await readFile(new URL("./fixtures/real-cart-2026-12.txt", import.meta.url), "utf8");
 const imported = parseExtractedCartPayload(cartText, shippingData);
 assert.equal(imported.ok, true);
@@ -151,7 +155,6 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
     assert.equal(steps.find((step) => step.status === "current")?.label.replace("Seller stock", "Stock").replace("Seller walk", "Walk"), label);
   }
   assert.match(panelFlowSource, /step-dot-status/);
-  assert.match(panelFlowSource, /step\.status === "upcoming" \? "next"/);
   assert.match(panelFlowSource, /step-dot-label/);
 
   const densityStart = styles.indexOf("/* Compact density belongs to the packaged side panel only.");
