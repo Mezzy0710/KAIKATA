@@ -33,6 +33,7 @@ TEST_FILES=(
   "tests/candidate-impact.mjs"
   "tests/cost-baselines.mjs"
   "tests/demand-model.mjs"
+  "tests/optimizer-exhaustive.mjs"
   "tests/candidates.mjs"
   "tests/correctness-optimizer.mjs"
   "tests/optimizer-dynamic-basket-costs.mjs"
