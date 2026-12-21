@@ -19,8 +19,12 @@ assert.ok(watchScript.matches.some((pattern) => pattern.includes("/Products/")),
 const syncScript = manifest.content_scripts.find((entry) => Array.isArray(entry.js) && entry.js.includes("stock-sync-content.js"));
 assert.ok(syncScript, "A Cardmarket content script owns multi-seller stock requests.");
 assert.ok(syncScript.matches.every((pattern) => /\/\*\/Magic\/\*/.test(pattern)), "Stock sync is injected only on Cardmarket game paths.");
-assert.ok(syncScript.exclude_matches.some((pattern) => pattern.includes("ShoppingCart")), "Stock sync is excluded from cart pages.");
 assert.ok(syncScript.exclude_matches.some((pattern) => pattern.includes("Checkout")), "Stock sync is excluded from checkout pages.");
+const matchesChromePattern = (pattern, url) => new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*")}$`).test(url);
+const syncMatches = (url) => syncScript.matches.some((pattern) => matchesChromePattern(pattern, url))
+  && !syncScript.exclude_matches.some((pattern) => matchesChromePattern(pattern, url));
+assert.equal(syncMatches("https://www.cardmarket.com/en/Magic/ShoppingCart"), true, "stock sync script matches the cart page where the flow starts.");
+assert.equal(syncMatches("https://www.cardmarket.com/en/Magic/ShoppingCart/Checkout/"), false, "stock sync script does not match cart checkout pages.");
 assert.ok(syncScript.js.indexOf("cartforge-wants-parser.js") < syncScript.js.indexOf("stock-sync-content.js"), "The parser loads before the sync message handler.");
 assert.equal(manifest.content_scripts.flatMap((entry) => entry.js).filter((file) => file === "cartforge-wants-parser.js").length, 1, "Parser is registered once per matching page.");
 

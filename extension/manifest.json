@@ -45,8 +45,8 @@
         "https://*.cardmarket.com/*/Magic/*"
       ],
       "exclude_matches": [
-        "https://www.cardmarket.com/*/Magic/ShoppingCart*",
-        "https://*.cardmarket.com/*/Magic/ShoppingCart*",
+        "https://www.cardmarket.com/*/Magic/ShoppingCart/Checkout*",
+        "https://*.cardmarket.com/*/Magic/ShoppingCart/Checkout*",
         "https://www.cardmarket.com/*/Magic/Checkout*",
         "https://*.cardmarket.com/*/Magic/Checkout*"
       ],

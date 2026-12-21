@@ -193,12 +193,34 @@ assert.equal(validated.rejected, 3);
   assert.equal(fetches, 0, "loading the content script does not start requests");
   assert.equal(listener({ type: "other" }, {}, () => {}), false);
   const response = await new Promise(resolve => {
-    assert.equal(listener({ type: "KAIKATA_SYNC_SELLER_STOCK", runId: "content-1", targets: [target("Seller01")], maxPages: 40 }, { tab: { id: 99 } }, resolve), true);
+    assert.equal(listener({ type: "KAIKATA_SYNC_SELLER_STOCK", tabId: 99, runId: "content-1", targets: [target("Seller01")], maxPages: 40 }, { id: "extension-id" }, resolve), true);
   });
   assert.equal(response.ok, true);
   assert.equal(response.offersSaved, 3);
   assert.equal(fetches, 1);
   assert.ok(progress.some(message => message.type === "KAIKATA_SELLER_STOCK_SYNC_PROGRESS"));
+}
+
+// Panel messages identify their target tab explicitly; the extension-page sender has no tab.
+{
+  const store = storageWith();
+  let listener;
+  let fetches = 0;
+  const content = {
+    URL, AbortController, setTimeout, clearTimeout,
+    CartforgeWantsParser: parser, CartforgeStockCapture: capture, CartforgeStockSync: sync,
+    chrome: {
+      storage: { local: store },
+      runtime: { onMessage: { addListener: fn => { listener = fn; } }, sendMessage: async () => {} }
+    },
+    fetch: async url => { fetches += 1; return { status: 200, url, text: async () => makeHtml(1, 1, [1, 2, 3], 3) }; }
+  };
+  vm.runInNewContext(await readFile(new URL("stock-sync-content.js", extension), "utf8"), content);
+  const response = await new Promise(resolve => {
+    assert.equal(listener({ type: "KAIKATA_SYNC_SELLER_STOCK", runId: "missing-tab", targets: [target("Seller01")], maxPages: 40 }, { id: "extension-id" }, resolve), false);
+  });
+  assert.equal(response.code, "no-tab");
+  assert.equal(fetches, 0, "a missing tabId refuses the run before any request");
 }
 
 // Storage lock refuses another tab, stale locks can be taken over, and heartbeat writes
@@ -221,7 +243,7 @@ assert.equal(validated.rejected, 3);
       fetch: async url => { fetches += 1; return { status: 200, url, text: async () => makeHtml(1, 1, [1, 2, 3], 3) }; }
     };
     vm.runInNewContext(await readFile(new URL("stock-sync-content.js", extension), "utf8"), content);
-    const response = await new Promise(resolve => listener({ type: "KAIKATA_SYNC_SELLER_STOCK", runId: "lock-test", targets: [target("Seller01")], maxPages: 40 }, { tab: { id: tabId } }, resolve));
+    const response = await new Promise(resolve => listener({ type: "KAIKATA_SYNC_SELLER_STOCK", tabId, runId: "lock-test", targets: [target("Seller01")], maxPages: 40 }, { id: "extension-id" }, resolve));
     return { response, writes, store, fetches };
   }
   const live = await runContentWith({ runId: "existing", tabId: 7, startedAt: Date.now(), heartbeatAt: Date.now() });
@@ -255,13 +277,14 @@ assert.equal(validated.rejected, 3);
   assert.match(response.error, /Stock check running/);
 }
 
-// The all-pages injection is limited to Magic game paths, excludes cart/checkout, and
+// The all-pages injection is limited to Magic game paths, excludes checkout only, and
 // the wants parser is declared only once to avoid duplicate initialization.
 {
   const manifest = JSON.parse(await readFile(new URL("../extension/manifest.json", import.meta.url), "utf8"));
   const allPages = manifest.content_scripts[0];
   assert.ok(allPages.matches.every(pattern => /\/\*\/Magic\/\*/.test(pattern)));
-  assert.ok(allPages.exclude_matches.some(pattern => /ShoppingCart\*/.test(pattern)));
+  assert.ok(!allPages.exclude_matches.some(pattern => /ShoppingCart\*/.test(pattern) && !/ShoppingCart\/Checkout/.test(pattern)), "stock sync stays available on the cart page");
+  assert.ok(allPages.exclude_matches.some(pattern => /ShoppingCart\/Checkout\*/.test(pattern)));
   assert.ok(allPages.exclude_matches.some(pattern => /Checkout\*/.test(pattern)));
   const cartScripts = manifest.content_scripts.find(entry => entry.js.includes("content-script.js"));
   assert.ok(cartScripts.exclude_matches.every(pattern => /ShoppingCart\/Checkout\*/.test(pattern)));

@@ -57,8 +57,8 @@
         for (const wake of [...this.waiters]) wake();
       }
     };
-    const tabId = _sender?.tab?.id;
-    if (tabId === undefined || tabId === null) {
+    const tabId = message.tabId;
+    if (!Number.isInteger(tabId) || tabId < 0) {
       sendResponse({ ok: false, code: "no-tab", error: "Could not identify the Cardmarket tab." });
       return false;
     }

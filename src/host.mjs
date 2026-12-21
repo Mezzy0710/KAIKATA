@@ -229,6 +229,7 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
       }
       const result = await chrome.tabs.sendMessage(tabId, {
         type: SYNC_SELLER_STOCK_MESSAGE,
+        tabId,
         runId: String(runId || ""),
         targets,
         maxPages

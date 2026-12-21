@@ -106,6 +106,8 @@ export async function initPanel() {
     });
   }
   buildStepFlow();
+  // Read the active run before subscribing, so a reopened panel can match its progress events.
+  adoptSellerStockSyncLock(await host.getSellerStockSyncLock?.() || null);
   // The plan is confirmed by a button in the plan card, but the cart tab and other panels
   // write it too: follow the stored plan.
   globalThis.chrome?.storage?.onChanged?.addListener?.((changes, areaName) => {
@@ -113,7 +115,7 @@ export async function initPanel() {
   });
   globalThis.chrome?.runtime?.onMessage?.addListener?.(onSellerStockSyncProgress);
   host.onSellerStockSyncLockChanged?.(() => {
-    void host.getSellerStockSyncLock().then((lock) => { stockSyncLock = lock; routeSyncStatus(); });
+    void host.getSellerStockSyncLock().then((lock) => { adoptSellerStockSyncLock(lock); routeSyncStatus(); });
   });
   globalThis.window?.addEventListener?.("kaikata-seller-stock-context-changed", () => { void refreshSellerStockPreview(); });
 
@@ -125,6 +127,12 @@ export async function initPanel() {
   await initPanelCaptures(host, elements.panelBar);
   await refreshSellerStockPreview();
   return true;
+}
+
+function adoptSellerStockSyncLock(lock) {
+  stockSyncLock = lock;
+  stockSyncRunId = lock?.runId || "";
+  stockSyncTabId = lock?.tabId ?? null;
 }
 
 export async function refreshActivePage() {
@@ -456,7 +464,7 @@ async function refreshSellerStockPreview() {
   stockSyncPreviewPromise = (async () => {
     let stored = {};
     try { stored = await host.storage.get(CAPTURES_KEY); } catch { /* The review area reports storage errors. */ }
-    stockSyncLock = await host.getSellerStockSyncLock?.() || null;
+    adoptSellerStockSyncLock(await host.getSellerStockSyncLock?.() || null);
     const captureState = stored?.[CAPTURES_KEY] || {};
     const wantsListId = String(captureState.selectedListId || "");
     const derived = deriveSellerStockSource({

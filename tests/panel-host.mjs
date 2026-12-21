@@ -77,7 +77,7 @@ function fakeChrome({ tabs = [], sendMessage } = {}) {
   const host = createExtensionHost({ chrome });
   const targets = [{ sellerName: "Seller01", wantsListId: "90000001", url: "https://www.cardmarket.com/en/Magic/Users/Seller01/Offers/Singles?sortBy=name_asc&idWantslist=90000001" }];
   assert.deepEqual(await host.runSellerStockSync({ page, runId: "sync-1", targets, maxPages: 40 }), { ok: true, pagesFetched: 4, offersSaved: 8 });
-  assert.deepEqual(seen, [[11, { type: SYNC_SELLER_STOCK_MESSAGE, runId: "sync-1", targets, maxPages: 40 }]]);
+  assert.deepEqual(seen, [[11, { type: SYNC_SELLER_STOCK_MESSAGE, tabId: 11, runId: "sync-1", targets, maxPages: 40 }]]);
   assert.deepEqual(await host.cancelSellerStockSync({ tabId: 11, runId: "sync-1" }), { ok: true, pagesFetched: 4, offersSaved: 8 });
   assert.deepEqual(seen[1], [11, { type: CANCEL_SELLER_STOCK_SYNC_MESSAGE, runId: "sync-1" }]);
   const wrong = fakeChrome({ tabs: [{ id: 12, url: "https://example.com" }], sendMessage: () => { throw new Error("must not send"); } });
