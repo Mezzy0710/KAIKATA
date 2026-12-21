@@ -90,6 +90,28 @@ const calculate = (entries, offers, { sellerInfo = seller(), captureInfo = {}, e
   assert.equal(twoCopies.sellers[0].after.shippingCents, 100, "one shared shipment is charged once");
   assert.equal(twoCopies.sellers[0].after.totalCents, 1100);
   assert.equal(twoCopies.sellers[0].costComparisons, 1, "combined seller cost is compared once");
+
+  const repeatedListing = offer(30, 30, 5, 3, { metacardId: "shared-meta" });
+  const existingRows = [
+    { articleId: 30, productId: "30", cardName: "Card 30", quantity: 1, price: 5 },
+    { articleId: 30, productId: "30", cardName: "Card 30", quantity: 1, price: 5 }
+  ];
+  const repeatedBaseline = calculate([broad, exact], [repeatedListing], {
+    existingSellers: [{ seller: seller("Seller"), offers: existingRows }]
+  }).sellers[0];
+  assert.equal(repeatedBaseline.status, "review", "duplicate baseline rows consume their summed listing quantity");
+  assert.equal(repeatedBaseline.allocations.length, 1);
+  assert.ok(repeatedBaseline.reasons.some((reason) => reason.code === "shared-stock-exhausted"));
+
+  const unknownBaselineIdentity = calculate([rule("unknown-baseline", "30", {
+    printing: { productId: "30", metacardId: "shared-meta" }
+  })], [repeatedListing], {
+    existingSellers: [{ seller: seller("Seller"), offers: [
+      { productId: "30", cardName: "Card 30", quantity: 1, price: 5 }
+    ] }]
+  }).sellers[0];
+  assert.equal(unknownBaselineIdentity.status, "review", "a baseline row without article identity cannot prove remaining stock");
+  assert.ok(unknownBaselineIdentity.reasons.some((reason) => reason.code === "existing-basket-identity-unknown"));
 }
 
 // A combined basket crosses both tracking and trustee thresholds once for the seller.

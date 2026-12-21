@@ -262,12 +262,18 @@ function evaluateCombinedSeller(entries, context, sellerShippingRecords, now) {
     .filter((item) => item.candidates.length > 0);
   if (!ruleCandidates.length) return null;
 
-  const consumed = new Map(context.baselineOffers.map((offer) => [offerArticleId(offer),
-    Number(offer.requiredQuantity || offer.quantity || 1)]).filter(([id]) => id));
+  const consumed = new Map();
+  for (const offer of context.baselineOffers) {
+    const articleId = offerArticleId(offer);
+    if (articleId === null || articleId === undefined || articleId === "") continue;
+    const key = String(articleId);
+    const quantity = Number(offer.requiredQuantity || offer.quantity || 1);
+    consumed.set(key, (consumed.get(key) || 0) + quantity);
+  }
   const capacity = new Map();
   for (const item of ruleCandidates) {
     for (const candidate of item.candidates) {
-      const id = candidate.row.articleId;
+      const id = String(candidate.row.articleId);
       capacity.set(id, Math.max(capacity.get(id) ?? 0, candidate.row.available));
     }
   }
@@ -448,11 +454,13 @@ function normalizeExistingOffers(input, sellerIndex) {
       issues.push({ code: "existing-basket-incomplete" });
       return;
     }
+    const articleId = item?.articleId ?? item?.idArticle ?? null;
+    if (articleId === null || articleId === "") issues.push({ code: "existing-basket-identity-unknown" });
     offers.push({
       ...item,
       sellerIndex,
       itemIndex: item.itemIndex ?? index,
-      articleId: item.articleId ?? item.idArticle ?? null,
+      articleId,
       productId: item.productId ?? item.idProduct ?? null,
       quantity,
       requiredQuantity: quantity,
