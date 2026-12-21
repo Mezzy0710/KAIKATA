@@ -135,9 +135,10 @@ function optimize(sellers, desired = {}) {
 // is unresolved; output and confirmation preserve the old charge as reference.
 {
   const parsed = wizardCart([
-    wizardSeller("Wizard", [{ cardName: "A", quantity: 1, unitPrice: 10 }, { cardName: "B", quantity: 1, unitPrice: 10 }], 2)
+    wizardSeller("Wizard", [{ cardName: "A", quantity: 1, unitPrice: 10 }, { cardName: "B", quantity: 1, unitPrice: 10 }], 2),
+    wizardSeller("Other", [{ cardName: "C", quantity: 1, unitPrice: 1 }], 1)
   ]);
-  const result = optimize(parsed.sellers, { A: 0, B: 1 });
+  const result = optimize(parsed.sellers, { A: 0, B: 1, C: 1 });
   assert.equal(result.shippingIncomplete, true);
   assert.equal(result.trusteeIncomplete, true);
   assert.equal(result.savings, null);
@@ -145,7 +146,7 @@ function optimize(sellers, desired = {}) {
   assert.equal(wizardCost.shippingUnknown, true);
   assert.equal(wizardCost.shippingReferenceValue, 2);
   assert.equal(result.selectedTotal, result.cardTotal + result.sellerCosts.reduce((sum, cost) => sum + (Number.isFinite(cost.shippingValue) ? cost.shippingValue : 0), 0));
-  assert.ok(result.selectedTotal < result.cardTotal + 2, "the Wizard reference charge is excluded from the subtotal");
+  assert.equal(result.selectedTotal, 12, "the €2 Wizard reference charge is excluded from the €12 known-cost subtotal");
   assert.match(resultSummaryTemplate(result), /Known-cost subtotal/);
   assert.match(optimizationSummaryTemplate(result), /shipping is unknown/);
   const text = buildBuyingPlanText(result);
@@ -153,7 +154,7 @@ function optimize(sellers, desired = {}) {
   assert.match(text, /Trustee: Unknown/);
   const plan = await buildConfirmedPlan(parsed, result, { confirmedAt: "2026-12-21T07:00:00.000Z" });
   assert.equal(plan.totals.savings, null);
-  assert.equal(plan.totals.originalTotal, 22);
+  assert.equal(plan.totals.originalTotal, 24);
   assert.equal(plan.shippingIncomplete, true);
   assert.equal(plan.trusteeIncomplete, true);
   assert.equal(plan.sellers[0].shippingAssumption.value, null);
