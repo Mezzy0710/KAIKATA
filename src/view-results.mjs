@@ -77,13 +77,21 @@ export function optimizationSummaryTemplate(result) {
   const trusteeLabel = "Fees / trustee";
   const trusteeText = hasUnknownTrustee ? "Unknown" : `${hasEstimatedTrustee ? "Estimated " : ""}${formatEstimatedMoney(trusteeTotal)}`;
   const trusteeNote = hasUnknownTrustee ? "Not reported by Wizard; excluded from subtotal" : hasEstimatedTrustee ? "Estimated · verify at Cardmarket checkout" : "Verify at Cardmarket checkout";
+  const incompleteNotes = [
+    result.shippingIncomplete ? "shipping is unknown for at least one selected seller" : "",
+    result.trusteeIncomplete ? "trustee fees are unknown for at least one selected seller" : "",
+    result.insufficientGroups?.length ? "some requested copies are unavailable" : ""
+  ].filter(Boolean);
+  const totalNote = result.totalIncomplete
+    ? `Known-cost subtotal only; ${incompleteNotes.join("; ") || "some costs need review"}. Savings are not calculated.`
+    : "Buy the cards below from the selected sellers. Verify final totals at Cardmarket checkout.";
   return `
     <div class="summary-hero-card summary-hero-forge">
       <div class="summary-hero-main">
         <div class="summary-hero-copy">
           <span class="eyebrow">STEP 3 — OPTIMIZE</span>
           <h3>${escapeHtml(formatEstimatedMoney(result.selectedTotal))}</h3>
-          <p>${result.totalIncomplete ? (result.unknownTrustee ? "Known-cost subtotal only; trustee fees are unknown and savings are not calculated." : "Known-cost subtotal only; Wizard shipping for changed shipments is unknown.") : "Buy the cards below from the selected sellers. Verify final totals at Cardmarket checkout."}</p>
+          <p>${escapeHtml(totalNote)}</p>
         </div>
         <div class="plan-pill-row" aria-label="Buying plan summary">
           <span class="plan-pill">${escapeHtml(`Sellers to use: ${result.usedSellers.length}`)}</span>
