@@ -36,7 +36,6 @@ export function optimizeCart(sellers, offerGroups) {
   const selectedOffers = mergeUnitSlots(optimization.selectedOffers);
   const score = optimization.score;
   const currentTotal = estimateCurrentTotal(sellers);
-  const savings = currentTotal - score.total;
   const usedSellerIndexes = new Set(selectedOffers.map((offer) => offer.sellerIndex));
   const usedSellers = sellers
     .map((seller, sellerIndex) => ({ seller, sellerIndex }))
@@ -52,12 +51,10 @@ export function optimizeCart(sellers, offerGroups) {
   const costBySellerIndex = new Map(score.sellerCosts.map(c => [c.sellerIndex, c]));
   const unresolvedSellers = usedSellers.filter(({ sellerIndex }) => costBySellerIndex.get(sellerIndex)?.source === "unresolved");
   const unknownTrusteeSellers = usedSellers.filter(({ seller }) => seller.trusteeUnknown === true);
-  const changedWizardShipping = usedSellers.filter(({ seller, sellerIndex }) => {
-    if (!seller.shippingCostObserved) return false;
-    const cost = costBySellerIndex.get(sellerIndex);
-    const originalCount = (seller.items || []).reduce((sum, item) => sum + Number(item.quantity || 1), 0);
-    return !cost || Math.abs(Number(cost.articleValue) - Number(seller.articleValue)) > 0.005 || cost.quantity !== originalCount;
-  });
+  const changedWizardShipping = usedSellers.filter(({ sellerIndex }) => costBySellerIndex.get(sellerIndex)?.shippingUnknown === true);
+  const shippingIncomplete = unresolvedShippingCosts.length > 0;
+  const trusteeIncomplete = unknownTrusteeSellers.length > 0;
+  const comparisonIncomplete = insufficientGroups.length > 0 || shippingIncomplete || trusteeIncomplete || !Number.isFinite(currentTotal);
 
   if (insufficientGroups.length) {
     insufficientGroups.forEach((group) => {
@@ -93,29 +90,41 @@ export function optimizeCart(sellers, offerGroups) {
     costNotes.push(`Shipping for ${changedWizardShipping.length} changed Wizard shipment(s) is unknown; the Wizard-observed charge is shown as a reference only.`);
     warnings.push("At least one Wizard shipment changed; its observed shipping price may not apply and savings are not calculated.");
   }
+  if (unresolvedShippingCosts.length && !changedWizardShipping.length) {
+    costNotes.push(`Shipping is unknown for ${unresolvedShippingCosts.length} selected seller(s); unknown shipping is excluded from the known-cost subtotal.`);
+  }
+  if (!Number.isFinite(currentTotal)) {
+    costNotes.push("Original cart total is missing or incomplete; comparison savings are not calculated.");
+  }
   if (!unknownTrusteeSellers.length) {
     costNotes.push("Trustee fees and final checkout total are estimated. Verify at Cardmarket before purchasing.");
   }
   const statusLabel = insufficientGroups.length
     ? "Action required"
-    : unresolvedShippingCosts.length || countryWarnings.length || unknownTrusteeSellers.length || changedWizardShipping.length
+    : unresolvedShippingCosts.length || countryWarnings.length || unknownTrusteeSellers.length || changedWizardShipping.length || !Number.isFinite(currentTotal)
       ? "Needs review"
       : "Best plan ready";
 
   return {
     statusLabel,
     currentTotal,
-    selectedTotal: score.total,
+    // Unknown fixed costs remain unresolved for ranking; this is only the
+    // sum of known components, so the displayed subtotal never includes an
+    // old Wizard charge or an invented zero shipping cost.
+    selectedTotal: score.resolvedTotal,
     // The optimizer's own ranking keys, so two plans can be compared like isBetterScore does.
     unresolvedCount: score.unresolvedCount,
     resolvedTotal: score.resolvedTotal,
     cardTotal: score.cardTotal,
-    fixedTotal: score.fixedTotal,
+    fixedTotal: score.sellerCosts.reduce((sum, cost) => sum + (Number.isFinite(cost.totalCost) ? cost.totalCost : 0), 0),
     trusteeTotal: score.trusteeTotal,
     shippingTotal: score.shippingTotal,
     sellerCosts: score.sellerCosts,
-    savings: unknownTrusteeSellers.length || changedWizardShipping.length ? null : savings,
-    totalIncomplete: unknownTrusteeSellers.length > 0 || changedWizardShipping.length > 0,
+    savings: comparisonIncomplete ? null : currentTotal - score.resolvedTotal,
+    totalIncomplete: insufficientGroups.length > 0 || shippingIncomplete || trusteeIncomplete,
+    shippingIncomplete,
+    trusteeIncomplete,
+    comparisonIncomplete,
     unknownTrustee: unknownTrusteeSellers.length > 0,
     usedSellers,
     droppedSellers,
