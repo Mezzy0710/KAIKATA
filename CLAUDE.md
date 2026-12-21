@@ -326,6 +326,12 @@ node tests/scryfall-lookup.mjs   # mocked fetch, no network
 # Wants-list/Wizard panel capture integration (local Playwright, intercepted fixtures only):
 # node scripts/package-extension.mjs --no-zip && node scripts/panel-captures-e2e.cjs
 
+# Ubuntu browser CI (GitHub Actions job "browser"): runs tests/run-all.sh --browser plus
+# panel-e2e.cjs, panel-captures-e2e.cjs and watchlist-entry-e2e.cjs. It starts non-blocking;
+# later, remove continue-on-error from that job and require the "browser" check in main branch
+# protection.
+# node scripts/watchlist-entry-e2e.cjs
+
 # Local development
 open index.html
 # or: python3 -m http.server 8000

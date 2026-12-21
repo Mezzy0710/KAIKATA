@@ -29,3 +29,60 @@ jobs:
 
       - name: Run test suite
         run: bash tests/run-all.sh
+
+  browser:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.1
+          npx playwright install --with-deps chromium
+
+      - name: Configure Chromium and failure screenshots
+        run: |
+          mkdir -p browser-artifacts
+          node <<'NODE'
+          const fs = require("node:fs");
+          const path = require("node:path");
+          const chromium = require("playwright").chromium.executablePath();
+          fs.appendFileSync(process.env.GITHUB_ENV, `CHROME_BIN=${chromium}\n`);
+          fs.appendFileSync(process.env.GITHUB_ENV, `E2E_SHOT=${path.join(process.env.GITHUB_WORKSPACE, "browser-artifacts")}\n`);
+          NODE
+
+      - name: Build unpacked extension
+        run: node scripts/package-extension.mjs --no-zip
+
+      - name: Watchlist browser flow
+        if: ${{ !cancelled() }}
+        run: node tests/watchlist-browser.mjs
+
+      - name: Side panel flow
+        if: ${{ !cancelled() }}
+        run: node scripts/panel-e2e.cjs
+
+      - name: Panel captures and Wizard flow
+        if: ${{ !cancelled() }}
+        run: node scripts/panel-captures-e2e.cjs
+
+      - name: Watchlist entry points
+        if: ${{ !cancelled() }}
+        run: node scripts/watchlist-entry-e2e.cjs
+
+      - name: Upload browser screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failure-screenshots
+          path: browser-artifacts/
+          if-no-files-found: warn
+          retention-days: 7
