@@ -421,5 +421,7 @@ Reproduced against main at `56d2d9a`. The current fixtures pass, but the followi
 ## Revision log — 21 Dec 2026 (Step 6C listing capacity audit)
 
 - Corrected three audited demand-allocation defects: all-excluded variants stay excluded; overlapping wants rows now share physical listing stock; short demands allocate only available copies and retain the unfilled quantity by demand.
-- Initial assignment handles shared-listing groups narrow-first, while search moves and merged result rows pass the same aggregate listing-capacity invariant. The ordinary single-listing demand rule and its price model remain intact.
+- Initial assignment handles shared-listing groups narrow-first, prioritizes exact printings on ties, splits competing multi-copy rows and reassigns occupied copies along a path to spare stock, while search moves and merged result rows pass the same aggregate listing-capacity invariant. The ordinary single-listing demand rule and its price model remain intact.
 - Partial subtotals include allocated copies only, savings are suppressed (including the wants-stock comparison), and the confirmed-plan path rejects incomplete demand. Candidate stock can be surfaced as a more complete plan without inventing a savings figure. `tests/listing-capacity.mjs` covers both wants-row orders, reassignment, search moves, result merging, exclusions, partial totals and confirmation.
+
+- Capacity follow-up: verified both orderings of a two-copy flexible want competing with a one-copy exact want and compared all 343 three-row language combinations against a maximum-fill oracle. These tests establish allocation feasibility for those fixtures, not global cost optimality.

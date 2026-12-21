@@ -90,7 +90,7 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }
     if (blocking.length) ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: blocking });
     const eligible = checked.filter(item => item.check.eligible || (item.check.reasons.length > 0 && item.check.reasons.every(reason => allowed.has(reason)))).map(item => item.offer);
     const demandKey = `want:${key}:${base.cardName}`;
-    groups.push({ ...base, cardName: demandKey, displayCardName: base.cardName, offers: eligible, requiredQuantity: want.quantity, variantCount: new Set(eligible.map(o => `${o.productId}|${o.setName}|${o.language}|${o.condition}|${o.foil}`)).size || 1, wantRow: want.row, wantId: key });
+    groups.push({ ...base, cardName: demandKey, displayCardName: base.cardName, offers: eligible, requiredQuantity: want.quantity, variantCount: new Set(eligible.map(o => `${o.productId}|${o.setName}|${o.language}|${o.condition}|${o.foil}`)).size || 1, wantRow: want.row, wantId: key, exactPrinting: want.productPath === "product" });
     desiredQuantityByCard[demandKey] = want.quantity;
   }
   return { groups, desiredQuantityByCard, ambiguities, warnings };
