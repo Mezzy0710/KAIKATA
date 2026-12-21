@@ -75,6 +75,11 @@ const entries = [
 const flags = rankSellerFlags(entries);
 assert.ok(flags.some((flag) => flag.type === "consolidation" && flag.sellerName === "Small" && flag.targetSellerName === "Large" && flag.amountAtStake > 0));
 assert.ok(flags.every((flag, index) => index === 0 || (flags[index - 1].amountAtStake ?? -1) >= (flag.amountAtStake ?? -1)));
+const unknownFinishFlags = rankSellerFlags([
+  { ...entries[0], offers: [{ ...entries[0].offers[0], foil: true }] },
+  entries[1]
+]);
+assert.equal(unknownFinishFlags.filter((flag) => flag.type === "consolidation").length, 0, "a known finish cannot be matched to a listing with unknown finish");
 
 // Exercise both committed December inputs. Cart headroom uses calibrated observed methods;
 // Wizard fixed shipping remains explicitly unavailable even when its current basket is exact.

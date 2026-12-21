@@ -153,7 +153,10 @@ function samePrinting(item, offer) {
   }
   return ["language", "condition", "foil", "signed", "altered"].every((field) => {
     const a = item?.[field]; const b = offer?.[field];
-    return a === undefined || a === null || b === undefined || b === null || String(a).toLowerCase() === String(b).toLowerCase();
+    const hasA = a !== undefined && a !== null;
+    const hasB = b !== undefined && b !== null;
+    if (!hasA || !hasB) return !hasA && !hasB;
+    return String(a).toLowerCase() === String(b).toLowerCase();
   });
 }
 function rowValueLimit(row) {
