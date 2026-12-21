@@ -16,11 +16,13 @@ const watchScript = manifest.content_scripts.find((entry) => Array.isArray(entry
 assert.ok(watchScript, "Manifest should register Watchlist actions for Cardmarket.");
 assert.ok(watchScript.matches.some((pattern) => pattern.includes("/Wants/")), "Watchlist can start from personal Wants pages.");
 assert.ok(watchScript.matches.some((pattern) => pattern.includes("/Products/")), "Watchlist can start from product pages.");
-assert.ok(watchScript.js.indexOf("cartforge-wants-parser.js") < watchScript.js.indexOf("watchlist-content.js"), "The pure HTML tree parser loads before Watchlist actions.");
 const syncScript = manifest.content_scripts.find((entry) => Array.isArray(entry.js) && entry.js.includes("stock-sync-content.js"));
 assert.ok(syncScript, "A Cardmarket content script owns multi-seller stock requests.");
-assert.ok(syncScript.matches.some((pattern) => pattern === "https://*.cardmarket.com/*"), "Stock sync works from any existing Cardmarket tab.");
+assert.ok(syncScript.matches.every((pattern) => /\/\*\/Magic\/\*/.test(pattern)), "Stock sync is injected only on Cardmarket game paths.");
+assert.ok(syncScript.exclude_matches.some((pattern) => pattern.includes("ShoppingCart")), "Stock sync is excluded from cart pages.");
+assert.ok(syncScript.exclude_matches.some((pattern) => pattern.includes("Checkout")), "Stock sync is excluded from checkout pages.");
 assert.ok(syncScript.js.indexOf("cartforge-wants-parser.js") < syncScript.js.indexOf("stock-sync-content.js"), "The parser loads before the sync message handler.");
+assert.equal(manifest.content_scripts.flatMap((entry) => entry.js).filter((file) => file === "cartforge-wants-parser.js").length, 1, "Parser is registered once per matching page.");
 
 const matches = cartScript.matches || [];
 assert.ok(

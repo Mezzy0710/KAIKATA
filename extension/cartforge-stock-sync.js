@@ -4,6 +4,7 @@
   const DEFAULT_PAGE_BUDGET = 40;
   const MAX_PAGE_BUDGET = 40;
   const FRESH_MS = 24 * 60 * 60 * 1000;
+  const STOCK_SYNC_LOCK_KEY = "cartforgeSellerStockSyncLockV1";
   const BASE_URL = "https://www.cardmarket.com";
   const CANDIDATES_KEY = "cartforgeCandidatesV1";
 
@@ -19,7 +20,7 @@
   function reusable(capture, wantsListId, now) {
     return Boolean(capture && fresh(capture, now)
       && String(capture.wantsListId || "") === String(wantsListId || "")
-      && (capture.complete === true || (Array.isArray(capture.offers) && capture.offers.length > 0) || capture.hits === 0));
+      && (capture.complete === true || capture.hits === 0));
   }
 
   function validTarget(target) {
@@ -201,6 +202,7 @@
         pagesFetched,
         pageBudget,
         offersSaved,
+        savedSellerCount: savedSellers.length,
         cachedSellers: cached.length,
         rejectedOffers,
         stoppedReason: result.stoppedReason || stoppedReason
@@ -216,7 +218,6 @@
     } else if (!stoppedReason && partialSellers.length) {
       stoppedReason = `The ${pageBudget}-page budget left partial captures for ${partialSellers.length} seller(s).`;
     }
-    const skippedSellers = Math.max(0, pending.length - completedSellers - (stoppedReason ? 1 : 0));
     const response = {
       ok: savedSellers.length > 0 || cached.length > 0 || (allTargets.length === 0 && rejectedTargets.length === 0),
       sellerCount: allTargets.length,
@@ -240,6 +241,7 @@
   globalThis.CartforgeStockSync = {
     DEFAULT_PAGE_BUDGET,
     MAX_PAGE_BUDGET,
+    STOCK_SYNC_LOCK_KEY,
     validTarget,
     reusable,
     validatedOffers,

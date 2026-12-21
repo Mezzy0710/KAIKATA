@@ -23,6 +23,14 @@ export const CAPTURE_WANTS_STOCK_MESSAGE = "KAIKATA_CAPTURE_WANTS_STOCK";
 export const SYNC_SELLER_STOCK_MESSAGE = "KAIKATA_SYNC_SELLER_STOCK";
 export const CANCEL_SELLER_STOCK_SYNC_MESSAGE = "KAIKATA_CANCEL_SELLER_STOCK_SYNC";
 export const SELLER_STOCK_SYNC_PROGRESS_MESSAGE = "KAIKATA_SELLER_STOCK_SYNC_PROGRESS";
+export const SELLER_STOCK_SYNC_LOCK_KEY = "cartforgeSellerStockSyncLockV1";
+export const SELLER_STOCK_SYNC_LOCK_STALE_MS = 60_000;
+
+export function sellerStockChannelError({ reached = false, savedSellerCount = 0 } = {}) {
+  if (!reached) return "Reload this Cardmarket tab once so KAIKATA can run the sync.";
+  const count = Math.max(0, Number(savedSellerCount) || 0);
+  return `The Cardmarket tab was navigated or closed. ${count} sellers were saved.`;
+}
 
 // "panel" when the page was opened as the side panel (app/panel.html carries
 // <meta name="kaikata-surface" content="panel">), else "tab".
@@ -227,8 +235,20 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
       });
       return result || { ok: false, code: "no-response", error: "Cardmarket did not return a sync result." };
     } catch {
-      return { ok: false, code: "no-script", error: "Reload this Cardmarket tab once so KAIKATA can run the sync." };
+      return { ok: false, code: "no-script", error: sellerStockChannelError() };
     }
+  }
+
+  async function getSellerStockSyncLock() {
+    try {
+      const stored = await storage.get(SELLER_STOCK_SYNC_LOCK_KEY);
+      const lock = stored?.[SELLER_STOCK_SYNC_LOCK_KEY];
+      const heartbeatAt = Number(lock?.heartbeatAt);
+      const age = now() - heartbeatAt;
+      return lock && Number.isFinite(heartbeatAt) && age >= 0 && age <= SELLER_STOCK_SYNC_LOCK_STALE_MS
+        ? lock
+        : null;
+    } catch { return null; }
   }
 
   async function cancelSellerStockSync({ tabId, runId } = {}) {
@@ -278,6 +298,8 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     getOpenCapturePages,
     captureActiveSellerStock,
     runSellerStockSync,
+    getSellerStockSyncLock,
+    onSellerStockSyncLockChanged: (callback) => onStorageKey(SELLER_STOCK_SYNC_LOCK_KEY, callback),
     cancelSellerStockSync,
     onActivePageChanged,
     openInTab
@@ -333,6 +355,8 @@ export function createWebHost({ window: win = globalThis.window, document: doc =
     getOpenCapturePages: async () => [],
     captureActiveSellerStock: async () => unsupported,
     runSellerStockSync: async () => unsupported,
+    getSellerStockSyncLock: async () => null,
+    onSellerStockSyncLockChanged: () => () => {},
     cancelSellerStockSync: async () => unsupported,
     onActivePageChanged: () => () => {},
     openInTab: async () => unsupported

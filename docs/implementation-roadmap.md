@@ -298,13 +298,13 @@ Acceptance: on pages-2026-12 (Wizard + cart) flags appear with euros at stake; h
 
 ### Step 8 — Targeted capture
 
-**Implemented in extension 2.8.0 (21 Dec 2026):** The panel builds seller URLs from the current cart or fresh Wizard result and the selected Wants list, previews up to 40 pages and spacing time, then runs sequentially in an existing Cardmarket tab's content script. Fresh same-list captures are reused; progress and cancellation are exposed in the panel; partial captures are saved after each seller, and rate limits, login redirects, challenges, network errors and HTTP errors stop the run. The existing optimizer receives only validated offers and keeps selected Wants restrictions in force. Manual single-seller capture remains available.
+**Implemented in extension 2.8.0 (21 Dec 2026):** Until Step 7 flags exist, the panel checks every named seller from the cart or fresh Wizard result against the selected Wants list. It previews up to 40 pages and spacing time, then runs sequentially in an existing Cardmarket tab's content script. Fresh complete same-list captures and confirmed zero-hit captures are reused; partial captures are fetched again. A shared storage lock blocks a second run across tabs, heartbeats each page, and can be cancelled from the panel. Navigation or closing the Cardmarket tab reports how many sellers were saved. The existing optimizer receives only validated offers and keeps selected Wants restrictions in force. Manual single-seller capture remains available.
 
 ```text
-Task: capture offers from flagged sellers in one bounded run (backlog S5.1, S5.2), extending walkWantsPages in extension/cartforge-wants-parser.js.
+Task: capture offers from all named cart or Wizard sellers in one bounded run until Step 7 flags exist (backlog S5.1, S5.2), extending walkWantsPages in extension/cartforge-wants-parser.js.
 
 Do:
-1. "Check offers" builds a fetch plan: flagged sellers × (required list + up to 2 pickup lists) × pages, using the "Articles on My Wants List" URL (?idWantslist=<id>&sortBy=name_asc). Show page count and estimated time before starting; budget default 40 pages.
+1. "Check offers" builds a fetch plan from every named cart or Wizard seller and the selected Wants list, using the "Articles on My Wants List" URL (?idWantslist=<id>&sortBy=name_asc). Show page count and estimated time before starting; budget default 40 pages. After Step 7 flags exist, limit the plan to flagged sellers.
 2. Run it in the content script of an open cardmarket.com tab, sequentially, 2–4 s apart, cancellable, stopping on non-200/429/login/challenge and keeping what it got. Progress in the panel.
 3. Results go into the existing candidates store (cartforgeCandidatesV1 or its step-4 successor) with the 24 h staleness rule, and into the optimizer via src/candidates.mjs (extend it to the step-5 demand model and to cards not in the cart when they come from a pickup list, tagged as optional for step 10).
 

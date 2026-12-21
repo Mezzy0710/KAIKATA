@@ -16,10 +16,10 @@
 // and the reference prices are recomputed on restore, so a new app version never reads stale
 // derived data.
 import { state, elements, ui } from "./app-context.mjs?v=20261218a";
-import { host, CONFIRMED_PLAN_KEY, SELLER_STOCK_SYNC_PROGRESS_MESSAGE } from "./host.mjs?v=20261220b";
+import { host, CONFIRMED_PLAN_KEY, SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from "./host.mjs?v=20261221b";
 import { initPanelCaptures } from "./panel-captures.mjs?v=20261220a";
 import { CAPTURES_KEY } from "./page-captures.mjs?v=20261220a";
-import { buildSellerStockPlan, deriveSellerStockSource } from "./seller-stock-sync.mjs?v=20261221a";
+import { buildSellerStockPlan, deriveSellerStockSource } from "./seller-stock-sync.mjs?v=20261221b";
 import { createStore } from "./store.mjs?v=20261220a";
 import { detectPageType } from "./page-type.mjs?v=20261218a";
 import { setMessage } from "./view-helpers.mjs?v=20261218a";
@@ -64,8 +64,11 @@ let stockCaptureMessage = "";
 let stockSyncBusy = false;
 let stockSyncMessage = "";
 let stockSyncPlan = null;
+let stockSyncLock = null;
 let stockSyncRunId = "";
 let stockSyncTabId = null;
+let stockSyncReached = false;
+let stockSyncSavedSellerCount = 0;
 let stockSyncPreviewPromise = null;
 let confirmToken = 0;
 let lastParsed = null;
@@ -109,6 +112,9 @@ export async function initPanel() {
     if (areaName === "local" && (changes?.[CONFIRMED_PLAN_KEY] || changes?.[ADD_PROGRESS_KEY])) refreshConfirmedPlan();
   });
   globalThis.chrome?.runtime?.onMessage?.addListener?.(onSellerStockSyncProgress);
+  host.onSellerStockSyncLockChanged?.(() => {
+    void host.getSellerStockSyncLock().then((lock) => { stockSyncLock = lock; routeSyncStatus(); });
+  });
   globalThis.window?.addEventListener?.("kaikata-seller-stock-context-changed", () => { void refreshSellerStockPreview(); });
 
   await restorePanelState();
@@ -415,10 +421,13 @@ function routeSyncStatus() {
     if (preview) nodes.push(el("p", "step-hint", preview));
   }
   if (stockSyncPlan) {
-    const check = el("button", "btn btn-outline-primary", stockSyncBusy ? "Stop seller stock check" : "Check seller stock");
+    if (!stockSyncLock && !stockSyncBusy) nodes.push(el("p", "step-hint", "Keep this Cardmarket tab open; use another tab meanwhile."));
+    const running = Boolean(stockSyncLock || stockSyncBusy);
+    const check = el("button", "btn btn-outline-primary", running ? "Stop" : "Check seller stock");
     check.type = "button";
-    check.disabled = !stockSyncBusy && (!stockSyncPlan?.canRun || !isCardmarketUrl(activePage.url));
-    check.addEventListener("click", () => stockSyncBusy ? cancelSellerStockSync() : runSellerStockSync());
+    check.disabled = running ? !(stockSyncLock?.tabId != null || stockSyncTabId != null) : (!stockSyncPlan?.canRun || !isCardmarketUrl(activePage.url));
+    check.addEventListener("click", () => running ? cancelSellerStockSync() : runSellerStockSync());
+    if (running) nodes.push(el("p", "step-hint", "Stock check running"));
     nodes.push(check);
   }
   if (activePage.type === "seller-offers" && /[?&]idWantslist=\d+/i.test(activePage.url)) {
@@ -447,6 +456,7 @@ async function refreshSellerStockPreview() {
   stockSyncPreviewPromise = (async () => {
     let stored = {};
     try { stored = await host.storage.get(CAPTURES_KEY); } catch { /* The review area reports storage errors. */ }
+    stockSyncLock = await host.getSellerStockSyncLock?.() || null;
     const captureState = stored?.[CAPTURES_KEY] || {};
     const wantsListId = String(captureState.selectedListId || "");
     const derived = deriveSellerStockSource({
@@ -518,6 +528,8 @@ async function runSellerStockSync() {
     return;
   }
   stockSyncBusy = true;
+  stockSyncReached = false;
+  stockSyncSavedSellerCount = 0;
   stockSyncRunId = `stock-${Date.now()}-${++stockSyncSequence}`;
   stockSyncTabId = page.tabId;
   stockSyncMessage = `Starting a stock check for ${plan.targets.length} seller(s)…`;
@@ -526,7 +538,9 @@ async function runSellerStockSync() {
   try {
     const result = await host.runSellerStockSync({ page, runId, targets: plan.targets, maxPages: plan.pageBudget });
     if (!result?.ok) {
-      stockSyncMessage = result?.error || "Could not check seller stock.";
+      stockSyncMessage = result?.code === "no-script"
+        ? sellerStockChannelError({ reached: stockSyncReached, savedSellerCount: stockSyncSavedSellerCount })
+        : (result?.error || "Could not check seller stock.");
     } else {
       const saved = `${result.offersSaved || 0} validated offer(s) from ${result.completedSellers || 0} seller(s)`;
       const reused = result.cachedSellers ? ` · reused ${result.cachedSellers} fresh capture(s)` : "";
@@ -536,26 +550,34 @@ async function runSellerStockSync() {
         : `Stock check finished: ${saved}${reused}${pages}.`;
     }
   } catch (error) {
-    stockSyncMessage = error?.message || "Seller stock check failed.";
+    stockSyncMessage = stockSyncReached
+      ? sellerStockChannelError({ reached: true, savedSellerCount: stockSyncSavedSellerCount })
+      : (error?.message || "Seller stock check failed.");
   } finally {
     stockSyncBusy = false;
     stockSyncRunId = "";
     stockSyncTabId = null;
+    stockSyncReached = false;
+    stockSyncSavedSellerCount = 0;
     routeSyncStatus();
     await refreshSellerStockPreview();
   }
 }
 
 async function cancelSellerStockSync() {
-  if (!stockSyncBusy || !stockSyncRunId) return;
+  const runId = stockSyncLock?.runId || stockSyncRunId;
+  const tabId = stockSyncLock?.tabId ?? stockSyncTabId;
+  if (!runId || tabId == null) return;
   stockSyncMessage = "Stopping the run and keeping any offers already captured…";
   routeSyncStatus();
-  await host.cancelSellerStockSync({ tabId: stockSyncTabId, runId: stockSyncRunId });
+  await host.cancelSellerStockSync({ tabId, runId });
 }
 
 function onSellerStockSyncProgress(message) {
   if (message?.type !== SELLER_STOCK_SYNC_PROGRESS_MESSAGE || message.runId !== stockSyncRunId) return false;
   const progress = message.progress || {};
+  if (progress.phase === "started") stockSyncReached = true;
+  if (Number.isFinite(progress.savedSellerCount)) stockSyncSavedSellerCount = progress.savedSellerCount;
   if (progress.phase === "waiting" || progress.phase === "waiting-page") {
     stockSyncMessage = `Waiting ${Math.ceil((progress.waitingMs || 0) / 1000)} s before ${progress.sellerName || "the next page"}…`;
   } else if (progress.phase === "page") {

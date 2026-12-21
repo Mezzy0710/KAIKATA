@@ -7,6 +7,25 @@
   if (!Parser || !Capture || !Sync) return;
 
   let active = null;
+  const LOCK_KEY = Sync.STOCK_SYNC_LOCK_KEY;
+  const LOCK_STALE_MS = 60_000;
+
+  async function readLiveLock(now = Date.now()) {
+    const stored = await chrome.storage.local.get(LOCK_KEY);
+    const lock = stored?.[LOCK_KEY];
+    const heartbeat = Number(lock?.heartbeatAt);
+    return lock && Number.isFinite(heartbeat) && now - heartbeat <= LOCK_STALE_MS && now >= heartbeat ? lock : null;
+  }
+
+  async function ownsLock(runId, tabId) {
+    const lock = await readLiveLock();
+    return lock?.runId === runId && lock?.tabId === tabId;
+  }
+
+  async function releaseLock(runId, tabId) {
+    const lock = await readLiveLock();
+    if (lock?.runId === runId && lock?.tabId === tabId) await chrome.storage.local.remove(LOCK_KEY);
+  }
 
   function emit(runId, progress) {
     try {
@@ -26,13 +45,9 @@
       return false;
     }
     if (message?.type !== "KAIKATA_SYNC_SELLER_STOCK") return false;
-    if (active || !Capture.tryBegin()) {
-      sendResponse({ ok: false, code: "busy", error: "A seller stock capture is already running in this tab." });
-      return false;
-    }
-
     const run = {
       runId: String(message.runId || ""),
+      captureBusyAcquired: false,
       cancelled: false,
       abortController: null,
       waiters: new Set(),
@@ -42,7 +57,11 @@
         for (const wake of [...this.waiters]) wake();
       }
     };
-    active = run;
+    const tabId = _sender?.tab?.id;
+    if (tabId === undefined || tabId === null) {
+      sendResponse({ ok: false, code: "no-tab", error: "Could not identify the Cardmarket tab." });
+      return false;
+    }
     const sleep = (ms) => new Promise((resolve) => {
       if (run.cancelled) { resolve(); return; }
       const finish = () => {
@@ -54,6 +73,8 @@
       run.waiters.add(finish);
     });
     const fetchPage = async (url) => {
+      if (!await ownsLock(run.runId, tabId)) throw new Error("Seller stock run lock was lost.");
+      await chrome.storage.local.set({ [LOCK_KEY]: { runId: run.runId, tabId, startedAt: run.startedAt, heartbeatAt: Date.now() } });
       const controller = new AbortController();
       run.abortController = controller;
       try {
@@ -63,7 +84,17 @@
       }
     };
 
-    Sync.run({
+    (async () => {
+      if (active || !Capture.tryBegin()) throw Object.assign(new Error("A seller stock capture is already running."), { code: "busy" });
+      run.captureBusyAcquired = true;
+      const live = await readLiveLock();
+      if (live) throw Object.assign(new Error("Stock check running in another Cardmarket tab."), { code: "busy" });
+      run.startedAt = Date.now();
+      await chrome.storage.local.set({ [LOCK_KEY]: { runId: run.runId, tabId, startedAt: run.startedAt, heartbeatAt: run.startedAt } });
+      if (!await ownsLock(run.runId, tabId)) throw Object.assign(new Error("A seller stock capture is already running in another tab."), { code: "busy" });
+      active = run;
+      emit(run.runId, { phase: "started", sellerCount: (message.targets || []).length });
+      return Sync.run({
       parser: Parser,
       capture: Capture,
       targets: message.targets,
@@ -73,10 +104,14 @@
       storage: chrome.storage.local,
       isCancelled: () => run.cancelled,
       onProgress: (progress) => emit(run.runId, progress)
-    }).then(sendResponse, (error) => sendResponse({ ok: false, error: error?.message || "Seller stock sync failed." }))
-      .finally(() => {
+      });
+    })().then(sendResponse, (error) => sendResponse({ ok: false, code: error?.code || "failed", error: error?.message || "Seller stock sync failed." }))
+      .finally(async () => {
         if (active === run) active = null;
-        Capture.end();
+        if (run.startedAt) {
+          try { await releaseLock(run.runId, tabId); } catch { /* Leave a stale lock if storage is unavailable. */ }
+        }
+        if (run.captureBusyAcquired) Capture.end();
       });
     return true;
   });

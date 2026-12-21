@@ -41,8 +41,14 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.cardmarket.com/*",
-        "https://*.cardmarket.com/*"
+        "https://www.cardmarket.com/*/Magic/*",
+        "https://*.cardmarket.com/*/Magic/*"
+      ],
+      "exclude_matches": [
+        "https://www.cardmarket.com/*/Magic/ShoppingCart*",
+        "https://*.cardmarket.com/*/Magic/ShoppingCart*",
+        "https://www.cardmarket.com/*/Magic/Checkout*",
+        "https://*.cardmarket.com/*/Magic/Checkout*"
       ],
       "js": [
         "cartforge-wants-parser.js",
@@ -72,10 +78,10 @@
         "https://*.cardmarket.com/*/*/ShoppingCart*"
       ],
       "exclude_matches": [
-        "https://www.cardmarket.com/*/ShoppingCart/Checkout/*",
-        "https://*.cardmarket.com/*/ShoppingCart/Checkout/*",
-        "https://www.cardmarket.com/*/*/ShoppingCart/Checkout/*",
-        "https://*.cardmarket.com/*/*/ShoppingCart/Checkout/*"
+        "https://www.cardmarket.com/*/ShoppingCart/Checkout*",
+        "https://*.cardmarket.com/*/ShoppingCart/Checkout*",
+        "https://www.cardmarket.com/*/*/ShoppingCart/Checkout*",
+        "https://*.cardmarket.com/*/*/ShoppingCart/Checkout*"
       ],
       "js": [
         "cartforge-matching.js",
@@ -91,7 +97,6 @@
         "https://*.cardmarket.com/*/*/Users/*/Offers/Singles*"
       ],
       "js": [
-        "cartforge-wants-parser.js",
         "cartforge-additions.js",
         "wants-page.js"
       ],
@@ -102,7 +107,6 @@
         "https://*.cardmarket.com/*/Wants/*"
       ],
       "js": [
-        "cartforge-wants-parser.js",
         "cartforge-wantslist-parser.js",
         "cartforge-wizard-parser.js",
         "page-capture-content.js"
@@ -117,7 +121,6 @@
         "https://*.cardmarket.com/*/*/Products/*"
       ],
       "js": [
-        "cartforge-wants-parser.js",
         "watchlist-content.js"
       ],
       "run_at": "document_idle"

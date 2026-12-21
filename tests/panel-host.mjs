@@ -1,11 +1,13 @@
 // The side panel's view of the extension host: surface marker, active page, reading the cart
 // in place (backlog S1.1, S3.2). Uses a fake chrome; no browser.
 import assert from "node:assert/strict";
-import { createExtensionHost, createWebHost, detectSurface, READ_CART_MESSAGE, CAPTURE_WANTS_STOCK_MESSAGE, SYNC_SELLER_STOCK_MESSAGE, CANCEL_SELLER_STOCK_SYNC_MESSAGE } from "../src/host.mjs";
+import { createExtensionHost, createWebHost, detectSurface, READ_CART_MESSAGE, CAPTURE_WANTS_STOCK_MESSAGE, SYNC_SELLER_STOCK_MESSAGE, CANCEL_SELLER_STOCK_SYNC_MESSAGE, SELLER_STOCK_SYNC_LOCK_KEY, sellerStockChannelError } from "../src/host.mjs";
 
 assert.equal(detectSurface({ querySelector: () => ({ getAttribute: () => "panel" }) }), "panel");
 assert.equal(detectSurface({ querySelector: () => null }), "tab");
 assert.equal(detectSurface(undefined), "tab");
+assert.equal(sellerStockChannelError(), "Reload this Cardmarket tab once so KAIKATA can run the sync.");
+assert.equal(sellerStockChannelError({ reached: true, savedSellerCount: 3 }), "The Cardmarket tab was navigated or closed. 3 sellers were saved.");
 
 function fakeChrome({ tabs = [], sendMessage } = {}) {
   const listeners = { activated: new Set(), updated: new Set() };
@@ -80,6 +82,18 @@ function fakeChrome({ tabs = [], sendMessage } = {}) {
   assert.deepEqual(seen[1], [11, { type: CANCEL_SELLER_STOCK_SYNC_MESSAGE, runId: "sync-1" }]);
   const wrong = fakeChrome({ tabs: [{ id: 12, url: "https://example.com" }], sendMessage: () => { throw new Error("must not send"); } });
   assert.equal((await createExtensionHost({ chrome: wrong }).runSellerStockSync({ targets })).code, "wrong-page");
+}
+{
+  const chrome = fakeChrome({ tabs: [{ id: 8, url: "https://www.cardmarket.com/en/Magic/ShoppingCart" }], sendMessage: async () => { throw new Error("message channel closed"); } });
+  chrome.storage.local.get = async key => ({ [key]: { runId: "active", tabId: 8, startedAt: 1000, heartbeatAt: Date.now() } });
+  const host = createExtensionHost({ chrome });
+  const lock = await host.getSellerStockSyncLock();
+  assert.equal(lock.runId, "active");
+  assert.equal(SELLER_STOCK_SYNC_LOCK_KEY, "cartforgeSellerStockSyncLockV1");
+  const result = await host.runSellerStockSync({ page: { tabId: 8, url: "https://www.cardmarket.com/en/Magic/ShoppingCart" }, runId: "next" });
+  assert.equal(result.code, "no-script", "host identifies an unreachable content-script channel for the panel to map");
+  chrome.storage.local.get = async key => ({ [key]: { runId: "expired", tabId: 8, startedAt: Date.now() - 70_000, heartbeatAt: Date.now() - 61_000 } });
+  assert.equal(await host.getSellerStockSyncLock(), null, "panel ignores stale lock records");
 }
 {
   const changed = { ok: false, code: "page-changed", error: "Cardmarket page changed: …" };

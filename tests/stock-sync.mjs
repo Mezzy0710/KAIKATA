@@ -26,7 +26,8 @@ function storageWith(initial = {}) {
   return {
     data,
     get: async key => ({ [key]: data[key] }),
-    set: async value => Object.assign(data, value)
+    set: async value => Object.assign(data, value),
+    remove: async key => { delete data[key]; }
   };
 }
 
@@ -84,10 +85,18 @@ function site({ totalPages = 2, fail = null, hits = totalPages * 3 }) {
   assert.equal(store.data.cartforgeCandidatesV1.seller02.offers.length, 6);
   assert.equal(store.data.cartforgeCandidatesV1.seller01.wantsListId, "90000001");
 
-  const cached = await sync.run({ parser, capture, targets: [target("Seller01")], maxPages: 40,
-    fetchPage: () => { throw new Error("fresh capture should be reused"); }, sleep: async () => {}, storage: store, now: now + 1000 });
-  assert.equal(cached.cachedSellers, 1);
-  assert.equal(cached.pagesFetched, 0);
+  const partialRetry = await sync.run({ parser, capture, targets: [target("Seller01")], maxPages: 40,
+    fetchPage: site({ totalPages: 2, hits: 60 }).fetchPage, sleep: async () => {}, storage: store, now: now + 1000 });
+  assert.equal(partialRetry.cachedSellers, 0, "budget-truncated capture is not reused");
+  assert.equal(partialRetry.pagesFetched, 2, "partial capture is fetched again");
+  store.data.cartforgeCandidatesV1.seller01 = { ...store.data.cartforgeCandidatesV1.seller01, complete: true };
+  const completeCached = await sync.run({ parser, capture, targets: [target("Seller01")], maxPages: 40,
+    fetchPage: () => { throw new Error("complete capture should be reused"); }, sleep: async () => {}, storage: store, now: now + 2000 });
+  assert.equal(completeCached.cachedSellers, 1);
+  store.data.cartforgeCandidatesV1.seller01 = { ...store.data.cartforgeCandidatesV1.seller01, complete: false, hits: 0 };
+  const zeroHitsCached = await sync.run({ parser, capture, targets: [target("Seller01")], maxPages: 40,
+    fetchPage: () => { throw new Error("zero-hit capture should be reused"); }, sleep: async () => {}, storage: store, now: now + 3000 });
+  assert.equal(zeroHitsCached.cachedSellers, 1);
 }
 
 // Rate limits stop the whole run immediately, while already parsed offers remain stored.
@@ -184,12 +193,79 @@ assert.equal(validated.rejected, 3);
   assert.equal(fetches, 0, "loading the content script does not start requests");
   assert.equal(listener({ type: "other" }, {}, () => {}), false);
   const response = await new Promise(resolve => {
-    assert.equal(listener({ type: "KAIKATA_SYNC_SELLER_STOCK", runId: "content-1", targets: [target("Seller01")], maxPages: 40 }, {}, resolve), true);
+    assert.equal(listener({ type: "KAIKATA_SYNC_SELLER_STOCK", runId: "content-1", targets: [target("Seller01")], maxPages: 40 }, { tab: { id: 99 } }, resolve), true);
   });
   assert.equal(response.ok, true);
   assert.equal(response.offersSaved, 3);
   assert.equal(fetches, 1);
   assert.ok(progress.some(message => message.type === "KAIKATA_SELLER_STOCK_SYNC_PROGRESS"));
+}
+
+// Storage lock refuses another tab, stale locks can be taken over, and heartbeat writes
+// accompany every requested page before the credentialed GET.
+{
+  async function runContentWith(initialLock, tabId = 501) {
+    const store = storageWith(initialLock ? { cartforgeSellerStockSyncLockV1: initialLock } : {});
+    const writes = [];
+    const originalSet = store.set;
+    store.set = async value => { writes.push(structuredClone(value)); await originalSet(value); };
+    let listener;
+    let fetches = 0;
+    const content = {
+      URL, AbortController, setTimeout, clearTimeout,
+      CartforgeWantsParser: parser, CartforgeStockCapture: capture, CartforgeStockSync: sync,
+      chrome: {
+        storage: { local: store },
+        runtime: { onMessage: { addListener: fn => { listener = fn; } }, sendMessage: async () => {} }
+      },
+      fetch: async url => { fetches += 1; return { status: 200, url, text: async () => makeHtml(1, 1, [1, 2, 3], 3) }; }
+    };
+    vm.runInNewContext(await readFile(new URL("stock-sync-content.js", extension), "utf8"), content);
+    const response = await new Promise(resolve => listener({ type: "KAIKATA_SYNC_SELLER_STOCK", runId: "lock-test", targets: [target("Seller01")], maxPages: 40 }, { tab: { id: tabId } }, resolve));
+    return { response, writes, store, fetches };
+  }
+  const live = await runContentWith({ runId: "existing", tabId: 7, startedAt: Date.now(), heartbeatAt: Date.now() });
+  assert.equal(live.response.code, "busy");
+  assert.equal(live.fetches, 0, "live lock refuses all new page requests");
+  const stale = await runContentWith({ runId: "stale", tabId: 7, startedAt: Date.now() - 70_000, heartbeatAt: Date.now() - 61_000 });
+  assert.equal(stale.response.ok, true, "stale lock is taken over");
+  assert.equal(stale.fetches, 1);
+  const pageLockWrites = stale.writes.filter(value => value.cartforgeSellerStockSyncLockV1?.runId === "lock-test");
+  assert.ok(pageLockWrites.length >= 2, "lock is written on start and heartbeated before the page request");
+  assert.equal(pageLockWrites.at(-1).cartforgeSellerStockSyncLockV1.tabId, 501);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(stale.store.data.cartforgeSellerStockSyncLockV1, undefined, "completed owner releases its lock");
+}
+
+// Manual stock capture also refuses to overlap a live multi-seller run in another tab.
+{
+  const store = storageWith({ cartforgeSellerStockSyncLockV1: { runId: "active", tabId: 88, startedAt: Date.now(), heartbeatAt: Date.now() } });
+  let listener;
+  const content = {
+    CartforgeWantsParser: parser, CartforgeStockCapture: capture,
+    chrome: { storage: { local: store }, runtime: { onMessage: { addListener: fn => { listener = fn; } } } },
+    location: { href: "https://www.cardmarket.com/en/Magic/Users/Seller01/Offers/Singles?idWantslist=90000001" },
+    document: { documentElement: { outerHTML: "" } },
+    fetch: async () => { throw new Error("must not fetch while the sync lock is live"); },
+    setTimeout
+  };
+  vm.runInNewContext(await readFile(new URL("stock-capture-content.js", extension), "utf8"), content);
+  const response = await new Promise(resolve => listener({ type: "KAIKATA_CAPTURE_WANTS_STOCK", mode: "full" }, {}, resolve));
+  assert.equal(response.code, "busy");
+  assert.match(response.error, /Stock check running/);
+}
+
+// The all-pages injection is limited to Magic game paths, excludes cart/checkout, and
+// the wants parser is declared only once to avoid duplicate initialization.
+{
+  const manifest = JSON.parse(await readFile(new URL("../extension/manifest.json", import.meta.url), "utf8"));
+  const allPages = manifest.content_scripts[0];
+  assert.ok(allPages.matches.every(pattern => /\/\*\/Magic\/\*/.test(pattern)));
+  assert.ok(allPages.exclude_matches.some(pattern => /ShoppingCart\*/.test(pattern)));
+  assert.ok(allPages.exclude_matches.some(pattern => /Checkout\*/.test(pattern)));
+  const cartScripts = manifest.content_scripts.find(entry => entry.js.includes("content-script.js"));
+  assert.ok(cartScripts.exclude_matches.every(pattern => /ShoppingCart\/Checkout\*/.test(pattern)));
+  assert.equal(manifest.content_scripts.flatMap(entry => entry.js).filter(file => file === "cartforge-wants-parser.js").length, 1);
 }
 
 console.log("✓ stock-sync: simulated sequential requests, shared budget, cache, cancellation, 429 stop and validated partial results");

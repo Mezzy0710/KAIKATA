@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildSellerStockPlan, deriveSellerStockSource } from "../src/seller-stock-sync.mjs";
+import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture } from "../src/seller-stock-sync.mjs";
 
 const now = Date.parse("2026-12-21T18:00:00Z");
 const parsedSellers = [
@@ -30,7 +30,7 @@ const plan = buildSellerStockPlan({
   wantsListId: "90000001",
   now,
   captures: [
-    { sellerName: "seller01", wantsListId: "90000001", capturedAt: new Date(now - 5000).toISOString(), offers: [{ idArticle: "1" }] },
+    { sellerName: "seller01", wantsListId: "90000001", capturedAt: new Date(now - 5000).toISOString(), complete: true, offers: [{ idArticle: "1" }] },
     { sellerName: "Seller02", wantsListId: "other-list", capturedAt: new Date(now - 5000).toISOString(), offers: [{ idArticle: "2" }] }
   ]
 });
@@ -47,6 +47,12 @@ assert.equal(url.searchParams.get("sortBy"), "name_asc");
 assert.equal(plan.minPages, 1);
 assert.equal(plan.maxPages, 40);
 assert.match(plan.estimatedDuration, /0 sec–3 min/);
+
+const partial = { sellerName: "Seller01", wantsListId: "90000001", capturedAt: new Date(now - 1000).toISOString(), hits: 60, complete: false, offers: [{ idArticle: "1" }] };
+assert.equal(reusableCapture(partial, "90000001", now), false, "nonempty partial captures must be fetched again");
+assert.equal(buildSellerStockPlan({ sellers: [{ sellerName: "Seller01" }], wantsListId: "90000001", captures: [partial], now }).targets.length, 1);
+assert.equal(reusableCapture({ ...partial, complete: true }, "90000001", now), true, "complete captures are reusable");
+assert.equal(reusableCapture({ ...partial, hits: 0 }, "90000001", now), true, "confirmed zero-hit captures are reusable");
 
 const noList = buildSellerStockPlan({ sellers: parsedSellers, wantsListId: "" });
 assert.equal(noList.targets.length, 0, "no seller URL is generated without the selected list id");

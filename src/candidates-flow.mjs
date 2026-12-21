@@ -4,7 +4,7 @@ import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-gro
 import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20260926b";
 import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261221a";
 import { optimizeCart } from "./cart-optimizer.mjs?v=20261221a";
-import { host } from "./host.mjs?v=20261220b";
+import { host } from "./host.mjs?v=20261221b";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
 import { adaptSelectedWants, candidateOfferEligible } from "./offer-demand-adapter.mjs?v=20261221a";
 
