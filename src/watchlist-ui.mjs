@@ -179,14 +179,24 @@ export async function initWatchlistUi({ document: doc = globalThis.document, sto
     entriesBox.textContent = "Saved data is not displayed because it could not be validated.";
     announce(`Your saved watchlist could not be read: ${error.message || "unsupported or invalid data"}`, "error");
   }
-  try {
-    const stored = await storage.get(WATCH_INTENT_KEY);
-    const intent = stored?.[WATCH_INTENT_KEY];
-    if (intent && typeof intent === "object" && intent.cardName && intent.printing && (intent.printing.productId || intent.printing.metacardId)) {
-      await storage.set({ [WATCH_INTENT_KEY]: null });
-      showWatchlist(); startAdd(intent); form.dataset.source = intent.source === "wants" ? "wants" : "product";
-      announce("Choose a target and confirm this card’s watch rule.", "info");
-    }
-  } catch (error) { announce(error.message || "Could not read the card to watch.", "error"); }
+  async function consumeIntent() {
+    try {
+      const stored = await storage.get(WATCH_INTENT_KEY);
+      const intent = stored?.[WATCH_INTENT_KEY];
+      if (intent && typeof intent === "object" && intent.cardName && intent.printing && (intent.printing.productId || intent.printing.metacardId)) {
+        await storage.set({ [WATCH_INTENT_KEY]: null });
+        showWatchlist(); startAdd(intent); form.dataset.source = intent.source === "wants" ? "wants" : "product";
+        announce("Choose a target and confirm this card’s watch rule.", "info");
+      }
+    } catch (error) { announce(error.message || "Could not read the card to watch.", "error"); }
+  }
+  // The background worker focuses an existing app tab when one is already open.
+  // Leave the draft for that tab even when the side panel is running.
+  if (globalThis.location?.protocol === "chrome-extension:" && location.pathname.endsWith("/index.html")) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "local" && changes[WATCH_INTENT_KEY]?.newValue) consumeIntent();
+    });
+    await consumeIntent();
+  }
   return { store, showWatchlist, reload };
 }

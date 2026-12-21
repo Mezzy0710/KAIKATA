@@ -33,7 +33,7 @@ try {
   throw new Error(`Chromium browser test needs a local HTTP server; this environment rejected it (${error.code || error.message}).`);
 }
 const address = server.address();
-const browser = spawn(chrome, ["--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
+const browser = spawn(chrome, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
 let socket;
 try {
   const activePortFile = path.join(profile, "DevToolsActivePort");
@@ -66,7 +66,7 @@ try {
     if (ready) break;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  const ok = await evaluate(`(async () => {
+  const saved = await evaluate(`(async () => {
     document.querySelector('#openWatchlistView').click();
     if (document.querySelector('#watchlistView').classList.contains('hidden')) return 'nav';
     if (!document.querySelector('#watchlistEmpty').textContent.includes('No cards')) return 'empty';
@@ -78,7 +78,22 @@ try {
     await new Promise(r => setTimeout(r, 80));
     if (!document.querySelector('.watch-entry')?.textContent.includes('€12.50')) return document.querySelector('#watchlistMessage').textContent || 'save';
     if (!document.querySelector('.watch-entry').textContent.includes('Foil')) return 'finish';
-    location.reload(); await new Promise(r => setTimeout(r, 400)); document.querySelector('#openWatchlistView').click();
+    return 'saved';
+  })()`);
+  assert.equal(saved, "saved");
+  const loaded = new Promise(resolve => {
+    function listen(event) {
+      if (JSON.parse(event.data).method !== "Page.loadEventFired") return;
+      socket.removeEventListener("message", listen);
+      resolve();
+    }
+    socket.addEventListener("message", listen);
+  });
+  await send("Page.reload");
+  await loaded;
+  const ok = await evaluate(`(async () => {
+    for (let i = 0; i < 100 && !document.querySelector('.watch-entry'); i++) await new Promise(r => setTimeout(r, 30));
+    document.querySelector('#openWatchlistView').click();
     if (document.querySelectorAll('.watch-entry').length !== 1) return 'reload';
     document.querySelector('[data-action=toggle]').click(); await new Promise(r => setTimeout(r, 50));
     if (!document.querySelector('.watch-entry').textContent.includes('Paused')) return 'pause';
@@ -98,14 +113,26 @@ try {
     window.chrome = { storage: { local: { set: async (value) => { window.__watchStored = value; } } }, runtime: { sendMessage: async () => ({ ok: true }) } };
     const source = await (await fetch('/extension/watchlist-content.js')).text();
     (0, eval)(source);
-    const button = document.querySelector('.kaikata-watch-button');
+    const button = [...document.querySelectorAll('.kaikata-watch-button')].find(node => node.getAttribute('aria-label').includes('Hardened Scales'));
     if (!button) return 'button-missing';
     button.click(); await new Promise(r => setTimeout(r, 30));
-    return window.__watchStored?.kaikataWatchIntentV1?.printing?.productId === '873433'
+    return window.__watchStored?.kaikataWatchIntentV1?.printing?.productId === '877388'
       && window.__watchStored?.kaikataWatchIntentV1?.source === 'wants' ? 'ok' : JSON.stringify(window.__watchStored);
   })()`);
   assert.equal(wantsAction, "ok", `Wants fixture action failed: ${wantsAction}`);
   console.log("✓ Chromium Wants fixture: printing-aware Watch with KAIKATA action queues a validated app draft");
+  const product = await evaluate(`(async () => {
+    history.replaceState(null, '', '/en/Magic/Products/Singles/Test/Card');
+    window.__watchStored = null;
+    document.body.innerHTML = '<main data-product-id="445566"><h1>Fixture Phoenix</h1></main>';
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    document.querySelector('.kaikata-watch-button')?.click();
+    return window.__watchStored?.kaikataWatchIntentV1;
+  })()`);
+  assert.equal(product?.source, "product");
+  assert.equal(product.printing.productId, "445566");
+  assert.equal(product.cardName, "Fixture Phoenix");
+  console.log("✓ Synthetic product page forwards its exact printing");
 } finally {
-  socket?.close(); browser.kill("SIGTERM"); server.close(); await rm(profile, { recursive: true, force: true });
+  socket?.close(); browser.kill("SIGTERM"); server.close(); await rm(profile, { recursive: true, force: true, maxRetries: 5 });
 }
