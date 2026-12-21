@@ -3957,6 +3957,122 @@ input[type="number"] {
   box-shadow: none;
 }
 
+/* Compact density belongs to the packaged side panel only. The website and app tab keep the
+   existing scale because they never receive the surface-panel marker. */
+.surface-panel {
+  --panel-type-body: 13px;
+  --panel-type-secondary: 12px;
+  --panel-type-smallest: 11px;
+  --panel-space-1: 4px;
+  --panel-space-2: 6px;
+  --panel-space-3: 8px;
+  --panel-space-4: 10px;
+  --panel-button-height: 32px;
+  --panel-primary-height: 36px;
+}
+
+.surface-panel #panelBar,
+.surface-panel #stepFlow {
+  font-size: var(--panel-type-body);
+  line-height: 1.4;
+}
+
+.surface-panel #stepFlow :where(button, input, select, textarea) {
+  font-size: var(--panel-type-body);
+}
+
+.surface-panel #stepFlow :where(*) {
+  font-size: max(var(--panel-type-smallest), 1em);
+}
+
+.surface-panel #stepFlow :where(.eyebrow, .step-hint, .step-head-action, .step-head-index, .step-dot-status, .step-meta, .status-pill) {
+  font-size: var(--panel-type-smallest);
+}
+
+.surface-panel #stepFlow :where(.step-summary, .secondary, .field-help, .text-muted, .muted-copy) {
+  font-size: var(--panel-type-secondary);
+}
+
+.surface-panel #panelBar .panel-bar-row,
+.surface-panel #panelBar .panel-bar-actions {
+  gap: var(--panel-space-2);
+}
+
+.surface-panel #panelBar .ghost-button,
+.surface-panel #stepFlow :where(.step-head, .step-footer button, button:not(.step-primary-button)) {
+  min-height: var(--panel-button-height);
+}
+
+.surface-panel #stepFlow .step-primary-button {
+  min-height: var(--panel-primary-height);
+  padding: 0 12px;
+}
+
+.surface-panel #stepFlow .step-flow {
+  gap: var(--panel-space-2);
+}
+
+.surface-panel #stepFlow .step-head {
+  gap: var(--panel-space-2);
+  padding: 7px 9px;
+}
+
+.surface-panel #stepFlow .step-body {
+  padding: 0 9px 6px;
+}
+
+.surface-panel #stepFlow .step-footer {
+  padding: 7px 9px;
+}
+
+.surface-panel #stepFlow :where(.step-cut, .step-walk-seller) {
+  margin: 7px 0;
+}
+
+.surface-panel #panelStepBar {
+  gap: var(--panel-space-1);
+}
+
+.surface-panel #panelStepBar .step-dot {
+  display: grid;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 42px;
+  height: auto;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  padding: 3px 1px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  text-align: center;
+  transition: background 200ms ease, border-color 200ms ease;
+}
+
+.surface-panel #panelStepBar .step-dot--done {
+  border-color: var(--status-positive);
+  color: var(--status-positive);
+}
+
+.surface-panel #panelStepBar .step-dot--current {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.surface-panel #panelStepBar .step-dot-status {
+  line-height: 1.1;
+}
+
+.surface-panel #panelStepBar .step-dot-label {
+  overflow-wrap: anywhere;
+  font-size: var(--panel-type-smallest);
+  line-height: 1.15;
+}
+
 /* E9 watchlist: separate workspace with native form controls and action groups. */
 .watchlist-nav { display: flex; gap: 8px; width: min(100% - 32px, 1120px); margin: 0 auto 18px; }
 .watchlist-nav-button { border: 1px solid var(--border, #ded3c2); border-radius: 999px; padding: 8px 14px; color: var(--text, #1c1a17); background: transparent; font: inherit; cursor: pointer; }

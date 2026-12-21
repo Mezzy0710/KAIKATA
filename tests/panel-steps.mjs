@@ -26,6 +26,8 @@ import {
 } from "../src/panel-steps.mjs";
 
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
+const styles = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+const panelFlowSource = await readFile(new URL("../src/panel-flow.mjs", import.meta.url), "utf8");
 const cartText = await readFile(new URL("./fixtures/real-cart-2026-12.txt", import.meta.url), "utf8");
 const imported = parseExtractedCartPayload(cartText, shippingData);
 assert.equal(imported.ok, true);
@@ -132,6 +134,51 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
   assert.equal(reopened.filter((step) => step.open).length, 1);
   assert.equal(reopened.find((step) => step.open).id, "lists");
   assert.equal(reopened.find((step) => step.id === "verify").status, "current");
+}
+
+// ── panel step labels and scoped density ───────────────────────────────────────────────────
+{
+  const stages = [
+    ["Cart", {}, "other"],
+    ["Lists", makeState(), "cart"],
+    ["Stock", makeState({ panelFlow: { listsAccepted: true } }), "cart"],
+    ["Plan", makeState({ panelFlow: { listsAccepted: true }, candidateSellers: [{ sellerName: "Seller" }] }), "cart"],
+    ["Walk", confirmed(planWithAdds), "cart"],
+    ["Verify", confirmed(planWithoutAdds), "cart"]
+  ];
+  for (const [label, state, pageType] of stages) {
+    const steps = describeSteps(state, pageType);
+    assert.equal(steps.find((step) => step.status === "current")?.label.replace("Seller stock", "Stock").replace("Seller walk", "Walk"), label);
+  }
+  assert.match(panelFlowSource, /step-dot-status/);
+  assert.match(panelFlowSource, /step\.status === "upcoming" \? "next"/);
+  assert.match(panelFlowSource, /step-dot-label/);
+
+  const densityStart = styles.indexOf("/* Compact density belongs to the packaged side panel only.");
+  assert.notEqual(densityStart, -1, "panel density block exists");
+  const densityEnd = styles.indexOf("/* E9 watchlist:", densityStart);
+  const densityCss = styles.slice(densityStart, densityEnd).replace(/\/\*[\s\S]*?\*\//g, "");
+  const selectors = [...densityCss.matchAll(/([^{}]+)\{/g)].map((match) => match[1].trim());
+  assert.ok(selectors.length > 10, "panel density rules are present");
+  for (const selectorList of selectors) {
+    assert.match(selectorList, /^\.surface-panel\b/, `density selector must be panel-scoped: ${selectorList}`);
+    let depth = 0;
+    let start = 0;
+    for (let index = 0; index <= selectorList.length; index += 1) {
+      if (selectorList[index] === "(") depth += 1;
+      if (selectorList[index] === ")") depth -= 1;
+      if ((selectorList[index] === "," && depth === 0) || index === selectorList.length) {
+        assert.match(selectorList.slice(start, index).trim(), /^\.surface-panel\b/, `every grouped selector must be panel-scoped: ${selectorList}`);
+        start = index + 1;
+      }
+    }
+  }
+  assert.match(densityCss, /--panel-type-body:\s*13px/);
+  assert.match(densityCss, /--panel-type-secondary:\s*12px/);
+  assert.match(densityCss, /--panel-type-smallest:\s*11px/);
+  assert.match(densityCss, /--panel-button-height:\s*32px/);
+  assert.match(densityCss, /--panel-primary-height:\s*36px/);
+  assert.doesNotMatch(densityCss, /font-size:\s*(?:0\.|[1-9]\d?px)/, "no fixed undersized type values");
 }
 
 // ── reopen leaves derived data unchanged ───────────────────────────────────────────────────

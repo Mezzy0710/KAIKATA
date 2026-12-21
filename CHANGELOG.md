@@ -3,6 +3,12 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 2.7.1 — 2026-12-21
+
+- Side panel: compacted typography, buttons and spacing without changing website or tab styles.
+- Side panel: replaced the ambiguous step count with all six labeled steps and clear done, current and next states.
+- Side panel: step colors are paired with visible status labels.
+
 ## 2.7.0 — 2026-12-21
 
 - **Watchlist** (#83): a standalone watchlist in the app. Save a specific printing and finish with your own price target, with optional condition, language, seller-country and reputation filters, and pause, resume, edit or delete rules without a cart. "Watch with KAIKATA" on Cardmarket product and wants-list pages adds a card to it.
