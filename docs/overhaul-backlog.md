@@ -399,12 +399,21 @@ Phases 2 and 3 can run in either order. The session-by-session plan, with depend
 - Combined #73 (`78d1eb4`, wants/Wizard parsers) and #74 (`6afb8d6`, live additions/manual capture); kept both CLAUDE.md conflict contributions. Confirmed 44/44 baseline before implementation.
 - S2.1/S2.2 review and persistence now work in the existing panel: all discovered lists, known counts and explicit unread states, persistent selection, timestamps, manual current-DOM refresh and warnings at 24 hours. Startup reads all already-open wants detail pages; navigation while the panel is open reads new pages. No automatic requests or panel fetches were added.
 - S3.1 now has content-script Wizard capture and seller/article/cost review with all parser warning levels visible. Failed reads preserve the previous capture and show partial diagnostics; save failures offer retry. The fixture has 10 sellers, 30 copies, 276.83 EUR articles + 59.45 EUR shipping = 336.28 EUR. Trustee is not separately available in this reader and is explicitly unknown.
-- Captures live in `kaikataPageCapturesV1`, separate from cart, candidate, plan and seller-addition state. No optimizer changes. S2.3 restriction/quantity application and Wizard optimization remain Step 6C; Step 6 as a whole is not complete.
+- Captures live in `kaikataPageCapturesV1`, separate from cart, candidate, plan and seller-addition state. Step 6C now applies demand restrictions and routes Wizard results into optimization; Step 6 is complete.
 - New fixture/malformed-input/persistence tests are registered in `tests/run-all.sh`; host and packaging regressions expanded. Browser checks and limitations are recorded in [the Step 6B handoff](step-6b-handoff.md).
 
 ## Revision log — 20 Dec 2026 (roadmap Step 6C, extension 2.5.0)
 
 - Added `src/offer-demand-adapter.mjs` as an explicit boundary from `kaikataPageCapturesV1` into existing demand groups. A selected wants row constrains only required cart/Wizard cards; it cannot add demand. Quantities remain per row. Printing, language, minimum condition, foil, signed and altered are checked without defaulting unknown values to unrestricted. The panel exposes unresolved matches and an explicit per-row override.
 - Wizard imports use the existing extracted-cart importer. Seller article rows and quantities are retained, and the Wizard observed shipping cost is preserved as an override. The Wizard does not report trustee fees; these remain unknown, are excluded from known-cost subtotals, and block savings claims. If a Wizard shipment's selected contents change, its observed shipping price is marked as a reference, because the new charge is unknown.
-- `tests/offer-demand-adapter.mjs` adds adversarial and 2026-12 wants/Wizard fixture checks. The core suite plus performance passed 48/48. Extension packaging passed at 2.5.0. Fixture Chromium checks were not run here because local Playwright is unavailable.
+- `tests/offer-demand-adapter.mjs` adds adversarial and 2026-12 wants/Wizard fixture checks. After reconciling with latest main, the combined suite plus performance passed 53/53. Extension packaging passed at 2.6.0. Both Chromium panel fixture scripts passed in a separate checkout with cached Playwright. Live Cardmarket remains unverified.
 - Step 7 readiness: do not claim savings against Wizard until trustee and changed-shipment costs are known, or constrain comparisons to complete equivalent baskets.
+
+### Step 6C correctness follow-up
+
+Reproduced against main at `56d2d9a`. The current fixtures pass, but the following cases still need regression tests and fixes before Step 7 savings comparisons.
+
+- Preserve selected Wizard copies across sellers and distinct printing/finish identities. Block missing prices and quantities and retain nested warnings.
+- Honor explicit exclusions, share capacity across overlapping wants and price only allocated stock. Keep shortages visible.
+- Exclude uncertain shipping from known costs, preserve registered-mail status for manual shipping overrides and reject incomplete comparison baselines.
+- The four-card search counterexample costs €40 versus an enumerated €37 minimum. Distinguish this search gap from infeasible allocations and the existing split-offer limitation.
