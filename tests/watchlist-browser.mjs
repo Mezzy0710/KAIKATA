@@ -121,8 +121,7 @@ try {
     history.replaceState(null, '', '/en/Magic/Wants/90000001');
     window.__watchStored = null;
     window.chrome = { storage: { local: { set: async (value) => { window.__watchStored = value; } } }, runtime: { sendMessage: async () => ({ ok: true }) } };
-    const source = await (await fetch('/extension/watchlist-content.js')).text();
-    (0, eval)(source);
+    for (const file of ['cartforge-wants-parser.js', 'watchlist-content.js']) (0, eval)(await (await fetch('/extension/' + file)).text());
     const button = [...document.querySelectorAll('.kaikata-watch-button')].find(node => node.getAttribute('aria-label').includes('Hardened Scales'));
     if (!button) return 'button-missing';
     button.click(); await new Promise(r => setTimeout(r, 30));
@@ -135,8 +134,9 @@ try {
     history.replaceState(null, '', '/en/Magic/Products/Singles/Test/Card');
     window.__watchStored = null;
     document.body.innerHTML = '<main data-product-id="445566"><h1>Fixture Phoenix</h1></main>';
-    await new Promise(resolve => requestAnimationFrame(resolve));
+    for (let i = 0; i < 50 && !document.querySelector('.kaikata-watch-button'); i++) await new Promise(r => setTimeout(r, 30));
     document.querySelector('.kaikata-watch-button')?.click();
+    await new Promise(r => setTimeout(r, 30));
     return window.__watchStored?.kaikataWatchIntentV1;
   })()`);
   assert.equal(product?.source, "product");
