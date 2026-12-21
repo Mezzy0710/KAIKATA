@@ -4,15 +4,15 @@ import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-gro
 import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20260926b";
 import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261221a";
 import { optimizeCart } from "./cart-optimizer.mjs?v=20261221a";
-import { host } from "./host.mjs?v=20261220b";
+import { host } from "./host.mjs?v=20261221b";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
-import { adaptSelectedWants } from "./offer-demand-adapter.mjs?v=20261221a";
+import { adaptSelectedWants, candidateOfferEligible } from "./offer-demand-adapter.mjs?v=20261221a";
 
 // Cart offers plus wants-page candidates captured by the extension (if any).
 export function offerContext() {
   const sellers = state.parsed.sellers || [];
   const offerGroups = state.activeDemandGroups || buildOfferGroups(sellers);
-  if (!state.candidateSellers.length || state.activeDemandGroups || state.unknownWizardCosts) {
+  if (!state.candidateSellers.length) {
     return { sellers, offerGroups, stats: null };
   }
   const context = mergeCandidateOffers({
@@ -21,7 +21,12 @@ export function offerContext() {
     candidateSellers: state.candidateSellers,
     cardKey: (name) => normalizeOfferKey(name),
     variantKey: makeVariantKey,
-    variantPreferences: state.variantPreferences
+    variantPreferences: state.variantPreferences,
+    candidateEligible: ({ group, offer }) => candidateOfferEligible({
+      want: group.selectedWant,
+      offer,
+      allowedUnknownReasons: group.allowedUnknownWantReasons || []
+    })
   });
   state.candidateStats = context.stats;
   return context;
@@ -32,7 +37,7 @@ export function offerContext() {
 export function runPlanOptimization() {
   const sellers = state.parsed.sellers || [];
   const cart = { sellers, offerGroups: state.activeDemandGroups || buildOfferGroups(sellers) };
-  const merged = state.candidateSellers.length && !state.unknownWizardCosts ? offerContext() : null;
+  const merged = state.candidateSellers.length ? offerContext() : null;
   const { result, impact } = optimizeWithCandidates({
     cart,
     merged,

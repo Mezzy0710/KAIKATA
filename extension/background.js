@@ -6,6 +6,7 @@ const PLAN_TTL_MS = 24 * 60 * 60 * 1000;
 // v2 adds "add" rows (wants-page offers); v1 plans from older KAIKATA builds still work.
 const SUPPORTED_PLAN_SCHEMA_VERSIONS = [1, 2];
 const CANDIDATES_STORAGE_KEY = "cartforgeCandidatesV1";
+const PAGE_CAPTURES_STORAGE_KEY = "kaikataPageCapturesV1";
 // KAIKATA itself, packaged into app/ by scripts/package-extension.mjs.
 const APP_PATH = "app/index.html";
 
@@ -140,10 +141,15 @@ function validateConfirmedPlan(plan) {
 // < 24 h old from the imported cart's wants list(s) go to KAIKATA; the rest are counted.
 // Without wantsListIds (older KAIKATA, pasted cart) only the age rule applies.
 async function getCandidates(wantsListIds) {
-  const stored = await chrome.storage.local.get(CANDIDATES_STORAGE_KEY);
+  const stored = await chrome.storage.local.get([CANDIDATES_STORAGE_KEY, PAGE_CAPTURES_STORAGE_KEY]);
+  const selectedListId = String(stored[PAGE_CAPTURES_STORAGE_KEY]?.selectedListId || "");
+  const ids = [...new Set([
+    ...(Array.isArray(wantsListIds) ? wantsListIds.map(String) : []),
+    ...(selectedListId ? [selectedListId] : [])
+  ])];
   const transfer = globalThis.CartforgeWantsFlow.filterCapturesForTransfer(
     stored[CANDIDATES_STORAGE_KEY] || {},
-    Array.isArray(wantsListIds) ? wantsListIds : []
+    ids
   );
   const sellers = transfer.sellers.map((entry) => ({
     sellerName: entry.sellerName,
@@ -151,6 +157,9 @@ async function getCandidates(wantsListIds) {
     wantsListId: entry.wantsListId || "",
     capturedAt: entry.capturedAt,
     stale: false,
+    hits: Number.isFinite(entry.hits) ? entry.hits : null,
+    complete: entry.complete === true,
+    stoppedReason: entry.stoppedReason || null,
     offers: entry.offers
   }));
   return { ok: true, sellers, excluded: transfer.excluded, fallback: transfer.fallback };

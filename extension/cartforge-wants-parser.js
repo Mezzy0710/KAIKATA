@@ -27,6 +27,7 @@
   const RARITY = /^(common|uncommon|rare|mythic|mythic rare|special|land|token|time shifted|masterpiece|tip card|code card)$/i;
   const SPECIAL = /^(foil|signed|altered|first edition|reverse holo)$/i;
   const MAX_PAGES = 15;
+  const MAX_SYNC_PAGES = 40;
 
   // ── Tiny HTML tree parser ────────────────────────────────────────────────
 
@@ -274,10 +275,11 @@
     };
     const rows = findAll(root, (node) => hasClass("article-row")(node) && /^stockRow\d+$/.test(node.attrs.id || ""));
     const offers = rows.map((row) => parseRow(row, { ...meta, capturedAt }));
+    const challenge = /(?:checking your browser|verify you are human|access denied|just a moment|captcha|cf-chl-|challenge-platform)/i.test(pageText);
     return {
       meta,
       offers,
-      isChallenge: rows.length === 0 && !hitsMatch
+      isChallenge: challenge || (rows.length === 0 && !hitsMatch)
     };
   }
 
@@ -288,11 +290,13 @@
   }
 
   // Walks pages 1…Y strictly one request at a time, with a random 2–4 s pause between
-  // requests, at most 15 pages. Stops at the first sign of trouble and keeps what it has.
+  // requests. Manual capture keeps its 15-page default; a multi-seller run may pass a
+  // shared budget up to 40 pages. Stops at the first sign of trouble and keeps what it has.
   //   fetchPage(url) → Promise<{ status, url, text() }>  (fetch with credentials in the page)
   //   sleep(ms) → Promise
   async function walkWantsPages({ startUrl, fetchPage, sleep, random = Math.random, maxPages = MAX_PAGES, onProgress = () => {}, isCancelled = () => false, capturedAt = new Date().toISOString() }) {
-    const limit = Math.min(maxPages, MAX_PAGES);
+    const requestedLimit = Number.isFinite(Number(maxPages)) ? Math.floor(Number(maxPages)) : MAX_PAGES;
+    const limit = Math.max(0, Math.min(requestedLimit, MAX_SYNC_PAGES));
     const offersById = new Map();
     let meta = null;
     let totalPages = 1;
@@ -329,7 +333,15 @@
         stoppedReason = "Redirected to the login page. Log in on Cardmarket and try again.";
         break;
       }
-      const parsed = parseWantsPage(await response.text(), url, capturedAt);
+      const responseUrl = String(response.url || url);
+      const returnedPage = readPageUrl(responseUrl);
+      const expectedPage = readPageUrl(startUrl);
+      if ((returnedPage.sellerName && expectedPage.sellerName && returnedPage.sellerName.toLowerCase() !== expectedPage.sellerName.toLowerCase())
+        || (returnedPage.wantsListId && expectedPage.wantsListId && returnedPage.wantsListId !== expectedPage.wantsListId)) {
+        stoppedReason = "Cardmarket returned a different seller or wants list. The run stopped.";
+        break;
+      }
+      const parsed = parseWantsPage(await response.text(), responseUrl, capturedAt);
       if (parsed.isChallenge) {
         stoppedReason = `Page ${page} was a check or error page instead of offers.`;
         break;
@@ -351,6 +363,7 @@
 
   globalThis.CartforgeWantsParser = {
     MAX_PAGES,
+    MAX_SYNC_PAGES,
     parseHtml,
     parseWantsPage,
     walkWantsPages,

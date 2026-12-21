@@ -9,6 +9,7 @@
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
 import { decodeCartForgeHash } from "./importer.mjs?v=20261221a";
 import { requestCandidatesFromExtension, sendConfirmedPlanToExtension } from "./extension-bridge.mjs?v=20260927a";
+import { CAPTURES_KEY } from "./page-captures.mjs?v=20261220a";
 
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
 export const CANDIDATES_KEY = "cartforgeCandidatesV1";
@@ -19,6 +20,17 @@ export const SUPPORTED_PLAN_SCHEMA_VERSIONS = [1, 2];
 
 export const READ_CART_MESSAGE = "KAIKATA_READ_CART";
 export const CAPTURE_WANTS_STOCK_MESSAGE = "KAIKATA_CAPTURE_WANTS_STOCK";
+export const SYNC_SELLER_STOCK_MESSAGE = "KAIKATA_SYNC_SELLER_STOCK";
+export const CANCEL_SELLER_STOCK_SYNC_MESSAGE = "KAIKATA_CANCEL_SELLER_STOCK_SYNC";
+export const SELLER_STOCK_SYNC_PROGRESS_MESSAGE = "KAIKATA_SELLER_STOCK_SYNC_PROGRESS";
+export const SELLER_STOCK_SYNC_LOCK_KEY = "cartforgeSellerStockSyncLockV1";
+export const SELLER_STOCK_SYNC_LOCK_STALE_MS = 60_000;
+
+export function sellerStockChannelError({ reached = false, savedSellerCount = 0 } = {}) {
+  if (!reached) return "Reload this Cardmarket tab once so KAIKATA can run the sync.";
+  const count = Math.max(0, Number(savedSellerCount) || 0);
+  return `The Cardmarket tab was navigated or closed. ${count} sellers were saved.`;
+}
 
 // "panel" when the page was opened as the side panel (app/panel.html carries
 // <meta name="kaikata-surface" content="panel">), else "tab".
@@ -68,10 +80,15 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     if (!flow?.filterCapturesForTransfer) {
       return { ok: false, error: "Wants-stock helpers are not loaded." };
     }
-    const stored = await storage.get(CANDIDATES_KEY);
+    const stored = await storage.get([CANDIDATES_KEY, CAPTURES_KEY]);
+    const selectedListId = String(stored?.[CAPTURES_KEY]?.selectedListId || "");
+    const ids = [...new Set([
+      ...(Array.isArray(wantsListIds) ? wantsListIds.map(String) : []),
+      ...(selectedListId ? [selectedListId] : [])
+    ])];
     const transfer = flow.filterCapturesForTransfer(
       stored?.[CANDIDATES_KEY] || {},
-      Array.isArray(wantsListIds) ? wantsListIds.map(String) : [],
+      ids,
       now()
     );
     const sellers = transfer.sellers.map((entry) => ({
@@ -80,6 +97,9 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
       wantsListId: entry.wantsListId || "",
       capturedAt: entry.capturedAt,
       stale: false,
+      hits: Number.isFinite(entry.hits) ? entry.hits : null,
+      complete: entry.complete === true,
+      stoppedReason: entry.stoppedReason || null,
       offers: entry.offers
     }));
     return { ok: true, sellers, excluded: transfer.excluded, fallback: transfer.fallback };
@@ -197,6 +217,50 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     }
   }
 
+  // The panel sends a bounded plan to an already-open Cardmarket tab. That tab's content
+  // script performs the credentialed GET requests and reports progress back to the panel.
+  async function runSellerStockSync({ page = null, runId, targets = [], maxPages = 40 } = {}) {
+    const { tabId, url } = page || await getActivePage();
+    if (tabId === null || tabId === undefined) return { ok: false, code: "no-tab", error: "No active tab." };
+    try {
+      const page = new URL(url);
+      if (page.protocol !== "https:" || !/(^|\.)cardmarket\.com$/i.test(page.hostname)) {
+        return { ok: false, code: "wrong-page", error: "Open any Cardmarket tab, then check seller stock." };
+      }
+      const result = await chrome.tabs.sendMessage(tabId, {
+        type: SYNC_SELLER_STOCK_MESSAGE,
+        tabId,
+        runId: String(runId || ""),
+        targets,
+        maxPages
+      });
+      return result || { ok: false, code: "no-response", error: "Cardmarket did not return a sync result." };
+    } catch {
+      return { ok: false, code: "no-script", error: sellerStockChannelError() };
+    }
+  }
+
+  async function getSellerStockSyncLock() {
+    try {
+      const stored = await storage.get(SELLER_STOCK_SYNC_LOCK_KEY);
+      const lock = stored?.[SELLER_STOCK_SYNC_LOCK_KEY];
+      const heartbeatAt = Number(lock?.heartbeatAt);
+      const age = now() - heartbeatAt;
+      return lock && Number.isFinite(heartbeatAt) && age >= 0 && age <= SELLER_STOCK_SYNC_LOCK_STALE_MS
+        ? lock
+        : null;
+    } catch { return null; }
+  }
+
+  async function cancelSellerStockSync({ tabId, runId } = {}) {
+    if (tabId === null || tabId === undefined) return { ok: false, code: "no-tab" };
+    try {
+      return await chrome.tabs.sendMessage(tabId, { type: CANCEL_SELLER_STOCK_SYNC_MESSAGE, runId: String(runId || "") });
+    } catch {
+      return { ok: false, code: "no-script" };
+    }
+  }
+
   // The panel follows tab switches and navigation. onUpdated fires for every tab; filter to
   // the active one in the callback.
   function onActivePageChanged(callback) {
@@ -234,6 +298,10 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     readCapturePage,
     getOpenCapturePages,
     captureActiveSellerStock,
+    runSellerStockSync,
+    getSellerStockSyncLock,
+    onSellerStockSyncLockChanged: (callback) => onStorageKey(SELLER_STOCK_SYNC_LOCK_KEY, callback),
+    cancelSellerStockSync,
     onActivePageChanged,
     openInTab
   };
@@ -287,6 +355,10 @@ export function createWebHost({ window: win = globalThis.window, document: doc =
     readCapturePage: async () => unsupported,
     getOpenCapturePages: async () => [],
     captureActiveSellerStock: async () => unsupported,
+    runSellerStockSync: async () => unsupported,
+    getSellerStockSyncLock: async () => null,
+    onSellerStockSyncLockChanged: () => () => {},
+    cancelSellerStockSync: async () => unsupported,
     onActivePageChanged: () => () => {},
     openInTab: async () => unsupported
   };

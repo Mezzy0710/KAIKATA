@@ -29,10 +29,11 @@ export function mergeCandidateOffers({
   cardKey,
   variantKey,
   variantPreferences = {},
+  candidateEligible = () => true,
   maxPerCardSeller = MAX_CANDIDATES_PER_CARD_SELLER
 }) {
-  const stats = { received: 0, notInCart: 0, alreadyInCart: 0, excludedByPreference: 0, beforeFilter: 0, afterFilter: 0, newSellers: 0, staleSellers: 0 };
-  const groupByKey = new Map(offerGroups.map((group) => [cardKey(group.cardName), group]));
+  const stats = { received: 0, notInCart: 0, alreadyInCart: 0, excludedByDemand: 0, excludedByPreference: 0, beforeFilter: 0, afterFilter: 0, newSellers: 0, staleSellers: 0 };
+  const groupByKey = new Map(offerGroups.map((group) => [cardKey(group.displayCardName || group.cardName), group]));
   const sellers = [...cartSellers];
   const sellerIndexByName = new Map(cartSellers.map((seller, index) => [normalizeSellerName(seller.sellerName), index]));
   const candidatesByGroup = new Map(); // group → Map(sellerIndex → offers[])
@@ -64,6 +65,10 @@ export function mergeCandidateOffers({
         continue;
       }
       const offer = candidateOffer(captured, group, seller, sellerIndex, capture);
+      if (!candidateEligible({ capture, captured, group, offer })) {
+        stats.excludedByDemand += 1;
+        continue;
+      }
       if (!candidatesByGroup.has(group)) candidatesByGroup.set(group, new Map());
       const bySeller = candidatesByGroup.get(group);
       if (!bySeller.has(sellerIndex)) bySeller.set(sellerIndex, []);
@@ -79,7 +84,7 @@ export function mergeCandidateOffers({
 
     const kept = [];
     bySeller.forEach((offers) => {
-      const filtered = prefilter(offers, variantPreferences[group.cardName] || {}, variantKey, maxPerCardSeller, stats);
+      const filtered = prefilter(offers, variantPreferences[group.cardName] || variantPreferences[group.displayCardName] || {}, variantKey, maxPerCardSeller, stats);
       kept.push(...filtered);
     });
     stats.afterFilter += kept.length;
@@ -139,10 +144,10 @@ function candidateOffer(captured, group, seller, sellerIndex, capture) {
     itemIndex: `cand:${captured.idArticle}`,
     itemId: `cand-${captured.idArticle}`,
     articleId: String(captured.idArticle || ""),
-    productId: "",
+    productId: String(captured.productId || ""),
     productUrl: captured.productPath || "",
     cardName: captured.cardName || group.cardName,
-    comparableCardName: group.cardName,
+    comparableCardName: group.displayCardName || group.cardName,
     setName: captured.expansion || "",
     expansion: captured.expansion || "",
     expansionId: "",
@@ -154,6 +159,9 @@ function candidateOffer(captured, group, seller, sellerIndex, capture) {
     language: captured.language || "",
     languageCode: "",
     foil: Boolean(captured.foil),
+    signed: typeof captured.signed === "boolean" ? captured.signed : null,
+    altered: typeof captured.altered === "boolean" ? captured.altered : null,
+    extras: Array.isArray(captured.extras) ? captured.extras : [],
     comment: "",
     quantity: Math.max(1, Number(captured.available) || 1),
     unitPrice: Number(captured.price) || 0,

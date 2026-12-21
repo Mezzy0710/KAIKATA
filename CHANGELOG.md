@@ -3,6 +3,11 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 2.8.0 — 2026-12-21
+
+- **Step 8 seller stock sync**: one panel action builds seller-specific `Articles on My Wants List` URLs from the selected Wants list and the current cart or Wizard sellers. It runs only in an already-open Cardmarket tab's content script, sequentially, with 2–4 second spacing and a shared 40-page ceiling. The panel previews sellers, page budget and estimated spacing time, reports progress, and can cancel the run.
+- Fresh complete captures (and confirmed zero-hit results) from the same Wants list are reused; partial captures are fetched again. A shared cross-tab run lock, 60-second page heartbeat, Stop control, and saved-seller navigation message prevent overlapping checks. Offers captured before cancellation, a rate limit, a login redirect, or a challenge remain in `cartforgeCandidatesV1` for the optimizer; manual single-seller capture remains available. Selected Wants rules are checked on fetched offers, and the flow never submits a form or purchase.
+
 ## 2.7.2 — 2026-12-21
 - Product pages: the Watch action reads the printing from the page's own `idProduct` form fields (all must agree), never from images. The image slideshow beside the title also shows the previous and next products of the set. All-printings `/Cards/` pages still show no Watch button; they become "any printing" watches in a later release.
 - Resolve Any expansion Wants identities from the cached product map when available, with clear price-guide and verified-ID recovery when the match is unavailable.

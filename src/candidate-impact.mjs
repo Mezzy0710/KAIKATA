@@ -85,6 +85,7 @@ export function buildCandidateImpact({
     otherCards: stats?.notInCart ?? 0,
     alreadyInCart: stats?.alreadyInCart ?? 0
   };
+  if (Number(stats?.excludedByDemand) > 0) breakdown.excludedByDemand = Number(stats.excludedByDemand);
   const before = scoreOf(cartResult);
   const after = scoreOf(candidateResult);
   const sameResolution = after.unresolvedCount === before.unresolvedCount
@@ -145,7 +146,7 @@ export function describeCandidateImpact(impact, formatMoney = (value) => `€${N
   }
 
   const checked = `Checked ${plural(impact.offersChecked, "offer")} from ${plural(impact.sellersChecked, "seller")}`;
-  lines.detail = `Of ${plural(impact.offersChecked, "offer")}: ${impact.breakdown.inCart} for cards in your cart, ${impact.breakdown.otherCards} for other wants-list cards (ignored), ${impact.breakdown.alreadyInCart} already in your cart.`;
+  lines.detail = `Of ${plural(impact.offersChecked, "offer")}: ${impact.breakdown.inCart} for cards in your cart, ${impact.breakdown.otherCards} for other wants-list cards (ignored), ${impact.breakdown.alreadyInCart} already in your cart${impact.breakdown.excludedByDemand ? `, ${impact.breakdown.excludedByDemand} failed the selected wants rules` : ""}.`;
 
   if (impact.state === "nothing-better") {
     lines.headline = { lead: `${checked} — `, strong: "nothing beats your cart", tail: ". Your plan uses only cart items." };

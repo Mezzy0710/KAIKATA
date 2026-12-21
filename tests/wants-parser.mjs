@@ -5,7 +5,7 @@ import vm from "node:vm";
 // Load the extension's parser as Chrome does (classic script → globalThis).
 const sandbox = { URL };
 vm.runInNewContext(await readFile(new URL("../extension/cartforge-wants-parser.js", import.meta.url), "utf8"), sandbox);
-const { parseWantsPage, walkWantsPages, pageUrlFor, MAX_PAGES } = sandbox.CartforgeWantsParser;
+const { parseWantsPage, walkWantsPages, pageUrlFor, MAX_PAGES, MAX_SYNC_PAGES } = sandbox.CartforgeWantsParser;
 
 const html = await readFile(new URL("./fixtures/wants-page-sample.html", import.meta.url), "utf8");
 const PAGE_URL = "https://www.cardmarket.com/en/Magic/Users/SampleSeller/Offers/Singles?sortBy=name_asc&idWantslist=25431729";
@@ -141,16 +141,24 @@ site = fakeSite({ totalPages: 5, failAt: { 2: 500 } });
 walk = await walkWantsPages({ startUrl: PAGE_URL, fetchPage: site.fetchPage, sleep: recorder().sleep });
 assert.match(walk.stoppedReason, /HTTP 500/);
 
-// 15-page hard limit, even if a caller asks for more.
-site = fakeSite({ totalPages: 40 });
+// Manual capture defaults to 15 pages; the multi-seller sync can request up to 40.
+site = fakeSite({ totalPages: 50 });
 timing = recorder([0.3]);
-walk = await walkWantsPages({ startUrl: PAGE_URL, fetchPage: site.fetchPage, sleep: timing.sleep, random: timing.random, maxPages: 100 });
+walk = await walkWantsPages({ startUrl: PAGE_URL, fetchPage: site.fetchPage, sleep: timing.sleep, random: timing.random });
 assert.equal(MAX_PAGES, 15);
 assert.equal(site.calls.length, 15);
 assert.equal(walk.pagesFetched, 15);
 assert.match(walk.stoppedReason, /15-page limit/);
 assert.equal(site.maxInFlight(), 1);
 assert.ok(timing.sleeps.every((ms) => ms >= 2000 && ms <= 4000));
+
+site = fakeSite({ totalPages: 50 });
+timing = recorder([0.3]);
+walk = await walkWantsPages({ startUrl: PAGE_URL, fetchPage: site.fetchPage, sleep: timing.sleep, random: timing.random, maxPages: 100 });
+assert.equal(MAX_SYNC_PAGES, 40);
+assert.equal(site.calls.length, 40, "an explicit sync allowance is clamped at 40 pages");
+assert.equal(walk.pagesFetched, 40);
+assert.match(walk.stoppedReason, /40-page limit/);
 
 // Stop button: cancellation is checked before each request.
 site = fakeSite({ totalPages: 5 });

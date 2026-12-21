@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs';
+import { adaptSelectedWants, candidateOfferEligible, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs';
 import { parseExtractedCartPayload } from '../src/importer.mjs';
 import { estimateSellerCost } from '../src/seller-cost.mjs';
+import { mergeCandidateOffers } from '../src/candidates.mjs';
+import { makeVariantKey, normalizeOfferKey } from '../src/offer-groups.mjs';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
@@ -17,6 +19,22 @@ assert.equal(result.groups.length, 1);
 assert.equal(result.groups[0].offers.length, 1);
 assert.equal(result.desiredQuantityByCard[result.groups[0].cardName], 2);
 assert.equal(result.ambiguities.length, 0);
+assert.equal(result.groups[0].selectedWant.idWant, 'w1', 'required demand retains the selected restrictions for fetched stock');
+
+const fetched = {
+  idArticle: '77', sellerName: 'FreshSeller', sellerCountry: 'Germany', wantsListId: '90000001',
+  productId: '101', cardName: 'Island', expansion: 'Alpha', condition: 'Near Mint',
+  language: 'English', foil: false, signed: false, altered: false, extras: [], price: 0.75, available: 2
+};
+const candidateContext = mergeCandidateOffers({
+  cartSellers: [], offerGroups: result.groups,
+  candidateSellers: [{ sellerName: 'FreshSeller', sellerCountry: 'Germany', wantsListId: '90000001', capturedAt: '2026-12-21T18:00:00Z', offers: [fetched, { ...fetched, idArticle: '78', productId: '202' }] }],
+  cardKey: normalizeOfferKey, variantKey: makeVariantKey,
+  candidateEligible: ({ group, offer }) => candidateOfferEligible({ want: group.selectedWant, offer, allowedUnknownReasons: group.allowedUnknownWantReasons })
+});
+assert.equal(candidateContext.stats.afterFilter, 1, 'fetched stock enters the existing demand group only when its printing and restrictions match');
+assert.equal(candidateContext.stats.excludedByDemand, 1, 'a mismatched exact printing is rejected');
+assert.equal(candidateContext.offerGroups[0].offers.at(-1).productId, '101');
 
 result = adaptSelectedWants({ capture: { wants: [want({ quantity: null, foil: null })], warnings: [] }, offerGroups: base });
 assert.equal(result.groups.length, 0, 'invalid quantities block the demand');
