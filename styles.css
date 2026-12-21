@@ -1147,6 +1147,48 @@ select {
   }
 }
 
+.shipping-flags {
+  margin: 18px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.shipping-flags-list {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  margin: 10px 0 0;
+  list-style: none;
+}
+
+.shipping-flag {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.shipping-flag > div,
+.seller-headroom {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shipping-flag > div span,
+.seller-headroom small {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}
+
+.shipping-flag-amount { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.seller-headroom { padding: 0 14px 14px; }
+
 .recommendation-grid-heading {
   font-size: 0.75rem;
   font-weight: 600;

@@ -72,6 +72,7 @@ TEST_FILES=(
   "tests/seller-additions.mjs"
   "tests/shipping-calibration.mjs"
   "tests/shipping-costs.mjs"
+  "tests/shipping-headroom.mjs"
   "tests/shipping-weight.mjs"
   "tests/store.mjs"
   "tests/stock-capture.mjs"
