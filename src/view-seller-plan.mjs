@@ -44,7 +44,7 @@ export function sellerCutsTemplate(seller, offers) {
   return `<p class="seller-cut-list"><span>Remove from this seller:</span> ${parts.join(", ")}</p>`;
 }
 
-export function sellerPlanTemplate(seller, sellerIndex, displayNumber, offers, sellerCost) {
+export function sellerPlanTemplate(seller, sellerIndex, displayNumber, offers, sellerCost, headroom = null) {
   const cardTotal = sellerCost?.articleValue ?? offerSubtotal(offers);
   const shippingTotal = sellerCost?.shippingValue ?? 0;
   const feeTotal = sellerCost?.cardmarketFeeValue ?? 0;
@@ -54,7 +54,7 @@ export function sellerPlanTemplate(seller, sellerIndex, displayNumber, offers, s
   const shippingMethod = sellerCost?.shippingMethod || seller.shippingMethod || "Unknown shipping";
   const trackingLabel = sellerCost?.trackingStatus || seller.trackingStatus || "unknown";
   const itemCount = offers.reduce((sum, offer) => sum + Number(offer.requiredQuantity || offer.quantity || 1), 0);
-  const estimatedWeight = sellerCost?.estimatedWeight ?? estimateShipmentWeight(offers.length);
+  const estimatedWeight = sellerCost?.estimatedWeight ?? estimateShipmentWeight(itemCount);
 
   // Compute excluded cards (available from this seller but not selected)
   const selectedCardNames = new Set(offers.map(offer => normalizeOfferKey(offer.cardName)));
@@ -129,6 +129,13 @@ export function sellerPlanTemplate(seller, sellerIndex, displayNumber, offers, s
           <span class="seller-data-label">Trustee fee</span>
           <span class="seller-data-value">${seller.trusteeUnknown ? "Unknown" : escapeHtml(formatMoney(trusteeTotal))}</span>
         </div>
+      </div>
+
+      <div class="seller-headroom" aria-label="Shipping headroom">
+        <span class="seller-data-label">Before shipping increases</span>
+        ${headroom?.ok
+          ? `<strong>+${escapeHtml(String(headroom.additionalCards))} cards · ${escapeHtml(formatMoney(headroom.valueRoom))} value</strong><small>${headroom.estimated ? "Estimate · " : ""}${escapeHtml(headroom.reason)}</small>`
+          : `<strong>Unknown</strong><small>${escapeHtml(headroom?.reason || "Missing shipping inputs")}</small>`}
       </div>
 
       <details class="seller-cards-toggle">

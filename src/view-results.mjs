@@ -19,6 +19,9 @@ import {
 } from "./view-helpers.mjs?v=20261218a";
 import { cartRow } from "./plan-cuts.mjs?v=20260926a";
 import { state } from "./app-context.mjs?v=20261218a";
+import { buildShippingIndex } from "./parser.mjs?v=20260924c";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261218a";
+import { analyzeSellerHeadroom, rankSellerFlags } from "./shipping-headroom.mjs?v=20261221a";
 
 export function offerMatrixTemplate(offerGroups) {
   return `
@@ -167,8 +170,22 @@ export function recommendationsTemplate(result) {
   const unresolvedSellers = result.usedSellers.filter(({ sellerIndex }) => costBySeller.get(sellerIndex)?.source === "unresolved");
   const resolvedSellers = result.usedSellers.filter(({ sellerIndex }) => costBySeller.get(sellerIndex)?.source !== "unresolved");
 
+  const baseShipping = buildShippingIndex(state.shippingData || {});
+  const calibration = buildSellerShippingRecords({
+    shippingRecords: baseShipping,
+    sellers: result.usedSellers.map(({ seller }) => seller),
+    cartCardCountBySeller: new Map(result.usedSellers.map(({ seller }, index) => [index, (seller.items || []).reduce((sum, item) => sum + Number(item.quantity || 1), 0)]))
+  });
+  const sellerEntries = result.usedSellers.map(({ seller, sellerIndex }, localIndex) => {
+    const offers = planBySeller.get(sellerIndex) || [];
+    const shippingRecords = calibration.recordsBySellerIndex.get(localIndex) || baseShipping;
+    const headroom = analyzeSellerHeadroom({ seller, sellerIndex, offers, sellerCost: costBySeller.get(sellerIndex), shippingRecords });
+    return { seller, sellerIndex, offers, sellerCost: costBySeller.get(sellerIndex), shippingRecords, headroom };
+  });
+  const headroomBySeller = new Map(sellerEntries.map((entry) => [entry.sellerIndex, entry.headroom]));
+  const rankedFlags = rankSellerFlags(sellerEntries);
   const renderSeller = ({ seller, sellerIndex }, displayIndex) =>
-    sellerPlanTemplate(seller, sellerIndex, displayIndex + 1, planBySeller.get(sellerIndex) || [], costBySeller.get(sellerIndex));
+    sellerPlanTemplate(seller, sellerIndex, displayIndex + 1, planBySeller.get(sellerIndex) || [], costBySeller.get(sellerIndex), headroomBySeller.get(sellerIndex));
 
   const unresolvedGroup = unresolvedSellers.length ? `
     <div class="seller-group seller-group--unresolved">
@@ -188,11 +205,34 @@ export function recommendationsTemplate(result) {
     ${resultSummaryTemplate(result)}
     ${highPriceNote}
     ${unresolvedSellersTemplate(result, planBySeller, costBySeller)}
+    ${rankedFlagsTemplate(rankedFlags)}
     <h2 class="recommendation-grid-heading">Recommended sellers</h2>
     <div class="recommendation-grid">
       ${unresolvedGroup}
       ${resolvedGroup}
     </div>
+  `;
+}
+
+export function rankedFlagsTemplate(flags) {
+  if (!flags.length) return "";
+  return `
+    <section class="shipping-flags" aria-labelledby="shipping-flags-heading">
+      <div class="panel-heading">
+        <h2 id="shipping-flags-heading">Worth checking</h2>
+        <span class="status-pill muted">Hypothetical amounts</span>
+      </div>
+      <p class="section-description">Potential shipping exposure or recalculated consolidation differences; these are not realized savings.</p>
+      <ol class="shipping-flags-list">
+        ${flags.map((flag) => `
+          <li class="shipping-flag">
+            <div><strong>${escapeHtml(flag.sellerName)}${flag.targetSellerName ? ` → ${escapeHtml(flag.targetSellerName)}` : ""}</strong><span>${escapeHtml(flag.reason)}</span></div>
+            <strong class="shipping-flag-amount">${flag.amountAtStake === null ? "Amount unknown" : `${escapeHtml(formatMoney(flag.amountAtStake))} · ${escapeHtml(flag.amountLabel)}`}</strong>
+            <button type="button" class="ghost-button" disabled aria-disabled="true">Check offers</button>
+          </li>
+        `).join("")}
+      </ol>
+    </section>
   `;
 }
 
