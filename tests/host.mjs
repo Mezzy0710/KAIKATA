@@ -162,6 +162,26 @@ assert.equal(
   assert.equal((await createExtensionHost({ chrome, flow: null }).getCandidates({})).ok, false, "Helpers missing → ok: false.");
 }
 
+// The selected Step 6 Wants list is included even when the cart payload names another list.
+{
+  const selectedCapture = {
+    sellerName: "SelectedListSeller", sellerCountry: "Germany", wantsListId: "333",
+    capturedAt: minutesAgo(1), offers: [{ idArticle: "1", cardName: "Island", price: 1 }]
+  };
+  const initial = {
+    [CANDIDATES_KEY]: { selected: selectedCapture },
+    kaikataPageCapturesV1: { schemaVersion: 1, selectedListId: "333", lists: {}, wizard: null }
+  };
+  const chrome = fakeChrome(initial);
+  const extension = createExtensionHost({ chrome, flow: Flow, now: () => NOW });
+  const background = await loadBackground(fakeChrome(initial));
+  const fromHost = plain(await extension.getCandidates({ wantsListIds: ["111"] }));
+  const fromBackground = plain(await background({ type: "CARTFORGE_V3_GET_CANDIDATES", wantsListIds: ["111"] }));
+  assert.deepEqual(fromHost, fromBackground);
+  assert.deepEqual(fromHost.sellers.map(entry => entry.sellerName), ["SelectedListSeller"]);
+  assert.equal(fromHost.sellers[0].wantsListId, "333");
+}
+
 // --- 4. Confirmed plan: same envelope and result as background.js.
 {
   const plan = {

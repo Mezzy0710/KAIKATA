@@ -1,7 +1,7 @@
 // The side panel's view of the extension host: surface marker, active page, reading the cart
 // in place (backlog S1.1, S3.2). Uses a fake chrome; no browser.
 import assert from "node:assert/strict";
-import { createExtensionHost, createWebHost, detectSurface, READ_CART_MESSAGE, CAPTURE_WANTS_STOCK_MESSAGE } from "../src/host.mjs";
+import { createExtensionHost, createWebHost, detectSurface, READ_CART_MESSAGE, CAPTURE_WANTS_STOCK_MESSAGE, SYNC_SELLER_STOCK_MESSAGE, CANCEL_SELLER_STOCK_SYNC_MESSAGE } from "../src/host.mjs";
 
 assert.equal(detectSurface({ querySelector: () => ({ getAttribute: () => "panel" }) }), "panel");
 assert.equal(detectSurface({ querySelector: () => null }), "tab");
@@ -62,6 +62,24 @@ function fakeChrome({ tabs = [], sendMessage } = {}) {
   assert.equal(CAPTURE_WANTS_STOCK_MESSAGE, "KAIKATA_CAPTURE_WANTS_STOCK");
   const wrong = fakeChrome({ tabs: [{ id: 8, url: "https://www.cardmarket.com/en/Magic/ShoppingCart" }], sendMessage: () => { throw new Error("must not send"); } });
   assert.equal((await createExtensionHost({ chrome: wrong }).captureActiveSellerStock()).code, "wrong-page");
+}
+
+// Automated sync sends the plan to an open Cardmarket tab's content script; the panel does no fetch.
+{
+  const seen = [];
+  const page = { tabId: 11, url: "https://www.cardmarket.com/en/Magic/ShoppingCart" };
+  const chrome = fakeChrome({ tabs: [page], sendMessage: async (tabId, message) => {
+    seen.push([tabId, message]);
+    return { ok: true, pagesFetched: 4, offersSaved: 8 };
+  } });
+  const host = createExtensionHost({ chrome });
+  const targets = [{ sellerName: "Seller01", wantsListId: "90000001", url: "https://www.cardmarket.com/en/Magic/Users/Seller01/Offers/Singles?sortBy=name_asc&idWantslist=90000001" }];
+  assert.deepEqual(await host.runSellerStockSync({ page, runId: "sync-1", targets, maxPages: 40 }), { ok: true, pagesFetched: 4, offersSaved: 8 });
+  assert.deepEqual(seen, [[11, { type: SYNC_SELLER_STOCK_MESSAGE, runId: "sync-1", targets, maxPages: 40 }]]);
+  assert.deepEqual(await host.cancelSellerStockSync({ tabId: 11, runId: "sync-1" }), { ok: true, pagesFetched: 4, offersSaved: 8 });
+  assert.deepEqual(seen[1], [11, { type: CANCEL_SELLER_STOCK_SYNC_MESSAGE, runId: "sync-1" }]);
+  const wrong = fakeChrome({ tabs: [{ id: 12, url: "https://example.com" }], sendMessage: () => { throw new Error("must not send"); } });
+  assert.equal((await createExtensionHost({ chrome: wrong }).runSellerStockSync({ targets })).code, "wrong-page");
 }
 {
   const changed = { ok: false, code: "page-changed", error: "Cardmarket page changed: …" };

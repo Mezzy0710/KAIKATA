@@ -1,7 +1,7 @@
 // Panel-only review. Captures feed the existing optimizer only through explicit 6C adapters.
 import { createCaptureStore, captureAge, listLabel, validCapture } from './page-captures.mjs?v=20261220a';
 import { importCartPayload } from './input-flow.mjs?v=20261218a';
-import { applyWantsCapture } from './candidates-flow.mjs?v=20261218a';
+import { applyWantsCapture, loadCandidatesFromExtension } from './candidates-flow.mjs?v=20261218a';
 import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261221a';
 import { state } from './app-context.mjs?v=20261218a';
 
@@ -155,7 +155,7 @@ export async function initPanelCaptures(host, parent) {
     }
   }
   async function persist(action) {
-    try { await action(); saveError = ''; }
+    try { await action(); saveError = ''; globalThis.window?.dispatchEvent(new Event('kaikata-seller-stock-context-changed')); }
     catch (error) { saveError = `Could not save capture review: ${error.message}. Data is kept in this panel; retry saving.`; root.open = true; }
     render();
   }
@@ -219,7 +219,10 @@ export async function initPanelCaptures(host, parent) {
       scheduleScan();
     } catch { saveError = 'Could not restore saved captures. Retry loading to keep existing data safe.'; render(); }
   });
-  select.addEventListener('change', () => persist(() => store.select(select.value)));
+  select.addEventListener('change', async () => {
+    await persist(() => store.select(select.value));
+    if (state.parsed?.sellers?.length) await loadCandidatesFromExtension();
+  });
   applyWants.addEventListener('click', () => {
     const capture = store.state.lists[store.state.selectedListId]?.capture;
     if (!capture) return;
@@ -262,6 +265,7 @@ export async function initPanelCaptures(host, parent) {
     appliedEntries = adapted.ambiguities;
     render();
   }
+  if (state.parsed?.sellers?.length) await loadCandidatesFromExtension();
 
   // Scan existing tabs on startup and new/navigated tabs afterwards. Each loaded URL is
   // read once; tab activation alone does not make old data appear newly captured.

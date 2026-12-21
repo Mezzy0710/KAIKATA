@@ -50,6 +50,12 @@ function checkWantOffer(want, offer) {
   return { eligible: reasons.length === 0, reasons };
 }
 
+export function candidateOfferEligible({ want, offer, allowedUnknownReasons = [] } = {}) {
+  if (!want || typeof want !== 'object') return true;
+  const check = checkWantOffer(want, offer || {});
+  return check.eligible || (check.reasons.length > 0 && check.reasons.every(reason => allowedUnknownReasons.includes(reason)));
+}
+
 export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }) {
   const data = capture?.data || capture;
   if (!Array.isArray(data?.wants)) return { groups: [], desiredQuantityByCard: {}, ambiguities: ['Selected wants list is missing or malformed.'], warnings: [] };
@@ -90,7 +96,7 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }
     if (blocking.length) ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: blocking });
     const eligible = checked.filter(item => item.check.eligible || (item.check.reasons.length > 0 && item.check.reasons.every(reason => allowed.has(reason)))).map(item => item.offer);
     const demandKey = `want:${key}:${base.cardName}`;
-    groups.push({ ...base, cardName: demandKey, displayCardName: base.cardName, offers: eligible, requiredQuantity: want.quantity, variantCount: new Set(eligible.map(o => `${o.productId}|${o.setName}|${o.language}|${o.condition}|${o.foil}`)).size || 1, wantRow: want.row, wantId: key, exactPrinting: want.productPath === "product" });
+    groups.push({ ...base, cardName: demandKey, displayCardName: base.cardName, offers: eligible, requiredQuantity: want.quantity, variantCount: new Set(eligible.map(o => `${o.productId}|${o.setName}|${o.language}|${o.condition}|${o.foil}`)).size || 1, wantRow: want.row, wantId: key, exactPrinting: want.productPath === "product", selectedWant: { ...want }, allowedUnknownWantReasons: [...allowed] });
     desiredQuantityByCard[demandKey] = want.quantity;
   }
   return { groups, desiredQuantityByCard, ambiguities, warnings };

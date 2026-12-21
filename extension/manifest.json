@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "KAIKATA",
   "description": "KAIKATA — Cardmarket cart optimizer.",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -39,6 +39,20 @@
     "type": "module"
   },
   "content_scripts": [
+    {
+      "matches": [
+        "https://www.cardmarket.com/*",
+        "https://*.cardmarket.com/*"
+      ],
+      "js": [
+        "cartforge-wants-parser.js",
+        "cartforge-stock-capture.js",
+        "cartforge-stock-sync.js",
+        "stock-capture-content.js",
+        "stock-sync-content.js"
+      ],
+      "run_at": "document_idle"
+    },
     {
       "matches": [
         "https://mezzy0710.github.io/*",
@@ -78,8 +92,6 @@
       ],
       "js": [
         "cartforge-wants-parser.js",
-        "cartforge-stock-capture.js",
-        "stock-capture-content.js",
         "cartforge-additions.js",
         "wants-page.js"
       ],

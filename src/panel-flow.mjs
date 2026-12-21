@@ -16,8 +16,10 @@
 // and the reference prices are recomputed on restore, so a new app version never reads stale
 // derived data.
 import { state, elements, ui } from "./app-context.mjs?v=20261218a";
-import { host, CONFIRMED_PLAN_KEY } from "./host.mjs?v=20261220b";
+import { host, CONFIRMED_PLAN_KEY, SELLER_STOCK_SYNC_PROGRESS_MESSAGE } from "./host.mjs?v=20261220b";
 import { initPanelCaptures } from "./panel-captures.mjs?v=20261220a";
+import { CAPTURES_KEY } from "./page-captures.mjs?v=20261220a";
+import { buildSellerStockPlan, deriveSellerStockSource } from "./seller-stock-sync.mjs?v=20261221a";
 import { createStore } from "./store.mjs?v=20261220a";
 import { detectPageType } from "./page-type.mjs?v=20261218a";
 import { setMessage } from "./view-helpers.mjs?v=20261218a";
@@ -59,6 +61,12 @@ let confirmedPlan = null; // summarizeConfirmedPlan() of the stored plan, if it 
 let cartChangeWarning = false;
 let stockCaptureBusy = false;
 let stockCaptureMessage = "";
+let stockSyncBusy = false;
+let stockSyncMessage = "";
+let stockSyncPlan = null;
+let stockSyncRunId = "";
+let stockSyncTabId = null;
+let stockSyncPreviewPromise = null;
 let confirmToken = 0;
 let lastParsed = null;
 let lastCartKey = "";
@@ -100,6 +108,8 @@ export async function initPanel() {
   globalThis.chrome?.storage?.onChanged?.addListener?.((changes, areaName) => {
     if (areaName === "local" && (changes?.[CONFIRMED_PLAN_KEY] || changes?.[ADD_PROGRESS_KEY])) refreshConfirmedPlan();
   });
+  globalThis.chrome?.runtime?.onMessage?.addListener?.(onSellerStockSyncProgress);
+  globalThis.window?.addEventListener?.("kaikata-seller-stock-context-changed", () => { void refreshSellerStockPreview(); });
 
   await restorePanelState();
   persistEnabled = true;
@@ -107,6 +117,7 @@ export async function initPanel() {
   await refreshActivePage();
   refreshConfirmedPlan();
   await initPanelCaptures(host, elements.panelBar);
+  await refreshSellerStockPreview();
   return true;
 }
 
@@ -251,6 +262,7 @@ function stepView() {
 function syncCartIdentity() {
   if (state.parsed === lastParsed) return;
   lastParsed = state.parsed;
+  void refreshSellerStockPreview();
   const sellers = state.parsed?.sellers || [];
   lastOfferGroups = sellers.length ? buildOfferGroups(sellers) : [];
   const key = sellers.length ? cartKeyOf(stableStringify(buildCanonicalCartSnapshot(state.parsed))) : "";
@@ -397,7 +409,18 @@ function routeSyncStatus() {
   if (!syncHolder) return;
   const fresh = [...(elements.desiredCardsReview?.querySelectorAll(".candidate-status") || [])];
   const status = fresh.length ? fresh : [...syncHolder.querySelectorAll(".candidate-status")];
-  const nodes = status.length ? status : [el("p", "step-hint", "No wants stock yet. Open a seller's wants page from your cart to load their stock, or skip this step.")];
+  const nodes = status.length ? status : [el("p", "step-hint", "Use one bounded stock check from any open Cardmarket tab, or continue without new captures.")];
+  if (stockSyncPlan) {
+    const preview = stockSyncPreviewText(stockSyncPlan);
+    if (preview) nodes.push(el("p", "step-hint", preview));
+  }
+  if (stockSyncPlan) {
+    const check = el("button", "btn btn-outline-primary", stockSyncBusy ? "Stop seller stock check" : "Check seller stock");
+    check.type = "button";
+    check.disabled = !stockSyncBusy && (!stockSyncPlan?.canRun || !isCardmarketUrl(activePage.url));
+    check.addEventListener("click", () => stockSyncBusy ? cancelSellerStockSync() : runSellerStockSync());
+    nodes.push(check);
+  }
   if (activePage.type === "seller-offers" && /[?&]idWantslist=\d+/i.test(activePage.url)) {
     for (const [mode, label] of [["full", "Load this seller's stock"], ["page", "Capture this page only"]]) {
       const button = el("button", "btn btn-outline-primary", label);
@@ -407,8 +430,141 @@ function routeSyncStatus() {
       nodes.push(button);
     }
   }
+  if (stockSyncMessage) nodes.push(el("p", "step-hint", stockSyncMessage));
   if (stockCaptureMessage) nodes.push(el("p", "step-hint", stockCaptureMessage));
   syncHolder.replaceChildren(...nodes);
+}
+
+let stockSyncSourceContext = null;
+let stockSyncPreviewAgain = false;
+
+async function refreshSellerStockPreview() {
+  if (!isPanel() || !host.storage) return null;
+  if (stockSyncPreviewPromise) {
+    stockSyncPreviewAgain = true;
+    return stockSyncPreviewPromise;
+  }
+  stockSyncPreviewPromise = (async () => {
+    let stored = {};
+    try { stored = await host.storage.get(CAPTURES_KEY); } catch { /* The review area reports storage errors. */ }
+    const captureState = stored?.[CAPTURES_KEY] || {};
+    const wantsListId = String(captureState.selectedListId || "");
+    const derived = deriveSellerStockSource({
+      parsedSellers: state.parsed?.sellers || [],
+      parsedSource: state.parsed?.source || "",
+      wizardCapture: captureState.wizard || null
+    });
+    let cached = [];
+    if (wantsListId) {
+      try {
+        const response = await host.getCandidates({ wantsListIds: [wantsListId] });
+        if (response?.ok) cached = response.sellers || [];
+      } catch { /* New captures can still run; the content script rechecks its cache. */ }
+    }
+    stockSyncSourceContext = derived;
+    stockSyncPlan = buildSellerStockPlan({
+      sellers: derived.sellers,
+      source: derived.source,
+      wantsListId,
+      captures: cached,
+      missingSellerCount: derived.missingSellerCount
+    });
+    routeSyncStatus();
+    return stockSyncPlan;
+  })();
+  try { return await stockSyncPreviewPromise; }
+  finally {
+    stockSyncPreviewPromise = null;
+    if (stockSyncPreviewAgain) {
+      stockSyncPreviewAgain = false;
+      void refreshSellerStockPreview();
+    }
+  }
+}
+
+function stockSyncPreviewText(plan) {
+  const missing = plan.missingSellerNames
+    ? ` · ${plan.missingSellerNames} seller name${plan.missingSellerNames === 1 ? "" : "s"} unavailable, skipped`
+    : "";
+  if (!plan.wantsListId) return "Select a Wants list above before checking seller stock.";
+  if (!plan.sellerCount && stockSyncSourceContext?.staleWizard) return "The saved Wizard result is older than 24 hours. Re-read it before checking its sellers.";
+  if (!plan.sellerCount) return `Read a cart or Wizard result with seller names before checking stock.${missing}`;
+  if (!plan.targets.length) return `${plan.sellerCount} sellers from ${plan.source || "the current input"}; all have fresh captures, which will be reused by the optimizer.${missing}`;
+  return `${plan.sellerCount} sellers from ${plan.source || "the current input"} · ${plan.cachedCount} fresh captures reused · up to ${plan.pageBudget} page requests (${plan.minPages} minimum) · ${plan.estimatedDuration}, plus page load time.${missing}`;
+}
+
+function isCardmarketUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && /(^|\.)cardmarket\.com$/i.test(url.hostname);
+  } catch { return false; }
+}
+
+let stockSyncSequence = 0;
+async function runSellerStockSync() {
+  if (stockSyncBusy) return;
+  const plan = await refreshSellerStockPreview();
+  if (!plan?.canRun) {
+    stockSyncMessage = plan?.sellerCount
+      ? "All seller stock for this Wants list is fresh and will be reused."
+      : "Choose a Wants list and read a cart or Wizard result with seller names first.";
+    routeSyncStatus();
+    return;
+  }
+  const page = await host.getActivePage();
+  if (!isCardmarketUrl(page.url)) {
+    stockSyncMessage = "Open any Cardmarket tab, then check seller stock.";
+    routeSyncStatus();
+    return;
+  }
+  stockSyncBusy = true;
+  stockSyncRunId = `stock-${Date.now()}-${++stockSyncSequence}`;
+  stockSyncTabId = page.tabId;
+  stockSyncMessage = `Starting a stock check for ${plan.targets.length} seller(s)…`;
+  routeSyncStatus();
+  const runId = stockSyncRunId;
+  try {
+    const result = await host.runSellerStockSync({ page, runId, targets: plan.targets, maxPages: plan.pageBudget });
+    if (!result?.ok) {
+      stockSyncMessage = result?.error || "Could not check seller stock.";
+    } else {
+      const saved = `${result.offersSaved || 0} validated offer(s) from ${result.completedSellers || 0} seller(s)`;
+      const reused = result.cachedSellers ? ` · reused ${result.cachedSellers} fresh capture(s)` : "";
+      const pages = ` · ${result.pagesFetched || 0}/${result.pageBudget || plan.pageBudget} pages`;
+      stockSyncMessage = result.stoppedReason
+        ? `${result.cancelled ? "Stopped" : "Partial results kept"}: ${result.stoppedReason} ${saved}${reused}${pages}.`
+        : `Stock check finished: ${saved}${reused}${pages}.`;
+    }
+  } catch (error) {
+    stockSyncMessage = error?.message || "Seller stock check failed.";
+  } finally {
+    stockSyncBusy = false;
+    stockSyncRunId = "";
+    stockSyncTabId = null;
+    routeSyncStatus();
+    await refreshSellerStockPreview();
+  }
+}
+
+async function cancelSellerStockSync() {
+  if (!stockSyncBusy || !stockSyncRunId) return;
+  stockSyncMessage = "Stopping the run and keeping any offers already captured…";
+  routeSyncStatus();
+  await host.cancelSellerStockSync({ tabId: stockSyncTabId, runId: stockSyncRunId });
+}
+
+function onSellerStockSyncProgress(message) {
+  if (message?.type !== SELLER_STOCK_SYNC_PROGRESS_MESSAGE || message.runId !== stockSyncRunId) return false;
+  const progress = message.progress || {};
+  if (progress.phase === "waiting" || progress.phase === "waiting-page") {
+    stockSyncMessage = `Waiting ${Math.ceil((progress.waitingMs || 0) / 1000)} s before ${progress.sellerName || "the next page"}…`;
+  } else if (progress.phase === "page") {
+    stockSyncMessage = `Checking ${progress.sellerName} · page ${progress.page || 1}${progress.sellerPages ? ` of ${progress.sellerPages}` : ""} · ${progress.pagesFetched || 0}/${progress.pageBudget || 40} pages · ${progress.offersSaved || 0} offers found.`;
+  } else if (progress.phase === "seller-complete") {
+    stockSyncMessage = `${progress.sellerName}: ${progress.offersSaved || 0} offers retained · ${progress.pagesFetched || 0}/${progress.pageBudget || 40} pages used.`;
+  }
+  routeSyncStatus();
+  return false;
 }
 
 async function captureStock(mode) {

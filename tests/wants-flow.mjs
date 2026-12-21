@@ -114,7 +114,7 @@ assert.equal(Flow.filterCapturesForTransfer(stored, ["25431729"], NOW + 24 * 360
     Date: class extends Date { static now() { return NOW; } },
     chrome: {
       runtime: { onMessage: { addListener: (fn) => { listener = fn; } } },
-      storage: { local: { get: async (key) => ({ [key]: stored }), set: async () => {}, remove: async () => {} } }
+      storage: { local: { get: async (keys) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((key) => [key, key === "cartforgeCandidatesV1" ? stored : undefined])), set: async () => {}, remove: async () => {} } }
     }
   });
   const flowSource = await readFile(new URL("../extension/cartforge-wants-flow.js", import.meta.url), "utf8");

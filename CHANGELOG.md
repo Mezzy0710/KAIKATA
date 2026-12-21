@@ -3,6 +3,11 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 2.8.0 — 2026-12-21
+
+- **Step 8 seller stock sync**: one panel action builds seller-specific `Articles on My Wants List` URLs from the selected Wants list and the current cart or Wizard sellers. It runs only in an already-open Cardmarket tab's content script, sequentially, with 2–4 second spacing and a shared 40-page ceiling. The panel previews sellers, page budget and estimated spacing time, reports progress, and can cancel the run.
+- Fresh captures from the same Wants list are reused. Offers captured before cancellation, a rate limit, a login redirect, or a challenge remain in `cartforgeCandidatesV1` for the optimizer; manual single-seller capture remains available. Selected Wants rules are checked on fetched offers, and the flow never submits a form or purchase.
+
 ## 2.7.0 — 2026-12-21
 
 - **Watchlist** (#83): a standalone watchlist in the app. Save a specific printing and finish with your own price target, with optional condition, language, seller-country and reputation filters, and pause, resume, edit or delete rules without a cart. "Watch with KAIKATA" on Cardmarket product and wants-list pages adds a card to it.

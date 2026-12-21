@@ -40,7 +40,10 @@ try {
     "app/src/page-captures.mjs",
     "app/src/panel-captures.mjs",
     "cartforge-stock-capture.js",
+    "cartforge-stock-sync.js",
     "stock-capture-content.js",
+    "stock-sync-content.js",
+    "app/src/seller-stock-sync.mjs",
     "app-assets/fonts.css",
     "app-assets/fonts/Geist-Variable.woff2",
     "app-assets/fonts/OFL.txt",
@@ -89,8 +92,10 @@ try {
 
   const packagedManifest = JSON.parse(await readFile(path.join(result.buildDir, "manifest.json"), "utf8"));
   const sellerScripts = packagedManifest.content_scripts.find((entry) => entry.js.includes("wants-page.js")).js;
-  assert.ok(sellerScripts.indexOf("cartforge-wants-parser.js") < sellerScripts.indexOf("cartforge-stock-capture.js"));
-  assert.ok(sellerScripts.indexOf("cartforge-stock-capture.js") < sellerScripts.indexOf("stock-capture-content.js"));
+  assert.ok(sellerScripts.indexOf("cartforge-wants-parser.js") < sellerScripts.indexOf("wants-page.js"));
+  const stockSyncScripts = packagedManifest.content_scripts.find((entry) => entry.js.includes("stock-sync-content.js")).js;
+  assert.ok(stockSyncScripts.indexOf("cartforge-wants-parser.js") < stockSyncScripts.indexOf("cartforge-stock-sync.js"));
+  assert.ok(stockSyncScripts.indexOf("cartforge-stock-sync.js") < stockSyncScripts.indexOf("stock-sync-content.js"));
   assert.equal(packagedManifest.action?.default_popup, undefined, "Icon click opens the side panel, no popup.");
   assert.equal(packagedManifest.options_page, "alerts.html");
   assert.equal(packagedManifest.background.service_worker, "worker.mjs");

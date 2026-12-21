@@ -298,6 +298,8 @@ Acceptance: on pages-2026-12 (Wizard + cart) flags appear with euros at stake; h
 
 ### Step 8 — Targeted capture
 
+**Implemented in extension 2.8.0 (21 Dec 2026):** The panel builds seller URLs from the current cart or fresh Wizard result and the selected Wants list, previews up to 40 pages and spacing time, then runs sequentially in an existing Cardmarket tab's content script. Fresh same-list captures are reused; progress and cancellation are exposed in the panel; partial captures are saved after each seller, and rate limits, login redirects, challenges, network errors and HTTP errors stop the run. The existing optimizer receives only validated offers and keeps selected Wants restrictions in force. Manual single-seller capture remains available.
+
 ```text
 Task: capture offers from flagged sellers in one bounded run (backlog S5.1, S5.2), extending walkWantsPages in extension/cartforge-wants-parser.js.
 

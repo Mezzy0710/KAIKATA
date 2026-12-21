@@ -3,14 +3,12 @@
   const Parser = globalThis.CartforgeWantsParser;
   const Capture = globalThis.CartforgeStockCapture;
   if (!Parser || !Capture) return;
-  let busy = false;
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.type !== "KAIKATA_CAPTURE_WANTS_STOCK") return false;
-    if (busy) {
+    if (!Capture.tryBegin()) {
       sendResponse({ ok: false, error: "Stock capture is already running." });
       return false;
     }
-    busy = true;
     Capture.capture({
       parser: Parser,
       mode: message.mode,
@@ -20,7 +18,7 @@
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       storage: chrome.storage.local
     }).then(sendResponse, (error) => sendResponse({ ok: false, error: error?.message || "Stock capture failed." }))
-      .finally(() => { busy = false; });
+      .finally(() => Capture.end());
     return true;
   });
 })();
