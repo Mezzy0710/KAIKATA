@@ -1,14 +1,19 @@
 # Changelog
 
+Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
+package a version without an entry here.
+
 ## 2.7.2 — 2026-12-21
 - Recover product-page Watch identity only from the image block beside the product title; conflicting image IDs leave the action unavailable.
 - Resolve Any expansion Wants identities from the cached product map when available, with clear price-guide and verified-ID recovery when the match is unavailable.
 - Use Cardmarket's exact language values in the watch filter, including Simplified and Traditional Chinese; preserve older saved values as selectable options.
 - Add an anonymized product-page fixture with other printings visible and deterministic identity checks.
 
+## 2.7.1 — 2026-12-21
 
-Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
-package a version without an entry here.
+- Side panel: compacted typography, buttons and spacing without changing website or tab styles.
+- Side panel: replaced the ambiguous step count with all six labeled steps and clear done, current and next states.
+- Side panel: step colors are paired with visible status labels.
 
 ## 2.7.0 — 2026-12-21
 
