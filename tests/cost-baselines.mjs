@@ -69,7 +69,7 @@ function wizardCart(wizardSellers) {
 
 function optimize(sellers, desired = {}) {
   const groups = __testing.buildOfferGroups(sellers);
-  state.desiredQuantityByCard = Object.fromEntries(groups.map((group) => [group.cardName, desired[group.cardName] ?? 1]));
+  state.desiredQuantityByCard = Object.fromEntries(groups.map((group) => [group.cardName, desired[group.cardName] ?? desired[group.offers[0].cardName] ?? 1]));
   state.variantPreferences = {};
   return __testing.optimizeCart(sellers, groups);
 }
@@ -138,7 +138,9 @@ function optimize(sellers, desired = {}) {
     wizardSeller("Wizard", [{ cardName: "A", quantity: 1, unitPrice: 10 }, { cardName: "B", quantity: 1, unitPrice: 10 }], 2),
     wizardSeller("Other", [{ cardName: "C", quantity: 1, unitPrice: 1 }], 1)
   ]);
+  // Address the actual printing group even when Wizard display labels include product and finish.
   const result = optimize(parsed.sellers, { A: 0, B: 1, C: 1 });
+  assert.deepEqual(result.selectedOffers.map(offer => offer.cardName).sort(), ["B", "C"]);
   assert.equal(result.shippingIncomplete, true);
   assert.equal(result.trusteeIncomplete, true);
   assert.equal(result.savings, null);
