@@ -315,9 +315,17 @@ function drawStepBar(steps) {
   }
   steps.forEach((step, index) => {
     const dot = bar.children[index];
-    dot.className = `step-dot step-dot--${step.skipped ? "done" : step.status}${step.open ? " is-open" : ""}`;
-    dot.title = step.label;
-    dot.setAttribute("aria-label", `${step.label}: ${step.open ? "open" : step.skipped ? "skipped" : step.status}`);
+    const firstUpcoming = step.status === "upcoming"
+      && !steps.slice(0, index).some((previous) => previous.status === "upcoming");
+    const status = step.skipped ? "skipped" : firstUpcoming ? "next" : step.status;
+    const label = step.label.replace("Seller stock", "Stock").replace("Seller walk", "Walk");
+    dot.className = `step-dot step-dot--${status}${step.open ? " is-open" : ""}`;
+    const statusLabel = status === "skipped" ? "Skipped" : status === "done" ? "Done" : status === "current" ? "Current" : status === "next" ? "Next" : "";
+    dot.replaceChildren(
+      ...(statusLabel ? [el("span", "step-dot-status", statusLabel)] : []),
+      el("span", "step-dot-label", label)
+    );
+    dot.setAttribute("aria-label", `${label}: ${status}`);
     if (step.open) dot.setAttribute("aria-current", "step");
     else dot.removeAttribute("aria-current");
   });
