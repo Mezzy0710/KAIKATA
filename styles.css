@@ -3966,6 +3966,9 @@ input[type="number"] {
 .watchlist-heading h2 { margin-bottom: 8px; }
 .watchlist-message { min-height: 1.5em; margin: 12px 0; color: var(--text-muted, #6d675f); }
 .watchlist-message[data-kind="error"] { color: #a22d1e; }
+.price-guide-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; font-size: 0.9em; color: var(--text-muted, #6d675f); }
+.price-guide-row[data-kind="error"] .price-guide-status { color: #a22d1e; }
+.price-guide-row[data-kind="empty"] .price-guide-status { color: #7a4b00; }
 .watchlist-message[data-kind="success"] { color: #28603d; }
 .watchlist-form-panel { border: 1px solid #ded3c2; border-radius: 12px; padding: 18px; margin: 18px 0; background: #fffdf9; }
 .watchlist-form-panel h3 { margin: 0 0 14px; }

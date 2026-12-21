@@ -80,9 +80,21 @@ export function buildPriceGuideCache({ priceGuide, productList, productIds, save
   };
 }
 
+/**
+ * Products of a stored guide. A guide saved by the loader keeps compact rows
+ * (`columns` + `rows`, see price-guide-loader.mjs) to fit extension storage;
+ * a cache from `buildPriceGuideCache` keeps `products` objects.
+ */
+export function cacheProducts(cache) {
+  if (Array.isArray(cache?.products)) return cache.products;
+  if (!Array.isArray(cache?.columns) || !Array.isArray(cache?.rows)) return [];
+  const { columns } = cache;
+  return cache.rows.map((row) => Object.fromEntries(columns.map((column, index) => [column, row[index]])));
+}
+
 /** Build product and metacard indexes without merging printing-specific values. */
 export function createPriceGuideLookup(cache) {
-  const products = Array.isArray(cache?.products) ? cache.products : [];
+  const products = cacheProducts(cache);
   const byProductId = new Map(products.map((product) => [Number(product.idProduct), product]));
   const byMetacardId = new Map();
   for (const product of products) {

@@ -188,6 +188,8 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── demand-fill.mjs             # Demands → search groups (single offer or unit slots), slot merge (pure)
 │   ├── price-guide.mjs             # Cardmarket low/trend ingestion, compact cache, printing-specific lookup (step 9)
 │   ├── watchlist-signals.mjs       # Exact-printing daily low/trend market signals for E9/A2
+│   ├── price-guide-loader.mjs      # User-clicked download of price guide + product list → compact rows in kaikataPriceGuideV1 (pure, storage/fetch injected)
+│   ├── price-guide-control.mjs     # "Load / Refresh price guide" row in the watchlist view (extension pages only)
 │   ├── reference-prices.mjs        # Scryfall reference price lookups and formatting
 │   ├── seller-cost.mjs             # Per-seller shipping + trustee estimate (S4.0 trustee rule)
 │   ├── cart-optimizer.mjs          # optimizeCart: one optimization run

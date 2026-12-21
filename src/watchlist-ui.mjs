@@ -1,5 +1,6 @@
 import { createWatchlistStore } from "./watchlist.mjs";
 import { PRICE_GUIDE_STORAGE_KEY, createPriceGuideLookup } from "./price-guide.mjs";
+import { initPriceGuideControl } from "./price-guide-control.mjs";
 
 export const WATCH_INTENT_KEY = "kaikataWatchIntentV1";
 export const UNRESOLVED_LOOKUP_NOTE = "Load the price guide to watch any printing of this card.";
@@ -24,6 +25,20 @@ export function resolveWatchIntent(intent, guideCache = null) {
     return { intent: { ...rest, printing }, unresolved: true, note: UNRESOLVED_LOOKUP_NOTE };
   }
   return { intent: { ...rest, printing: { ...printing, metacardId: String(idMetacard) } }, unresolved: false, note: null };
+}
+
+/**
+ * After the price guide loads, resolve an open "Any expansion" form: prefill the metacard id and
+ * lift the product-ID requirement. Returns false (form untouched) while the guide has no entry.
+ */
+export function resolvePendingForm(form, intent, guideCache) {
+  if (!form || form.dataset.lookupPending !== "1" || !intent) return false;
+  const resolved = resolveWatchIntent(intent, guideCache);
+  if (resolved.unresolved) return false;
+  form.elements.metacardId.value = resolved.intent.printing.metacardId || "";
+  form.elements.productId.required = false;
+  form.dataset.lookupPending = "";
+  return true;
 }
 
 /** Refuse a save while an "Any expansion" lookup is unresolved and no id was entered. */
@@ -140,6 +155,7 @@ export async function initWatchlistUi({ document: doc = globalThis.document, sto
   const empty = doc.getElementById("watchlistEmpty");
   const message = doc.getElementById("watchlistMessage");
   let entries = [];
+  let pendingIntent = null;
 
   function showWatchlist() {
     optimizer.classList.add("hidden"); view.classList.remove("hidden");
@@ -167,7 +183,7 @@ export async function initWatchlistUi({ document: doc = globalThis.document, sto
     form.querySelector("[name=cardName]").focus();
     formPanel.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
-  function closeForm() { formPanel.classList.add("hidden"); form.dataset.editId = ""; }
+  function closeForm() { formPanel.classList.add("hidden"); form.dataset.editId = ""; form.dataset.lookupPending = ""; pendingIntent = null; }
 
   openButton.addEventListener("click", showWatchlist);
   optimizerButton.addEventListener("click", showOptimizer);
@@ -233,6 +249,7 @@ export async function initWatchlistUi({ document: doc = globalThis.document, sto
         const resolved = resolveWatchIntent(intent, guide);
         showWatchlist(); startAdd(resolved.intent); form.dataset.source = intent.source === "wants" ? "wants" : "product";
         if (resolved.unresolved) {
+          pendingIntent = intent;
           form.dataset.lookupPending = "1";
           announce(resolved.note, "error");
         } else {
@@ -240,6 +257,15 @@ export async function initWatchlistUi({ document: doc = globalThis.document, sto
         }
       }
     } catch (error) { announce(error.message || "Could not read the card to watch.", "error"); }
+  }
+  if (globalThis.location?.protocol === "chrome-extension:") {
+    initPriceGuideControl({
+      document: doc,
+      onLoaded(cache) {
+        if (resolvePendingForm(form, pendingIntent, cache)) announce("Price guide loaded. This card’s watch rule is ready: choose a target and save.", "success");
+        else announce("Price guide loaded.", "success");
+      }
+    });
   }
   // The background worker focuses an existing app tab when one is already open.
   // Leave the draft for that tab even when the side panel is running.
