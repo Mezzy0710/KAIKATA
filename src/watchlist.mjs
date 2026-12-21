@@ -67,7 +67,7 @@ export function validateWatchEntry(input) {
   if (unexpectedFilter) throw new WatchlistValidationError(`unsupported filter: ${unexpectedFilter}`, `filters.${unexpectedFilter}`);
   const condition = optionalText(filters.condition, "filters.condition", 2);
   if (condition && !CONDITIONS.has(condition)) throw new WatchlistValidationError("unknown condition code", "filters.condition");
-  const language = optionalText(filters.language, "filters.language", 12);
+  const language = optionalText(filters.language, "filters.language", 32);
   const sellerCountry = optionalText(filters.sellerCountry, "filters.sellerCountry", 2)?.toUpperCase();
   if (sellerCountry && !/^[A-Z]{2}$/.test(sellerCountry)) throw new WatchlistValidationError("sellerCountry must be a two-letter code", "filters.sellerCountry");
   const reputationMin = filters.reputationMin;

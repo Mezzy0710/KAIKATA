@@ -123,19 +123,28 @@
     return /\/Products\/Singles\/[^/]+\/[^/]+\/?$/i.test(String(pathname || ""));
   }
 
-  globalThis.KaikataWatchActions = Object.freeze({ findWatchTargets, isSingleProductPage });
+  // A single-product page names its own idProduct in the hidden "idProduct" fields of its
+  // offer filter and "load more" forms. The image slideshow beside the title also shows the
+  // previous and next products of the expansion, so images are never used. Every field must
+  // agree; anything else leaves the Watch action unavailable. Names and slugs are never IDs.
+  function productIdFromFields(values = []) {
+    const ids = new Set();
+    for (const value of values) {
+      const id = String(value ?? "").trim();
+      if (!/^[1-9]\d*$/.test(id)) return "";
+      ids.add(id);
+    }
+    return ids.size === 1 ? [...ids][0] : "";
+  }
+
+  globalThis.KaikataWatchActions = Object.freeze({ findWatchTargets, isSingleProductPage, productIdFromFields });
   if (!globalThis.document || !globalThis.location || globalThis.__kaikataWatchActionsInstalled) return;
   globalThis.__kaikataWatchActionsInstalled = true;
 
   const INTENT_KEY = "kaikataWatchIntentV1";
-  const productIdFrom = (node) => {
-    const direct = node?.getAttribute?.("data-product-id") || node?.querySelector?.("[data-product-id]")?.getAttribute("data-product-id");
-    if (direct && /^\d+$/.test(direct)) return direct;
-    const image = node?.querySelector?.("[data-bs-title*='product-images.s3.cardmarket.com'], [data-bs-original-title*='product-images.s3.cardmarket.com']");
-    const encoded = image?.getAttribute("data-bs-title") || image?.getAttribute("data-bs-original-title") || "";
-    const match = encoded.match(/product-images\.s3\.cardmarket\.com\/1\/\d+\/(\d+)\//);
-    return match?.[1] || "";
-  };
+  const productIdFromPage = (scope) => globalThis.KaikataWatchActions.productIdFromFields(
+    [...(scope?.querySelectorAll?.("input[name='idProduct']") || [])].map((input) => input.value ?? input.getAttribute?.("value"))
+  );
 
   function buttonHost(row) {
     if (row.querySelector?.(".accordion-header")) return row.querySelector(".accordion-header");
@@ -171,7 +180,7 @@
     if (host.querySelector?.(":scope > .kaikata-watch-unavailable")) return;
     const note = document.createElement("span");
     note.className = "kaikata-watch-unavailable";
-    note.textContent = "Watch unavailable: Cardmarket ID missing.";
+    note.textContent = reason || "Watch unavailable: Cardmarket did not expose a product ID. Open this card's product page and try again.";
     note.title = reason;
     note.setAttribute("aria-label", reason);
     note.style.cssText = "display:block;margin:4px 0;color:#666;font:11px/1.3 system-ui;";
@@ -205,11 +214,13 @@
 
   function scanProduct() {
     if (!isSingleProductPage(location.pathname)) return;
-    const scope = document.querySelector("main") || document;
-    const productId = productIdFrom(scope);
-    if (!productId) return;
     const heading = document.querySelector("main h1, h1");
+    const productId = productIdFromPage(document.querySelector("main") || document);
     const cardName = heading?.textContent.trim().replace(/\s+/g, " ") || "Cardmarket product";
+    if (!productId) {
+      reasonFor(heading?.parentElement || document.querySelector("main") || document.body, "Watch unavailable: Cardmarket product ID was not found on this page. Reload the product page, or add this card manually in KAIKATA using a verified product ID.");
+      return;
+    }
     const expansion = [...document.querySelectorAll(".breadcrumb-item")].map((item) => item.textContent.trim()).filter(Boolean).at(-2) || "";
     const host = heading?.parentElement || document.querySelector("main") || document.body;
     buttonFor(host, "product", cardName, { productId, ...(expansion ? { expansion } : {}) });

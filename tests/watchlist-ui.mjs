@@ -1,37 +1,76 @@
 import assert from "node:assert/strict";
+import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 import { WATCHLIST_KEY, createWatchlistStore } from "../src/watchlist.mjs";
-import { UNRESOLVED_LOOKUP_NOTE, assertWatchIdentity, resolveWatchIntent } from "../src/watchlist-ui.mjs";
+import { UNRESOLVED_LOOKUP_NOTE, assertWatchIdentity, resolveWatchIntent, setLanguageSelect } from "../src/watchlist-ui.mjs";
+import { matchWatchOffers } from "../src/watchlist-offers.mjs";
 
 const root = new URL("../", import.meta.url);
 const html = await readFile(new URL("index.html", root), "utf8");
 const contentScript = await readFile(new URL("extension/watchlist-content.js", root), "utf8");
+const wantsParserScript = await readFile(new URL("extension/cartforge-wants-parser.js", root), "utf8");
 const manifest = JSON.parse(await readFile(new URL("extension/manifest.json", root), "utf8"));
 const wantsFixture = await readFile(new URL("tests/fixtures/pages-2026-12/wants-list.html", root), "utf8");
+const singlesFixture = await readFile(new URL("tests/fixtures/watchlist-2.7.2/singles-page.html", root), "utf8");
 
 assert.match(html, /id="watchlistView"/);
 assert.match(html, /name="targetBasis" value="unit"/);
 assert.match(html, /name="targetBasis" value="delivered"/);
 assert.match(html, /name="productId"[^>]+required/);
+assert.match(html, /<select id="watchLanguage" name="language">/);
+assert.match(html, /<option>Japanese<\/option>/);
+const languageOptions = [...html.match(/<select id="watchLanguage" name="language">([\s\S]*?)<\/select>/)[1].matchAll(/<option(?: value="([^"]*)")?>([^<]*)<\/option>/g)].map(([, value, label]) => value ?? label);
+assert.deepEqual(languageOptions, ["", "English", "French", "German", "Spanish", "Italian", "Simplified Chinese", "Japanese", "Portuguese", "Russian", "Korean", "Traditional Chinese"]);
 assert.match(html, /id="watchlistEmpty"/);
 assert.match(html, /aria-label="Saved watch rules"/);
 assert.match(contentScript, /Wants/);
 assert.match(contentScript, /Watch with KAIKATA/);
-assert.match(contentScript, /product-images\.s3\.cardmarket\.com/);
+const contentContext = { URL, console, setTimeout, clearTimeout };
+contentContext.globalThis = contentContext;
+vm.runInNewContext(contentScript, contentContext);
+const { productIdFromFields } = contentContext.KaikataWatchActions;
+assert.equal(productIdFromFields(["9040"]), "9040", "one idProduct field identifies the printing");
+assert.equal(productIdFromFields(["9040", "9040"]), "9040", "agreeing fields identify the printing");
+assert.equal(productIdFromFields(["9040", "9041"]), "", "conflicting idProduct fields are unavailable");
+assert.equal(productIdFromFields([]), "", "a page without idProduct fields is unavailable");
+assert.equal(productIdFromFields(["bad"]), "", "malformed page identity stays unresolved");
+assert.equal(productIdFromFields(["9040", ""]), "", "an empty field makes the identity unavailable");
+assert.equal(contentContext.KaikataWatchActions.isSingleProductPage("/en/Magic/Products/Singles/Alpha/Black-Lotus"), true);
 assert.ok(manifest.content_scripts.some((entry) => entry.js.includes("watchlist-content.js")));
 assert.match(wantsFixture, /class="accordion-item"/);
 assert.match(wantsFixture, /\/Products\/Singles\//);
+
+const wantsContext = {};
+vm.runInNewContext(wantsParserScript, wantsContext);
+// Real Singles page (Cavern of Souls (V.1), anonymized): the image slideshow beside the title
+// also shows the previous and next products, so identity comes only from idProduct fields.
+const singlesTree = wantsContext.CartforgeWantsParser.parseHtml(singlesFixture);
+const findTree = (node, predicate) => [ ...(predicate(node) ? [node] : []), ...(node.children || []).flatMap((child) => findTree(child, predicate)) ];
+const singlesSource = singlesFixture.match(/kaikata-source-url" content="([^"]+)"/)[1];
+assert.equal(contentContext.KaikataWatchActions.isSingleProductPage(new URL(singlesSource).pathname), true, "the fixture is a single-printing product page");
+assert.equal(contentContext.KaikataWatchActions.isSingleProductPage("/en/Magic/Cards/Cavern-of-Souls"), false, "an all-printings card page is not an exact-printing page");
+const idFields = findTree(singlesTree, (node) => node.tag === "input" && node.attrs?.name === "idProduct").map((node) => node.attrs.value);
+assert.ok(idFields.length >= 2, "the Singles page carries idProduct in its offer forms");
+assert.equal(productIdFromFields(idFields), "740912", "the Singles page resolves its own idProduct");
+const slideshowAlts = findTree(singlesTree, (node) => node.tag === "img" && /\bis-front\b/.test(node.attrs?.class || "")).map((node) => node.attrs.alt);
+assert.ok(slideshowAlts.includes("Roaming Throne") && slideshowAlts.includes("Echoing Deeps"), "the slideshow shows neighbouring products, which must not identify the page");
 
 const values = new Map();
 const storage = {
   async get(key) { return values.has(key) ? { [key]: structuredClone(values.get(key)) } : {}; },
   async set(data) { for (const [key, value] of Object.entries(data)) values.set(key, structuredClone(value)); }
 };
-const store = createWatchlistStore({ storage, idFactory: () => "fixture-watch", now: () => Date.parse("2026-12-20T12:00:00Z") });
+let fixtureWatchId = 0;
+const store = createWatchlistStore({ storage, idFactory: () => `fixture-watch-${++fixtureWatchId}`, now: () => Date.parse("2026-12-20T12:00:00Z") });
 const saved = await store.add({ cardName: "Trouble in Pairs", printing: { productId: "873433", expansion: "Teenage Mutant Ninja Turtles" }, finish: "foil", quantity: 2, targetCents: 1250, targetBasis: "delivered", filters: { condition: "EX" }, source: "wants" });
 assert.equal(saved.added, true);
 assert.equal(values.get(WATCHLIST_KEY).entries[0].targetBasis, "delivered");
 assert.equal((await createWatchlistStore({ storage }).load()).length, 1, "watch rules survive a fresh app instance");
+const chineseRule = await store.add({ cardName: "Ancient Tomb", printing: { productId: "9040" }, finish: "nonfoil", quantity: 1,
+  targetCents: 9000, targetBasis: "unit", filters: { language: "Simplified Chinese" } });
+const chineseMatch = matchWatchOffers(chineseRule.entry, { capturedAt: "2026-12-20T12:00:00Z", offers: [{ productId: "9040", cardName: "Ancient Tomb",
+  foil: false, language: "Simplified Chinese", price: 80, available: 1, sellerName: "Seller01", idArticle: "article-1" }] }, Date.parse("2026-12-20T12:30:00Z"));
+assert.equal(chineseMatch.status, "match", "Simplified Chinese filter matches the parser's exact language value");
 // "Any expansion" intents carry the image's idProduct as lookupProductId. The app
 // resolves idMetacard through the stored price guide and never guesses an id.
 const priceGuide = JSON.parse(await readFile(new URL("tests/fixtures/price-guide-2026-12.json", root), "utf8"));
@@ -78,6 +117,13 @@ assert.doesNotThrow(() => assertWatchIdentity({ ...pendingValues, printing: { pr
 // Exact-printing intents pass through unchanged.
 const exact = resolveWatchIntent({ cardName: "Trouble in Pairs", printing: { productId: "873433", name: "Trouble in Pairs" } }, null);
 assert.deepEqual(exact, { intent: { cardName: "Trouble in Pairs", printing: { productId: "873433", name: "Trouble in Pairs" } }, unresolved: false, note: null });
+
+const fakeDoc = { createElement: () => ({}) };
+const fakeSelect = { options: [{ value: "", textContent: "Any language" }, { value: "English", textContent: "English" }], value: "",
+  append(option) { this.options.push(option); } };
+setLanguageSelect(fakeSelect, "Esperanto", fakeDoc);
+assert.equal(fakeSelect.options.at(-1).textContent, "Esperanto (saved)");
+assert.equal(fakeSelect.value, "Esperanto", "saved free-text languages remain selectable");
 
 // Two "Any expansion" wants from the same expansion (image /1/19/...) get different watch keys.
 const sameExpansionGuide = { products: [{ idProduct: 9040, idExpansion: 19, idMetacard: 172 }, { idProduct: 9041, idExpansion: 19, idMetacard: 90410 }] };

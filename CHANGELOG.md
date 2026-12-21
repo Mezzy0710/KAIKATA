@@ -3,6 +3,12 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 2.7.2 — 2026-12-21
+- Product pages: the Watch action reads the printing from the page's own `idProduct` form fields (all must agree), never from images. The image slideshow beside the title also shows the previous and next products of the set. All-printings `/Cards/` pages still show no Watch button; they become "any printing" watches in a later release.
+- Resolve Any expansion Wants identities from the cached product map when available, with clear price-guide and verified-ID recovery when the match is unavailable.
+- Use Cardmarket's exact language values in the watch filter, including Simplified and Traditional Chinese; preserve older saved values as selectable options.
+- Add an anonymized real Singles page fixture (Cavern of Souls (V.1)) with identity checks.
+
 ## 2.7.1 — 2026-12-21
 
 - Side panel: compacted typography, buttons and spacing without changing website or tab styles.
