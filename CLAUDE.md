@@ -186,7 +186,8 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── format.mjs                  # Money/country/field formatting and coercion (pure)
 │   ├── offer-groups.mjs            # Demand model: cart sellers → offer groups (merge/split rule), variants, default quantities
 │   ├── demand-fill.mjs             # Demands → search groups (single offer or unit slots), slot merge (pure)
-│   ├── price-guide.mjs             # Cardmarket trend ingestion, compact cache, printing-specific lookup (step 9)
+│   ├── price-guide.mjs             # Cardmarket low/trend ingestion, compact cache, printing-specific lookup (step 9)
+│   ├── watchlist-signals.mjs       # Exact-printing daily low/trend market signals for E9/A2
 │   ├── reference-prices.mjs        # Scryfall reference price lookups and formatting
 │   ├── seller-cost.mjs             # Per-seller shipping + trustee estimate (S4.0 trustee rule)
 │   ├── cart-optimizer.mjs          # optimizeCart: one optimization run
@@ -237,7 +238,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 
 ## Next Steps
 
-Follow the phase order in `docs/overhaul-backlog.md`. Roadmap steps 1, 3, 4, 5, 5a, 5b, 6A–6C, and 9 are implemented; E9/A1 and A4 are also implemented. Continue with steps 7 and 8, then E9/A2–A3 and A5–A6 as their dependencies allow. **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
+Follow the phase order in `docs/overhaul-backlog.md`. Roadmap steps 1, 3, 4, 5, 5a, 5b, 6A–6C, and 9 are implemented; E9/A1 storage, A2, A3 and A4 are implemented. Resolve the demand and cost audit findings before Step 7 savings comparisons. **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
 
 ---
 
@@ -286,6 +287,8 @@ node tests/offer-demand-adapter.mjs
 node tests/price-guide.mjs
 node tests/watchlist.mjs
 node tests/watchlist-offers.mjs
+node tests/watchlist-signals.mjs
+node tests/watchlist-alerts.mjs
 node tests/import-versions.mjs
 node tests/page-type.mjs
 node tests/store.mjs
@@ -334,4 +337,4 @@ Last Updated: December 20, 2026 (Step 6C reconciliation with latest main, extens
 Branch: `codex/step-6c-optimizer-integration`
 
 
-✅ **Step 6C demand and Wizard integration** (20 Dec 2026, extension 2.5.0): `src/offer-demand-adapter.mjs` consumes the selected `kaikataPageCapturesV1` capture through an explicit boundary. It creates per-want demands only for cards already in cart/Wizard input, with each row's quantity and restrictions (printing, language, minimum condition, foil, signed, altered). Unknown fields block matching and are listed in the panel; an explicit row override is required to proceed with unverified details. Wizard captures convert to the existing extracted-cart payload and preserve observed shipping charges and article quantities. Trustee remains unknown; known-cost subtotals are labelled and savings are suppressed. Changed Wizard shipment contents are identified as uncertain and suppress savings. Wizard imports skip Scryfall enrichment, preserving the no-background-request boundary. Website, standalone tab, cart-only optimizer snapshots, panel step flow and seller-walk progress remain covered. Against latest main, the suite plus performance passes 53/53 and packaging passes at 2.6.0 (78 files). Both Chromium panel checks remain blocked at startup: Playwright is unavailable and npm access is blocked in this environment.
+✅ **Step 6C demand and Wizard integration** (20 Dec 2026, extension 2.5.0): `src/offer-demand-adapter.mjs` consumes the selected `kaikataPageCapturesV1` capture through an explicit boundary. It creates per-want demands only for cards already in cart/Wizard input, with each row's quantity and restrictions (printing, language, minimum condition, foil, signed, altered). Unknown fields block matching and are listed in the panel; an explicit row override is required to proceed with unverified details. Wizard captures convert to the existing extracted-cart payload and preserve observed shipping charges and article quantities. Trustee remains unknown; known-cost subtotals are labelled and savings are suppressed. Changed Wizard shipment contents are identified as uncertain and suppress savings. Wizard imports skip Scryfall enrichment, preserving the no-background-request boundary. Website, standalone tab, cart-only optimizer snapshots, panel step flow and seller-walk progress remain covered. Against latest main, the suite plus performance passes 53/53 and packaging passes at 2.6.0 (78 files). Both Chromium panel fixture scripts passed in a separate checkout with cached Playwright. Live Cardmarket remains unverified.

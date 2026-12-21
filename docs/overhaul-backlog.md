@@ -243,6 +243,8 @@ Proposed, unscheduled. A buyer watching one card should be able to set a target 
 | A5 Buying opportunities | Find delivered-price matches, several watched cards at one seller, or additions to an existing cart with no extra shipping. | Recalculate shipping brackets and trustee fees before and after each change. Show incremental cost. Compare optimized Wants totals only for equivalent demand and constraints, with dated baselines. No automatic purchases or cart edits. |
 | A6 Optional remote alerts | Receive messages while away from the browser. | Evaluate Telegram first, then email, Discord and web push. Document consent, unsubscribe, data retention, credential handling and costs. Unattended listing alerts require an authorized feed with sufficient coverage and freshness. |
 
+**A2 implemented 20 Dec 2026:** `src/watchlist-signals.mjs` requests watched product ids, evaluates printing-specific low and trend metrics in integer cents, keeps foil/nonfoil metrics separate, and returns structured per-entry outcomes with guide date, freshness and explicit reason codes. Stale cache/source dates, missing or zero values, paused rules and rules without exact product ids cannot trigger. Delivered-total targets return unsupported until A5. Guide values are market signals only; seller filters and delivered costs are not applied.
+
 Local checks run on refresh or capture. Show the last successful check and distinguish unavailable data from no matches. Verify usage terms before scheduled downloads or redistribution. Keep the static app usable without a service. Exclude centralized crawling and challenge bypass.
 
 ## Phase order
@@ -404,5 +406,14 @@ Phases 2 and 3 can run in either order. The session-by-session plan, with depend
 
 - Added `src/offer-demand-adapter.mjs` as an explicit boundary from `kaikataPageCapturesV1` into existing demand groups. A selected wants row constrains only required cart/Wizard cards; it cannot add demand. Quantities remain per row. Printing, language, minimum condition, foil, signed and altered are checked without defaulting unknown values to unrestricted. The panel exposes unresolved matches and an explicit per-row override.
 - Wizard imports use the existing extracted-cart importer. Seller article rows and quantities are retained, and the Wizard observed shipping cost is preserved as an override. The Wizard does not report trustee fees; these remain unknown, are excluded from known-cost subtotals, and block savings claims. If a Wizard shipment's selected contents change, its observed shipping price is marked as a reference, because the new charge is unknown.
-- `tests/offer-demand-adapter.mjs` adds adversarial and 2026-12 wants/Wizard fixture checks. After reconciling with latest main, the combined suite plus performance passed 53/53. Extension packaging passed at 2.6.0. Both fixture Chromium scripts were attempted; they could not start because Playwright is absent and npm access is unavailable in this environment.
+- `tests/offer-demand-adapter.mjs` adds adversarial and 2026-12 wants/Wizard fixture checks. After reconciling with latest main, the combined suite plus performance passed 53/53. Extension packaging passed at 2.6.0. Both Chromium panel fixture scripts passed in a separate checkout with cached Playwright. Live Cardmarket remains unverified.
 - Step 7 readiness: do not claim savings against Wizard until trustee and changed-shipment costs are known, or constrain comparisons to complete equivalent baskets.
+
+### Step 6C correctness follow-up
+
+Reproduced against main at `56d2d9a`. The current fixtures pass, but the following cases still need regression tests and fixes before Step 7 savings comparisons.
+
+- Preserve selected Wizard copies across sellers and distinct printing/finish identities. Block missing prices and quantities and retain nested warnings.
+- Honor explicit exclusions, share capacity across overlapping wants and price only allocated stock. Keep shortages visible.
+- Exclude uncertain shipping from known costs, preserve registered-mail status for manual shipping overrides and reject incomplete comparison baselines.
+- The four-card search counterexample costs €40 versus an enumerated €37 minimum. Distinguish this search gap from infeasible allocations and the existing split-offer limitation.
