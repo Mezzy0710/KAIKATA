@@ -40,6 +40,7 @@ TEST_FILES=(
   "tests/import-versions.mjs"
   "tests/importer.mjs"
   "tests/integration-input-paths.mjs"
+  "tests/listing-capacity.mjs"
   "tests/optimizer-seller-moves.mjs"
   "tests/page-fixtures-2026-12.mjs"
   "tests/parser-mobile-country-aliases.mjs"

@@ -27,6 +27,8 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 
 Steps 2 and 1 can run in parallel; step 9 can run any time after 4. Steps 5a and 5b come from the side panel flow spec (19 Dec 2026, Claude Doc "KAIKATA side panel flow spec") and can run before step 6.
 
+**Capacity audit correction (21 Dec 2026):** the Step 6C adapter creates separate demands for selected wants rows, so `optimizer-search.mjs` treats `(sellerIndex, itemIndex)` as shared stock across every demand. Narrower overlapping demands are seeded first; partial allocation is reported per demand, savings are suppressed, and incomplete plans cannot be confirmed. See the `demand-fill.mjs` feasibility contract and `tests/listing-capacity.mjs`.
+
 **Flow spec decisions that bind later steps (19 Dec 2026):**
 - The panel flow is Cart → Lists and preferences → Sync seller stock → Plan → Seller walk → Verify and lock in. The optimizer runs before the seller walk; the walk only executes the plan's add rows. A plan with add rows stays on the walk on every page until "Done adding, check my cart" (2.2.1).
 - The side panel never fetches Cardmarket pages: a fetch from the panel gets HTTP 403 (tested by Kevin). Captures keep running in content scripts on Cardmarket tabs (step 8).

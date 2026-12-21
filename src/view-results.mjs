@@ -4,7 +4,7 @@ import { formatMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20260924c";
 import { formatEstimatedMoney, offerSubtotal, countryFlag, countryOptions } from "./format.mjs?v=20261218a";
 import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261218a";
 import { addOffersBySeller } from "./candidates.mjs?v=20260926b";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261218b";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261221a";
 import { enrichOfferWithReference } from "./reference-prices.mjs?v=20261218a";
 import { hasHighPricedCards, generateHighPriceNote } from "./price-verdict.mjs?v=20260509m";
 import { sellerPlanTemplate } from "./view-seller-plan.mjs?v=20261218a";
@@ -83,7 +83,7 @@ export function optimizationSummaryTemplate(result) {
         <div class="summary-hero-copy">
           <span class="eyebrow">STEP 3 — OPTIMIZE</span>
           <h3>${escapeHtml(formatEstimatedMoney(result.selectedTotal))}</h3>
-          <p>${result.totalIncomplete ? (result.unknownTrustee ? "Known-cost subtotal only; trustee fees are unknown and savings are not calculated." : "Known-cost subtotal only; Wizard shipping for changed shipments is unknown.") : "Buy the cards below from the selected sellers. Verify final totals at Cardmarket checkout."}</p>
+          <p>${result.partialPlan ? "Partial plan only: totals include allocated copies, missing copies remain unresolved, and savings are not calculated." : result.totalIncomplete ? (result.unknownTrustee ? "Known-cost subtotal only; trustee fees are unknown and savings are not calculated." : "Known-cost subtotal only; Wizard shipping for changed shipments is unknown.") : "Buy the cards below from the selected sellers. Verify final totals at Cardmarket checkout."}</p>
         </div>
         <div class="plan-pill-row" aria-label="Buying plan summary">
           <span class="plan-pill">${escapeHtml(`Sellers to use: ${result.usedSellers.length}`)}</span>
@@ -131,7 +131,7 @@ export function resultSummaryTemplate(result) {
   return `
     <div class="result-summary-strip">
       <div class="summary-metric summary-metric--total">
-        <div class="summary-metric-label">${result.totalIncomplete ? "Known-cost subtotal" : "Total cost"}</div>
+        <div class="summary-metric-label">${result.partialPlan ? "Partial plan subtotal" : result.totalIncomplete ? "Known-cost subtotal" : "Total cost"}</div>
         <div class="summary-metric-value">${escapeHtml(formatEstimatedMoney(result.selectedTotal))}</div>
       </div>
       <div class="summary-metric">
@@ -301,13 +301,19 @@ export function buildResultWarnings(result) {
   const entries = [];
 
   if (result.insufficientGroups?.length) {
+    const shortageLabel = (group) => {
+      const cardName = group.displayCardName || group.cardName;
+      return group.wantRow ? `Wants row ${group.wantRow} (${cardName})` : cardName;
+    };
     entries.push({
       severity: "critical",
-      title: "Desired quantities are not fully available",
-      affected: result.insufficientGroups.map((group) => group.cardName).join(", "),
-      whatHappened: "At least one card does not have enough available copies for your requested quantity.",
-      whyItMatters: "Your current buying plan cannot fulfill the full cart as requested.",
-      whatToDo: "Lower requested quantities or add more offers, then optimize again."
+      title: "Desired quantities remain unfilled — partial plan",
+      affected: result.insufficientGroups.map((group) => group.missingQuantity === undefined
+        ? shortageLabel(group)
+        : `${shortageLabel(group)}: ${group.allocatedQuantity ?? 0}/${group.desiredQuantity} allocated`).join(", "),
+      whatHappened: "The plan includes only copies that were allocated within each listing's available stock.",
+      whyItMatters: "The selected subtotal does not cover every requested copy, so it is not a complete buying plan.",
+      whatToDo: "Lower requested quantities or add more eligible offers, then optimize again."
     });
   }
 

@@ -7,8 +7,8 @@ import {
   warningBannerTemplate,
   recommendationsTemplate,
   advancedDetailsTemplate
-} from "./view-results.mjs?v=20261218a";
-import { handleConfirmPlan } from "./plan-confirm.mjs?v=20261218a";
+} from "./view-results.mjs?v=20261221a";
+import { handleConfirmPlan } from "./plan-confirm.mjs?v=20261221a";
 import {
   offerContext,
   runPlanOptimization,

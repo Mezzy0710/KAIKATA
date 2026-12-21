@@ -408,3 +408,9 @@ Phases 2 and 3 can run in either order. The session-by-session plan, with depend
 - Wizard imports use the existing extracted-cart importer. Seller article rows and quantities are retained, and the Wizard observed shipping cost is preserved as an override. The Wizard does not report trustee fees; these remain unknown, are excluded from known-cost subtotals, and block savings claims. If a Wizard shipment's selected contents change, its observed shipping price is marked as a reference, because the new charge is unknown.
 - `tests/offer-demand-adapter.mjs` adds adversarial and 2026-12 wants/Wizard fixture checks. The core suite plus performance passed 48/48. Extension packaging passed at 2.5.0. Fixture Chromium checks were not run here because local Playwright is unavailable.
 - Step 7 readiness: do not claim savings against Wizard until trustee and changed-shipment costs are known, or constrain comparisons to complete equivalent baskets.
+
+## Revision log — 21 Dec 2026 (Step 6C listing capacity audit)
+
+- Corrected three audited demand-allocation defects: all-excluded variants stay excluded; overlapping wants rows now share physical listing stock; short demands allocate only available copies and retain the unfilled quantity by demand.
+- Initial assignment handles shared-listing groups narrow-first, while search moves and merged result rows pass the same aggregate listing-capacity invariant. The ordinary single-listing demand rule and its price model remain intact.
+- Partial subtotals include allocated copies only, savings are suppressed (including the wants-stock comparison), and the confirmed-plan path rejects incomplete demand. Candidate stock can be surfaced as a more complete plan without inventing a savings figure. `tests/listing-capacity.mjs` covers both wants-row orders, reassignment, search moves, result merging, exclusions, partial totals and confirmation.

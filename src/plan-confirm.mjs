@@ -1,8 +1,8 @@
 // Confirmed plan building and sending, plan text.
 import { state } from "./app-context.mjs?v=20261218a";
-import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20260926b";
+import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261221a";
 import { host } from "./host.mjs?v=20261220b";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261218b";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261221a";
 import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261218a";
 import { formatMoney } from "./parser.mjs?v=20260924c";
 import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261218a";
@@ -12,6 +12,12 @@ export async function buildCurrentConfirmedPlan() {
     return {
       ok: false,
       error: "Build an optimized buying plan before creating a confirmed plan."
+    };
+  }
+  if (state.optimizationResult.insufficientGroups?.length) {
+    return {
+      ok: false,
+      error: "This plan is incomplete. Fill or remove every unresolved demand before sending it to Cardmarket."
     };
   }
 
