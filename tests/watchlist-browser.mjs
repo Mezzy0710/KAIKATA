@@ -33,12 +33,22 @@ try {
   throw new Error(`Chromium browser test needs a local HTTP server; this environment rejected it (${error.code || error.message}).`);
 }
 const address = server.address();
-const browser = spawn(chrome, ["--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--remote-debugging-port=0", `--user-data-dir=${profile}`, "about:blank"], { stdio: "ignore" });
+const browser = spawn(chrome, [
+  "--headless=new",
+  "--disable-gpu",
+  ...(process.platform === "linux" ? ["--no-sandbox"] : []),
+  "--no-first-run",
+  "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1",
+  "--no-default-browser-check",
+  "--remote-debugging-port=0",
+  `--user-data-dir=${profile}`,
+  "about:blank"
+], { stdio: "ignore" });
 let socket;
 try {
   const activePortFile = path.join(profile, "DevToolsActivePort");
   let endpoint;
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  for (let attempt = 0; attempt < 300; attempt += 1) {
     try { endpoint = (await readFile(activePortFile, "utf8")).trim().split("\n")[0]; break; } catch { await new Promise((resolve) => setTimeout(resolve, 100)); }
   }
   assert.ok(endpoint, "Chromium DevTools endpoint started");
