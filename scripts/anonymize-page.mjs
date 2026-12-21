@@ -124,8 +124,6 @@ function replaceNames(text) {
 
 function slim(html) {
   const title = (html.match(/<title>[\s\S]*?<\/title>/i) || ["<title></title>"])[0];
-  const heroUrl = html.match(/<meta\b(?=[^>]*\bproperty="og:image")(?=[^>]*\bcontent="([^"]+)"|[^>]*\bcontent='([^']+)')[^>]*>/i);
-  const heroImageUrl = (heroUrl?.[1] || heroUrl?.[2] || "").match(/https?:\/\/product-images\.s3\.cardmarket\.com\/1\/\d+\/(\d+)\/[^?#"']+/i);
   const start = html.search(/<main\b/i);
   const end = html.toLowerCase().lastIndexOf("</main>");
   if (start < 0 || end < 0) throw new Error("no <main> element");
@@ -140,18 +138,7 @@ function slim(html) {
     .replace(/<(link|meta)\b[^>]*>/gi, "")
     .replace(/\s+style="[^"]*background-image[^"]*"/gi, "")
     .replace(/\s+srcset="[^"]*"/gi, "")
-    .replace(/(<img\b[^>]*\ssrc=")([^"]*)(")/gi, (_all, before, value, after) => {
-      // Product image IDs are public Cardmarket identifiers used by the parser
-      // fixtures. Keep only the canonical path (no query or fragment); drop
-      // every other image URL from saved pages.
-      let productImage = value.match(/^(?:https?:)?\/\/product-images\.s3\.cardmarket\.com\/1\/\d+\/\d+\/[^?#\s"']+/i)?.[0] || "";
-      // "Save page complete" rewrites the hero image src to a local asset.
-      // Restore the canonical public URL only when its filename agrees with
-      // the page's Cardmarket og:image idProduct, preserving the main image's
-      // identity for fixture tests without adding inferred IDs to production.
-      if (!productImage && heroImageUrl && value.match(new RegExp(`(?:^|/)${heroImageUrl[1]}\\.(?:jpg|jpeg|png|webp)$`, "i"))) productImage = heroImageUrl[0];
-      return `${before}${productImage}${after}`;
-    });
+    .replace(/(<img\b[^>]*\ssrc=")[^"]*(")/gi, "$1$2");
   return { title, main };
 }
 

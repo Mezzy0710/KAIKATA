@@ -123,39 +123,28 @@
     return /\/Products\/Singles\/[^/]+\/[^/]+\/?$/i.test(String(pathname || ""));
   }
 
-  // Product detail pages often put idProduct only in the image URL, not a
-  // data attribute or tooltip. Accept only Cardmarket's documented image path;
-  // card names and URL slugs are never converted into guessed IDs.
-  function productIdFromEvidence({ imageUrls = [] } = {}) {
+  // A single-product page names its own idProduct in the hidden "idProduct" fields of its
+  // offer filter and "load more" forms. The image slideshow beside the title also shows the
+  // previous and next products of the expansion, so images are never used. Every field must
+  // agree; anything else leaves the Watch action unavailable. Names and slugs are never IDs.
+  function productIdFromFields(values = []) {
     const ids = new Set();
-    for (const value of imageUrls) {
-      const match = String(value || "").match(/product-images\.s3\.cardmarket\.com\/1\/\d+\/(\d+)(?:\/|\?|$)/i);
-      if (match) ids.add(match[1]);
+    for (const value of values) {
+      const id = String(value ?? "").trim();
+      if (!/^[1-9]\d*$/.test(id)) return "";
+      ids.add(id);
     }
     return ids.size === 1 ? [...ids][0] : "";
   }
 
-  function productImageBlockFor(heading) {
-    const main = heading?.closest?.("main");
-    // Cardmarket's single-product page keeps its hero image in this column.
-    // Fail closed if that page structure is absent; searching all of <main>
-    // would mix in other printings from the versions list.
-    return main?.querySelector?.("#mainContent > #image") || null;
-  }
-
-  globalThis.KaikataWatchActions = Object.freeze({ findWatchTargets, isSingleProductPage, productIdFromEvidence, productImageBlockFor });
+  globalThis.KaikataWatchActions = Object.freeze({ findWatchTargets, isSingleProductPage, productIdFromFields });
   if (!globalThis.document || !globalThis.location || globalThis.__kaikataWatchActionsInstalled) return;
   globalThis.__kaikataWatchActionsInstalled = true;
 
   const INTENT_KEY = "kaikataWatchIntentV1";
-  const productIdFrom = (node) => {
-    const images = [...(node?.querySelectorAll?.("img, [data-bs-title], [data-bs-original-title]") || [])];
-    const imageUrls = images.flatMap((image) => [
-      image.getAttribute?.("src"), image.getAttribute?.("data-src"), image.getAttribute?.("data-original"),
-      image.getAttribute?.("srcset"), image.getAttribute?.("data-bs-title"), image.getAttribute?.("data-bs-original-title")
-    ]).filter(Boolean);
-    return globalThis.KaikataWatchActions.productIdFromEvidence({ imageUrls });
-  };
+  const productIdFromPage = (scope) => globalThis.KaikataWatchActions.productIdFromFields(
+    [...(scope?.querySelectorAll?.("input[name='idProduct']") || [])].map((input) => input.value ?? input.getAttribute?.("value"))
+  );
 
   function buttonHost(row) {
     if (row.querySelector?.(".accordion-header")) return row.querySelector(".accordion-header");
@@ -226,8 +215,7 @@
   function scanProduct() {
     if (!isSingleProductPage(location.pathname)) return;
     const heading = document.querySelector("main h1, h1");
-    const imageBlock = globalThis.KaikataWatchActions.productImageBlockFor(heading);
-    const productId = productIdFrom(imageBlock);
+    const productId = productIdFromPage(document.querySelector("main") || document);
     const cardName = heading?.textContent.trim().replace(/\s+/g, " ") || "Cardmarket product";
     if (!productId) {
       reasonFor(heading?.parentElement || document.querySelector("main") || document.body, "Watch unavailable: Cardmarket product ID was not found on this page. Reload the product page, or add this card manually in KAIKATA using a verified product ID.");

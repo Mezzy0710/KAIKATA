@@ -11,7 +11,7 @@ const contentScript = await readFile(new URL("extension/watchlist-content.js", r
 const wantsParserScript = await readFile(new URL("extension/cartforge-wants-parser.js", root), "utf8");
 const manifest = JSON.parse(await readFile(new URL("extension/manifest.json", root), "utf8"));
 const wantsFixture = await readFile(new URL("tests/fixtures/pages-2026-12/wants-list.html", root), "utf8");
-const productFixture = await readFile(new URL("tests/fixtures/watchlist-2.7.2/product-page.html", root), "utf8");
+const singlesFixture = await readFile(new URL("tests/fixtures/watchlist-2.7.2/singles-page.html", root), "utf8");
 
 assert.match(html, /id="watchlistView"/);
 assert.match(html, /name="targetBasis" value="unit"/);
@@ -25,15 +25,16 @@ assert.match(html, /id="watchlistEmpty"/);
 assert.match(html, /aria-label="Saved watch rules"/);
 assert.match(contentScript, /Wants/);
 assert.match(contentScript, /Watch with KAIKATA/);
-assert.match(contentScript, /product-images/);
 const contentContext = { URL, console, setTimeout, clearTimeout };
 contentContext.globalThis = contentContext;
 vm.runInNewContext(contentScript, contentContext);
-assert.equal(contentContext.KaikataWatchActions.productIdFromEvidence({ imageUrls: ["https://product-images.s3.cardmarket.com/1/19/9040/9040.jpg"] }), "9040", "the exact idProduct in a standard Cardmarket image path can identify a printing");
-assert.equal(contentContext.KaikataWatchActions.productIdFromEvidence({ imageUrls: ["https://product-images.s3.cardmarket.com/1/19/9040/a.jpg", "https://product-images.s3.cardmarket.com/1/19/9040/b.jpg"] }), "9040", "all images in the main image block may agree on one printing");
-assert.equal(contentContext.KaikataWatchActions.productIdFromEvidence({ imageUrls: ["https://product-images.s3.cardmarket.com/1/19/9040/a.jpg", "https://product-images.s3.cardmarket.com/1/19/9041/b.jpg"] }), "", "conflicting main image printing IDs are unavailable");
-assert.equal(contentContext.KaikataWatchActions.productIdFromEvidence({ imageUrls: ["https://example.test/cards/ancient-tomb"] }), "", "a card slug is never treated as an ID");
-assert.equal(contentContext.KaikataWatchActions.productIdFromEvidence({ directProductId: "bad", imageUrls: [] }), "", "malformed page identity stays unresolved");
+const { productIdFromFields } = contentContext.KaikataWatchActions;
+assert.equal(productIdFromFields(["9040"]), "9040", "one idProduct field identifies the printing");
+assert.equal(productIdFromFields(["9040", "9040"]), "9040", "agreeing fields identify the printing");
+assert.equal(productIdFromFields(["9040", "9041"]), "", "conflicting idProduct fields are unavailable");
+assert.equal(productIdFromFields([]), "", "a page without idProduct fields is unavailable");
+assert.equal(productIdFromFields(["bad"]), "", "malformed page identity stays unresolved");
+assert.equal(productIdFromFields(["9040", ""]), "", "an empty field makes the identity unavailable");
 assert.equal(contentContext.KaikataWatchActions.isSingleProductPage("/en/Magic/Products/Singles/Alpha/Black-Lotus"), true);
 assert.ok(manifest.content_scripts.some((entry) => entry.js.includes("watchlist-content.js")));
 assert.match(wantsFixture, /class="accordion-item"/);
@@ -41,45 +42,18 @@ assert.match(wantsFixture, /\/Products\/Singles\//);
 
 const wantsContext = {};
 vm.runInNewContext(wantsParserScript, wantsContext);
-const productTree = wantsContext.CartforgeWantsParser.parseHtml(productFixture);
+// Real Singles page (Cavern of Souls (V.1), anonymized): the image slideshow beside the title
+// also shows the previous and next products, so identity comes only from idProduct fields.
+const singlesTree = wantsContext.CartforgeWantsParser.parseHtml(singlesFixture);
 const findTree = (node, predicate) => [ ...(predicate(node) ? [node] : []), ...(node.children || []).flatMap((child) => findTree(child, predicate)) ];
-const treeHeading = findTree(productTree, (node) => node.tag === "h1")[0];
-const domByTree = new Map();
-function makeDom(treeNode, parentElement = null) {
-  const dom = { tagName: treeNode.tag.toUpperCase(), attrs: treeNode.attrs, parentElement, children: [],
-    getAttribute(name) { return this.attrs[name] ?? null; },
-    querySelectorAll(selector) {
-      const nodes = this.children.flatMap((child) => [child, ...child.querySelectorAll(selector)]);
-      return nodes.filter((child) => selector.includes("img") && child.tagName === "IMG"
-        || selector.includes("data-bs-title") && ("data-bs-title" in child.attrs || "data-bs-original-title" in child.attrs));
-    },
-    querySelector(selector) {
-      if (selector === "#mainContent > #image") {
-        const content = this.children.find((child) => child.attrs.id === "mainContent");
-        return content?.children.find((child) => child.attrs.id === "image") || null;
-      }
-      return null;
-    },
-    closest(selector) {
-      for (let node = this; node; node = node.parentElement) if (selector === "main" && node.tagName === "MAIN") return node;
-      return null;
-    }
-  };
-  domByTree.set(treeNode, dom);
-  for (const child of treeNode.children || []) dom.children.push(makeDom(child, dom));
-  return dom;
-}
-const productDom = makeDom(productTree);
-const productHeading = domByTree.get(treeHeading);
-const mainImageBlock = contentContext.KaikataWatchActions.productImageBlockFor(productHeading);
-assert.equal(mainImageBlock?.attrs.id, "image", "only Cardmarket's hero image block beside the product title is selected");
-const heroUrls = mainImageBlock.querySelectorAll("img, [data-bs-title], [data-bs-original-title]").flatMap((image) =>
-  [image.getAttribute("src"), image.getAttribute("data-src"), image.getAttribute("data-original"), image.getAttribute("srcset"),
-    image.getAttribute("data-bs-title"), image.getAttribute("data-bs-original-title")].filter(Boolean));
-assert.equal(contentContext.KaikataWatchActions.productIdFromEvidence({ imageUrls: heroUrls }), "744736", "main image fixture resolves its agreed idProduct");
-assert.match(productFixture, /product-images\.s3\.cardmarket\.com\/1\/5490\/734675\//, "other visible printing IDs remain in the anonymized page");
-const noHeroHeading = { closest: () => ({ querySelector: () => null }) };
-assert.equal(contentContext.KaikataWatchActions.productImageBlockFor(noHeroHeading), null, "IDs shown only in other printing blocks are unavailable");
+const singlesSource = singlesFixture.match(/kaikata-source-url" content="([^"]+)"/)[1];
+assert.equal(contentContext.KaikataWatchActions.isSingleProductPage(new URL(singlesSource).pathname), true, "the fixture is a single-printing product page");
+assert.equal(contentContext.KaikataWatchActions.isSingleProductPage("/en/Magic/Cards/Cavern-of-Souls"), false, "an all-printings card page is not an exact-printing page");
+const idFields = findTree(singlesTree, (node) => node.tag === "input" && node.attrs?.name === "idProduct").map((node) => node.attrs.value);
+assert.ok(idFields.length >= 2, "the Singles page carries idProduct in its offer forms");
+assert.equal(productIdFromFields(idFields), "740912", "the Singles page resolves its own idProduct");
+const slideshowAlts = findTree(singlesTree, (node) => node.tag === "img" && /\bis-front\b/.test(node.attrs?.class || "")).map((node) => node.attrs.alt);
+assert.ok(slideshowAlts.includes("Roaming Throne") && slideshowAlts.includes("Echoing Deeps"), "the slideshow shows neighbouring products, which must not identify the page");
 
 const values = new Map();
 const storage = {
