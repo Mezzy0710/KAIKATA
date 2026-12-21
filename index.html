@@ -29,6 +29,12 @@
         </div>
       </header>
 
+      <nav class="watchlist-nav" aria-label="KAIKATA sections">
+        <button id="openOptimizerView" class="watchlist-nav-button is-active" type="button" aria-controls="optimizerView" aria-current="page">Optimize a cart</button>
+        <button id="openWatchlistView" class="watchlist-nav-button" type="button" aria-controls="watchlistView">Watchlist</button>
+      </nav>
+
+      <div id="optimizerView">
       <nav id="appStepper" class="stepper">
         <ul class="stepper-list">
           <li class="stepper-item active" data-step="1">
@@ -193,6 +199,60 @@
           <div id="advancedDetails" class="advanced-details-content" aria-live="polite"></div>
         </details>
       </main>
+      </div>
+
+      <main id="watchlistView" class="workspace watchlist-workspace hidden" aria-labelledby="watchlistHeading" aria-live="polite">
+        <section class="panel watchlist-panel">
+          <div class="panel-heading watchlist-heading">
+            <div>
+              <p class="eyebrow">YOUR SAVED TARGETS</p>
+              <h2 id="watchlistHeading" tabindex="-1">Watchlist</h2>
+              <p class="panel-description">Save a specific printing and finish with your own price target. You can manage rules without a cart.</p>
+            </div>
+            <button id="watchlistAddButton" class="primary-button" type="button">Add a card</button>
+          </div>
+          <p id="watchlistMessage" class="watchlist-message" role="status" aria-live="polite"></p>
+          <section id="watchlistFormPanel" class="watchlist-form-panel hidden" aria-labelledby="watchlistFormHeading">
+            <h3 id="watchlistFormHeading">Add a watch rule</h3>
+            <form id="watchlistForm" class="watchlist-form">
+              <label class="field-label" for="watchCardName">Card name</label>
+              <input id="watchCardName" name="cardName" required maxlength="160" autocomplete="off">
+              <label class="field-label" for="watchProductId">Cardmarket product ID <span class="field-help">Required to save an exact printing</span></label>
+              <input id="watchProductId" name="productId" inputmode="numeric" pattern="[0-9]+" maxlength="40" required>
+              <label class="field-label" for="watchExpansion">Printing / expansion label</label>
+              <input id="watchExpansion" name="expansion" maxlength="120" placeholder="Optional">
+              <input id="watchMetacardId" name="metacardId" type="hidden">
+              <fieldset class="watchlist-fieldset">
+                <legend>Printing finish</legend>
+                <label><input type="radio" name="finish" value="nonfoil" checked> Nonfoil</label>
+                <label><input type="radio" name="finish" value="foil"> Foil</label>
+              </fieldset>
+              <div class="watchlist-form-grid">
+                <div><label class="field-label" for="watchQuantity">Quantity</label><input id="watchQuantity" name="quantity" type="number" min="1" max="999" step="1" value="1" required></div>
+                <div><label class="field-label" for="watchTarget">Target (€)</label><input id="watchTarget" name="target" inputmode="decimal" placeholder="e.g. 12,50" required></div>
+              </div>
+              <fieldset class="watchlist-fieldset">
+                <legend>Target means</legend>
+                <label><input type="radio" name="targetBasis" value="unit" checked> Price per card</label>
+                <label><input type="radio" name="targetBasis" value="delivered"> Total delivered for this quantity</label>
+                <p class="field-help">Delivered targets are saved as your target; shipping and fees are not calculated here.</p>
+              </fieldset>
+              <details class="watchlist-optional-filters">
+                <summary>Optional seller and card filters</summary>
+                <div class="watchlist-form-grid">
+                  <div><label class="field-label" for="watchCondition">Minimum condition</label><select id="watchCondition" name="condition"><option value="">Any</option><option>NM</option><option>EX</option><option>GD</option><option>LP</option><option>PL</option><option>PO</option></select></div>
+                  <div><label class="field-label" for="watchLanguage">Language</label><input id="watchLanguage" name="language" maxlength="12" placeholder="e.g. English"></div>
+                  <div><label class="field-label" for="watchCountry">Seller country (2-letter code)</label><input id="watchCountry" name="sellerCountry" maxlength="2" placeholder="DE"></div>
+                  <div><label class="field-label" for="watchReputation">Minimum reputation (%)</label><input id="watchReputation" name="reputationMin" type="number" min="0" max="100" step="1" placeholder="Any"></div>
+                </div>
+              </details>
+              <div class="button-row"><button class="primary-button" type="submit">Save rule</button><button id="watchlistCancelButton" class="ghost-button" type="button">Cancel</button></div>
+            </form>
+          </section>
+          <div id="watchlistEmpty" class="watchlist-empty hidden"><h3>No cards on your watchlist yet</h3><p>Use “Watch with KAIKATA” on a Cardmarket product or save a card from a captured Wants list.</p><button id="watchlistEmptyAddButton" class="ghost-button" type="button">Add a card manually</button></div>
+          <div id="watchlistEntries" class="watchlist-entries" aria-label="Saved watch rules"></div>
+        </section>
+      </main>
     </div>
 
     <template id="emptyStateTemplate">
@@ -209,6 +269,6 @@
       </div>
     </template>
 
-    <script type="module" src="./src/app.mjs?v=20261221a"></script>
+    <script type="module" src="./src/app.mjs?v=20261221b"></script>
   </body>
 </html>

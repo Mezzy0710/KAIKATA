@@ -31,6 +31,7 @@ try {
     "background.js",
     "worker.mjs", "alerts.html", "alerts.mjs", "app/src/watchlist-alerts.mjs", "app/src/watchlist-desktop.mjs",
     "content-script.js",
+    "watchlist-content.js",
     "cartforge-wants-flow.js",
     "cartforge-wants-parser.js",
     "cartforge-wantslist-parser.js",
@@ -50,7 +51,8 @@ try {
     "app/shipping_data.json",
     "app/sample-cart-mobile.txt",
     "app/src/app.mjs",
-    "app/src/host.mjs"
+    "app/src/host.mjs",
+    "app/src/watchlist-ui.mjs"
   ]) {
     assert.ok(files.has(required), `${required} is packaged`);
   }

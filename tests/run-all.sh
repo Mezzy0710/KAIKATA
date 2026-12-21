@@ -20,6 +20,12 @@ PASSED=0
 FAILED=0
 SKIPPED=0
 TOTAL=0
+RUN_PERF=0
+RUN_BROWSER=0
+for arg in "$@"; do
+  if [ "$arg" = "--perf" ] || [ "$arg" = "-p" ]; then RUN_PERF=1; fi
+  if [ "$arg" = "--browser" ]; then RUN_BROWSER=1; fi
+done
 
 # Test files to run
 TEST_FILES=(
@@ -77,6 +83,7 @@ TEST_FILES=(
   "tests/watchlist-signals.mjs"
   "tests/watchlist-alerts.mjs"
   "tests/watchlist-offers.mjs"
+  "tests/watchlist-ui.mjs"
 )
 
 # Performance test (optional, can be slow)
@@ -126,7 +133,7 @@ echo ""
 echo "────────────────────────────────────────────────────────────────"
 
 # Optional performance test
-if [ "$1" = "--perf" ] || [ "$1" = "-p" ]; then
+if [ "$RUN_PERF" -eq 1 ]; then
   echo ""
   echo "📊 Running performance test..."
   echo "────────────────────────────────────────────────────────────────"
@@ -142,6 +149,16 @@ if [ "$1" = "--perf" ] || [ "$1" = "-p" ]; then
     cat /tmp/perf_test.log
   fi
   echo "────────────────────────────────────────────────────────────────"
+fi
+
+if [ "$RUN_BROWSER" -eq 1 ]; then
+  echo ""
+  echo "🌐 Running Chromium watchlist test..."
+  if run_with_timeout 60 node "$TESTS_DIR/watchlist-browser.mjs"; then
+    PASSED=$((PASSED + 1)); TOTAL=$((TOTAL + 1))
+  else
+    FAILED=$((FAILED + 1)); TOTAL=$((TOTAL + 1))
+  fi
 fi
 
 # Summary

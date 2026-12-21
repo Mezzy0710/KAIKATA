@@ -12,6 +12,10 @@ const cartScript = manifest.content_scripts.find((entry) =>
   Array.isArray(entry.js) && entry.js.includes("content-script.js")
 );
 assert.ok(cartScript, "Manifest should register content-script.js for Cardmarket.");
+const watchScript = manifest.content_scripts.find((entry) => Array.isArray(entry.js) && entry.js.includes("watchlist-content.js"));
+assert.ok(watchScript, "Manifest should register Watchlist actions for Cardmarket.");
+assert.ok(watchScript.matches.some((pattern) => pattern.includes("/Wants/")), "Watchlist can start from personal Wants pages.");
+assert.ok(watchScript.matches.some((pattern) => pattern.includes("/Products/")), "Watchlist can start from product pages.");
 
 const matches = cartScript.matches || [];
 assert.ok(
