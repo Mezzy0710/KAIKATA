@@ -85,6 +85,12 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       await panel.click("#panelReadCartButton");
       await panel.waitForFunction(() => document.querySelector("#cartInput").value.length > 100, null, { timeout: 10000 });
       check("Read cart imported the cart", true);
+      // The fixture payload must be what the real content script reads from the page.
+      const details = (text) => JSON.stringify(JSON.parse(text.slice(text.indexOf("{"))).sellers.flatMap((seller) => seller.items)
+        .map(({ articleId, language, foil, signed, altered, extras }) => ({ articleId, language, foil, signed, altered, extras })));
+      const readDetails = details(await panel.inputValue("#cartInput"));
+      check("language and extras are read from the cart rows", /"language":"English","foil":true/.test(readDetails)
+        && readDetails === details(fs.readFileSync(path.join(ROOT, "tests/fixtures/real-cart-2026-12.txt"), "utf8")), readDetails);
       await waitOpen("lists");
       const summary = (await panel.locator('.step-card[data-step="cart"] .step-head').innerText()).replace(/\s+/g, " ");
       check("lists opens with the cart summary", /^✓ Cart · \d+ cards · 10 sellers · €336\.53/.test(summary), summary);

@@ -2,7 +2,7 @@
 import { createCaptureStore, captureAge, listLabel, validCapture } from './page-captures.mjs?v=20261220a';
 import { importCartPayload } from './input-flow.mjs?v=20261218a';
 import { applyWantsCapture, loadCandidatesFromExtension } from './candidates-flow.mjs?v=20261218a';
-import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261221a';
+import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261222a';
 import { state } from './app-context.mjs?v=20261218a';
 
 const el = (tag, text, className = '') => {

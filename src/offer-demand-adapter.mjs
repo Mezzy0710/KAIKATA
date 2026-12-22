@@ -2,7 +2,10 @@
 // Every unresolved field remains a blocking ambiguity until the user records an override.
 import { normalizeOfferKey } from './offer-groups.mjs?v=20261221a';
 
-const CONDITION_ORDER = ['Poor', 'Played', 'Light Played', 'Good', 'Excellent', 'Near Mint'];
+// Worst to best. Wants lists carry the code, offers the full name.
+const CONDITION_RANKS = new Map([['po', 'poor'], ['pl', 'played'], ['lp', 'light played'], ['gd', 'good'], ['ex', 'excellent'], ['nm', 'near mint'], ['mt', 'mint'], ['m', 'mint']]
+  .flatMap(([code, name], rank) => [[code, Math.min(rank, 6)], [name, Math.min(rank, 6)]]));
+const conditionRank = value => CONDITION_RANKS.get(norm(value)) ?? -1;
 const norm = value => String(value ?? '').trim().toLocaleLowerCase();
 const has = value => value !== null && value !== undefined && value !== '';
 
@@ -16,13 +19,11 @@ function offerFlag(offer, field) {
 
 function checkWantOffer(want, offer) {
   const reasons = [];
+  // The product ID is the printing. Set names are not compared: each page words them differently.
   if (want.productPath === 'product') {
     if (!has(want.idProduct) || !has(offer.productId)) reasons.push('printing is unknown');
     else if (String(want.idProduct) !== String(offer.productId)) return { eligible: false, reasons: [] };
   } else if (want.productPath !== 'any') reasons.push('printing rule is unknown');
-
-  if (want.productPath === 'product' && has(want.expansion) && !has(offer.setName)) reasons.push('expansion is unknown');
-  else if (want.productPath === 'product' && has(want.expansion) && norm(want.expansion) !== norm(offer.setName)) return { eligible: false, reasons: [] };
 
   if (want.languageAny !== true) {
     if (!Array.isArray(want.languages) || !want.languages.length) reasons.push('language rule is unknown');
@@ -33,8 +34,8 @@ function checkWantOffer(want, offer) {
   if (!has(want.minCondition)) reasons.push('minimum condition is unknown');
   else if (!has(offer.condition)) reasons.push('offer condition is unknown');
   else {
-    const minimum = CONDITION_ORDER.findIndex(value => norm(value) === norm(want.minCondition));
-    const actual = CONDITION_ORDER.findIndex(value => norm(value) === norm(offer.condition));
+    const minimum = conditionRank(want.minCondition);
+    const actual = conditionRank(offer.condition);
     if (minimum < 0 || actual < 0) reasons.push('condition cannot be compared');
     else if (actual < minimum) return { eligible: false, reasons: [] };
   }

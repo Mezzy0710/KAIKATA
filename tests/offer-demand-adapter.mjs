@@ -40,6 +40,21 @@ result = adaptSelectedWants({ capture: { wants: [want({ quantity: null, foil: nu
 assert.equal(result.groups.length, 0, 'invalid quantities block the demand');
 assert.ok(result.ambiguities[0].reasons.some(reason => /quantity/.test(reason)));
 
+// The wants list has condition codes, offers have full names (or codes).
+const eligible = (wantFields, offerFields) => candidateOfferEligible({ want: want(wantFields), offer: offer(offerFields) });
+assert.equal(eligible({ minCondition: 'EX' }, { condition: 'Near Mint' }), true);
+assert.equal(eligible({ minCondition: 'EX' }, { condition: 'EX' }), true);
+assert.equal(eligible({ minCondition: 'NM' }, { condition: 'Excellent' }), false, 'a worse copy stays out');
+assert.equal(eligible({ minCondition: 'NM' }, { condition: 'Mint' }), true);
+assert.equal(eligible({ minCondition: 'MT' }, { condition: 'NM' }), false);
+assert.equal(eligible({ minCondition: 'PO' }, { condition: 'LP' }), true);
+assert.equal(eligible({ minCondition: 'EX' }, { condition: 'Shiny' }), false, 'an unreadable condition still needs an override');
+// Set names differ by page ("Extras Version 1", "Extras", "V.1"); an equal product ID is the printing.
+assert.equal(eligible({ expansion: 'Alpha: Extras Version 1' }, { setName: 'V.1' }), true);
+assert.equal(eligible({ expansion: 'Alpha' }, { setName: '' }), true);
+assert.equal(eligible({}, { productId: '202' }), false, 'another printing stays out');
+assert.equal(eligible({}, { productId: '' }), false, 'without an ID the printing is unknown');
+
 const unknown = [{ cardName: 'Island', offers: [offer({ language: '', condition: '', foil: null, signed: null, altered: null, extras: [] })] }];
 result = adaptSelectedWants({ capture: { wants: [want()], warnings: [] }, offerGroups: unknown });
 assert.equal(result.groups[0].offers.length, 0, 'unknown fields never pass silently');
@@ -111,6 +126,8 @@ for (const seller of wizardData.sellers) for (const article of seller.articles) 
 }
 const fixtureGroups = [...offersByName].map(([cardName, offers]) => ({ cardName, offers }));
 const fixtureAdapted = adaptSelectedWants({ capture: { data: listData }, offerGroups: fixtureGroups });
+assert.deepEqual(fixtureAdapted.ambiguities, [], 'the real list matches its own Wizard result: codes compare with full names, IDs prove the printing');
+assert.ok(fixtureAdapted.groups.every(group => group.offers.reduce((sum, item) => sum + item.quantity, 0) >= group.requiredQuantity), 'every want is covered, the three Swamps included');
 assert.equal(fixtureAdapted.groups.length, listData.wants.length, 'every want row creates an explicit demand, even if blocked');
 assert.ok(fixtureAdapted.ambiguities.every(entry => Array.isArray(entry.reasons) && entry.reasons.length), 'fixture uncertainty is represented, never silently dropped');
 console.log('✓ offer-demand-adapter: per-want quantity, exact printing, restrictions, visible unknowns, explicit override, 2026 fixtures, Wizard observed costs and unknown trustee');
