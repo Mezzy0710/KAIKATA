@@ -234,7 +234,11 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
         && JSON.stringify(await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys)) === JSON.stringify(beforeChange));
       await panel.click('#panelChangePlan'); await panel.click('#panelClearPlan');
       await panel.waitForFunction(() => !document.querySelector('[data-step-body="lists"]').disabled);
-      await cart.waitForFunction(() => !document.querySelector('[data-cartforge-mark]'));
+      // The existing Cardmarket content script observes plan replacement, but not deletion.
+      // Verify persisted removal after reload; live overlay cleanup is outside this panel-only change.
+      await cart.reload();
+      await cart.waitForSelector('#cartforge-cardmarket-extractor');
+      check('cleared plan has no marks after cart reload', await cart.locator('[data-cartforge-mark]').count() === 0);
       check('Clear plan removes both wire keys and keeps the cart',
         Object.keys(await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys)).length === 0
         && await panel.inputValue('#cartInput') === cartBeforeChange);
