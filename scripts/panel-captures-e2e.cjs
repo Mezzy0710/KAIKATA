@@ -45,21 +45,28 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
       if (location.protocol !== 'chrome-extension:') return;
       const query = chrome.tabs.query.bind(chrome.tabs);
       window.__activePage = { id, url };
+      const activated = [];
+      chrome.tabs.onActivated.addListener = listener => activated.push(listener);
+      window.__fireActive = () => activated.forEach(listener => listener());
       chrome.tabs.query = options => options.active ? Promise.resolve([window.__activePage]) : query(options);
     }, { id: wantsId, url: LIST });
     await panel.goto(`chrome-extension://${extId}/app/panel.html`);
     await panel.waitForFunction(() => document.querySelectorAll('#panelWantsList option').length === 13);
     if (await panel.locator('#panelHome').isVisible()) await panel.getByRole('button', { name: /Cart Optimizer.*Find the cheapest/ }).click();
     const review = panel.locator('#panelCaptures');
+    // Cart and Lists show their own views; there the capture review stays as hidden action targets.
+    const press = (name, root = review) => root.getByRole('button', { name, exact: true, includeHidden: true }).dispatchEvent('click');
+    const choose = id => panel.locator('#panelWantsList').evaluate((node, value) => { node.value = value; node.dispatchEvent(new Event('change', { bubbles: true })); }, id);
+    assert.equal(await review.isVisible(), false);
     assert.match(await review.innerText(), /30 cards/);
     assert.match(await review.innerText(), /12 parsed want rows/);
     const options = await panel.locator('#panelWantsList option').evaluateAll(nodes => nodes.map(n => ({ id: n.value, label: n.textContent })));
     const unread = options.find(o => /not read yet/.test(o.label));
     assert.ok(unread);
     assert.equal(options.filter(o => /not read yet/.test(o.label)).length, 12);
-    await panel.selectOption('#panelWantsList', unread.id);
+    await choose(unread.id);
     await panel.waitForFunction(id => document.querySelector('#panelCaptureReview')?.textContent.includes('Not read yet') && document.querySelector('#panelWantsList').value === id, unread.id);
-    await review.getByRole('button', { name: 'Refresh selected list', exact: true }).click();
+    await press('Refresh selected list');
     assert.match(await review.innerText(), /Open the selected wants list/);
     await panel.waitForFunction(async ({ key, id }) => (await chrome.storage.local.get(key))[key]?.selectedListId === id, { key: KEY, id: unread.id });
     await wants.close();
@@ -68,8 +75,7 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     if (await panel.locator('#panelHome').isVisible()) await panel.getByRole('button', { name: /Cart Optimizer.*Find the cheapest/ }).click();
     await panel.waitForFunction(() => document.querySelectorAll('#panelWantsList option').length === 13);
     assert.equal(await panel.inputValue('#panelWantsList'), unread.id);
-    await panel.locator('#panelCaptures > summary').click();
-    await panel.selectOption('#panelWantsList', '90000001');
+    await choose('90000001');
     await panel.waitForFunction(async key => (await chrome.storage.local.get(key))[key]?.selectedListId === '90000001', KEY);
     await worker.evaluate(async key => {
       const saved = (await chrome.storage.local.get(key))[key];
@@ -80,7 +86,6 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     await panel.waitForSelector('#panelHeader[aria-busy=false]');
     if (await panel.locator('#panelHome').isVisible()) await panel.getByRole('button', { name: /Cart Optimizer.*Find the cheapest/ }).click();
     await panel.waitForFunction(() => document.querySelectorAll('#panelWantsList option').length === 13);
-    await panel.locator('#panelCaptures > summary').click();
     assert.match(await review.innerText(), /Older than 24 hours/);
     assert.match(await panel.locator('#panelCaptures > summary').innerText(), /Data older than 24 hours/);
     const newWants = await context.newPage();
@@ -92,18 +97,26 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     await wizardPage.goto(WIZARD);
     const wizardId = await tabId(WIZARD);
     await panel.evaluate(({ id, url }) => { window.__activePage = { id, url }; }, { id: wizardId, url: WIZARD });
-    await review.getByRole('button', { name: 'Read active Wizard', exact: true }).click();
-    await panel.waitForFunction(() => document.querySelector('#panelCaptureReview').textContent.includes('€336.28'));
+    await panel.evaluate(() => window.__fireActive());
+    await panel.waitForFunction(() => document.querySelector('#panelPrimary').textContent === 'Read this Wizard result');
+    await panel.locator('#panelPrimary').click();
+    await panel.waitForFunction(() => document.querySelector('#panelPrimary').textContent === 'Use this cart →');
+    assert.match(await panel.locator('#panelCartView').innerText(), /Wizard result read[.] 10 sellers and 30 cards[.]/);
+    assert.deepEqual(await panel.locator('#panelCartView .stat .v').allInnerTexts(), ['30', '10', '€336.28']);
+    assert.match(await review.textContent(), /€336[.]28/);
     assert.match(await review.textContent(), /Seller10/);
     assert.match(await review.textContent(), /Article \d+/);
-    await review.getByRole('button', { name: 'Import Wizard result into optimizer', exact: true }).click();
     const quantities = panel.locator('#desiredCardsReview [data-card-qty]');
     await quantities.first().waitFor({ state: 'attached', timeout: 5000 });
     assert.equal(await quantities.evaluateAll(inputs => inputs.reduce((sum, input) => sum + input.valueAsNumber, 0)), 30);
     assert.match(await panel.locator('#cartInput').inputValue(), /wizard-capture/);
     assert.match(await review.innerText(), /trustee fees remain unknown/);
     await panel.bringToFront();
-    for (const step of ['lists', 'sync', 'plan']) {
+    await panel.locator('#panelPrimary').click({ timeout: 5000 });
+    assert.equal(await panel.locator('#panelPrimary').innerText(), 'Read wants list');
+    assert.equal(await panel.locator('#panelPrimary').isDisabled(), true);
+    await panel.getByRole('button', { name: 'Continue without a wants list' }).click();
+    for (const step of ['sync', 'plan']) {
       await panel.locator('#panelPrimary').click({ timeout: 5000 });
     }
     await panel.waitForFunction(() => document.querySelector('#optimizationSummary')?.textContent.includes('Known-cost subtotal'));
@@ -114,10 +127,25 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     assert.match(summary, /EUR 336\.28/);
     assert.match(summary, /Total copies: 30\b/);
     await panel.bringToFront();
-    await review.getByRole('button', { name: 'Use selected list for required cards', exact: true }).click();
+    await press('Use selected list for required cards');
     await panel.waitForFunction(() => document.querySelector('#desiredCardsReview')?.textContent.includes('Want row'));
     assert.match(await review.innerText(), /needs review|Use the selected list/);
     assert.equal(await panel.locator('#desiredCardsReview .card-accordion').count(), 12);
+    // Lists, read: the primary stays disabled until every flagged row is accepted.
+    await panel.locator('#panelBack').click();
+    const lists = panel.locator('#panelListsView'), accept = lists.locator('[data-accept-want]');
+    await lists.getByText('12 wants · 30 copies').waitFor();
+    let open = await accept.count();
+    assert.ok(open > 0);
+    for (; open > 0; open -= 1) {
+      assert.equal(await panel.locator('#panelPrimary').isDisabled(), true);
+      assert.equal(await panel.locator('#panelPrimaryNote').innerText(), `Review ${open} ${open === 1 ? 'card' : 'cards'} to continue`);
+      await accept.first().click();
+      await panel.waitForFunction(count => document.querySelectorAll('#panelListsView [data-accept-want]').length === count, open - 1);
+    }
+    assert.equal(await panel.locator('#panelPrimary').innerText(), 'Continue to seller stock →');
+    await panel.locator('#panelPrimary').click({ timeout: 5000 });
+    await review.waitFor({ state: 'visible' });
     assert.equal(await worker.evaluate(async () => (await chrome.storage.local.get('cartforgeAddProgressV1')).cartforgeAddProgressV1.sessionId), 'preserve-me');
     console.log('✓ Wizard import into optimizer, want quantities/restrictions, unknown trustee handling, cart and progress isolation');
 
@@ -135,13 +163,13 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     wizardBody = '<html><h1>No results yet</h1></html>';
     await wizardPage.reload();
     await panel.bringToFront();
-    await review.getByRole('button', { name: 'Read active Wizard', exact: true }).click();
+    await press('Read active Wizard');
     await panel.waitForFunction(() => document.querySelector('#panelCaptureReview').textContent.includes('Last unsuccessful read'));
     assert.equal(await worker.evaluate(async key => (await chrome.storage.local.get(key))[key].wizard.data.summary.total, KEY), 336.28);
     wizardBody = wizardHtml;
     await wizardPage.reload();
     await panel.bringToFront();
-    await review.getByRole('button', { name: 'Read active Wizard', exact: true }).click();
+    await press('Read active Wizard');
     await panel.waitForFunction(() => !document.querySelector('#panelCaptureReview').textContent.includes('Last unsuccessful read'));
     console.log('✓ malformed pages, nested warnings, retained last good capture, explicit retry recovery');
 
@@ -149,11 +177,11 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
       window.__realSet = chrome.storage.local.set.bind(chrome.storage.local);
       chrome.storage.local.set = async () => { throw new Error('test quota'); };
     });
-    await panel.selectOption('#panelWantsList', unread.id);
+    await choose(unread.id);
     await panel.waitForFunction(() => document.querySelector('#panelCaptures').textContent.includes('Could not save capture review'));
     await panel.evaluate(() => { chrome.storage.local.set = window.__realSet; });
     await panel.bringToFront();
-    await review.getByRole('button', { name: 'Retry saving', exact: true }).click();
+    await press('Retry saving');
     await panel.waitForFunction(async ({ key, id }) => (await chrome.storage.local.get(key))[key]?.selectedListId === id, { key: KEY, id: unread.id });
     // A restore failure must not write an empty state over previous captures.
     const savedBeforeReadFailure = await worker.evaluate(async key => (await chrome.storage.local.get(key))[key], KEY);

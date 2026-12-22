@@ -13,6 +13,9 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 
 **2.9.0 panel redesign, part A:** Neutral + Vermilion tokens, persistent light/dark mode, compact header, Home tiles with local watch/guide statuses, labelled six-segment stepper, read-only finished steps, and sticky Back/primary actions. Start new cart clears the shared confirmed plan and resets the existing input flow. The approved specification and unchanged prototype are in `docs/ux/side-panel-design-spec.md` and `prototypes/side-panel-2.9.0.html`. Shell code remains panel-only; step content redesign is part C. Home never infers completion from confirmation: its `planDone` status input is reserved for an explicit completion signal from the Check screen.
 
+**2.9.0 panel redesign, part C1 (Cart, Lists, Watchlist):** each view is a pure model plus a DOM builder (`src/panel-step-cart.mjs`, `panel-step-lists.mjs`, `panel-watchlist.mjs`, shared helpers in `panel-view.mjs`: `textContent` only, redraw only when the model changed). `panel-step-views.mjs` feeds them and sends every action to an existing control; the old sections (`.forge-intro-panel`, `#desiredCardsSection`, `#panelCaptures` on these two steps, `.watchlist-panel`) stay in the DOM as hidden action targets. A read cart stays open until "Use this cart". `initPanelCaptures` reports its state and actions through `onChange(api)`; `wantsApplied` (`{ listId, overrides }`, or null without a list) in the panel state is additive. The price guide cache has an additive `names` map (idMetacard → card name) for the card search, so a guide saved before 2.9.0 must be refreshed once. Panel money is `€324.13` (`panelMoney`). `tests/panel-step-views.mjs` checks 4.5:1 text contrast from the tokens in both modes.
+Known limits: any-printing watches show prices but never raise a price hit (signals and offers match by product ID); the product list has no set names, so printings read "Set no. N" unless a read page names the set; `offer-demand-adapter.mjs` compares the wants list's condition codes ("EX") with full names, so it flags "condition cannot be compared" on most rows. Stock, Plan, Add and Check are part C2.
+
 ### What's Working Well
 ✅ **Core functionality**: Parser, optimizer, and shipping logic are solid and well-tested
 ✅ **Mobile support**: Mobile cart parsing with seller names and country aliases working
@@ -187,6 +190,11 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── panel-tooltip.mjs           # Shared hover/focus tooltip, Esc dismissal, safe text content
 │   ├── panel-home.mjs              # Home status helpers, local watch/guide adapter, feature tiles
 │   ├── panel-shell.mjs             # Stepper/footer renderer, injected navigation (keeps flow under 800 lines)
+│   ├── panel-view.mjs              # Panel DOM helpers: el, money, badge, alert, disclosure, mountView (2.9)
+│   ├── panel-step-cart.mjs         # Cart step: model + DOM, cart re-read classification
+│   ├── panel-step-lists.mjs        # Lists step: model + DOM (unread / read / without a list)
+│   ├── panel-step-views.mjs        # Feeds the Cart and Lists views, routes actions to existing controls
+│   ├── panel-watchlist.mjs         # Panel Watchlist: daily prices, watches, name-search form
 │   ├── panel-flow.mjs              # Side panel: page chip, Read cart, step cards/bar, restore/persist panel state (DOM + state)
 │   ├── app.mjs                     # Entry point: boot, render, ui.render wiring, __testing (imports the modules below)
 │   ├── app-context.mjs             # The shared `state`, `elements`, `hasDom`, and the `ui = { render }` bus
@@ -306,6 +314,7 @@ node tests/store.mjs
 node tests/page-health.mjs
 node tests/panel-host.mjs
 node tests/panel-steps.mjs
+node tests/panel-step-views.mjs
 node tests/app-split.mjs
 node tests/demand-model.mjs
 
