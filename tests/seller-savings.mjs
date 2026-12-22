@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { computeSellerSavings, describeSellerSaving, headline } from "../src/seller-savings.mjs";
+import { computeSellerSavings, describeSellerSaving as describe, headline } from "../src/seller-savings.mjs";
 import { mergeCandidateOffers } from "../src/candidates.mjs";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
 import { __testing } from "../src/app.mjs";
+
+function describeSellerSaving(...args) {
+  const description = describe(...args);
+  assert.doesNotMatch(description.detail, /cheaper/i);
+  return description;
+}
 
 const offer = (sellerIndex, cardName, unitPrice, requiredQuantity = 1, source = "cart", itemIndex = 0) =>
   ({ sellerIndex, cardName, comparableCardName: cardName, unitPrice, requiredQuantity, quantity: 99, source, itemIndex });
@@ -14,11 +20,12 @@ function plan(selectedTotal, selectedOffers, shippingValues = [1, 5, 5], extra =
     usedSellers: indices.map(sellerIndex => ({ sellerIndex, seller: sellers[sellerIndex] })),
     sellerCosts: indices.map(sellerIndex => ({ sellerIndex, shippingValue: shippingValues[sellerIndex] })), ...extra };
 }
-function run(before, after, { cached = false, skip = false } = {}) {
+function run(before, after, { cached = false, skip = false, newSeller = false } = {}) {
   const cart = { sellers, offerGroups: [] };
-  const captures = [{ sellerName: "Seller04", sellerCountry: "France", offers: [{}] }];
+  const captures = [{ sellerName: newSeller ? "NewSeller" : "Seller04", sellerCountry: "France", offers: [{}] }];
+  const mergedSellers = newSeller ? [...sellers, { sellerName: "NewSeller", sellerCountry: "Germany" }] : sellers;
   let runs = 0;
-  const args = { cart, captures, mergeFor: () => ({ sellers, offerGroups: [after], stats: { afterFilter: skip ? 0 : 1 } }),
+  const args = { cart, captures, mergeFor: () => ({ sellers: mergedSellers, offerGroups: [after], stats: { afterFilter: skip ? 0 : 1 } }),
     optimize: (_, groups) => { runs++; return groups.length ? after : before; }, cartResult: cached ? before : null };
   const snapshot = JSON.stringify({ before, after, cart, captures });
   const result = computeSellerSavings(args);
@@ -50,6 +57,32 @@ const single = { ...same.rows[0], movedCopies: 1, reason: { ...same.rows[0].reas
 assert.equal(describeSellerSaving(single).detail, "Move 1 card here (€25.26), fits in the same letter");
 assert.equal(describeSellerSaving(single, n => `${n.toFixed(2)} EUR`).amount, "−6.80 EUR");
 assert.equal(run(before, plan(23, after.selectedOffers, [2])).rows[0].reason.kind, "fills-shipment");
+// New shipments include both new sellers and cart sellers omitted by the baseline.
+for (const newSeller of [false, true]) {
+  const index = newSeller ? 3 : 0;
+  const row = run(plan(20, [offer(1, "A", 10, 2)]),
+    plan(15, [offer(1, "A", 10), offer(index, "A", 1, 1, "candidate")], [2, 5, 5, 2]),
+    { newSeller }).rows[0];
+  assert.equal(row.reason.kind, "new-shipment");
+  assert.equal(row.reason.newShipping, 2);
+  assert.equal(row.saving, 5);
+  assert.deepEqual(describeSellerSaving(row), { amount: "−€5.00", detail: "Move 1 card here (€1.00), including a new shipment (€2.00)" });
+  // Dropping another seller still takes precedence over starting a shipment.
+  const dropped = run(plan(20, [offer(1, "A", 10)]),
+    plan(15, [offer(index, "A", 1, 1, "candidate")], [2, 5, 5, 2]),
+    { newSeller }).rows[0];
+  assert.equal(dropped.reason.kind, "drops-sellers");
+  describeSellerSaving(dropped);
+}
+const lower = run(before, plan(25, after.selectedOffers, [0.5])).rows[0];
+assert.equal(lower.reason.kind, "lowers-total");
+assert.equal(lower.saving, 5);
+assert.deepEqual(describeSellerSaving(lower), { amount: "−€5.00", detail: "Move 3 cards here (€25.26)" });
+const unused = run(before, plan(28, before.selectedOffers)).rows[0];
+assert.equal(unused.movedCopies, 0);
+assert.equal(unused.reason.kind, "no-change");
+assert.equal(unused.saving, 0);
+assert.deepEqual(describeSellerSaving(unused), { amount: "—", detail: "No change to your total" });
 for (const options of [{}, { skip: true }, { cached: true, skip: true }]) {
   const row = run(before, before, options).rows[0];
   assert.equal(row.reason.kind, "no-change");
@@ -77,6 +110,8 @@ const splitBefore = plan(40, [offer(0, "A", 2, 3), offer(1, "B", 20)]);
 const splitAfter = plan(30, [offer(0, "A", 2), offer(0, "A", 2.4, 2, "candidate", "cand:1"), offer(1, "B", 1)]);
 assert.equal(run(splitBefore, splitAfter).rows[0].reason.dearerBy, 0.8);
 assert.equal(headline([drop, drop, drop, { saving: null }], 12.4, 6), "You can probably save about €12.40. Stock at 3 of 6 sellers lowers your total.");
+assert.equal(headline([{ saving: 0 }, { saving: null }, { saving: 0.005 }], 2, 6),
+  "You can probably save about €2.00. Stock from several sellers together lowers your total.");
 assert.equal(headline([], 0, 6), "Your sellers' stock does not lower your total.");
 assert.equal(headline([], null, 6), null);
 
@@ -99,6 +134,24 @@ const realArgs = {
     cardKey: __testing.normalizeOfferKey, variantKey: __testing.makeVariantKey, variantPreferences: {} }),
   optimize: (...args) => { realRuns++; return __testing.optimizeCart(...args); }
 };
+const realStockRow = (sellerName, cardName, price, available) => computeSellerSavings({ ...realArgs,
+  captures: [{ sellerName, sellerCountry: "Germany", offers: [
+    { idArticle: `regression-${sellerName}`, cardName, price, available, condition: "Near Mint", language: "English" }
+  ] }]
+}).rows[0];
+const newShipment = realStockRow("NewSeller", "Swamp (V.1)", 0.01, 7);
+assert.equal(newShipment.reason.kind, "new-shipment");
+assert.equal(newShipment.movedCopies, 7);
+assert.equal(newShipment.saving, 1.03);
+assert.equal(describeSellerSaving(newShipment).amount, "−€1.03");
+assert.match(describeSellerSaving(newShipment).detail, /new shipment/);
+const dearer = realStockRow("Seller02", "Hardened Scales", 15, 1);
+assert.equal(dearer.reason.kind, "drops-sellers");
+assert.equal(dearer.reason.dearerBy, 0.55);
+assert.deepEqual(dearer.reason.droppedSellers, ["Seller01"]);
+assert.equal(dearer.saving, 0.63);
+assert.equal(describeSellerSaving(dearer).amount, "−€0.63");
+realRuns = 0;
 const start = performance.now();
 const real = computeSellerSavings(realArgs);
 const elapsed = performance.now() - start;
@@ -106,6 +159,7 @@ assert.equal(realRuns, 10, "N sellers require N+2 optimizer runs");
 assert.ok(elapsed < 1500, `Eight sellers took ${elapsed.toFixed(0)} ms (budget 1500 ms)`);
 assert.deepEqual(computeSellerSavings(realArgs), real, "Deterministic output");
 assert.equal(real.rows.length, 8);
+real.rows.forEach(row => describeSellerSaving(row));
 assert.ok(real.rows.some(r => r.saving > 0));
 assert.ok(real.planSaving > 0);
 for (let i = 1; i < real.rows.length; i++) assert.ok((real.rows[i - 1].saving ?? -Infinity) >= (real.rows[i].saving ?? -Infinity));
@@ -121,6 +175,6 @@ const offCart = computeSellerSavings({ ...realArgs, captures: captures.map(c => 
 assert.equal(realRuns, 1, "Off-cart-only captures skip every stock optimizer run");
 assert.ok(offCart.rows.every(row => row.reason.kind === "no-change" && row.saving === 0));
 assert.equal(offCart.planSaving, 0);
-assert.equal(headline([], 2, 6, n => `${n.toFixed(2)} EUR`), "You can probably save about 2.00 EUR. Stock at 0 of 6 sellers lowers your total.");
+assert.equal(headline([], 2, 6, n => `${n.toFixed(2)} EUR`), "You can probably save about 2.00 EUR. Stock from several sellers together lowers your total.");
 assert.equal(describeSellerSaving({ ...same.rows[0], reason: { kind: "unknown" } }).amount, "—");
 console.log(`Seller savings: logic, copy, completeness, quantities and determinism passed; real December cart + 8 sellers: ${elapsed.toFixed(0)} ms, ${real.planSaving} EUR plan saving.`);

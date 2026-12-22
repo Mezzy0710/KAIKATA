@@ -24,12 +24,13 @@ export function computeSellerSavings({ cart, captures = [], mergeFor, optimize, 
     const movedCopies = adds.reduce((sum, offer) => sum + quantity(offer), 0);
     const movedCost = round(adds.reduce((sum, offer) => sum + quantity(offer) * offer.unitPrice, 0));
     const unknownReason = comparisonProblem(baseline, result);
-    const saving = unknownReason ? null : round(total(baseline) - total(result));
+    const saving = movedCopies === 0 ? 0 : unknownReason ? null : round(total(baseline) - total(result));
     const usedAfter = usedIndexes(result);
     const droppedSellers = [...usedIndexes(baseline)]
       .filter(index => !usedAfter.has(index) && cart.sellers[index])
       .map(index => cart.sellers[index].sellerName);
     const beforeIndex = cart.sellers.findIndex(entry => nameKey(entry.sellerName) === nameKey(capture.sellerName));
+    const alreadyShipping = usedIndexes(baseline).has(beforeIndex);
     const beforeShipping = shipping(baseline, beforeIndex);
     const afterShipping = shipping(result, sellerIndex);
     const shippingDelta = beforeShipping === null || afterShipping === null ? null : round(afterShipping - beforeShipping);
@@ -39,8 +40,10 @@ export function computeSellerSavings({ cart, captures = [], mergeFor, optimize, 
     if (saving !== null) {
       if (saving <= SAVINGS_EPSILON) kind = "no-change";
       else if (droppedSellers.length) kind = "drops-sellers";
+      else if (!alreadyShipping) kind = "new-shipment";
       else if (shippingDelta !== null && Math.abs(shippingDelta) <= SAVINGS_EPSILON) kind = "same-shipping";
       else if (shippingDelta > SAVINGS_EPSILON && shippingDelta < saving) kind = "fills-shipment";
+      else kind = "lowers-total";
     }
     return {
       sellerName: seller?.sellerName || capture.sellerName,
@@ -50,7 +53,8 @@ export function computeSellerSavings({ cart, captures = [], mergeFor, optimize, 
         kind, droppedSellers,
         dearerBy: premium > SAVINGS_EPSILON ? premium : null,
         shippingDelta,
-        ...(kind === "unknown" ? { detail: unknownReason || "Shipping change needs review" } : {})
+        ...(kind === "new-shipment" ? { newShipping: afterShipping } : {}),
+        ...(kind === "unknown" ? { detail: unknownReason } : {})
       }
     };
   });
@@ -118,6 +122,8 @@ export function describeSellerSaving(row, formatMoney = money) {
   if (row.reason.kind === "no-change") return { amount: "—", detail: "No change to your total" };
   if (row.reason.kind === "unknown") return { amount: "—", detail: `Saving unknown: ${row.reason.detail || "Plan comparison needs review"}` };
   const lead = `Move ${row.movedCopies} card${row.movedCopies === 1 ? "" : "s"} here (${formatMoney(row.movedCost)})`;
+  if (row.reason.kind === "new-shipment") return { amount, detail: `${lead}, including a new shipment (${formatMoney(row.reason.newShipping)})` };
+  if (row.reason.kind === "lowers-total") return { amount, detail: lead };
   if (row.reason.kind === "same-shipping") return { amount, detail: `${lead}, same shipping` };
   if (row.reason.kind === "fills-shipment") return { amount, detail: `${lead}, fits in the same letter` };
   const sellers = row.reason.droppedSellers;
@@ -129,5 +135,6 @@ export function headline(rows, planSaving, total = rows.length, formatMoney = mo
   if (planSaving === null || !Number.isFinite(planSaving)) return null;
   if (planSaving <= SAVINGS_EPSILON) return "Your sellers' stock does not lower your total.";
   const count = rows.filter(row => row.saving > SAVINGS_EPSILON).length;
+  if (count === 0) return `You can probably save about ${formatMoney(planSaving)}. Stock from several sellers together lowers your total.`;
   return `You can probably save about ${formatMoney(planSaving)}. Stock at ${count} of ${total} sellers lowers your total.`;
 }
