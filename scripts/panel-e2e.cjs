@@ -110,13 +110,14 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
 
       await panel.click(primary("lists"));
       await waitOpen("sync");
-      // A minimal captured-stock fixture makes Stock a non-skipped step for the two Back checks.
+      await panel.click(primary("sync"));
+      await waitOpen("plan");
+      // Load stock after continuing: captures automatically derive Plan, so injecting earlier
+      // would make the next footer click optimize instead of continuing from Stock.
       await panel.evaluate(async spec => {
         const { state, ui } = await import(spec);
         state.candidateSellers = [{ sellerName: 'Seller06', offers: [], capturedAt: new Date().toISOString() }]; ui.render();
       }, APP_CONTEXT_SPEC);
-      await panel.click(primary("sync"));
-      await waitOpen("plan");
       check("lists → sync → plan", true);
       await panel.click('#panelBack'); await waitOpen('sync');
       check('Back opens unconfirmed Stock editable', await panel.locator('[data-step-body="sync"]').evaluate(node => !node.disabled));
@@ -247,7 +248,7 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       check('re-planning opens Lists editable', Number(await quantity.inputValue()) === editQuantity + 1);
       await panel.locator('[data-action="decrement-qty"]').first().click();
       await panel.click('#panelPrimary'); await waitOpen('plan');
-      check('edits require re-optimization', await panel.locator('#panelPrimary').innerText() === 'Re-optimize your cart');
+      check('edits require re-optimization', await panel.locator('#panelPrimary').innerText() === 'Optimize your cart');
       await panel.click('#panelPrimary');
       await panel.waitForFunction(() => document.querySelector('#panelPrimary').textContent === 'Confirm plan');
       await panel.click('#panelPrimary'); await waitOpen('verify');
