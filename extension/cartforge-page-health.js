@@ -68,5 +68,33 @@
     };
   }
 
-  globalThis.CartforgePageHealth = { CHANGED_PREFIX, checkCartHealth, countCartAnchors };
+  // Cardmarket's language ids, as in the language filter of its seller pages. An id that is not
+  // listed stays unknown.
+  const LANGUAGES = {
+    1: "English", 2: "French", 3: "German", 4: "Spanish", 5: "Italian", 6: "Simplified Chinese",
+    7: "Japanese", 8: "Portuguese", 9: "Russian", 11: "Traditional Chinese"
+  };
+  const EXTRAS = new Set(["foil", "signed", "altered", "first edition", "reverse holo", "playset"]);
+
+  // Language, foil, signed and altered of one cart row. Only what the page says is returned.
+  //   languageId   data-language of the row
+  //   extras       labels in the row's extras cell; null when the row has no such cell
+  // "Not foil" is only known when every label could be read: a page in another language may
+  // word "Signed" differently.
+  function readRowDetails({ languageId, extras } = {}) {
+    const details = {};
+    const language = LANGUAGES[String(languageId ?? "").trim()];
+    if (language) details.language = language;
+    if (!Array.isArray(extras)) return details;
+    const labels = [...new Set(extras.map((label) => String(label || "").trim()).filter(Boolean))];
+    const allKnown = labels.every((label) => EXTRAS.has(label.toLowerCase()));
+    for (const field of ["foil", "signed", "altered"]) {
+      if (labels.some((label) => label.toLowerCase() === field)) details[field] = true;
+      else if (allKnown) details[field] = false;
+    }
+    if (labels.length) details.extras = labels;
+    return details;
+  }
+
+  globalThis.CartforgePageHealth = { CHANGED_PREFIX, checkCartHealth, countCartAnchors, readRowDetails };
 })();

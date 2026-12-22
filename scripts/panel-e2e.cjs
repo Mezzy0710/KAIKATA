@@ -117,6 +117,12 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       };
       await readAndUse();
       check("Read cart imported the cart", (await panel.inputValue("#cartInput")).length > 100);
+      // The fixture payload must be what the real content script reads from the page.
+      const details = (text) => JSON.stringify(JSON.parse(text.slice(text.indexOf("{"))).sellers.flatMap((seller) => seller.items)
+        .map(({ articleId, language, foil, signed, altered, extras }) => ({ articleId, language, foil, signed, altered, extras })));
+      const readDetails = details(await panel.inputValue("#cartInput"));
+      check("language and extras are read from the cart rows", /"language":"English","foil":true/.test(readDetails)
+        && readDetails === details(fs.readFileSync(path.join(ROOT, "tests/fixtures/real-cart-2026-12.txt"), "utf8")), readDetails);
       check("read cart: success and stats", /Cart read\. All 10 seller blocks and 30 cards matched the page\./.test(await cartView.innerText())
         && JSON.stringify(await cartView.locator(".stat .v").allInnerTexts()) === '["30","10","€336.53"]', await cartView.innerText());
       for (const width of [360, 420]) {

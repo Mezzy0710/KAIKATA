@@ -62,4 +62,12 @@ const page = el({}, [
 assert.deepEqual(countCartAnchors(page), { sellerSections: 2, articleRows: 4, rowsInSections: 3, sectionsWithRows: 2 });
 assert.equal(checkCartHealth(countCartAnchors(page)).ok, false, "a stray row outside the sections is flagged");
 
-console.log("✓ page-health: healthy, empty, four kinds of change");
+// Row details: only what the page says; anything unreadable stays out (= unknown).
+const details = (input) => plain(sandbox.CartforgePageHealth.readRowDetails(input));
+assert.deepEqual(details({ languageId: "1", extras: [] }), { language: "English", foil: false, signed: false, altered: false });
+assert.deepEqual(details({ languageId: "7", extras: ["Foil", "Foil"] }), { language: "Japanese", foil: true, signed: false, altered: false, extras: ["Foil"] });
+assert.deepEqual(details({ languageId: "6", extras: ["Foil", "Signiert"] }), { language: "Simplified Chinese", foil: true, extras: ["Foil", "Signiert"] }, "an unknown label leaves the other extras unknown");
+assert.deepEqual(details({ languageId: "99", extras: null }), {}, "unlisted language, no extras cell");
+assert.deepEqual(details(undefined), {});
+
+console.log("✓ page-health: healthy, empty, four kinds of change, row language and extras");

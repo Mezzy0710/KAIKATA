@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+import { adaptSelectedWants } from "../src/offer-demand-adapter.mjs";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
 import { buildShippingIndex } from "../src/parser.mjs";
 import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs";
@@ -130,4 +132,16 @@ assert.equal(full.insufficientGroups.length, 0);
 assert.equal(full.selectedOffers.reduce((sum, offer) => sum + offer.requiredQuantity, 0), offerGroups.reduce((sum, group) => sum + group.requiredQuantity, 0));
 assert.equal(round(full.selectedTotal), cartTotal, `Plan with the cart's quantities equals the cart total (${full.selectedTotal.toFixed(2)} vs ${cartTotal})`);
 console.log(`Real cart 2026-12: cart ${cartTotal.toFixed(2)} €, plan at cart quantities ${full.selectedTotal.toFixed(2)} €, default plan ${result.selectedTotal.toFixed(2)} €`);
+
+// --- 5. The cart row's language and extras reach the offers, so the buyer's own wants list matches its cart.
+const parsers = {};
+for (const name of ["cartforge-wants-parser", "cartforge-wantslist-parser"]) {
+  vm.runInNewContext(await readFile(new URL(`../extension/${name}.js`, import.meta.url), "utf8"), parsers);
+}
+const wantsPage = await readFile(new URL("fixtures/pages-2026-12/wants-list.html", import.meta.url), "utf8");
+const wantsList = JSON.parse(JSON.stringify(parsers.CartforgeWantsListParser.parseWantsList(wantsPage, "https://www.cardmarket.com/en/Magic/Wants/90000001")));
+const adapted = adaptSelectedWants({ capture: { data: wantsList }, offerGroups });
+assert.deepEqual(adapted.ambiguities, [], "no want needs a manual accept");
+assert.equal(adapted.groups.length, 12);
+assert.ok(adapted.groups.every((group) => group.offers.reduce((sum, offer) => sum + offer.quantity, 0) >= group.requiredQuantity), "every want is covered by the cart");
 console.log("✅ real-cart-2026-12 passed");
