@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { homeTileStatus, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261222b';
+import { homeTileStatus, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261222c';
 import { STEP_COPY } from '../src/panel-steps.mjs?v=20261222b';
 const cart = { parsed: { sellers: [{}] }, activePage: 'cart' };
 const pastLists = { ...cart, panelFlow: { listsAccepted: true } };

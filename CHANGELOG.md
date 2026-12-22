@@ -7,6 +7,8 @@ package a version without an entry here.
 
 Side panel redesign, part 1: theme, shell, stepper, Home
 
+Side panel redesign, part 2: Cart and Lists steps, and a Watchlist where you search cards by name (refresh daily prices once to load the names)
+
 ## 2.8.0 — 2026-12-21
 
 - **Step 8 seller stock sync**: one panel action builds seller-specific `Articles on My Wants List` URLs from the selected Wants list and the current cart or Wizard sellers. It runs only in an already-open Cardmarket tab's content script, sequentially, with 2–4 second spacing and a shared 40-page ceiling. The panel previews sellers, page budget and estimated spacing time, reports progress, and can cancel the run.

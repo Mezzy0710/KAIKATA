@@ -36,11 +36,13 @@ export function compactPriceGuide({ priceGuide, productList, savedAt = Date.now(
     if (Number.isInteger(id)) prices.set(id, entry);
   }
   const rows = [];
+  const names = {}; // idMetacard -> card name, once per card, for the watchlist's card search
   for (const product of productList.products) {
     const id = Number(product?.idProduct);
     const metacard = Number(product?.idMetacard);
     if (!Number.isInteger(id) || !Number.isInteger(metacard)) continue;
     const price = prices.get(id) || {};
+    if (!names[metacard] && product.name) names[metacard] = String(product.name).replace(/\s+\(V\.\d+\)\s*$/i, "");
     rows.push([id, metacard, Number.isInteger(Number(product.idExpansion)) ? Number(product.idExpansion) : null,
       priceOrNull(price.low), priceOrNull(price.trend), priceOrNull(price["low-foil"]), priceOrNull(price["trend-foil"])]);
   }
@@ -51,7 +53,8 @@ export function compactPriceGuide({ priceGuide, productList, savedAt = Date.now(
     priceGuideCreatedAt: priceGuide.createdAt,
     productListCreatedAt: productList.createdAt,
     columns: [...PRICE_GUIDE_COLUMNS],
-    rows
+    rows,
+    names
   };
 }
 

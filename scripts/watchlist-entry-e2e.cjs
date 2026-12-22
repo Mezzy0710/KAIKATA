@@ -17,7 +17,7 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
         path: path.resolve(__dirname, "../tests/fixtures/pages-2026-12/wants-list.html")
       });
       if (route.request().url() === product) return route.fulfill({
-        contentType: "text/html", body: '<main data-product-id="445566"><h1>Fixture Phoenix</h1></main>'
+        contentType: "text/html", body: '<main><h1>Fixture Phoenix</h1><form><input type="hidden" name="idProduct" value="445566"></form></main>'
       });
       return route.abort();
     });
@@ -34,6 +34,35 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     await page.getByRole("button", { name: /Watch Fixture Phoenix/ }).click();
     await field.waitFor();
     assert.equal(await field.inputValue(), "445566");
+    // Side panel: a watch from a card name alone, any printing by default.
+    const { compactPriceGuide } = await import("../src/price-guide-loader.mjs");
+    const guide = compactPriceGuide({
+      savedAt: Date.now(),
+      priceGuide: { createdAt: new Date().toISOString(), priceGuides: [{ idProduct: 1, low: 29.5, trend: 31.2 }] },
+      productList: { createdAt: new Date().toISOString(), products: [{ idProduct: 1, name: "Fixture Cavern (V.1)", idExpansion: 10, idMetacard: 500 }] }
+    });
+    const panel = await context.newPage();
+    await panel.setViewportSize({ width: 360, height: 900 });
+    await panel.goto(new URL("panel.html", app.url()).href);
+    await panel.waitForSelector("#panelHeader[aria-busy=false]");
+    await panel.evaluate(value => chrome.storage.local.set({ kaikataPriceGuideV1: value }), guide);
+    await panel.reload();
+    await panel.waitForSelector("#panelHeader[aria-busy=false]");
+    await panel.getByRole("button", { name: /Watchlist.*Get told/ }).click();
+    const view = panel.locator("#panelWatchlist");
+    await view.getByText("loaded today").waitFor();
+    assert.equal(await panel.locator(".watchlist-panel").isVisible(), false);
+    await panel.locator("#panelWatchPrimary").click();
+    assert.equal(await view.locator('[data-printing="any"]').getAttribute("aria-pressed"), "true");
+    await view.getByLabel("Card", { exact: true }).fill("cavern");
+    await view.getByRole("button", { name: "Fixture Cavern", exact: true }).click();
+    await view.getByLabel("Price per card, below").fill("28.00");
+    assert.match(await view.innerText(), /Trend now €31[.]20 · lowest €29[.]50/);
+    assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    await panel.locator("#panelWatchPrimary").click();
+    await view.locator("[data-panel-watch]").waitFor();
+    assert.match(await view.innerText(), /Below €28[.]00 · EX[+] · English · Any printing/);
+    console.log("✓ Panel watchlist: card search, any printing, saved without a product ID");
     console.log("✓ Wants opens a draft and product reuses the existing app tab");
   } finally { await context.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -3,7 +3,7 @@ import { createCaptureStore, captureAge, listLabel, validCapture } from './page-
 import { importCartPayload } from './input-flow.mjs?v=20261218a';
 import { applyWantsCapture, loadCandidatesFromExtension } from './candidates-flow.mjs?v=20261218a';
 import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261221a';
-import { state } from './app-context.mjs?v=20261218a';
+import { state, ui } from './app-context.mjs?v=20261218a';
 
 const el = (tag, text, className = '') => {
   const node = document.createElement(tag);
@@ -28,7 +28,9 @@ function detail(title) {
   return node;
 }
 
-export async function initPanelCaptures(host, parent) {
+// options.saved: { listId, overrides, quantities } of the wants list in use before a reload, null when none
+// was used, undefined for older saves. options.onChange(api) runs after every change of this review.
+export async function initPanelCaptures(host, parent, { saved, onChange = () => {} } = {}) {
   if (host.surface !== 'panel' || !parent) return;
   const store = createCaptureStore(host.storage);
   const root = detail('Wants lists and Wizard review');
@@ -56,7 +58,9 @@ export async function initPanelCaptures(host, parent) {
   parent.append(root);
   let busy = false;
   let appliedEntries = null;
-  let demandOverrides = {};
+  let applied = null; // the capture in use: { parsed, capture, entries }
+  let manualError = '';
+  let demandOverrides = { ...(saved?.overrides || {}) };
   let saveError = '';
   let loadError = false;
   let lastFailedCapture = null;
@@ -153,13 +157,74 @@ export async function initPanelCaptures(host, parent) {
         review.append(row);
       }
     }
+    onChange(api);
   }
+  const selectedCapture = () => store.state.lists[store.state.selectedListId]?.capture;
+  // Entries keep every reason, also the ones the user already accepted.
+  function applyCapture(capture, quantities = {}) {
+    const entries = applyWantsCapture(capture, {}).ambiguities;
+    const result = applyWantsCapture(capture, demandOverrides);
+    applied = { parsed: state.parsed, capture, entries };
+    appliedEntries = entries;
+    keepQuantities(quantities);
+    return result;
+  }
+  // Applying resets the quantities to the list's; keep the ones the user changed.
+  function keepQuantities(previous) {
+    const kept = Object.keys(state.desiredQuantityByCard).filter(key => previous[key] !== undefined);
+    for (const key of kept) state.desiredQuantityByCard[key] = previous[key];
+    if (kept.length) ui.render();
+  }
+  function setOverride(key, allowed) {
+    const entries = applied?.entries || appliedEntries || [];
+    const capture = applied?.capture || selectedCapture();
+    if (allowed) demandOverrides[key] = entries.find(entry => entry.key === key)?.reasons || [];
+    else delete demandOverrides[key];
+    if (!capture) return;
+    const quantities = { ...state.desiredQuantityByCard };
+    applyWantsCapture(capture, demandOverrides);
+    keepQuantities(quantities);
+    render();
+  }
+  async function selectList(id) {
+    await persist(() => store.select(id));
+    if (state.parsed?.sellers?.length) await loadCandidatesFromExtension();
+  }
+  async function useStored(id) {
+    const capture = store.state.lists[id]?.capture;
+    if (!capture || !state.parsed?.sellers?.length) return;
+    if (store.state.selectedListId !== id) await selectList(id);
+    applyCapture(capture);
+    render();
+  }
+  const api = {
+    get view() {
+      return {
+        busy, loadError, saveError, error: manualError, selectedId: store.state.selectedListId, overrides: demandOverrides,
+        lists: Object.values(store.state.lists), wizard: store.state.wizard, applied: applied?.parsed === state.parsed ? applied : null
+      };
+    },
+    async readList() {
+      let read = null;
+      if (loadError) { manualError = saveError; render(); return false; } // never write over data that could not be read
+      await manual(async () => { read = await readPage('wants-list'); });
+      if (read) await useStored(read.data.id);
+    },
+    async readWizard() {
+      let read = null;
+      if (loadError) { manualError = saveError; render(); return false; } // never write over data that could not be read
+      await manual(async () => { read = await readPage('wizard'); });
+      return Boolean(read) && importWizardResult();
+    },
+    accept: key => setOverride(key, true), selectList, useStored, retry: () => retrySave.click()
+  };
   async function persist(action) {
     try { await action(); saveError = ''; globalThis.window?.dispatchEvent(new Event('kaikata-seller-stock-context-changed')); }
     catch (error) { saveError = `Could not save capture review: ${error.message}. Data is kept in this panel; retry saving.`; root.open = true; }
     render();
   }
-  async function read(kind, page) {
+  // Resolves to the capture that was read, or null.
+  async function readPage(kind, page) {
     const target = page || await host.getActivePage();
     const key = target.tabId ?? kind;
     const result = await host.readCapturePage(kind, target);
@@ -169,7 +234,8 @@ export async function initPanelCaptures(host, parent) {
       readErrors.set(key, `${page ? `Open list page (${page.url}): ` : ''}${status.textContent} Previous captures are kept.`);
       root.open = true;
       render();
-      return false;
+      if (!page) manualError = status.textContent;
+      return null;
     }
     try {
       if (!validCapture(result.capture, kind)) throw new Error('The page returned invalid capture data. Reload it and retry.');
@@ -181,90 +247,85 @@ export async function initPanelCaptures(host, parent) {
       lastFailedCapture = null;
       status.textContent = 'Page read. Review the extracted data and any warnings below.';
       render();
-      return true;
+      return result.capture;
     } catch (error) {
       status.textContent = error.message;
+      if (!page) manualError = error.message;
       readErrors.set(key, error.message);
       root.open = true;
       render();
-      return false;
+      return null;
     }
   }
   async function manual(action) {
     if (busy) return;
     busy = true;
+    manualError = '';
     root.open = true;
     status.textContent = 'Reading the open page…';
     render();
     try { await action(); }
-    catch (error) { status.textContent = `Could not read the page: ${error.message}. Try again.`; }
+    catch (error) { status.textContent = `Could not read the page: ${error.message}. Try again.`; manualError = status.textContent; }
     finally { busy = false; render(); }
   }
-  readList.addEventListener('click', () => manual(() => read('wants-list')));
-  readWizard.addEventListener('click', () => manual(() => read('wizard')));
+  readList.addEventListener('click', () => manual(() => readPage('wants-list')));
+  readWizard.addEventListener('click', () => manual(() => readPage('wizard')));
   refresh.addEventListener('click', () => manual(async () => {
     const id = store.state.selectedListId;
     const pages = await host.getOpenCapturePages();
     const page = pages.find(p => new URL(p.url).pathname.match(/\/Wants\/(\d+)/i)?.[1] === id);
     if (!page) { status.textContent = 'Open the selected wants list on Cardmarket, then refresh. Refresh reads the open page without reloading it.'; return; }
-    await read('wants-list', page);
+    await readPage('wants-list', page);
   }));
+  // After a reload: the list that was in use, or for older saves the selected one.
+  function reapply() {
+    const restored = saved === undefined ? selectedCapture() : store.state.lists[saved?.listId]?.capture;
+    if (!restored || applied || !state.parsed?.sellers?.length) return;
+    applyCapture(restored, saved?.quantities);
+    render();
+  }
   retrySave.addEventListener('click', async () => {
     if (!loadError) return persist(() => store.retry());
     try {
       await store.load();
       loadError = false;
       saveError = '';
+      reapply();
       render();
       scheduleScan();
     } catch { saveError = 'Could not restore saved captures. Retry loading to keep existing data safe.'; render(); }
   });
-  select.addEventListener('change', async () => {
-    await persist(() => store.select(select.value));
-    if (state.parsed?.sellers?.length) await loadCandidatesFromExtension();
-  });
+  select.addEventListener('change', () => selectList(select.value));
   applyWants.addEventListener('click', () => {
-    const capture = store.state.lists[store.state.selectedListId]?.capture;
+    const capture = selectedCapture();
     if (!capture) return;
-    const result = applyWantsCapture(capture, demandOverrides);
-    appliedEntries = result.ambiguities;
+    const result = applyCapture(capture);
     status.textContent = result.ambiguities.length
       ? 'Want quantities applied. Unresolved restrictions remain blocked; review the rows below.'
       : 'Want quantities and restrictions applied to required cards.';
     root.open = true;
     render();
   });
-  importWizard.addEventListener('click', () => {
+  function importWizardResult() {
     try {
       const payload = wizardCaptureToCartPayload(store.state.wizard);
       importCartPayload(payload);
       status.textContent = 'Wizard articles imported. Shipping is kept at the observed amount; trustee fees remain unknown.';
       root.open = true;
       render();
-    } catch (error) { status.textContent = error.message; }
-  });
+      return true;
+    } catch (error) { status.textContent = error.message; manualError = error.message; render(); return false; }
+  }
+  importWizard.addEventListener('click', importWizardResult);
   review.addEventListener('change', event => {
     const input = event.target.closest('[data-allow-want-key]');
     if (!input) return;
-    const key = input.dataset.allowWantKey;
-    if (input.checked) demandOverrides[key] = appliedEntries.find(entry => entry.key === key)?.reasons || [];
-    else delete demandOverrides[key];
-    const capture = store.state.lists[store.state.selectedListId]?.capture;
-    if (capture) {
-      const sourceEntries = appliedEntries;
-      applyWantsCapture(capture, demandOverrides);
-      appliedEntries = sourceEntries;
-      render();
-    }
+    setOverride(input.dataset.allowWantKey, input.checked);
   });
   try { await store.load(); }
   catch { loadError = true; saveError = 'Could not restore saved captures. Retry loading to keep existing data safe.'; root.open = true; }
   render();
-  if (store.state.lists[store.state.selectedListId]?.capture && state.parsed?.sellers?.length) {
-    const adapted = applyWantsCapture(store.state.lists[store.state.selectedListId].capture, demandOverrides);
-    appliedEntries = adapted.ambiguities;
-    render();
-  }
+  if (!loadError) reapply();
   if (state.parsed?.sellers?.length) await loadCandidatesFromExtension();
 
   // Scan existing tabs on startup and new/navigated tabs afterwards. Each loaded URL is
@@ -277,7 +338,7 @@ export async function initPanelCaptures(host, parent) {
       for (const page of pages) {
         if (seen.get(page.tabId) === page.url) continue;
         seen.set(page.tabId, page.url);
-        await read('wants-list', page);
+        await readPage('wants-list', page);
       }
     } catch { status.textContent = 'Could not inspect open wants lists. Use Read active wants list to retry.'; root.open = true; }
   }

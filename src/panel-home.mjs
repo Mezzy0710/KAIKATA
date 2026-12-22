@@ -64,13 +64,21 @@ export function renderPanelHome(root, state, watchSummary, guideMeta, onOpen) {
   root.replaceChildren(heading, tiles, el('p', 'tile-desc', 'KAIKATA only advises. It never changes your cart or places an order.'));
 }
 
+// Live price hits: a crossing of an active watch seen in the last 24 hours.
+export function hitRuleIds(entries, alerts, now = Date.now()) {
+  const active = new Set(entries.filter(entry => !entry.paused).map(entry => entry.id));
+  return new Set(Object.values(alerts?.crossings || {})
+    .filter(item => active.has(item.ruleId) && item.below && item.observedAt <= now && now - item.observedAt < 86400000)
+    .map(item => item.ruleId));
+}
+
 export const HOME_STORAGE_KEYS = [WATCHLIST_KEY, ALERTS_KEY, PRICE_GUIDE_STORAGE_KEY];
 export async function loadHomeData(storage, now = Date.now()) {
   const entries = await createWatchlistStore({ storage }).load();
   const values = await storage.get([ALERTS_KEY, PRICE_GUIDE_STORAGE_KEY]);
-  const active = new Set(entries.filter(entry => !entry.paused).map(entry => entry.id));
-  const hits = new Set(Object.values(values[ALERTS_KEY]?.crossings || {})
-    .filter(item => active.has(item.ruleId) && item.below && item.observedAt <= now && now - item.observedAt < 86400000)
-    .map(item => item.ruleId));
-  return { watchSummary: { watches: entries.length, hits: hits.size }, guideMeta: values[PRICE_GUIDE_STORAGE_KEY] };
+  const alerts = values[ALERTS_KEY] || null;
+  return {
+    watchSummary: { watches: entries.length, hits: hitRuleIds(entries, alerts, now).size },
+    guideMeta: values[PRICE_GUIDE_STORAGE_KEY], entries, alerts
+  };
 }

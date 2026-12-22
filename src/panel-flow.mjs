@@ -2,18 +2,16 @@
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
 import { state, elements, ui } from "./app-context.mjs?v=20261218a";
 import { host, CONFIRMED_PLAN_KEY, SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from "./host.mjs?v=20261221b";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261220a";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261222c";
 import { CAPTURES_KEY } from "./page-captures.mjs?v=20261220a";
 import { adoptedSellerStockRun, buildSellerStockPlan, deriveSellerStockSource } from "./seller-stock-sync.mjs?v=20261221c";
-import { createStore } from "./store.mjs?v=20261222a";
+import { createStore } from "./store.mjs?v=20261222c";
 import { detectPageType } from "./page-type.mjs?v=20261218a";
 import { setMessage } from "./view-helpers.mjs?v=20261218a";
 import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261218a";
 import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261221a";
 import { buildOfferGroups } from "./offer-groups.mjs?v=20261221a";
 import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261221a";
-import { parseExtractedCartPayload } from "./importer.mjs?v=20261221a";
-import { onlyExpectedAdditions } from "./cart-change.mjs?v=20261220b";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -29,12 +27,14 @@ import {
   walkKeyOf,
   walkRowsToShow
 } from "./panel-steps.mjs?v=20261222b";
-
 import { initPanelTheme } from "./panel-theme.mjs?v=20261222a";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261222a";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261222b";
+import { createStepViews } from "./panel-step-views.mjs?v=20261222a";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261222a";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261222a";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261222c";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261222b";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261222c";
 
 let homeVisible = true, watchSummary = {}, guideMeta = null, cartReadAt = null, restoringCart = false;
 let toastTimer;
@@ -53,10 +53,20 @@ function showPanelView(id) {
 }
 async function refreshHomeData() {
   try {
-    ({ watchSummary, guideMeta } = await loadHomeData(host.storage));
-  } catch { watchSummary = {}; }
+    const data = await loadHomeData(host.storage);
+    ({ watchSummary, guideMeta } = data);
+    watchlist?.update({ guide: guideMeta, entries: data.entries, alerts: data.alerts });
+  } catch (error) {
+    watchSummary = {};
+    watchlist?.update({ guide: guideMeta, error: `Your saved watchlist could not be read: ${error.message}` });
+  }
   renderPanelSteps();
 }
+let savedWants, watchlist = null;
+const stepViews = createStepViews({
+  context: () => ({ activePage, offerGroups: lastOfferGroups, accepted: flow.listsAccepted }),
+  dispatchFlow: action => dispatchFlow(action), redraw: () => renderPanelSteps(), toast
+});
 let clearingPlan = false;
 async function clearPanelPlan(step = null) {
   if (clearingPlan) return;
@@ -67,7 +77,7 @@ async function clearPanelPlan(step = null) {
     // Shared storage must succeed before the UI claims the plan is cleared.
     await host.storage.remove([CONFIRMED_PLAN_KEY, ADD_PROGRESS_KEY]);
     await store.clearPanelState();
-    ++confirmToken; confirmedPlan = null; cartChangeWarning = false; lastSavedSignature = '';
+    ++confirmToken; confirmedPlan = null; cartChangeWarning = false; stepViews.notice = null; lastSavedSignature = '';
     if (step) {
       flow = reduceFlow({ ...flow, walkDoneFor: '' }, { type: 'reopen', step, editable: true });
       ui.render(); schedulePanelPersist();
@@ -159,7 +169,7 @@ export async function initPanel() {
   });
   q('#panelPrimary').addEventListener('click', () => {
     if (flow.open && !isEditableReopen(stepView()) && flow.open !== describeSteps(stepView(), activePage).find(step => step.status === 'current').id) dispatchFlow({ type: 'close-reopened' });
-    else if (lastRendered === 'cart') elements.panelReadCartButton?.click();
+    else if (stepViews.primary) stepViews.run(stepViews.primary.action);
     else q(`[data-step-primary="${lastRendered}"]`)?.click();
   });
   for (const id of ['#openWatchlistView', '#openOptimizerView']) q(id).addEventListener('click', () => {
@@ -189,7 +199,8 @@ export async function initPanel() {
   stepsActive = Boolean(document.querySelector("#stepFlow"));
   await refreshActivePage();
   refreshConfirmedPlan();
-  await initPanelCaptures(host, elements.panelBar);
+  watchlist = initPanelWatchlist({ host, view: q('#watchlistView'), onHome: () => showPanelView('home'), toast, captures: () => stepViews.captures?.view, refresh: refreshHomeData });
+  await initPanelCaptures(host, elements.panelBar, { saved: savedWants, onChange: api => { stepViews.captures = api; renderPanelSteps(); schedulePanelPersist(); } });
   await refreshHomeData();
   if (homeVisible) showPanelView('home');
   await refreshSellerStockPreview();
@@ -210,6 +221,7 @@ export async function refreshActivePage() {
   const info = detectPageType(page.url);
   // Navigating is a choice of its own: a step the user reopened gives way to the page.
   if (stepsActive && activePageKnown && info.type !== activePage.type) flow = reduceFlow(flow, { type: "page-type-change" });
+  if (page.url !== activePage.url) stepViews.notice = null;
   activePageKnown = true;
   activePage = { type: info.type, seller: info.type === "seller-offers" ? sellerFromOffersUrl(page.url) : "", url: page.url };
   stockCaptureMessage = "";
@@ -220,53 +232,34 @@ export async function refreshActivePage() {
   if (elements.panelReadCartButton) {
     elements.panelReadCartButton.disabled = info.type !== "cart";
   }
-  setPanelMessage(info.type === "cart"
-    ? ""
-    : info.type === "other"
-      ? "Open your Cardmarket cart, then read it here."
-      : ["wants-list", "wizard"].includes(info.type)
-        ? "Use Wants lists and Wizard review above to read this page."
-        : "Open your Cardmarket cart to continue.");
   renderPanelSteps();
   return info;
 }
 
 export async function readCartFromActivePage() {
-  const button = elements.panelReadCartButton;
-  if (button) button.disabled = true;
-  setPanelMessage("Reading the cart…");
-  const result = await host.readActiveCart();
-  if (button) button.disabled = false;
+  const result = await stepViews.whileReading(() => host.readActiveCart());
+  if (!result) return null; // a read is already running
   if (!result.ok) {
     // "Cardmarket page changed" must be loud: nothing was imported.
-    setPanelMessage(result.error || "Could not read the cart.");
+    stepViews.notice = { tone: "danger", text: result.error || "Could not read the cart." };
     if (result.code === "page-changed") setMessage(result.error);
+    renderPanelSteps();
     return result;
   }
-  setPanelMessage("");
-  cartChangeWarning = false;
-  if (confirmedPlan) {
-    const parsed = parseExtractedCartPayload(JSON.stringify(result.payload), state.shippingData);
-    if (parsed.ok) {
-      if (stableStringify(buildCanonicalCartSnapshot(state.parsed)) === stableStringify(buildCanonicalCartSnapshot(parsed.parsed))) {
-        cartChangeWarning = false;
-        setPanelMessage("This cart matches your confirmed plan's original cart.");
-        return result;
-      }
-      const stored = await host.storage.get(ADD_PROGRESS_KEY);
-      const progress = stored?.[ADD_PROGRESS_KEY];
-      if (progress?.sessionId === confirmedPlan.sessionId
-        && onlyExpectedAdditions(state.parsed, parsed.parsed, confirmedPlan.addRows, progress)) {
-        cartChangeWarning = false;
-        setPanelMessage("Cart additions match your confirmed plan. The original plan is preserved.");
-        return result;
-      }
-    }
-    cartChangeWarning = true;
+  const progress = confirmedPlan ? (await host.storage.get(ADD_PROGRESS_KEY))?.[ADD_PROGRESS_KEY] : null;
+  const outcome = classifyCartRead({ payload: result.payload, current: state.parsed, shippingData: state.shippingData, confirmedPlan, progress });
+  cartChangeWarning = outcome === "changed";
+  setPanelMessage(cartChangeWarning ? "Your cart has changes beyond the confirmed additions. Review and optimize it again." : "");
+  if (outcome === "same" || outcome === "additions") {
+    stepViews.notice = { tone: "info", text: outcome === "same" ? "This cart matches your confirmed plan's original cart."
+      : "Cart additions match your confirmed plan. The original plan is preserved." };
+    renderPanelSteps();
+    return result;
   }
+  if (cartChangeWarning) stepViews.notice = { tone: "warning", text: elements.panelMessage?.textContent || "" };
   flow = reduceFlow(flow, { type: "close-reopened" });
   importCartPayload(result.payload);
-  if (cartChangeWarning) setPanelMessage("Your cart has changes beyond the confirmed additions. Review and optimize it again.");
+  stepViews.openReadCart();
   return result;
 }
 
@@ -296,6 +289,8 @@ function buildStepFlow() {
   };
   move(".forge-intro-panel", "cart");
   move("#desiredCardsSection", "lists");
+  stepViews.mount(body);
+  for (const selector of [".forge-intro-panel", "#desiredCardsSection"]) if (q(selector)) q(selector).hidden = true;
   for (const selector of ["#summarySection", "#notesPanel", "#recommendationSection", "#advancedSection"]) move(selector, "plan");
 
   syncHolder = el("div", "step-sync");
@@ -398,7 +393,8 @@ export function renderPanelSteps() {
   drawStepBar(steps, view, cartReadAt, dispatchFlow, () => clearPanelPlan(lastRendered));
   drawActions(steps, view, activePage);
   for (const step of steps) drawCard(step, view);
-  if (elements.panelMessage) elements.panelMessage.hidden = open !== "cart" && !cartChangeWarning;
+  stepViews.draw(open, open !== steps.find((step) => step.status === "current").id && !isEditableReopen(view));
+  if (elements.panelMessage) elements.panelMessage.hidden = open === "cart" || !cartChangeWarning;
   routeSyncStatus();
   routeVerifyList();
   drawWalk(view);
@@ -418,8 +414,6 @@ function drawCard(step, view) {
     const action = primaryAction(step.id, view, activePage);
     primary.textContent = action.label;
     primary.disabled = action.disabled;
-  } else if (step.id === "cart" && elements.panelReadCartButton && step.open) {
-    elements.panelReadCartButton.disabled = primaryAction("cart", view, activePage).disabled;
   }
 }
 
@@ -705,6 +699,13 @@ function drawWalk(view) {
 
 // ── persistence ──────────────────────────────────────────────────────────────────────────
 
+// Until the capture review has loaded its data, what was restored still counts.
+function wantsApplied() {
+  if (!stepViews.captures || stepViews.captures.view.loadError) return savedWants;
+  const { applied, overrides } = stepViews.captures.view;
+  return applied ? { listId: applied.capture.data.id, overrides } : null;
+}
+
 export function buildPanelSnapshot() {
   return {
     cartText: String(elements.cartInput?.value || ""),
@@ -722,7 +723,8 @@ export function buildPanelSnapshot() {
     listsAccepted: flow.listsAccepted,
     syncSkipped: flow.syncSkipped,
     walkDoneFor: flow.walkDoneFor,
-    flowCartKey: flow.cartKey
+    flowCartKey: flow.cartKey,
+    wantsApplied: wantsApplied()
   };
 }
 
@@ -743,6 +745,7 @@ async function persistPanelState() {
     if (hasCart) await store.savePanelState(snapshot);
     else await store.clearPanelState();
   } catch (error) {
+    if (lastSavedSignature === signature) lastSavedSignature = null; // not saved: the next change tries again
     console.warn("[KAIKATA] Could not save the panel state.", error);
   }
 }
@@ -765,8 +768,10 @@ async function restorePanelState() {
     syncSkipped: data.syncSkipped === true || legacyPast,
     walkDoneFor: typeof data.walkDoneFor === "string" ? data.walkDoneFor : "",
     cartKey: typeof data.flowCartKey === "string" ? data.flowCartKey : "",
-    open: STEP_IDS.includes(data.openStep) ? data.openStep : null
+    open: STEP_IDS.includes(data.openStep) ? data.openStep : null,
+    editable: data.openStep === "cart" && data.listsAccepted !== true
   };
+  savedWants = data.wantsApplied && { ...data.wantsApplied, quantities: { ...data.desiredQuantityByCard } };
   elements.cartInput.value = data.cartText;
   if (typeof data.cardmarketCartUrl === "string") state.cardmarketCartUrl = data.cardmarketCartUrl;
   // Re-parsing is what keeps the restored cart consistent with this version of the parser.

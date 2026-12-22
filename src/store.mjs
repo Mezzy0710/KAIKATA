@@ -51,7 +51,9 @@ export const PANEL_STATE_FIELDS = [
   "listsAccepted",
   "syncSkipped",
   "walkDoneFor",
-  "flowCartKey"
+  "flowCartKey",
+  // The wants list in use and its accepted rows: { listId, overrides }, null without one.
+  "wantsApplied"
 ];
 
 // Panel-state migrations: PANEL_MIGRATIONS[n] upgrades schema n to n + 1. None yet; the table
