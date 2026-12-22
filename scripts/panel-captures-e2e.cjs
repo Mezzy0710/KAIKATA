@@ -216,5 +216,22 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     assert.equal(requests, 0, 'capture adds no HTTP fetch/XHR');
     assert.deepEqual(errors, []);
     console.log('✓ save/restore failures and retries, standalone tab unchanged, no automatic requests or page errors');
+  } catch (error) {
+    // CI is the only place this runs: say what each open panel showed.
+    for (const page of context.pages().filter(item => item.url().endsWith('/app/panel.html'))) {
+      console.log('Panel diagnostic', JSON.stringify(await page.evaluate(async () => {
+        const saved = (await chrome.storage.local.get('kaikataPanelStateV1')).kaikataPanelStateV1;
+        const shown = node => Boolean(node?.getClientRects().length);
+        return {
+          savedAt: saved?.savedAt, openStep: saved?.state?.openStep, listsAccepted: saved?.state?.listsAccepted, wantsApplied: saved?.state?.wantsApplied?.listId,
+          home: shown(document.querySelector('#panelHome')), steps: [...document.querySelectorAll('.seg')].map(node => [node.dataset.step, node.dataset.status, node.hasAttribute('aria-current')]),
+          primary: document.querySelector('#panelPrimary')?.textContent, viewing: shown(document.querySelector('#panelViewing')),
+          captures: [shown(document.querySelector('#panelCaptures')), document.querySelector('#panelCaptures')?.open],
+          alerts: [...document.querySelectorAll('.alert')].filter(shown).map(node => node.textContent.slice(0, 120)),
+          buttons: [...document.querySelectorAll('button')].filter(shown).map(node => `${node.textContent.slice(0, 40)}${node.matches(':disabled') ? ' (disabled)' : ''}`)
+        };
+      }).catch(reason => reason.message)));
+    }
+    throw error;
   } finally { await context.close(); fs.rmSync(profile, { recursive: true, force: true }); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
