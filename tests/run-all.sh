@@ -31,6 +31,7 @@ done
 TEST_FILES=(
   "tests/app-split.mjs"
   "tests/candidate-impact.mjs"
+  "tests/seller-savings.mjs"
   "tests/cost-baselines.mjs"
   "tests/demand-model.mjs"
   "tests/optimizer-exhaustive.mjs"

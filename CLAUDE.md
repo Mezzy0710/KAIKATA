@@ -11,6 +11,8 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 
 ## Current Status Assessment (updated Dec 19, 2026)
 
+✅ **2.9.0 part B, per-seller savings**: `src/seller-savings.mjs` compares each capture against a cached cart-only plan, reports delivered-total savings and movement/shipping reasons, and reuses `optimizeWithCandidates` for the combined saving. Pure, merge/optimizer injected; no UI wiring or version bump. Row savings need not add up to the combined saving.
+
 ### What's Working Well
 ✅ **Core functionality**: Parser, optimizer, and shipping logic are solid and well-tested
 ✅ **Mobile support**: Mobile cart parsing with seller names and country aliases working
@@ -212,6 +214,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── shipping-calibration.mjs    # Cart-observed shipping → per-seller calibrated rows (pure)
 │   ├── plan-cuts.mjs               # Which cart rows to remove/reduce per seller
 │   ├── candidates.mjs              # Wants-page offers → extra optimizer candidates (pure)
+│   ├── seller-savings.mjs          # Per-seller delivered-total savings, reasons and stock headline (pure)
 │   ├── candidate-impact.mjs        # Cart-only vs cart + wants stock: which plan to show, impact card copy (pure)
 │   ├── scryfall.mjs                # Reference price lookups (external API)
 │   └── price-verdict.mjs           # Price comparison logic

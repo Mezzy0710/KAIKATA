@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { computeSellerSavings, describeSellerSaving, headline } from "../src/seller-savings.mjs";
+import { mergeCandidateOffers } from "../src/candidates.mjs";
+import { parseExtractedCartPayload } from "../src/importer.mjs";
+import { __testing } from "../src/app.mjs";
+
+const offer = (sellerIndex, cardName, unitPrice, requiredQuantity = 1, source = "cart", itemIndex = 0) =>
+  ({ sellerIndex, cardName, comparableCardName: cardName, unitPrice, requiredQuantity, quantity: 99, source, itemIndex });
+const sellers = ["Seller04", "Seller10", "Seller09"].map(sellerName => ({ sellerName, sellerCountry: "Germany" }));
+function plan(selectedTotal, selectedOffers, shippingValues = [1, 5, 5], extra = {}) {
+  const indices = [...new Set(selectedOffers.map(o => o.sellerIndex))];
+  return { selectedTotal, resolvedTotal: selectedTotal, unresolvedCount: 0, selectedOffers,
+    usedSellers: indices.map(sellerIndex => ({ sellerIndex, seller: sellers[sellerIndex] })),
+    sellerCosts: indices.map(sellerIndex => ({ sellerIndex, shippingValue: shippingValues[sellerIndex] })), ...extra };
+}
+function run(before, after, { cached = false, skip = false } = {}) {
+  const cart = { sellers, offerGroups: [] };
+  const captures = [{ sellerName: "Seller04", sellerCountry: "France", offers: [{}] }];
+  let runs = 0;
+  const args = { cart, captures, mergeFor: () => ({ sellers, offerGroups: [after], stats: { afterFilter: skip ? 0 : 1 } }),
+    optimize: (_, groups) => { runs++; return groups.length ? after : before; }, cartResult: cached ? before : null };
+  const snapshot = JSON.stringify({ before, after, cart, captures });
+  const result = computeSellerSavings(args);
+  assert.equal(JSON.stringify({ before, after, cart, captures }), snapshot, "Inputs remain unchanged");
+  assert.equal(runs, (cached ? 0 : 1) + (skip ? 0 : 2));
+  return result;
+}
+const before = plan(30, [offer(0, "A", 10, 3)]);
+const after = plan(23.2, [offer(0, "A", 8.42, 3, "candidate")]);
+const same = run(before, after);
+assert.equal(same.planSaving, 6.8);
+assert.match(same.note, /need not add up/);
+assert.deepEqual(same.rows[0], { sellerName: "Seller04", country: "Germany", saving: 6.8, movedCopies: 3, movedCost: 25.26,
+  reason: { kind: "same-shipping", droppedSellers: [], dearerBy: null, shippingDelta: 0 } });
+assert.deepEqual(describeSellerSaving(same.rows[0]), { amount: "−€6.80", detail: "Move 3 cards here (€25.26), same shipping" });
+assert.deepEqual(run(before, after, { cached: true }), same);
+
+const dropBefore = plan(20, [offer(0, "Anchor", 1), offer(1, "A", 3.35, 2)]);
+const dropAfter = plan(15.9, [offer(0, "Anchor", 1), offer(0, "A", 3.75, 2, "candidate")]);
+const drop = run(dropBefore, dropAfter).rows[0];
+assert.equal(drop.reason.kind, "drops-sellers");
+assert.equal(drop.reason.dearerBy, 0.8);
+assert.deepEqual(drop.reason.droppedSellers, ["Seller10"]);
+assert.deepEqual(describeSellerSaving(drop), { amount: "−€4.10", detail: "Move 2 cards here (€7.50), €0.80 dearer, but Seller10 and its shipping drop out" });
+assert.doesNotMatch(describeSellerSaving(drop).detail, /cheaper/i);
+assert.equal(describeSellerSaving({ ...drop, reason: { ...drop.reason, droppedSellers: ["Seller10", "Seller09"] } }).detail,
+  "Move 2 cards here (€7.50), €0.80 dearer, but Seller10 and Seller09 and their shipping drop out");
+const single = { ...same.rows[0], movedCopies: 1, reason: { ...same.rows[0].reason, kind: "fills-shipment" } };
+assert.equal(describeSellerSaving(single).detail, "Move 1 card here (€25.26), fits in the same letter");
+assert.equal(describeSellerSaving(single, n => `${n.toFixed(2)} EUR`).amount, "−6.80 EUR");
+assert.equal(run(before, plan(23, after.selectedOffers, [2])).rows[0].reason.kind, "fills-shipment");
+for (const options of [{}, { skip: true }, { cached: true, skip: true }]) {
+  const row = run(before, before, options).rows[0];
+  assert.equal(row.reason.kind, "no-change");
+  assert.deepEqual(describeSellerSaving(row), { amount: "—", detail: "No change to your total" });
+}
+assert.equal(run(before, plan(35, after.selectedOffers)).planSaving, 0);
+for (const extra of [
+  { partialPlan: true }, { totalIncomplete: true }, { unresolvedCount: 1 },
+  { insufficientGroups: [{ missingQuantity: 1 }] },
+  { insufficientGroups: [{ desiredQuantity: 3, allocatedQuantity: 2 }] },
+  { resolvedTotal: NaN, selectedTotal: Infinity }
+]) {
+  for (const [left, right] of [[{ ...before, ...extra }, after], [before, { ...after, ...extra }]]) {
+    const result = run(left, right);
+    assert.equal(result.rows[0].saving, null);
+    assert.equal(result.rows[0].reason.kind, "unknown");
+    assert.equal(result.planSaving, null);
+    assert.match(describeSellerSaving(result.rows[0]).detail, /^Saving unknown: /);
+    assert.equal(describeSellerSaving(result.rows[0]).amount, "—");
+  }
+}
+// Split copies: a retained cart copy must not count as replaced. An unrelated
+// price move must not make these stock copies look more expensive.
+const splitBefore = plan(40, [offer(0, "A", 2, 3), offer(1, "B", 20)]);
+const splitAfter = plan(30, [offer(0, "A", 2), offer(0, "A", 2.4, 2, "candidate", "cand:1"), offer(1, "B", 1)]);
+assert.equal(run(splitBefore, splitAfter).rows[0].reason.dearerBy, 0.8);
+assert.equal(headline([drop, drop, drop, { saving: null }], 12.4, 6), "You can probably save about €12.40. Stock at 3 of 6 sellers lowers your total.");
+assert.equal(headline([], 0, 6), "Your sellers' stock does not lower your total.");
+assert.equal(headline([], null, 6), null);
+
+// Real December cart, eight existing sellers, realistic off-cart stock volume.
+__testing.state.shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
+__testing.state.variantPreferences = {};
+const text = await readFile(new URL("./fixtures/real-cart-2026-12.txt", import.meta.url), "utf8");
+const realSellers = parseExtractedCartPayload(text, __testing.state.shippingData).parsed.sellers;
+const offerGroups = __testing.buildOfferGroups(realSellers);
+__testing.state.desiredQuantityByCard = Object.fromEntries(offerGroups.map(g => [g.cardName, g.requiredQuantity]));
+const captures = realSellers.slice(0, 8).map((seller, s) => ({
+  sellerName: seller.sellerName, sellerCountry: seller.sellerCountry,
+  offers: [...offerGroups.map((g, c) => ({ idArticle: `${s}-${c}`, cardName: g.cardName, price: 1 + ((s * 7 + c * 13) % 40), available: 30, condition: "Near Mint", language: "English" })),
+    ...Array.from({ length: 150 }, (_, c) => ({ idArticle: `${s}-other-${c}`, cardName: `Other card ${c}`, price: 1, available: 1 }))]
+}));
+let realRuns = 0;
+const realArgs = {
+  cart: { sellers: realSellers, offerGroups }, captures,
+  mergeFor: subset => mergeCandidateOffers({ cartSellers: realSellers, offerGroups, candidateSellers: subset,
+    cardKey: __testing.normalizeOfferKey, variantKey: __testing.makeVariantKey, variantPreferences: {} }),
+  optimize: (...args) => { realRuns++; return __testing.optimizeCart(...args); }
+};
+const start = performance.now();
+const real = computeSellerSavings(realArgs);
+const elapsed = performance.now() - start;
+assert.equal(realRuns, 10, "N sellers require N+2 optimizer runs");
+assert.ok(elapsed < 1500, `Eight sellers took ${elapsed.toFixed(0)} ms (budget 1500 ms)`);
+assert.deepEqual(computeSellerSavings(realArgs), real, "Deterministic output");
+assert.equal(real.rows.length, 8);
+assert.ok(real.rows.some(r => r.saving > 0));
+assert.ok(real.planSaving > 0);
+for (let i = 1; i < real.rows.length; i++) assert.ok((real.rows[i - 1].saving ?? -Infinity) >= (real.rows[i].saving ?? -Infinity));
+const badCaptures = captures.map(c => ({ ...c, offers: c.offers.map(o => ({ ...o, price: 10000 })) }));
+const nothing = computeSellerSavings({ ...realArgs, captures: badCaptures });
+assert.equal(nothing.planSaving, 0);
+assert.ok(nothing.rows.every(r => r.saving <= 0));
+const empty = computeSellerSavings({ ...realArgs, captures: [] });
+assert.deepEqual(empty.rows, []);
+assert.equal(empty.planSaving, 0);
+console.log(`Seller savings: logic, copy, completeness, quantities and determinism passed; real December cart + 8 sellers: ${elapsed.toFixed(0)} ms, ${real.planSaving} EUR plan saving.`);

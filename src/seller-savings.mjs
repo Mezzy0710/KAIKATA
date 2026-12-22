@@ -1,0 +1,133 @@
+// Per-capture counterfactuals, not an allocation of the combined plan's saving.
+// mergeFor must use the existing mergeCandidateOffers path with the same demand /
+// preference context as optimize. Neither callback may mutate the cart or captures.
+import { optimizeWithCandidates, SAVINGS_EPSILON } from "./candidate-impact.mjs?v=20261221a";
+
+const money = value => `€${Number(value).toFixed(2)}`;
+const round = value => Math.round(value * 100) / 100;
+const quantity = offer => Number(offer.requiredQuantity ?? offer.quantity ?? 1);
+const nameKey = name => String(name || "").trim().toLowerCase();
+const cardKey = offer => offer.demandId ?? offer.comparableCardName ?? offer.cardName;
+const total = result => Number.isFinite(result?.resolvedTotal) ? result.resolvedTotal : result?.selectedTotal;
+
+export function computeSellerSavings({ cart, captures = [], mergeFor, optimize, cartResult = null }) {
+  const baseline = cartResult ?? optimize(cart.sellers, cart.offerGroups);
+  const rows = captures.map(capture => {
+    // Let the real merger decide membership, duplicates and variant eligibility.
+    // This also skips captures for other cards without duplicating normalization.
+    const merged = mergeFor([capture]);
+    const empty = merged.stats?.afterFilter === 0;
+    const result = empty ? baseline : optimize(merged.sellers, merged.offerGroups);
+    const sellerIndex = merged.sellers.findIndex(seller => nameKey(seller.sellerName) === nameKey(capture.sellerName));
+    const seller = merged.sellers[sellerIndex];
+    const adds = (result.selectedOffers || []).filter(offer => offer.source === "candidate");
+    const movedCopies = adds.reduce((sum, offer) => sum + quantity(offer), 0);
+    const movedCost = round(adds.reduce((sum, offer) => sum + quantity(offer) * offer.unitPrice, 0));
+    const unknownReason = comparisonProblem(baseline, result);
+    const saving = unknownReason ? null : round(total(baseline) - total(result));
+    const usedAfter = usedIndexes(result);
+    const droppedSellers = [...usedIndexes(baseline)]
+      .filter(index => !usedAfter.has(index) && cart.sellers[index])
+      .map(index => cart.sellers[index].sellerName);
+    const beforeIndex = cart.sellers.findIndex(entry => nameKey(entry.sellerName) === nameKey(capture.sellerName));
+    const beforeShipping = shipping(baseline, beforeIndex);
+    const afterShipping = shipping(result, sellerIndex);
+    const shippingDelta = beforeShipping === null || afterShipping === null ? null : round(afterShipping - beforeShipping);
+    const replacedCost = replacementCost(baseline, result, adds);
+    const premium = replacedCost === null ? null : round(movedCost - replacedCost);
+    let kind = "unknown";
+    if (saving !== null) {
+      if (saving <= SAVINGS_EPSILON) kind = "no-change";
+      else if (droppedSellers.length) kind = "drops-sellers";
+      else if (shippingDelta !== null && Math.abs(shippingDelta) <= SAVINGS_EPSILON) kind = "same-shipping";
+      else if (shippingDelta > SAVINGS_EPSILON && shippingDelta < saving) kind = "fills-shipment";
+    }
+    return {
+      sellerName: seller?.sellerName || capture.sellerName,
+      country: seller?.sellerCountry || capture.sellerCountry || "Unknown",
+      saving, movedCopies, movedCost,
+      reason: {
+        kind, droppedSellers,
+        dearerBy: premium > SAVINGS_EPSILON ? premium : null,
+        shippingDelta,
+        ...(kind === "unknown" ? { explanation: unknownReason || "Shipping change needs review" } : {})
+      }
+    };
+  });
+  // optimizeWithCandidates always asks for the baseline first. Supply the cached
+  // result on that call so the entire operation costs at most N + 2 real runs.
+  let first = true;
+  const full = optimizeWithCandidates({
+    cart, captures, merged: captures.length ? mergeFor(captures) : null,
+    optimize: (sellers, groups) => {
+      if (first) { first = false; return baseline; }
+      return optimize(sellers, groups);
+    }
+  });
+  const fullResult = full.candidateResult ?? baseline;
+  const planSaving = comparisonProblem(baseline, fullResult) ? null
+    : full.impact.state === "improved" ? full.impact.savings : 0;
+  rows.sort((a, b) => (b.saving ?? -Infinity) - (a.saving ?? -Infinity));
+  return { rows, planSaving, note: "Per-seller savings need not add up to the plan saving; moves can interact." };
+}
+
+function comparisonProblem(before, after) {
+  if ([before, after].some(result => result?.partialPlan || (result?.insufficientGroups || []).some(group =>
+    Number(group.missingQuantity ?? Math.max(0, Number(group.desiredQuantity || 0) - Number(group.allocatedQuantity || 0))) > 0))) {
+    return "Missing requested copies";
+  }
+  if ([before, after].some(result => !result || result.totalIncomplete || !Number.isFinite(total(result)))) {
+    return "Incomplete shipping or trustee costs";
+  }
+  const unresolved = result => Number.isFinite(result.unresolvedCount) ? result.unresolvedCount : (result.unresolvedSellers?.length || 0);
+  if (unresolved(before) !== unresolved(after)) return "Shipping resolution differs between plans";
+  return null;
+}
+
+function usedIndexes(result) {
+  return new Set(result.usedSellers?.map(entry => entry.sellerIndex)
+    ?? (result.selectedOffers || []).map(offer => offer.sellerIndex));
+}
+
+function shipping(result, index) {
+  if (!usedIndexes(result).has(index)) return 0;
+  const value = result.sellerCosts?.find(cost => cost.sellerIndex === index)?.shippingValue;
+  return Number.isFinite(value) ? value : null;
+}
+
+// Compare only demands receiving stock, so unrelated cart-card moves do not get
+// labelled as a premium on those stock copies. Include remaining cart allocations
+// for split quantities; refuse attribution when quantities cannot be reconciled.
+function replacementCost(before, after, adds) {
+  const moved = new Map();
+  for (const offer of adds) moved.set(cardKey(offer), (moved.get(cardKey(offer)) || 0) + quantity(offer));
+  let cost = 0;
+  for (const [key, count] of moved) {
+    const sum = result => (result.selectedOffers || [])
+      .filter(offer => offer.source !== "candidate" && cardKey(offer) === key)
+      .reduce((acc, offer) => ({ count: acc.count + quantity(offer), cost: acc.cost + quantity(offer) * offer.unitPrice }), { count: 0, cost: 0 });
+    const left = sum(before), right = sum(after);
+    if (left.count - right.count !== count) return null;
+    cost += left.cost - right.cost;
+  }
+  return Number.isFinite(cost) ? round(cost) : null;
+}
+
+export function describeSellerSaving(row, formatMoney = money) {
+  const amount = row.saving > SAVINGS_EPSILON ? `−${formatMoney(row.saving)}` : "—";
+  if (row.reason.kind === "no-change") return { amount: "—", detail: "No change to your total" };
+  if (row.reason.kind === "unknown") return { amount, detail: `Saving unknown: ${row.reason.explanation || "Plan comparison needs review"}` };
+  const lead = `Move ${row.movedCopies} card${row.movedCopies === 1 ? "" : "s"} here (${formatMoney(row.movedCost)})`;
+  if (row.reason.kind === "same-shipping") return { amount, detail: `${lead}, same shipping` };
+  if (row.reason.kind === "fills-shipment") return { amount, detail: `${lead}, fits in the same letter` };
+  const sellers = row.reason.droppedSellers;
+  const premium = row.reason.dearerBy > SAVINGS_EPSILON ? `${formatMoney(row.reason.dearerBy)} dearer, but ` : "";
+  return { amount, detail: `${lead}, ${premium}${sellers.join(" and ")} and ${sellers.length === 1 ? "its" : "their"} shipping drop out` };
+}
+
+export function headline(rows, planSaving, total) {
+  if (planSaving === null || !Number.isFinite(planSaving)) return null;
+  if (planSaving <= SAVINGS_EPSILON) return "Your sellers' stock does not lower your total.";
+  const count = rows.filter(row => row.saving > SAVINGS_EPSILON).length;
+  return `You can probably save about ${money(planSaving)}. Stock at ${count} of ${total} sellers lowers your total.`;
+}
