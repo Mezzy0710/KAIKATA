@@ -21,19 +21,20 @@ import {
   describeSteps,
   flowForCart,
   primaryAction,
+  isPlanCurrent,
   reduceFlow,
   sellerFromOffersUrl,
   pageTypeOf,
   summarizeConfirmedPlan,
   walkKeyOf,
   walkRowsToShow
-} from "./panel-steps.mjs?v=20261222a";
+} from "./panel-steps.mjs?v=20261222b";
 
 import { initPanelTheme } from "./panel-theme.mjs?v=20261222a";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261222a";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261222a";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261222b";
 
-import { drawStepBar, drawActions } from "./panel-shell.mjs?v=20261222a";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261222b";
 
 let homeVisible = true, watchSummary = {}, guideMeta = null, cartReadAt = null, restoringCart = false;
 let toastTimer;
@@ -56,14 +57,31 @@ async function refreshHomeData() {
   } catch { watchSummary = {}; }
   renderPanelSteps();
 }
-async function startNewCart() {
+let clearingPlan = false;
+async function clearPanelPlan(step = null) {
+  if (clearingPlan) return;
+  clearingPlan = true;
   try {
-    // Clear the shared plan before resetting local UI, so failed storage never claims success.
+    const stored = await host.storage.get([CONFIRMED_PLAN_KEY, ADD_PROGRESS_KEY]);
+    if ((step || stored?.[CONFIRMED_PLAN_KEY] || stored?.[ADD_PROGRESS_KEY]) && !await confirmPanelPlanClear()) return;
+    // Shared storage must succeed before the UI claims the plan is cleared.
     await host.storage.remove([CONFIRMED_PLAN_KEY, ADD_PROGRESS_KEY]);
     await store.clearPanelState();
-    ++confirmToken; confirmedPlan = null; flow = reduceFlow(flow, { type: 'reset' });
-    clearInput(); showPanelView('optimizer'); toast('Old plan cleared');
+    ++confirmToken; confirmedPlan = null; cartChangeWarning = false; lastSavedSignature = '';
+    if (step) {
+      flow = reduceFlow({ ...flow, walkDoneFor: '' }, { type: 'reopen', step, editable: true });
+      ui.render(); schedulePanelPersist();
+    } else {
+      flow = reduceFlow(flow, { type: 'reset' });
+      clearInput(); showPanelView('optimizer');
+    }
+    toast('Old plan cleared');
   } catch { toast('Could not clear the old plan. Try again.'); }
+  finally { clearingPlan = false; }
+}
+// Part C can use this for “Adjust quantities or printings”; confirmed plans stay read-only.
+export function openPanelStepForEditing(step = 'lists') {
+  if (isPanel()) dispatchFlow({ type: 'reopen', step, editable: !isPlanCurrent(stepView()) });
 }
 
 const PERSIST_DELAY_MS = 400;
@@ -132,15 +150,15 @@ export async function initPanel() {
   await initPanelTheme({ store, button: q('#panelThemeButton'), onError: toast });
   initPanelTooltip();
   for (const id of ['#panelHomeButton', '#panelStepHome']) q(id).addEventListener('click', () => showPanelView('home'));
-  q('#panelReset').addEventListener('click', startNewCart);
+  q('#panelReset').addEventListener('click', () => clearPanelPlan());
   q('#panelReturn').addEventListener('click', () => dispatchFlow({ type: 'close-reopened' }));
   q('#panelBack').addEventListener('click', () => {
     const previous = STEP_IDS.slice(0, STEP_IDS.indexOf(lastRendered)).reverse()
       .find(id => !describeSteps(stepView(), activePage).find(step => step.id === id).skipped);
-    if (previous) dispatchFlow({ type: 'reopen', step: previous });
+    if (previous) openPanelStepForEditing(previous);
   });
   q('#panelPrimary').addEventListener('click', () => {
-    if (flow.open && flow.open !== describeSteps(stepView(), activePage).find(step => step.status === 'current').id) dispatchFlow({ type: 'close-reopened' });
+    if (flow.open && !isEditableReopen(stepView()) && flow.open !== describeSteps(stepView(), activePage).find(step => step.status === 'current').id) dispatchFlow({ type: 'close-reopened' });
     else if (lastRendered === 'cart') elements.panelReadCartButton?.click();
     else q(`[data-step-primary="${lastRendered}"]`)?.click();
   });
@@ -191,7 +209,7 @@ export async function refreshActivePage() {
   const page = await host.getActivePage();
   const info = detectPageType(page.url);
   // Navigating is a choice of its own: a step the user reopened gives way to the page.
-  if (stepsActive && activePageKnown && info.type !== activePage.type && flow.open) flow = { ...flow, open: null };
+  if (stepsActive && activePageKnown && info.type !== activePage.type) flow = reduceFlow(flow, { type: "page-type-change" });
   activePageKnown = true;
   activePage = { type: info.type, seller: info.type === "seller-offers" ? sellerFromOffersUrl(page.url) : "", url: page.url };
   stockCaptureMessage = "";
@@ -246,7 +264,7 @@ export async function readCartFromActivePage() {
     }
     cartChangeWarning = true;
   }
-  flow = { ...flow, open: null };
+  flow = reduceFlow(flow, { type: "close-reopened" });
   importCartPayload(result.payload);
   if (cartChangeWarning) setPanelMessage("Your cart has changes beyond the confirmed additions. Review and optimize it again.");
   return result;
@@ -377,7 +395,7 @@ export function renderPanelSteps() {
   lastRendered = open;
 
   renderPanelHome(q('#panelHome'), { ...view, activePage }, watchSummary, guideMeta, showPanelView);
-  drawStepBar(steps, view, cartReadAt, dispatchFlow);
+  drawStepBar(steps, view, cartReadAt, dispatchFlow, () => clearPanelPlan(lastRendered));
   drawActions(steps, view, activePage);
   for (const step of steps) drawCard(step, view);
   if (elements.panelMessage) elements.panelMessage.hidden = open !== "cart" && !cartChangeWarning;
@@ -394,7 +412,7 @@ function drawCard(step, view) {
   card.classList.toggle("is-open", step.open);
   card.classList.toggle("is-done", step.status === "done" && !step.open);
   const body = q('.step-body', card);
-  if (body) { body.hidden = !step.open; body.disabled = step.open && step.status === 'done'; }
+  if (body) { body.hidden = !step.open; body.disabled = step.open && step.status === 'done' && !isEditableReopen(view); }
   const primary = q("[data-step-primary]", card);
   if (primary && step.open) {
     const action = primaryAction(step.id, view, activePage);
@@ -408,7 +426,7 @@ function drawCard(step, view) {
 // The primary buttons drive the app's own controls; nothing is re-implemented here.
 function performPrimary(stepId) {
   const action = primaryAction(stepId, stepView(), activePage).action;
-  flow = { ...flow, open: null };
+  flow = reduceFlow(flow, { type: "close-reopened" });
   switch (action) {
     case "accept-lists":
       dispatchFlow({ type: "accept-lists", cartKey: lastCartKey });

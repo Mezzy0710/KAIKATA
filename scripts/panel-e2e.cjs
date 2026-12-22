@@ -22,6 +22,8 @@ const display = (prefix) => ["none", "inline", "inline-block", "block", "flex", 
 const BOOTSTRAP = [display(""), `@media (min-width:576px){${display("sm-")}}`, `@media (min-width:768px){${display("md-")}}`,
   `@media (min-width:992px){${display("lg-")}}`, ".collapse:not(.show),.modal,.dropdown-menu,.tooltip{display:none!important}"].join("\n");
 
+const APP_CONTEXT_SPEC = fs.readFileSync(path.join(ROOT, 'src/panel-flow.mjs'), 'utf8')
+  .match(/from "(\.\/app-context\.mjs\?v=[^"]+)"/)[1].replace('./', './src/');
 const results = [];
 const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ? "✓" : "✗"} ${name}${ok ? "" : ` — ${detail}`}`); };
 
@@ -57,6 +59,7 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
         chrome.tabs.onActivated.addListener = (fn) => listeners.push(fn);
         window.__fireActive = () => listeners.forEach((fn) => fn());
       }, { id: cartTabId, url: CART_URL });
+      panel.on('dialog', async dialog => { check('no native confirm or alert', false, dialog.message()); await dialog.dismiss(); });
       panel.on("pageerror", (e) => console.log("panel page error:", e.message));
       await panel.goto(`chrome-extension://${extId}/app/panel.html`);
       await panel.waitForSelector("#panelHeader[aria-busy=false]", { timeout: 10000 });
@@ -82,13 +85,17 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       const primary = () => "#panelPrimary";
       const waitOpen = (id) => panel.waitForFunction((step) => document.querySelector(`.step-card[data-step="${step}"]:not([hidden]) .step-body:not([hidden])`), id, { timeout: 15000 });
 
+      check('panel background has no transition', await panel.evaluate(() => getComputedStyle(document.body).transitionDuration === '0s'));
+      await panel.click('#panelHomeButton');
+      check('disabled Price Guide has no chevron', await panel.locator('.tile[aria-disabled="true"] .chev').count() === 0);
+      await panel.getByRole('button', { name: /Cart Optimizer.*Find the cheapest/ }).click();
       check("cart step is open first", JSON.stringify(await openSteps()) === '["cart"]', JSON.stringify(await openSteps()));
       await panel.click("#panelPrimary");
       await panel.waitForFunction(() => document.querySelector("#cartInput").value.length > 100, null, { timeout: 10000 });
       check("Read cart imported the cart", true);
       await waitOpen("lists");
       const summary = (await panel.locator('#panelCartContext').innerText()).replace(/\s+/g, " ");
-      check("lists opens with the cart summary", /^Cart · \d+ cards · 10 sellers · €336\.53/.test(summary), summary);
+      check("lists opens with the cart summary", /^Cart · \d+ cards · 30 copies · 10 sellers · €336\.53 · Read today$/.test(summary), summary);
       check("only current step is shown", JSON.stringify(await visibleCards()) === '["lists"]', JSON.stringify(await visibleCards()));
       if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "panel-2-lists.png") });
 
@@ -103,9 +110,31 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
 
       await panel.click(primary("lists"));
       await waitOpen("sync");
+      // A minimal captured-stock fixture makes Stock a non-skipped step for the two Back checks.
+      await panel.evaluate(async spec => {
+        const { state, ui } = await import(spec);
+        state.candidateSellers = [{ sellerName: 'Seller06', offers: [], capturedAt: new Date().toISOString() }]; ui.render();
+      }, APP_CONTEXT_SPEC);
       await panel.click(primary("sync"));
       await waitOpen("plan");
       check("lists → sync → plan", true);
+      await panel.click('#panelBack'); await waitOpen('sync');
+      check('Back opens unconfirmed Stock editable', await panel.locator('[data-step-body="sync"]').evaluate(node => !node.disabled));
+      await panel.click('#panelBack'); await waitOpen('lists');
+      let quantity = panel.locator('[data-card-qty]').first();
+      const originalQuantity = Number(await quantity.inputValue());
+      await panel.locator('[data-action="increment-qty"]').first().click();
+      check('Plan → Back → Back allows quantity +', Number(await quantity.inputValue()) === originalQuantity + 1);
+      await panel.locator('[data-action="decrement-qty"]').first().click();
+      await panel.click('#panelPrimary'); await waitOpen('plan');
+      check('continuing from editable Lists re-derives Plan', true);
+      await panel.click('.seg[data-step="lists"]'); await waitOpen('lists');
+      check('segments still reopen read-only before confirmation', await quantity.isDisabled());
+      await panel.click('#panelPrimary'); await waitOpen('plan');
+      await panel.evaluate(async spec => { const { state, ui } = await import(spec); state.candidateSellers = []; ui.render(); }, APP_CONTEXT_SPEC);
+      await panel.click('#panelBack'); await waitOpen('lists');
+      check('Back skips Stock when there are no captures', true);
+      await panel.click('#panelPrimary'); await waitOpen('plan');
       await panel.click(primary("plan"));
       await panel.waitForSelector("#optimizationSummary .summary-breakdown-row, #optimizationSummary #confirmPlanButton", { state: "attached", timeout: 15000 });
       await panel.waitForFunction(() => document.querySelector("#panelPrimary")?.textContent === "Confirm plan", null, { timeout: 15000 });
@@ -171,13 +200,77 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       await panel.click('#panelThemeButton');
       const chosenMode = await panel.locator('body').getAttribute('data-mode');
       await panel.waitForFunction(async mode => (await chrome.storage.local.get('kaikataThemeV1')).kaikataThemeV1?.mode === mode, chosenMode);
+      await panel.waitForFunction(async () => (await chrome.storage.local.get('kaikataPanelStateV1')).kaikataPanelStateV1?.state.openStep === '');
       await panel.reload();
       await panel.waitForSelector('#panelHeader[aria-busy=false]');
+      await waitOpen('verify');
       check('theme survives reload', await panel.locator('body').getAttribute('data-mode') === chosenMode);
-      await panel.click('#panelReset');
+      quantity = panel.locator('[data-card-qty]').first();
+      const planKeys = ['cartforgeConfirmedPlanV3', 'cartforgeAddProgressV1'];
+      await panel.evaluate(async () => {
+        const plan = (await chrome.storage.local.get('cartforgeConfirmedPlanV3')).cartforgeConfirmedPlanV3.plan;
+        await chrome.storage.local.set({ cartforgeAddProgressV1: { sessionId: plan.optimizationSessionId, quantities: { '1': 1 } } });
+      });
+      const beforeChange = await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys);
+      const cartBeforeChange = await panel.inputValue('#cartInput');
+      await panel.click('#panelBack'); await waitOpen('walk');
+      check('confirmed Back opens Add read-only', await panel.locator('[data-step-body="walk"]').evaluate(node => node.disabled));
+      await panel.click('#panelBack'); await waitOpen('plan');
+      check('confirmed Back opens Plan read-only', await panel.locator('[data-step-body="plan"]').evaluate(node => node.disabled));
+      await panel.click('#panelBack'); await waitOpen('lists');
+      check('confirmed Lists quantity is disabled', await quantity.isDisabled());
+      await panel.click('#panelChangePlan');
+      await panel.locator('[role="alertdialog"]').waitFor();
+      check('inline confirm receives focus', await panel.locator('#panelClearConfirm').evaluate(node => document.activeElement === node));
+      check('inline confirmation explains lost marks', /Clear the plan for this cart\? The marks on Cardmarket disappear\./.test((await panel.locator('#panelClearConfirm').innerText()).replace(/\s+/g, ' ')));
+      await panel.click('#panelKeepPlan');
+      check('Keep preserves plan, progress, cart and read-only Lists',
+        JSON.stringify(await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys)) === JSON.stringify(beforeChange)
+        && await panel.inputValue('#cartInput') === cartBeforeChange && await quantity.isDisabled());
+      check('Keep restores focus', await panel.locator('#panelChangePlan').evaluate(node => document.activeElement === node));
+      await panel.click('#panelChangePlan'); await panel.locator('[role="alertdialog"]').waitFor();
+      await panel.keyboard.press('Escape');
+      check('Escape keeps the plan', await panel.locator('[role="alertdialog"]').count() === 0
+        && JSON.stringify(await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys)) === JSON.stringify(beforeChange));
+      await panel.click('#panelChangePlan'); await panel.click('#panelClearPlan');
+      await panel.waitForFunction(() => !document.querySelector('[data-step-body="lists"]').disabled);
+      await cart.waitForFunction(() => !document.querySelector('[data-cartforge-mark]'));
+      check('Clear plan removes both wire keys and keeps the cart',
+        Object.keys(await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys)).length === 0
+        && await panel.inputValue('#cartInput') === cartBeforeChange);
+      const editQuantity = Number(await quantity.inputValue());
+      await panel.locator('[data-action="increment-qty"]').first().click();
+      check('re-planning opens Lists editable', Number(await quantity.inputValue()) === editQuantity + 1);
+      await panel.locator('[data-action="decrement-qty"]').first().click();
+      await panel.click('#panelPrimary'); await waitOpen('plan');
+      check('edits require re-optimization', await panel.locator('#panelPrimary').innerText() === 'Re-optimize your cart');
+      await panel.click('#panelPrimary');
+      await panel.waitForFunction(() => document.querySelector('#panelPrimary').textContent === 'Confirm plan');
+      await panel.click('#panelPrimary'); await waitOpen('verify');
+      await panel.click('#panelReset'); await panel.locator('[role="alertdialog"]').waitFor();
+      const beforeReset = await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys);
+      await panel.click('#panelKeepPlan');
+      check('Start new cart → Keep changes nothing', await panel.inputValue('#cartInput') === cartBeforeChange
+        && JSON.stringify(await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys)) === JSON.stringify(beforeReset));
+      await panel.click('#panelReset'); await panel.locator('[role="alertdialog"]').waitFor();
+      await panel.keyboard.press('Escape');
+      check('Start new cart → Escape keeps the cart', await panel.inputValue('#cartInput') === cartBeforeChange);
+      await panel.click('#panelReset'); await panel.click('#panelClearPlan');
+      await waitOpen('cart');
       await panel.waitForFunction(() => document.querySelector('#panelToast')?.textContent === 'Old plan cleared');
       check('reset clears the input', await panel.inputValue('#cartInput') === '');
-      check('reset clears the shared plan', await panel.evaluate(async () => !(await chrome.storage.local.get('cartforgeConfirmedPlanV3')).cartforgeConfirmedPlanV3));
+      check('reset clears the shared plan', Object.keys(await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys)).length === 0);
+      await panel.click('#panelPrimary'); await waitOpen('lists');
+      await panel.click('#panelReset'); await waitOpen('cart');
+      check('without a plan reset clears directly and toasts', await panel.inputValue('#cartInput') === ''
+        && await panel.locator('[role="alertdialog"]').count() === 0
+        && await panel.locator('#panelToast').innerText() === 'Old plan cleared');
+      await panel.evaluate(() => chrome.storage.local.set({ cartforgeAddProgressV1: { sessionId: 'progress-only', quantities: { '1': 1 } } }));
+      await panel.click('#panelReset'); await panel.locator('[role="alertdialog"]').waitFor();
+      await panel.click('#panelKeepPlan');
+      check('progress alone also requires confirmation', await panel.evaluate(async () => Boolean((await chrome.storage.local.get('cartforgeAddProgressV1')).cartforgeAddProgressV1)));
+      await panel.click('#panelReset'); await panel.click('#panelClearPlan');
+      await panel.waitForFunction(async () => !(await chrome.storage.local.get('cartforgeAddProgressV1')).cartforgeAddProgressV1);
     }
   } finally {
     await context.close();

@@ -1,7 +1,7 @@
 import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
 import { PRICE_GUIDE_STORAGE_KEY } from './price-guide.mjs';
-import { deriveStep, STEP_IDS, STEP_COPY } from './panel-steps.mjs?v=20261222a';
+import { deriveStep, STEP_IDS, STEP_COPY } from './panel-steps.mjs?v=20261222b';
 import { PAGE_TYPES, isCardmarketUrl } from './page-type.mjs?v=20261218a';
 
 export function suggestedTile(page) {
@@ -57,7 +57,9 @@ export function renderPanelHome(root, state, watchSummary, guideMeta, onOpen) {
     if (id === 'guide') { tile.dataset.tip = 'Planned: price history and trend statistics per card, to judge whether to buy now or wait.'; tile.setAttribute('aria-disabled', 'true'); title.append(el('span', 'badge b-muted', '◷ Coming later')); }
     else tile.addEventListener('click', () => onOpen(id));
     copy.append(title, el('span', 'tile-desc', desc), el('span', 'tile-status', statuses[id]));
-    tile.append(symbol, copy, el('span', 'chev', '›')); tiles.append(tile);
+    tile.append(symbol, copy);
+    if (tile.getAttribute('aria-disabled') !== 'true') tile.append(el('span', 'chev', '›'));
+    tiles.append(tile);
   }
   root.replaceChildren(heading, tiles, el('p', 'tile-desc', 'KAIKATA only advises. It never changes your cart or places an order.'));
 }

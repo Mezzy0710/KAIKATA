@@ -37,7 +37,7 @@ export const STEP_COPY = {
     "label": "Stock",
     "title": "Seller stock",
     "sub": "Find stock that lowers your total",
-    "tip": "Optional. KAIKATA opens each seller's “Articles on my wants list” page one at a time (about 3 s each) and finds stock that lowers your total: cheaper copies, cards that fit in a shipment you already pay for, or cards that let you drop a seller and its shipping."
+    "tip": "Optional. KAIKATA opens each seller's “Articles on my wants list” page one at a time (about 3 s each) and finds stock that lowers your total: a better price for a card you need, cards that fit in a shipment you already pay for, or cards that let you drop a seller and its shipping."
   },
   "plan": {
     "label": "Plan",
@@ -179,7 +179,7 @@ export function describeSteps(state, pageType, override = null) {
 
 // cartKey: which cart the two "moved past" flags were given for (see cartKeyOf); a different
 // cart starts the flow again.
-export const INITIAL_FLOW = Object.freeze({ listsAccepted: false, syncSkipped: false, walkDoneFor: "", cartKey: "", open: null });
+export const INITIAL_FLOW = Object.freeze({ listsAccepted: false, syncSkipped: false, walkDoneFor: "", cartKey: "", open: null, editable: false });
 
 // A short stable key of a canonical cart string (djb2): equal carts, equal keys.
 export function cartKeyOf(text) {
@@ -195,7 +195,7 @@ export function cartKeyOf(text) {
 // Flags given for another cart do not carry over; the user's open choice goes with them.
 export function flowForCart(flow, cartKey) {
   const base = { ...INITIAL_FLOW, ...(flow || {}) };
-  if (!cartKey) return base.listsAccepted || base.syncSkipped || base.cartKey ? { ...INITIAL_FLOW } : base;
+  if (!cartKey) return base.listsAccepted || base.syncSkipped || base.cartKey || base.open || base.editable ? { ...INITIAL_FLOW } : base;
   return base.cartKey && base.cartKey !== cartKey ? { ...INITIAL_FLOW } : base;
 }
 
@@ -203,15 +203,16 @@ export function reduceFlow(flow, action) {
   const base = { ...INITIAL_FLOW, ...(flow || {}) };
   switch (action?.type) {
     case "reopen":
-      return STEP_IDS.includes(action.step) ? { ...base, open: action.step } : base;
+      return STEP_IDS.includes(action.step) ? { ...base, open: action.step, editable: action.editable === true } : base;
+    case "page-type-change":
     case "close-reopened":
-      return { ...base, open: null };
+      return { ...base, open: null, editable: false };
     case "accept-lists":
-      return { ...base, listsAccepted: true, cartKey: action.cartKey || base.cartKey, open: null };
+      return { ...base, listsAccepted: true, cartKey: action.cartKey || base.cartKey, open: null, editable: false };
     case "skip-sync":
-      return { ...base, syncSkipped: true, open: null };
+      return { ...base, syncSkipped: true, open: null, editable: false };
     case "walk-done":
-      return { ...base, walkDoneFor: String(action.walkKey || ""), open: null };
+      return { ...base, walkDoneFor: String(action.walkKey || ""), open: null, editable: false };
     case "reset": // a new or cleared cart starts the flow again
       return { ...INITIAL_FLOW };
     default:

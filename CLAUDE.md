@@ -355,3 +355,20 @@ Branch: `codex/step-6c-optimizer-integration`
 
 
 ✅ **Step 6C demand and Wizard integration** (20 Dec 2026, extension 2.5.0): `src/offer-demand-adapter.mjs` consumes the selected `kaikataPageCapturesV1` capture through an explicit boundary. It creates per-want demands only for cards already in cart/Wizard input, with each row's quantity and restrictions (printing, language, minimum condition, foil, signed, altered). Unknown fields block matching and are listed in the panel; an explicit row override is required to proceed with unverified details. Wizard captures convert to the existing extracted-cart payload and preserve observed shipping charges and article quantities. Trustee remains unknown; known-cost subtotals are labelled and savings are suppressed. Changed Wizard shipment contents are identified as uncertain and suppress savings. Wizard imports skip Scryfall enrichment, preserving the no-background-request boundary. Website, standalone tab, cart-only optimizer snapshots, panel step flow and seller-walk progress remain covered. Against latest main, the suite plus performance passes 53/53 and packaging passes at 2.6.0 (78 files). Both Chromium panel fixture scripts passed in a separate checkout with cached Playwright. Live Cardmarket remains unverified.
+
+
+### 2.9.0 panel review follow-up (PR 103, 22 Dec 2026)
+
+A1–A3 and A5–A7: Back opens the previous non-skipped step editable before a current confirmed plan exists. Segment navigation remains read-only. `openPanelStepForEditing(step = 'lists')` is the Part C entry point for "Adjust quantities or printings". A current confirmed plan locks reopening and offers "Change and re-plan" with an inline confirmation. It removes the confirmed plan/add progress, retains the cart and opens editing. Start new cart uses the same confirmation when either shared value exists; Keep/Escape preserve state. The reducer's additive `editable` flag is transient and never changes step derivation or persisted wire keys.
+
+Stock tooltip wording now describes a better price for a needed card. Panel context includes copies; disabled tiles omit their chevron; panel body transitions are off. Website/app-tab behavior is unchanged by these panel-scoped rules. Modules stay below 800 lines and import versions remain consistent.
+
+CI verification: package at 2.9.0, then run `scripts/panel-e2e.cjs` (editable Back, skipped steps, confirmed read-only steps, Keep/Escape/focus, clear-and-replan retaining the cart, guarded/direct reset, progress-only confirmation), `scripts/panel-captures-e2e.cjs`, `scripts/watchlist-entry-e2e.cjs` and `tests/watchlist-browser.mjs`. Compare `scripts/dom-snapshot.cjs` with the pre-change baseline for website/app regression coverage. Ordinary verification: `bash tests/run-all.sh`, `node --check scripts/panel-e2e.cjs`, `node scripts/package-extension.mjs --no-zip`.
+
+Validation for this follow-up: `bash tests/run-all.sh` passed 64/64; `node scripts/package-extension.mjs --no-zip` produced 2.9.0 (91 files). Node syntax validation of the CI script and `git diff --check` passed. Browser checks remain pending in CI.
+
+Recommended Codex setup: GPT-6, standard speed, high reasoning effort for flow/storage changes because a navigation regression could discard a confirmed plan.
+
+Ready-to-paste continuation prompt:
+
+> Continue KAIKATA PR 103 on existing branch codex/ui-290-shell. Verify the Opus A1–A3/A5–A7 follow-up: editable Back before confirmation, read-only segments and confirmed steps, inline Clear plan/Keep with Escape and focus, re-plan retaining the cart, guarded Start new cart, accurate Stock copy, card/copy context, no panel background transition or disabled tile chevrons. Part C should call openPanelStepForEditing('lists') for Adjust quantities or printings. Keep changes panel-only, step ids/deriveStep/isPlanCurrent and cartforge wire keys unchanged, additive persistence only, one version per import, modules under 800 lines and no cycles. Run bash tests/run-all.sh and package-extension --no-zip at 2.9.0. Use CI for panel-e2e, panel-captures-e2e, watchlist browser checks and baseline DOM comparison. Never merge, force-push or push to main.

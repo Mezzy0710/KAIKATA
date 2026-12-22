@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { homeTileStatus, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261222a';
-import { STEP_COPY } from '../src/panel-steps.mjs?v=20261222a';
+import { homeTileStatus, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261222b';
+import { STEP_COPY } from '../src/panel-steps.mjs?v=20261222b';
 const cart = { parsed: { sellers: [{}] }, activePage: 'cart' };
 const pastLists = { ...cart, panelFlow: { listsAccepted: true } };
 const pastStock = { ...pastLists, candidateSellers: [{}] };

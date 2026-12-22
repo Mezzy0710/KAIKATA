@@ -4370,3 +4370,11 @@ body.surface-panel .shopping-list-accordion.step-active,
 body.surface-panel .advanced-accordion > summary:hover,
 body.surface-panel .qty-input:focus,
 body.surface-panel .surface-panel #panelStepBar .step-dot--current{color:var(--primary-hover)}
+
+/* Panel navigation and plan confirmation. */
+body.surface-panel{transition:none}
+body.surface-panel .tile[aria-disabled="true"] .chev{display:none}
+body.surface-panel .viewing{flex-wrap:wrap}
+body.surface-panel .panel-clear-confirm{margin-top:12px;padding:12px;border:1px solid var(--destructive);border-radius:var(--radius);background:var(--card);color:var(--foreground)}
+body.surface-panel .panel-clear-confirm .btn{margin-right:8px}
+body.surface-panel .btn-destructive{background:var(--destructive);color:var(--primary-foreground)}

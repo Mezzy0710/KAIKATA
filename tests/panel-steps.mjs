@@ -1,8 +1,9 @@
 // The side panel's step flow (src/panel-steps.mjs): which step is current for every state and
 // page type, the one-line summaries, reopening, the primary button, and the stored-plan summary.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
+import { panelCartSummary, isEditableReopen } from "../src/panel-shell.mjs?v=20261222b";
 import { buildOfferGroups } from "../src/offer-groups.mjs";
 import {
   STEP_IDS, STEP_COPY, STEP_LABELS,
@@ -23,7 +24,7 @@ import {
   walkKeyOf,
   isWalkDone,
   sellerFromOffersUrl
-} from "../src/panel-steps.mjs?v=20261222a";
+} from "../src/panel-steps.mjs?v=20261222b";
 
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
 const styles = await readFile(new URL("../styles.css", import.meta.url), "utf8");
@@ -205,10 +206,10 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
 
   // Going forward again keeps the flags and the plan; only the open choice is released.
   const accepted2 = reduceFlow({ listsAccepted: true, syncSkipped: false, cartKey: "k1", open: "lists" }, { type: "accept-lists" });
-  assert.deepEqual(accepted2, { listsAccepted: true, syncSkipped: false, walkDoneFor: "", cartKey: "k1", open: null });
+  assert.deepEqual(accepted2, { listsAccepted: true, syncSkipped: false, walkDoneFor: "", cartKey: "k1", open: null, editable: false });
   assert.equal(reduceFlow(INITIAL_FLOW, { type: "accept-lists", cartKey: "k2" }).cartKey, "k2");
   const skipped = reduceFlow({ listsAccepted: true, syncSkipped: false, cartKey: "k1", open: "sync" }, { type: "skip-sync" });
-  assert.deepEqual(skipped, { listsAccepted: true, syncSkipped: true, walkDoneFor: "", cartKey: "k1", open: null });
+  assert.deepEqual(skipped, { listsAccepted: true, syncSkipped: true, walkDoneFor: "", cartKey: "k1", open: null, editable: false });
   assert.deepEqual(reduceFlow(skipped, { type: "close-reopened" }), skipped);
   assert.deepEqual(reduceFlow(skipped, { type: "reset" }), INITIAL_FLOW);
   assert.deepEqual(reduceFlow(null, { type: "unknown" }), INITIAL_FLOW);
@@ -218,7 +219,7 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
 
 // ── a different cart starts the flow again ────────────────────────────────────────────────
 {
-  const flow = { listsAccepted: true, syncSkipped: true, walkDoneFor: "", cartKey: "k1", open: "lists" };
+  const flow = { listsAccepted: true, syncSkipped: true, walkDoneFor: "", cartKey: "k1", open: "lists", editable: false };
   assert.deepEqual(flowForCart(flow, "k1"), flow, "same cart: untouched");
   assert.deepEqual(flowForCart(flow, "k2"), INITIAL_FLOW, "another cart");
   assert.deepEqual(flowForCart(flow, ""), INITIAL_FLOW, "cart cleared");
@@ -229,11 +230,47 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
   assert.notEqual(cartKeyOf("abc"), cartKeyOf("abd"));
 }
 
+// Editable reopening is UI-only, opt-in and transient; segments keep the default read-only mode.
+{
+  const base = { ...INITIAL_FLOW, listsAccepted: true, syncSkipped: true, cartKey: 'k1' };
+  const editable = reduceFlow(base, { type: 'reopen', step: 'lists', editable: true });
+  assert.deepEqual(editable, { ...base, open: 'lists', editable: true });
+  assert.equal(deriveStep(makeState({ panelFlow: editable }), 'cart'), 'plan');
+  assert.equal(isEditableReopen(makeState({ panelFlow: editable })), true);
+  assert.equal(isEditableReopen(confirmed(planWithoutAdds, { panelFlow: editable })), false, 'a current plan always locks reopening');
+  assert.equal(reduceFlow(editable, { type: 'reopen', step: 'cart' }).editable, false, 'segment navigation is read-only');
+  for (const type of ['close-reopened', 'accept-lists', 'skip-sync', 'walk-done', 'page-type-change', 'reset']) {
+    const next = reduceFlow(editable, { type });
+    assert.equal(next.editable, false, type);
+    assert.equal(next.open, null, type);
+  }
+  assert.deepEqual(flowForCart(editable, 'k2'), INITIAL_FLOW);
+  assert.deepEqual(flowForCart(editable, ''), INITIAL_FLOW);
+  assert.deepEqual(flowForCart({ ...INITIAL_FLOW, open: 'cart', editable: true }, ''), INITIAL_FLOW);
+}
+assert.doesNotMatch(JSON.stringify(STEP_COPY), /cheaper copies/i);
+async function checkCopy(directory) {
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const file = new URL(entry.name + (entry.isDirectory() ? '/' : ''), directory);
+    if (entry.isDirectory()) await checkCopy(file);
+    else assert.doesNotMatch(await readFile(file, 'utf8'), /cheaper copies/i, file.pathname);
+  }
+}
+await checkCopy(new URL('../src/', import.meta.url));
+for (const name of ['../index.html', '../prototypes/side-panel-2.9.0.html']) {
+  assert.doesNotMatch(await readFile(new URL(name, import.meta.url), 'utf8'), /cheaper copies/i, name);
+}
+assert.match(styles, /body\.surface-panel\s*\{\s*transition:\s*none\s*}/);
+assert.match(styles, /body\.surface-panel \.tile\[aria-disabled="true"\] \.chev\{display:none}/);
+
 // ── stepSummary ────────────────────────────────────────────────────────────────────────────
 {
   const cartLine = stepSummary("cart", makeState());
   assert.equal(cartLine, `Cart · ${offerGroups.length} cards · 10 sellers · €336.53`, "2026-12 cart acceptance summary");
   assert.match(cartLine, /^Cart · \d+ cards · 10 sellers · €336\.53$/);
+  assert.equal(panelCartSummary(makeState()), `Cart · ${offerGroups.length} cards · 30 copies · 10 sellers · €336.53`);
+  assert.equal(panelCartSummary({ parsed: { sellers: [{ total: 1, items: [{ quantity: 1 }] }] } }), 'Cart · 1 card · 1 copy · 1 seller · €1.00');
+  assert.equal(panelCartSummary(empty), 'Cart · not read yet');
   assert.equal(stepSummary("cart", empty), "Cart · not read yet");
   assert.equal(stepSummary("cart", { parsed: { sellers: [{ total: 1, items: [{}, {}] }] } }), "Cart · 2 cards · 1 seller · €1.00", "falls back to rows without offer groups");
 

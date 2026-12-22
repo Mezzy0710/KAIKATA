@@ -1,13 +1,21 @@
 // Panel shell rendering only. Flow data and navigation are supplied by the controller.
-import { STEP_IDS, STEP_COPY, stepSummary, primaryAction } from './panel-steps.mjs?v=20261222a';
-import { dataAge } from './panel-home.mjs?v=20261222a';
+import { STEP_IDS, STEP_COPY, stepSummary, primaryAction, isPlanCurrent } from './panel-steps.mjs?v=20261222b';
+import { dataAge } from './panel-home.mjs?v=20261222b';
 const q = selector => document.querySelector(selector);
 function el(tag, className = '', text) {
   const node = document.createElement(tag); node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 }
-export function drawStepBar(steps, view, cartReadAt, dispatchFlow) {
+export function panelCartSummary(view) {
+  const copies = (view.parsed?.sellers || []).reduce((sum, seller) =>
+    sum + (seller.items || []).reduce((count, item) => count + (Number(item.quantity) || 0), 0), 0);
+  return stepSummary('cart', view).replace(/( · \d+ cards?)/, `$1 · ${copies} ${copies === 1 ? 'copy' : 'copies'}`);
+}
+export function isEditableReopen(view) {
+  return view.panelFlow?.editable === true && !isPlanCurrent(view);
+}
+export function drawStepBar(steps, view, cartReadAt, dispatchFlow, changeAndReplan) {
   const bar = q('#panelStepBar');
   const open = steps.find(step => step.open), current = steps.find(step => step.status === 'current');
   const copy = STEP_COPY[open.id];
@@ -16,8 +24,16 @@ export function drawStepBar(steps, view, cartReadAt, dispatchFlow) {
   q('#panelStepSub').textContent = copy.sub;
   q('#panelStepInfo').dataset.tip = copy.tip;
   q('#panelCartContext').hidden = !view.parsed?.sellers?.length;
-  q('#panelCartContext').textContent = `${stepSummary('cart', view)} · ${cartReadAt ? `Read ${dataAge(cartReadAt)}` : 'Read time unknown'}`;
-  q('#panelViewing').hidden = open.id === current.id;
+  q('#panelCartContext').textContent = `${panelCartSummary(view)} · ${cartReadAt ? `Read ${dataAge(cartReadAt)}` : 'Read time unknown'}`;
+  q('#panelViewing').hidden = open.id === current.id || isEditableReopen(view);
+  let change = q('#panelChangePlan');
+  if (!change) {
+    change = el('button', 'btn btn-outline', 'Change and re-plan');
+    change.id = 'panelChangePlan'; change.type = 'button';
+    change.addEventListener('click', () => changeAndReplan());
+    q('#panelViewing').append(change);
+  }
+  change.hidden = !isPlanCurrent(view);
   q('#panelReturn').textContent = `Back to ${STEP_COPY[current.id].title}`;
   if (!bar.children.length) {
     for (const id of STEP_IDS) {
@@ -51,7 +67,7 @@ export function drawStepBar(steps, view, cartReadAt, dispatchFlow) {
 
 export function drawActions(steps, view, activePage) {
   const open = steps.find(step => step.open), current = steps.find(step => step.status === 'current');
-  const reviewing = open.id !== current.id;
+  const reviewing = open.id !== current.id && !isEditableReopen(view);
   const action = primaryAction(open.id, view, activePage);
   q('#panelActions').classList.remove('hidden');
   q('#panelBack').hidden = open.id === 'cart';
@@ -61,3 +77,35 @@ export function drawActions(steps, view, activePage) {
   if (captures) { captures.hidden = reviewing; captures.inert = reviewing; }
 }
 
+let pendingClear = false;
+export function confirmPanelPlanClear() {
+  if (pendingClear) { q('#panelClearConfirm')?.focus(); return Promise.resolve(false); }
+  pendingClear = true;
+  const trigger = document.activeElement;
+  const dialog = el('div', 'panel-clear-confirm');
+  dialog.id = 'panelClearConfirm'; dialog.tabIndex = -1;
+  dialog.setAttribute('role', 'alertdialog');
+  dialog.setAttribute('aria-labelledby', 'panelClearTitle');
+  dialog.setAttribute('aria-describedby', 'panelClearDescription');
+  const title = el('strong', '', 'Clear the plan for this cart?'); title.id = 'panelClearTitle';
+  const description = el('p', '', 'The marks on Cardmarket disappear.'); description.id = 'panelClearDescription';
+  const clear = el('button', 'btn btn-destructive', 'Clear plan'), keep = el('button', 'btn btn-outline', 'Keep');
+  clear.type = keep.type = 'button'; clear.id = 'panelClearPlan'; keep.id = 'panelKeepPlan';
+  dialog.append(title, description, clear, keep);
+  q('#panelBar').append(dialog);
+  dialog.focus();
+  return new Promise(resolve => {
+    const finish = approved => {
+      document.removeEventListener('keydown', onKey, true);
+      dialog.remove(); pendingClear = false;
+      if (trigger?.isConnected) trigger.focus();
+      resolve(approved);
+    };
+    const onKey = event => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(false); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    keep.addEventListener('click', () => finish(false));
+    clear.addEventListener('click', () => finish(true));
+  });
+}
