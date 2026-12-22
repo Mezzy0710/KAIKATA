@@ -31,7 +31,6 @@ done
 TEST_FILES=(
   "tests/app-split.mjs"
   "tests/candidate-impact.mjs"
-  "tests/seller-savings.mjs"
   "tests/cost-baselines.mjs"
   "tests/demand-model.mjs"
   "tests/optimizer-exhaustive.mjs"
@@ -72,6 +71,7 @@ TEST_FILES=(
   "tests/real-cart-2026-12.mjs"
   "tests/scryfall-lookup.mjs"
   "tests/seller-additions.mjs"
+  "tests/seller-savings.mjs"
   "tests/seller-stock-sync-plan.mjs"
   "tests/shipping-calibration.mjs"
   "tests/shipping-costs.mjs"

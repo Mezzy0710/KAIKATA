@@ -50,7 +50,7 @@ export function computeSellerSavings({ cart, captures = [], mergeFor, optimize, 
         kind, droppedSellers,
         dearerBy: premium > SAVINGS_EPSILON ? premium : null,
         shippingDelta,
-        ...(kind === "unknown" ? { explanation: unknownReason || "Shipping change needs review" } : {})
+        ...(kind === "unknown" ? { detail: unknownReason || "Shipping change needs review" } : {})
       }
     };
   });
@@ -68,7 +68,7 @@ export function computeSellerSavings({ cart, captures = [], mergeFor, optimize, 
   const planSaving = comparisonProblem(baseline, fullResult) ? null
     : full.impact.state === "improved" ? full.impact.savings : 0;
   rows.sort((a, b) => (b.saving ?? -Infinity) - (a.saving ?? -Infinity));
-  return { rows, planSaving, note: "Per-seller savings need not add up to the plan saving; moves can interact." };
+  return { rows, planSaving, cartResult: baseline, fullResult: full.candidateResult, note: "Per-seller savings need not add up to the plan saving; moves can interact." };
 }
 
 function comparisonProblem(before, after) {
@@ -116,7 +116,7 @@ function replacementCost(before, after, adds) {
 export function describeSellerSaving(row, formatMoney = money) {
   const amount = row.saving > SAVINGS_EPSILON ? `−${formatMoney(row.saving)}` : "—";
   if (row.reason.kind === "no-change") return { amount: "—", detail: "No change to your total" };
-  if (row.reason.kind === "unknown") return { amount, detail: `Saving unknown: ${row.reason.explanation || "Plan comparison needs review"}` };
+  if (row.reason.kind === "unknown") return { amount: "—", detail: `Saving unknown: ${row.reason.detail || "Plan comparison needs review"}` };
   const lead = `Move ${row.movedCopies} card${row.movedCopies === 1 ? "" : "s"} here (${formatMoney(row.movedCost)})`;
   if (row.reason.kind === "same-shipping") return { amount, detail: `${lead}, same shipping` };
   if (row.reason.kind === "fills-shipment") return { amount, detail: `${lead}, fits in the same letter` };
@@ -125,9 +125,9 @@ export function describeSellerSaving(row, formatMoney = money) {
   return { amount, detail: `${lead}, ${premium}${sellers.join(" and ")} and ${sellers.length === 1 ? "its" : "their"} shipping drop out` };
 }
 
-export function headline(rows, planSaving, total) {
+export function headline(rows, planSaving, total = rows.length, formatMoney = money) {
   if (planSaving === null || !Number.isFinite(planSaving)) return null;
   if (planSaving <= SAVINGS_EPSILON) return "Your sellers' stock does not lower your total.";
   const count = rows.filter(row => row.saving > SAVINGS_EPSILON).length;
-  return `You can probably save about ${money(planSaving)}. Stock at ${count} of ${total} sellers lowers your total.`;
+  return `You can probably save about ${formatMoney(planSaving)}. Stock at ${count} of ${total} sellers lowers your total.`;
 }
