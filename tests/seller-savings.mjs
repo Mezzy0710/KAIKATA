@@ -38,7 +38,7 @@ const after = plan(23.2, [offer(0, "A", 8.42, 3, "candidate")]);
 const same = run(before, after);
 assert.equal(same.planSaving, 6.8);
 assert.match(same.note, /need not add up/);
-assert.deepEqual(same.rows[0], { sellerName: "Seller04", country: "Germany", saving: 6.8, movedCopies: 3, movedCost: 25.26,
+assert.deepEqual(same.rows[0], { sellerName: "Seller04", country: "Germany", saving: 6.8, movedCopies: 3, movedCost: 25.26, estimate: false,
   reason: { kind: "same-shipping", droppedSellers: [], dearerBy: null, shippingDelta: 0 } });
 assert.deepEqual(describeSellerSaving(same.rows[0]), { amount: "−€6.80", detail: "Move 3 cards here (€25.26), same shipping" });
 assert.deepEqual(run(before, after, { cached: true }), same);
@@ -151,6 +151,32 @@ assert.equal(dearer.reason.dearerBy, 0.55);
 assert.deepEqual(dearer.reason.droppedSellers, ["Seller01"]);
 assert.equal(dearer.saving, 0.63);
 assert.equal(describeSellerSaving(dearer).amount, "−€0.63");
+assert.equal(dearer.estimate, false, "Cart imports with known trustee are not estimates");
+assert.equal(describeSellerSaving(dearer).estimate, undefined);
+
+// Wizard imports: trustee unknown everywhere. Kevin (22 Dec 2026): estimate the fee with the
+// trustee rule and label the result, instead of hiding every saving.
+const wizardSellers = realSellers.map(seller => ({ ...seller, trusteeUnknown: true }));
+const wizardSnapshot = JSON.stringify(wizardSellers);
+const wizardArgs = { ...realArgs, cart: { sellers: wizardSellers, offerGroups },
+  mergeFor: subset => mergeCandidateOffers({ cartSellers: wizardSellers, offerGroups, candidateSellers: subset,
+    cardKey: __testing.normalizeOfferKey, variantKey: __testing.makeVariantKey, variantPreferences: {} }) };
+const unknownOnly = __testing.optimizeCart(wizardSellers, offerGroups);
+assert.equal(unknownOnly.totalIncomplete, true, "Fixture premise: unknown trustee marks the total incomplete");
+const wizard = computeSellerSavings({ ...wizardArgs, cartResult: unknownOnly, captures: [{ sellerName: "Seller02", sellerCountry: "Germany", offers: [
+  { idArticle: "wizard-Seller02", cardName: "Hardened Scales", price: 15, available: 1, condition: "Near Mint", language: "English" }] }] });
+assert.equal(JSON.stringify(wizardSellers), wizardSnapshot, "Wizard sellers are not mutated");
+assert.equal(wizard.estimate, true);
+assert.equal(wizard.rows[0].estimate, true);
+assert.equal(wizard.rows[0].reason.kind, "drops-sellers");
+assert.equal(typeof wizard.rows[0].saving, "number");
+assert.ok(wizard.rows[0].saving > 0);
+assert.equal(describeSellerSaving(wizard.rows[0]).estimate, true);
+assert.match(headline(wizard.rows, wizard.planSaving, 1), /\(estimate\)\. Stock at 1 of 1 sellers/);
+assert.equal(headline(wizard.rows, wizard.planSaving, 1, undefined, { estimate: false }).includes("estimate"), false);
+const wizardPartial = computeSellerSavings({ ...wizardArgs, cart: { sellers: wizardSellers, offerGroups: offerGroups.map(g => ({ ...g })) },
+  captures: [] });
+assert.equal(wizardPartial.estimate, true);
 realRuns = 0;
 const start = performance.now();
 const real = computeSellerSavings(realArgs);

@@ -10,8 +10,16 @@ const nameKey = name => String(name || "").trim().toLowerCase();
 const cardKey = offer => offer.demandId ?? offer.comparableCardName ?? offer.cardName;
 const total = result => Number.isFinite(result?.resolvedTotal) ? result.resolvedTotal : result?.selectedTotal;
 
-export function computeSellerSavings({ cart, captures = [], mergeFor, optimize, cartResult = null }) {
-  const baseline = cartResult ?? optimize(cart.sellers, cart.offerGroups);
+// Wizard imports carry trusteeUnknown, which marks every total incomplete. Kevin's
+// decision (22 Dec 2026): estimate the fee with the existing trustee rule and label the
+// result as an estimate. Shallow copies only; a cached cartResult was scored without the
+// fee, so it is not reused then. Missing copies and unknown shipping stay unknown.
+const withEstimatedTrustee = sellers => sellers.map(seller => seller?.trusteeUnknown === true ? { ...seller, trusteeUnknown: false } : seller);
+
+export function computeSellerSavings({ cart, captures = [], mergeFor, optimize: runOptimizer, cartResult = null }) {
+  const estimate = (cart.sellers || []).some(seller => seller?.trusteeUnknown === true);
+  const optimize = estimate ? (sellers, groups) => runOptimizer(withEstimatedTrustee(sellers), groups) : runOptimizer;
+  const baseline = (estimate ? null : cartResult) ?? optimize(cart.sellers, cart.offerGroups);
   const rows = captures.map(capture => {
     // Let the real merger decide membership, duplicates and variant eligibility.
     // This also skips captures for other cards without duplicating normalization.
@@ -48,7 +56,7 @@ export function computeSellerSavings({ cart, captures = [], mergeFor, optimize, 
     return {
       sellerName: seller?.sellerName || capture.sellerName,
       country: seller?.sellerCountry || capture.sellerCountry || "Unknown",
-      saving, movedCopies, movedCost,
+      saving, movedCopies, movedCost, estimate,
       reason: {
         kind, droppedSellers,
         dearerBy: premium > SAVINGS_EPSILON ? premium : null,
@@ -72,7 +80,7 @@ export function computeSellerSavings({ cart, captures = [], mergeFor, optimize, 
   const planSaving = comparisonProblem(baseline, fullResult) ? null
     : full.impact.state === "improved" ? full.impact.savings : 0;
   rows.sort((a, b) => (b.saving ?? -Infinity) - (a.saving ?? -Infinity));
-  return { rows, planSaving, cartResult: baseline, fullResult: full.candidateResult, note: "Per-seller savings need not add up to the plan saving; moves can interact." };
+  return { rows, planSaving, estimate, cartResult: baseline, fullResult: full.candidateResult, note: "Per-seller savings need not add up to the plan saving; moves can interact." };
 }
 
 function comparisonProblem(before, after) {
@@ -118,6 +126,11 @@ function replacementCost(before, after, adds) {
 }
 
 export function describeSellerSaving(row, formatMoney = money) {
+  const text = describeRow(row, formatMoney);
+  return row.estimate === true && row.saving !== null && row.saving > SAVINGS_EPSILON ? { ...text, estimate: true } : text;
+}
+
+function describeRow(row, formatMoney) {
   const amount = row.saving > SAVINGS_EPSILON ? `−${formatMoney(row.saving)}` : "—";
   if (row.reason.kind === "no-change") return { amount: "—", detail: "No change to your total" };
   if (row.reason.kind === "unknown") return { amount: "—", detail: `Saving unknown: ${row.reason.detail || "Plan comparison needs review"}` };
@@ -131,10 +144,11 @@ export function describeSellerSaving(row, formatMoney = money) {
   return { amount, detail: `${lead}, ${premium}${sellers.join(" and ")} and ${sellers.length === 1 ? "its" : "their"} shipping drop out` };
 }
 
-export function headline(rows, planSaving, total = rows.length, formatMoney = money) {
+export function headline(rows, planSaving, total = rows.length, formatMoney = money, { estimate = rows.some(row => row.estimate === true) } = {}) {
   if (planSaving === null || !Number.isFinite(planSaving)) return null;
   if (planSaving <= SAVINGS_EPSILON) return "Your sellers' stock does not lower your total.";
+  const about = `You can probably save about ${formatMoney(planSaving)}${estimate ? " (estimate)" : ""}.`;
   const count = rows.filter(row => row.saving > SAVINGS_EPSILON).length;
-  if (count === 0) return `You can probably save about ${formatMoney(planSaving)}. Stock from several sellers together lowers your total.`;
-  return `You can probably save about ${formatMoney(planSaving)}. Stock at ${count} of ${total} sellers lowers your total.`;
+  if (count === 0) return `${about} Stock from several sellers together lowers your total.`;
+  return `${about} Stock at ${count} of ${total} sellers lowers your total.`;
 }
