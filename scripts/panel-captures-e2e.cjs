@@ -183,6 +183,11 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     await panel.bringToFront();
     await press('Retry saving');
     await panel.waitForFunction(async ({ key, id }) => (await chrome.storage.local.get(key))[key]?.selectedListId === id, { key: KEY, id: unread.id });
+    // The panel state whose save failed under the test quota is saved again: no reopened Lists step left.
+    await panel.waitForFunction(async () => {
+      const saved = (await chrome.storage.local.get('kaikataPanelStateV1')).kaikataPanelStateV1?.state;
+      return saved?.listsAccepted === true && saved.openStep === '';
+    });
     // A restore failure must not write an empty state over previous captures.
     const savedBeforeReadFailure = await worker.evaluate(async key => (await chrome.storage.local.get(key))[key], KEY);
     await newWants.close();

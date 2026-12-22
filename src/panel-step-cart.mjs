@@ -44,7 +44,7 @@ export function cartStepModel({ parsed, activePage = {}, busy = false, notice = 
   if (!sellers.length) {
     const link = path => cardmarketUrl(path, activePage.url, cartUrl);
     return {
-      mode: 'empty', notice, storageError, hint: !readable && !notice,
+      mode: 'empty', notice, storageError, editable, hint: !readable && !notice,
       options: [
         { id: 'wizard', title: 'Shopping Wizard result', text: 'Usual start: run the Wizard on your wants list.', open: type === 'wizard', href: link('Wants/ShoppingWizard') },
         { id: 'cart', title: 'Cardmarket cart', text: 'Cards you already put in your cart.', open: type === 'cart', href: link('ShoppingCart') }
@@ -60,7 +60,7 @@ export function cartStepModel({ parsed, activePage = {}, busy = false, notice = 
   const total = sellers.every(seller => known(seller.total))
     ? panelMoney(sellers.reduce((sum, seller) => sum + Number(seller.total), 0)) : 'Unknown';
   return {
-    mode: 'read', notice, storageError, notes, wizard,
+    mode: 'read', notice, storageError, editable, notes, wizard,
     alert: notes.length
       ? { tone: 'warning', strong: wizard ? 'Wizard result read.' : 'Cart read.', text: `${count(notes.length, 'detail needs', 'details need')} a look below.` }
       : wizard
@@ -80,7 +80,7 @@ export function drawCartStep(root, model, run) {
   mountView(root, model, () => {
     const notice = el('div', 'p-stack',
       model.storageError && alertBox('danger', '', model.storageError),
-      model.storageError && button('btn btn-sm btn-outline p-start', 'Try again', () => run('retry'), 'cart-retry'),
+      model.storageError && model.editable && button('btn btn-sm btn-outline p-start', 'Try again', () => run('retry'), 'cart-retry'),
       model.notice && alertBox(model.notice.tone, '', model.notice.text));
     notice.hidden = !model.storageError && !model.notice;
     if (model.mode === 'empty') {

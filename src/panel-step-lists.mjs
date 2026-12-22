@@ -156,7 +156,7 @@ function pickupRow() {
 export function drawListsStep(root, model, run) {
   mountView(root, model, () => {
     const errors = model.errors.flatMap(error => [alertBox('danger', '', error.text),
-      error.retry && button('btn btn-sm btn-outline p-start', 'Try again', () => run('retry'), 'lists-retry')]);
+      error.retry && model.editable && button('btn btn-sm btn-outline p-start', 'Try again', () => run('retry'), 'lists-retry')]);
     const between = (...nodes) => el('div', 'p-between', ...nodes);
     const openLink = text => pageLink('btn btn-outline', text, model.href);
 

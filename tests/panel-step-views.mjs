@@ -226,6 +226,9 @@ assert.equal(calls.pop()[0], 'quantity');
 root = drawnText(drawListsStep, lists({ ...applyWith({}), editable: false }));
 assert.equal(root.querySelectorAll('input').length + root.querySelectorAll('button').length, 0, 'a finished step only shows');
 drawnText(drawListsStep, onlyCart); drawnText(drawListsStep, done);
+root = drawnText(drawListsStep, lists({ captures: view({ saveError: 'Could not save.' }), editable: false }));
+assert.match(root.text, /Could not save\./);
+assert.equal(byText(root, 'button', 'Try again'), undefined, 'no dead retry button in a read-only step');
 
 const holder = new Node('main'), toasts = [];
 let watchView = null;

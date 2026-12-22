@@ -745,6 +745,7 @@ async function persistPanelState() {
     if (hasCart) await store.savePanelState(snapshot);
     else await store.clearPanelState();
   } catch (error) {
+    if (lastSavedSignature === signature) lastSavedSignature = null; // not saved: the next change tries again
     console.warn("[KAIKATA] Could not save the panel state.", error);
   }
 }
