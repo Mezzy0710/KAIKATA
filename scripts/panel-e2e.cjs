@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Local end-to-end check of the side panel flow in real Chromium (not part of CI):
+// CI end-to-end check of the side panel flow in real Chromium:
 //   read cart → lists → seller stock → optimize → confirm → row marks on the cart tab → reload keeps
 //   state, driven through the step flow (one open step, sticky primary button per step).
 //
@@ -59,7 +59,8 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       }, { id: cartTabId, url: CART_URL });
       panel.on("pageerror", (e) => console.log("panel page error:", e.message));
       await panel.goto(`chrome-extension://${extId}/app/panel.html`);
-      await panel.waitForSelector("#panelBar:not(.hidden)", { timeout: 10000 });
+      await panel.waitForSelector("#panelHeader[aria-busy=false]", { timeout: 10000 });
+      if (await panel.locator('#panelHome').isVisible()) await panel.getByRole('button', { name: /Cart Optimizer.*Find the cheapest/ }).click();
       return panel;
     };
 
@@ -69,7 +70,7 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
     check("panel surface class", await panel.evaluate(() => document.body.classList.contains("surface-panel")));
 
     if (process.env.E2E_BROKEN) {
-      await panel.click("#panelReadCartButton");
+      await panel.click("#panelPrimary");
       await panel.waitForFunction(() => /Cardmarket page changed/.test(document.querySelector("#panelMessage").textContent), null, { timeout: 10000 });
       check("changed page is reported, nothing imported", (await panel.inputValue("#cartInput")) === "");
       console.log(await panel.locator("#panelMessage").innerText());
@@ -78,25 +79,25 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "panel-1-cart-page.png") });
       const openSteps = () => panel.evaluate(() => [...document.querySelectorAll(".step-card:not([hidden]) .step-body:not([hidden])")].map((body) => body.parentElement.dataset.step));
       const visibleCards = () => panel.evaluate(() => [...document.querySelectorAll(".step-card:not([hidden])")].map((card) => card.dataset.step));
-      const primary = (id) => (id === "cart" ? "#panelReadCartButton" : `[data-step-primary="${id}"]`);
+      const primary = () => "#panelPrimary";
       const waitOpen = (id) => panel.waitForFunction((step) => document.querySelector(`.step-card[data-step="${step}"]:not([hidden]) .step-body:not([hidden])`), id, { timeout: 15000 });
 
       check("cart step is open first", JSON.stringify(await openSteps()) === '["cart"]', JSON.stringify(await openSteps()));
-      await panel.click("#panelReadCartButton");
+      await panel.click("#panelPrimary");
       await panel.waitForFunction(() => document.querySelector("#cartInput").value.length > 100, null, { timeout: 10000 });
       check("Read cart imported the cart", true);
       await waitOpen("lists");
-      const summary = (await panel.locator('.step-card[data-step="cart"] .step-head').innerText()).replace(/\s+/g, " ");
-      check("lists opens with the cart summary", /^✓ Cart · \d+ cards · 10 sellers · €336\.53/.test(summary), summary);
-      check("only finished + current steps are shown", JSON.stringify(await visibleCards()) === '["cart","lists"]', JSON.stringify(await visibleCards()));
+      const summary = (await panel.locator('#panelCartContext').innerText()).replace(/\s+/g, " ");
+      check("lists opens with the cart summary", /^Cart · \d+ cards · 10 sellers · €336\.53/.test(summary), summary);
+      check("only current step is shown", JSON.stringify(await visibleCards()) === '["lists"]', JSON.stringify(await visibleCards()));
       if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "panel-2-lists.png") });
 
       // Reopen the cart step and go forward again: nothing is lost.
-      await panel.click('[data-step-head="cart"]');
+      await panel.click('.seg[data-step="cart"]');
       await waitOpen("cart");
       check("reopened cart step is the only open step", JSON.stringify(await openSteps()) === '["cart"]');
       const cartBefore = await panel.inputValue("#cartInput");
-      await panel.click('[data-step-head="lists"]');
+      await panel.click('.seg[data-step="lists"]');
       await waitOpen("lists");
       check("reopening kept the cart", (await panel.inputValue("#cartInput")) === cartBefore);
 
@@ -107,7 +108,7 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       check("lists → sync → plan", true);
       await panel.click(primary("plan"));
       await panel.waitForSelector("#optimizationSummary .summary-breakdown-row, #optimizationSummary #confirmPlanButton", { state: "attached", timeout: 15000 });
-      await panel.waitForFunction(() => document.querySelector('[data-step-primary="plan"]')?.textContent === "Confirm plan", null, { timeout: 15000 });
+      await panel.waitForFunction(() => document.querySelector("#panelPrimary")?.textContent === "Confirm plan", null, { timeout: 15000 });
       const total = (await panel.locator("#optimizationSummary").innerText()).replace(/\s+/g, " ").slice(0, 80);
       check("optimized", true, total);
       if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "panel-3-plan.png"), fullPage: false });
@@ -129,7 +130,6 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
         stored.plan.rows.push({ rowId: "add-1", sellerDisplayName: "Seller06", sellerIndex: 0, decision: "add", cardName: "Sol Ring", addQuantity: 2, selectedQuantity: 2, quantity: 0, condition: "NM", unitPrice: 1.5, articleId: "1" });
         await chrome.storage.local.set({ [key]: stored });
       });
-      await panel.waitForFunction(() => /Seller walk/.test(document.querySelector('[data-step="walk"] .step-head')?.textContent || "") || true);
       await panel.evaluate(() => { window.__activeUrl = "https://www.cardmarket.com/en/Magic/Users/Seller06/Offers/Singles?idWantslist=1"; window.__fireActive(); });
       await waitOpen("walk");
       check("seller offers page with add rows opens walk", JSON.stringify(await openSteps()) === '["walk"]', JSON.stringify(await openSteps()));
@@ -150,7 +150,7 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       check("on the cart tab, Done adding opens no new tab", context.pages().length === pagesBefore, String(context.pages().length));
 
       // Reopen the plan step, then go back to the flow: the stored plan is untouched.
-      await panel.click('[data-step-head="plan"]');
+      await panel.click('.seg[data-step="plan"]');
       await waitOpen("plan");
       check("plan step reopens", JSON.stringify(await openSteps()) === '["plan"]');
       const cutsInPlan = await panel.locator('[data-step-body="plan"] .seller-cut-list, [data-step-body="plan"] .dropped-sellers-section').count();
@@ -165,9 +165,19 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       check("reload restores the cart", true);
       await waitOpen("plan");
       check("reload restores the reopened step", JSON.stringify(await openSteps()) === '["plan"]', JSON.stringify(await openSteps()));
-      await panel.click("[data-step-head='verify']");
+      await panel.click(".seg[data-step='verify']");
       await waitOpen("verify");
       check("after the re-optimization the stored plan still fits: verify is reachable", JSON.stringify(await openSteps()) === '["verify"]', JSON.stringify(await openSteps()));
+      await panel.click('#panelThemeButton');
+      const chosenMode = await panel.locator('body').getAttribute('data-mode');
+      await panel.waitForFunction(async mode => (await chrome.storage.local.get('kaikataThemeV1')).kaikataThemeV1?.mode === mode, chosenMode);
+      await panel.reload();
+      await panel.waitForSelector('#panelHeader[aria-busy=false]');
+      check('theme survives reload', await panel.locator('body').getAttribute('data-mode') === chosenMode);
+      await panel.click('#panelReset');
+      await panel.waitForFunction(() => document.querySelector('#panelToast')?.textContent === 'Old plan cleared');
+      check('reset clears the input', await panel.inputValue('#cartInput') === '');
+      check('reset clears the shared plan', await panel.evaluate(async () => !(await chrome.storage.local.get('cartforgeConfirmedPlanV3')).cartforgeConfirmedPlanV3));
     }
   } finally {
     await context.close();

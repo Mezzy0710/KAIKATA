@@ -49,6 +49,7 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     }, { id: wantsId, url: LIST });
     await panel.goto(`chrome-extension://${extId}/app/panel.html`);
     await panel.waitForFunction(() => document.querySelectorAll('#panelWantsList option').length === 13);
+    if (await panel.locator('#panelHome').isVisible()) await panel.getByRole('button', { name: /Cart Optimizer.*Find the cheapest/ }).click();
     const review = panel.locator('#panelCaptures');
     assert.match(await review.innerText(), /30 cards/);
     assert.match(await review.innerText(), /12 parsed want rows/);
@@ -63,6 +64,8 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     await panel.waitForFunction(async ({ key, id }) => (await chrome.storage.local.get(key))[key]?.selectedListId === id, { key: KEY, id: unread.id });
     await wants.close();
     await panel.reload();
+    await panel.waitForSelector('#panelHeader[aria-busy=false]');
+    if (await panel.locator('#panelHome').isVisible()) await panel.getByRole('button', { name: /Cart Optimizer.*Find the cheapest/ }).click();
     await panel.waitForFunction(() => document.querySelectorAll('#panelWantsList option').length === 13);
     assert.equal(await panel.inputValue('#panelWantsList'), unread.id);
     await panel.locator('#panelCaptures > summary').click();
@@ -74,6 +77,8 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
       await chrome.storage.local.set({ [key]: saved, cartforgeAddProgressV1: { sessionId: 'preserve-me' } });
     }, KEY);
     await panel.reload();
+    await panel.waitForSelector('#panelHeader[aria-busy=false]');
+    if (await panel.locator('#panelHome').isVisible()) await panel.getByRole('button', { name: /Cart Optimizer.*Find the cheapest/ }).click();
     await panel.waitForFunction(() => document.querySelectorAll('#panelWantsList option').length === 13);
     await panel.locator('#panelCaptures > summary').click();
     assert.match(await review.innerText(), /Older than 24 hours/);
@@ -99,7 +104,7 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     assert.match(await review.innerText(), /trustee fees remain unknown/);
     await panel.bringToFront();
     for (const step of ['lists', 'sync', 'plan']) {
-      await panel.locator(`[data-step-primary="${step}"]`).click({ timeout: 5000 });
+      await panel.locator('#panelPrimary').click({ timeout: 5000 });
     }
     await panel.waitForFunction(() => document.querySelector('#optimizationSummary')?.textContent.includes('Known-cost subtotal'));
     const summary = await panel.locator('#optimizationSummary').innerText();
@@ -161,6 +166,8 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
         ? Promise.reject(new Error('test read failure')) : window.__realGet(key);
     });
     await failedLoadPanel.goto(`chrome-extension://${extId}/app/panel.html`);
+    await failedLoadPanel.waitForSelector('#panelHeader[aria-busy=false]');
+    if (await failedLoadPanel.locator('#panelHome').isVisible()) await failedLoadPanel.getByRole('button', { name: /Cart Optimizer.*Find the cheapest/ }).click();
     await failedLoadPanel.getByRole('button', { name: 'Retry loading', exact: true }).waitFor();
     assert.equal(await failedLoadPanel.getByRole('button', { name: 'Read active Wizard', exact: true }).isDisabled(), true);
     assert.deepEqual(await worker.evaluate(async key => (await chrome.storage.local.get(key))[key], KEY), savedBeforeReadFailure);

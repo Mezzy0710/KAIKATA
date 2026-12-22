@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
 import { buildOfferGroups } from "../src/offer-groups.mjs";
 import {
-  STEP_IDS,
+  STEP_IDS, STEP_COPY, STEP_LABELS,
   INITIAL_FLOW,
   deriveStep,
   describeSteps,
@@ -23,15 +23,21 @@ import {
   walkKeyOf,
   isWalkDone,
   sellerFromOffersUrl
-} from "../src/panel-steps.mjs";
+} from "../src/panel-steps.mjs?v=20261222a";
 
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
 const styles = await readFile(new URL("../styles.css", import.meta.url), "utf8");
+const panelShellSource = await readFile(new URL("../src/panel-shell.mjs", import.meta.url), "utf8");
 const panelFlowSource = await readFile(new URL("../src/panel-flow.mjs", import.meta.url), "utf8");
-assert.match(panelFlowSource, /status === "skipped" \? "Skipped"/);
-assert.match(panelFlowSource, /firstUpcoming/);
-assert.match(panelFlowSource, /statusLabel \? \[el\("span", "step-dot-status", statusLabel\)\] : \[\]/);
-assert.match(panelFlowSource, /step\.skipped \? "skipped"/);
+assert.match(panelShellSource, /aria-current/);
+assert.match(panelShellSource, /aria-disabled/);
+assert.match(panelFlowSource, /body.disabled/);
+assert.match(panelShellSource, /ArrowLeft/);
+assert.deepEqual(STEP_IDS.map(id => STEP_LABELS[id]), ['Cart', 'Lists', 'Stock', 'Plan', 'Add', 'Check']);
+for (const id of STEP_IDS) for (const field of ['title', 'sub', 'tip']) assert.ok(STEP_COPY[id][field]);
+assert.equal(isStepSkipped('sync', { panelFlow: { syncSkipped: true } }), true);
+assert.equal(isStepSkipped('sync', { panelFlow: { syncSkipped: true }, candidateSellers: [{}] }), false);
+assert.equal(isStepSkipped('walk', { confirmedPlan: { addRows: [] } }), true);
 const cartText = await readFile(new URL("./fixtures/real-cart-2026-12.txt", import.meta.url), "utf8");
 const imported = parseExtractedCartPayload(cartText, shippingData);
 assert.equal(imported.ok, true);
@@ -147,15 +153,15 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
     ["Lists", makeState(), "cart"],
     ["Stock", makeState({ panelFlow: { listsAccepted: true } }), "cart"],
     ["Plan", makeState({ panelFlow: { listsAccepted: true }, candidateSellers: [{ sellerName: "Seller" }] }), "cart"],
-    ["Walk", confirmed(planWithAdds), "cart"],
-    ["Verify", confirmed(planWithoutAdds), "cart"]
+    ["Add", confirmed(planWithAdds), "cart"],
+    ["Check", confirmed(planWithoutAdds), "cart"]
   ];
   for (const [label, state, pageType] of stages) {
     const steps = describeSteps(state, pageType);
     assert.equal(steps.find((step) => step.status === "current")?.label.replace("Seller stock", "Stock").replace("Seller walk", "Walk"), label);
   }
-  assert.match(panelFlowSource, /step-dot-status/);
-  assert.match(panelFlowSource, /step-dot-label/);
+  assert.match(panelShellSource, /dataset.status/);
+  assert.match(panelShellSource, /step.label/);
 
   const densityStart = styles.indexOf("/* Compact density belongs to the packaged side panel only.");
   assert.notEqual(densityStart, -1, "panel density block exists");
@@ -178,7 +184,7 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
   }
   assert.match(densityCss, /--panel-type-body:\s*13px/);
   assert.match(densityCss, /--panel-type-secondary:\s*12px/);
-  assert.match(densityCss, /--panel-type-smallest:\s*11px/);
+  assert.match(densityCss, /--panel-type-smallest:\s*12px/);
   assert.match(densityCss, /--panel-button-height:\s*32px/);
   assert.match(densityCss, /--panel-primary-height:\s*36px/);
   assert.doesNotMatch(densityCss, /font-size:\s*(?:0\.|[1-9]\d?px)/, "no fixed undersized type values");

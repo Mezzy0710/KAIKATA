@@ -62,6 +62,8 @@ TEST_FILES=(
   "tests/page-capture-content.mjs"
   "tests/page-type.mjs"
   "tests/panel-steps.mjs"
+  "tests/panel-theme.mjs"
+  "tests/panel-home.mjs"
   "tests/panel-host.mjs"
   "tests/parser-smoke.mjs"
   "tests/price-verdict.mjs"

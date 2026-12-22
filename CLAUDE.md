@@ -9,7 +9,9 @@ A client-side web app that optimizes Cardmarket shopping carts for the lowest to
 
 ---
 
-## Current Status Assessment (updated Dec 19, 2026)
+## Current Status Assessment (updated Dec 21, 2026)
+
+**2.9.0 panel redesign, part A:** Neutral + Vermilion tokens, persistent light/dark mode, compact header, Home tiles with local watch/guide statuses, labelled six-segment stepper, read-only finished steps, and sticky Back/primary actions. Start new cart clears the shared confirmed plan and resets the existing input flow. The approved specification and unchanged prototype are in `docs/ux/side-panel-design-spec.md` and `prototypes/side-panel-2.9.0.html`. Shell code remains panel-only; step content redesign is part C. Home never infers completion from confirmation: its `planDone` status input is reserved for an explicit completion signal from the Check screen.
 
 ### What's Working Well
 ✅ **Core functionality**: Parser, optimizer, and shipping logic are solid and well-tested
@@ -181,6 +183,10 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── panel-steps.mjs             # Side panel step flow: deriveStep, summaries, primary actions, flow flags (pure)
 │   ├── page-captures.mjs           # Versioned wants/Wizard review store, list labels and freshness (6B)
 │   ├── panel-captures.mjs          # Panel-only capture controls, open-page reads, warnings and review (6B)
+│   ├── panel-theme.mjs             # Pure theme resolution + injected store/system controller
+│   ├── panel-tooltip.mjs           # Shared hover/focus tooltip, Esc dismissal, safe text content
+│   ├── panel-home.mjs              # Home status helpers, local watch/guide adapter, feature tiles
+│   ├── panel-shell.mjs             # Stepper/footer renderer, injected navigation (keeps flow under 800 lines)
 │   ├── panel-flow.mjs              # Side panel: page chip, Read cart, step cards/bar, restore/persist panel state (DOM + state)
 │   ├── app.mjs                     # Entry point: boot, render, ui.render wiring, __testing (imports the modules below)
 │   ├── app-context.mjs             # The shared `state`, `elements`, `hasDom`, and the `ui = { render }` bus
@@ -243,7 +249,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 
 ## Next Steps
 
-Follow the phase order in `docs/overhaul-backlog.md`. Roadmap steps 1, 3, 4, 5, 5a, 5b, 6A–6C, and 9 are implemented; E9/A1 storage, A2, A3 and A4 are implemented. Resolve the demand and cost audit findings before Step 7 savings comparisons. **The guided-flow UI/UX overhaul is deliberately parked as step 13**, to be started after step 10; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Do not restyle the panel before then. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
+Follow the phase order in `docs/overhaul-backlog.md`. Roadmap steps 1, 3, 4, 5, 5a, 5b, 6A–6C, and 9 are implemented; E9/A1 storage, A2, A3 and A4 are implemented. Resolve the demand and cost audit findings before Step 7 savings comparisons. **The approved 2.9.0 panel shell is implemented as part A; part C will restyle the step contents and Watchlist**; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Follow the approved side-panel design spec for the remaining screen work. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
 
 ---
 

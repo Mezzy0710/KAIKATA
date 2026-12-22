@@ -1,29 +1,14 @@
-// The extension side panel: page type, "Read cart" from the active tab, a state that survives
-// navigation and reload (backlog S1.1, S1.3, S3.2), and the step-by-step flow
-// cart → lists → sync → plan → walk → verify (src/panel-steps.mjs decides which step is open;
-// this module draws it). Does nothing on the website or in the app tab (host.surface !== "panel").
-//
-// The step cards are static markup in index.html. At init the panel moves the app's existing
-// sections into them (input → cart, review → lists, results → plan) instead of duplicating
-// them; the primary button of a step clicks the app's own button, so no logic is copied.
-// After every render, renderPanelSteps() re-derives the step from state, so nothing here is a
-// second source of truth: the only things kept are UI flags (what the user moved past, a
-// reopened step) and a summary of the plan stored for the cart tab.
-//
-// Persistence hooks into render: app.mjs calls schedulePanelPersist() after every render, and
-// the review area's change/click events call it too (quantity edits do not always re-render).
-// What is saved is the cart text plus the user's choices; the parsed cart, the optimization
-// and the reference prices are recomputed on restore, so a new app version never reads stale
-// derived data.
+// Panel surface controller: derives the existing flow, routes app controls, and persists
+// cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
 import { state, elements, ui } from "./app-context.mjs?v=20261218a";
 import { host, CONFIRMED_PLAN_KEY, SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from "./host.mjs?v=20261221b";
 import { initPanelCaptures } from "./panel-captures.mjs?v=20261220a";
 import { CAPTURES_KEY } from "./page-captures.mjs?v=20261220a";
 import { adoptedSellerStockRun, buildSellerStockPlan, deriveSellerStockSource } from "./seller-stock-sync.mjs?v=20261221c";
-import { createStore } from "./store.mjs?v=20261220a";
+import { createStore } from "./store.mjs?v=20261222a";
 import { detectPageType } from "./page-type.mjs?v=20261218a";
 import { setMessage } from "./view-helpers.mjs?v=20261218a";
-import { importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261218a";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261218a";
 import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261221a";
 import { buildOfferGroups } from "./offer-groups.mjs?v=20261221a";
 import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261221a";
@@ -42,7 +27,44 @@ import {
   summarizeConfirmedPlan,
   walkKeyOf,
   walkRowsToShow
-} from "./panel-steps.mjs?v=20261220b";
+} from "./panel-steps.mjs?v=20261222a";
+
+import { initPanelTheme } from "./panel-theme.mjs?v=20261222a";
+import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261222a";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261222a";
+
+import { drawStepBar, drawActions } from "./panel-shell.mjs?v=20261222a";
+
+let homeVisible = true, watchSummary = {}, guideMeta = null, cartReadAt = null, restoringCart = false;
+let toastTimer;
+function toast(text) {
+  let node = document.querySelector('#panelToast');
+  if (!node) { node = el('div', 'toast'); node.id = 'panelToast'; node.setAttribute('role', 'status'); document.body.append(node); }
+  node.textContent = text; node.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { node.hidden = true; }, 2600);
+}
+function showPanelView(id) {
+  homeVisible = id === 'home';
+  q('#panelHome').classList.toggle('hidden', !homeVisible);
+  if (homeVisible) { q('#optimizerView').classList.add('hidden'); q('#watchlistView').classList.add('hidden'); }
+  else q(id === 'watchlist' ? '#openWatchlistView' : '#openOptimizerView').click();
+  renderPanelSteps();
+}
+async function refreshHomeData() {
+  try {
+    ({ watchSummary, guideMeta } = await loadHomeData(host.storage));
+  } catch { watchSummary = {}; }
+  renderPanelSteps();
+}
+async function startNewCart() {
+  try {
+    // Clear the shared plan before resetting local UI, so failed storage never claims success.
+    await host.storage.remove([CONFIRMED_PLAN_KEY, ADD_PROGRESS_KEY]);
+    await store.clearPanelState();
+    ++confirmToken; confirmedPlan = null; flow = reduceFlow(flow, { type: 'reset' });
+    clearInput(); showPanelView('optimizer'); toast('Old plan cleared');
+  } catch { toast('Could not clear the old plan. Try again.'); }
+}
 
 const PERSIST_DELAY_MS = 400;
 const ADD_PROGRESS_KEY = "cartforgeAddProgressV1";
@@ -106,11 +128,35 @@ export async function initPanel() {
     });
   }
   buildStepFlow();
+  q('#panelHeader').classList.remove('hidden');
+  await initPanelTheme({ store, button: q('#panelThemeButton'), onError: toast });
+  initPanelTooltip();
+  for (const id of ['#panelHomeButton', '#panelStepHome']) q(id).addEventListener('click', () => showPanelView('home'));
+  q('#panelReset').addEventListener('click', startNewCart);
+  q('#panelReturn').addEventListener('click', () => dispatchFlow({ type: 'close-reopened' }));
+  q('#panelBack').addEventListener('click', () => {
+    const previous = STEP_IDS.slice(0, STEP_IDS.indexOf(lastRendered)).reverse()
+      .find(id => !describeSteps(stepView(), activePage).find(step => step.id === id).skipped);
+    if (previous) dispatchFlow({ type: 'reopen', step: previous });
+  });
+  q('#panelPrimary').addEventListener('click', () => {
+    if (flow.open && flow.open !== describeSteps(stepView(), activePage).find(step => step.status === 'current').id) dispatchFlow({ type: 'close-reopened' });
+    else if (lastRendered === 'cart') elements.panelReadCartButton?.click();
+    else q(`[data-step-primary="${lastRendered}"]`)?.click();
+  });
+  for (const id of ['#openWatchlistView', '#openOptimizerView']) q(id).addEventListener('click', () => {
+    homeVisible = false; q('#panelHome').classList.add('hidden');
+  });
+  // Watch intents open the existing view directly rather than clicking navigation.
+  new MutationObserver(() => {
+    if (!q('#watchlistView').classList.contains('hidden')) { homeVisible = false; q('#panelHome').classList.add('hidden'); }
+  }).observe(q('#watchlistView'), { attributes: true, attributeFilter: ['class'] });
   // Read the active run before subscribing, so a reopened panel can match its progress events.
   adoptSellerStockSyncLock(await host.getSellerStockSyncLock?.() || null);
   // The plan is confirmed by a button in the plan card, but the cart tab and other panels
   // write it too: follow the stored plan.
   globalThis.chrome?.storage?.onChanged?.addListener?.((changes, areaName) => {
+    if (areaName === 'local' && HOME_STORAGE_KEYS.some(key => changes[key])) refreshHomeData();
     if (areaName === "local" && (changes?.[CONFIRMED_PLAN_KEY] || changes?.[ADD_PROGRESS_KEY])) refreshConfirmedPlan();
   });
   globalThis.chrome?.runtime?.onMessage?.addListener?.(onSellerStockSyncProgress);
@@ -119,13 +165,17 @@ export async function initPanel() {
   });
   globalThis.window?.addEventListener?.("kaikata-seller-stock-context-changed", () => { void refreshSellerStockPreview(); });
 
-  await restorePanelState();
+  const restored = await restorePanelState();
+  homeVisible = !restored;
   persistEnabled = true;
   stepsActive = Boolean(document.querySelector("#stepFlow"));
   await refreshActivePage();
   refreshConfirmedPlan();
   await initPanelCaptures(host, elements.panelBar);
+  await refreshHomeData();
+  if (homeVisible) showPanelView('home');
   await refreshSellerStockPreview();
+  q("#panelHeader").setAttribute("aria-busy", "false");
   return true;
 }
 
@@ -147,7 +197,7 @@ export async function refreshActivePage() {
   stockCaptureMessage = "";
   if (elements.panelPageType) {
     elements.panelPageType.textContent = info.label;
-    elements.panelPageType.className = `status-pill ${info.type === "other" ? "muted" : "info"}`;
+    elements.panelPageType.closest('.page-chip')?.classList.toggle('off', info.type === 'other');
   }
   if (elements.panelReadCartButton) {
     elements.panelReadCartButton.disabled = info.type !== "cart";
@@ -238,12 +288,6 @@ function buildStepFlow() {
   body("verify")?.appendChild(verifyHolder);
 
   root.addEventListener("click", (event) => {
-    const head = event.target.closest("[data-step-head]");
-    if (head) {
-      const step = head.dataset.stepHead;
-      if (!head.classList.contains("is-open")) dispatchFlow({ type: "reopen", step });
-      return;
-    }
     const primary = event.target.closest("[data-step-primary]");
     if (primary && !primary.disabled) performPrimary(primary.dataset.stepPrimary);
   });
@@ -283,6 +327,12 @@ function syncCartIdentity() {
   const key = sellers.length ? cartKeyOf(stableStringify(buildCanonicalCartSnapshot(state.parsed))) : "";
   if (key !== lastCartKey) {
     lastCartKey = key;
+    if (key) {
+      if (!restoringCart) cartReadAt = Date.now();
+      restoringCart = false; homeVisible = false;
+      q('#panelHome').classList.add('hidden'); q('#watchlistView').classList.add('hidden');
+      q('#optimizerView').classList.remove('hidden');
+    }
     flow = flowForCart(flow, key);
     // Flags restored from a save without a cart key belong to this cart.
     if (key && !flow.cartKey && (flow.listsAccepted || flow.syncSkipped)) flow = { ...flow, cartKey: key };
@@ -326,7 +376,9 @@ export function renderPanelSteps() {
   const open = steps.find((step) => step.open)?.id || "cart";
   lastRendered = open;
 
-  drawStepBar(steps);
+  renderPanelHome(q('#panelHome'), { ...view, activePage }, watchSummary, guideMeta, showPanelView);
+  drawStepBar(steps, view, cartReadAt, dispatchFlow);
+  drawActions(steps, view, activePage);
   for (const step of steps) drawCard(step, view);
   if (elements.panelMessage) elements.panelMessage.hidden = open !== "cart" && !cartChangeWarning;
   routeSyncStatus();
@@ -334,54 +386,15 @@ export function renderPanelSteps() {
   drawWalk(view);
 }
 
-function drawStepBar(steps) {
-  const bar = q("#panelStepBar");
-  if (!bar) return;
-  if (bar.children.length !== steps.length) {
-    bar.replaceChildren(...steps.map(() => el("li", "step-dot")));
-  }
-  steps.forEach((step, index) => {
-    const dot = bar.children[index];
-    const firstUpcoming = step.status === "upcoming"
-      && !steps.slice(0, index).some((previous) => previous.status === "upcoming");
-    const status = step.skipped ? "skipped" : firstUpcoming ? "next" : step.status;
-    const label = step.label.replace("Seller stock", "Stock").replace("Seller walk", "Walk");
-    dot.className = `step-dot step-dot--${status}${step.open ? " is-open" : ""}`;
-    const statusLabel = status === "skipped" ? "Skipped" : status === "done" ? "Done" : status === "current" ? "Current" : status === "next" ? "Next" : "";
-    dot.replaceChildren(
-      ...(statusLabel ? [el("span", "step-dot-status", statusLabel)] : []),
-      el("span", "step-dot-label", label)
-    );
-    dot.setAttribute("aria-label", `${label}: ${status}`);
-    if (step.open) dot.setAttribute("aria-current", "step");
-    else dot.removeAttribute("aria-current");
-  });
-}
-
 function drawCard(step, view) {
   const card = q(`.step-card[data-step="${step.id}"]`);
   if (!card) return;
   // Upcoming steps are hidden; so is a skipped one (a walk with nothing to add).
-  card.hidden = step.hidden || step.skipped;
+  card.hidden = !step.open || step.skipped;
   card.classList.toggle("is-open", step.open);
   card.classList.toggle("is-done", step.status === "done" && !step.open);
-  const head = q("[data-step-head]", card);
-  const body = q(".step-body", card);
-  const footer = q(".step-footer", card);
-  if (body) body.hidden = !step.open;
-  if (footer) footer.hidden = !step.open;
-  if (head) {
-    head.classList.toggle("is-open", step.open);
-    head.setAttribute("aria-expanded", String(step.open));
-    const index = STEP_IDS.indexOf(step.id) + 1;
-    head.replaceChildren(
-      step.open
-        ? el("span", "step-head-index", `${index} / ${STEP_IDS.length}`)
-        : el("span", "step-head-check", step.status === "done" ? "✓" : "›"),
-      el("span", "step-head-title", step.open ? step.label : step.summary || step.label),
-      ...(step.open ? [] : [el("span", "step-head-action", "Edit")])
-    );
-  }
+  const body = q('.step-body', card);
+  if (body) { body.hidden = !step.open; body.disabled = step.open && step.status === 'done'; }
   const primary = q("[data-step-primary]", card);
   if (primary && step.open) {
     const action = primaryAction(step.id, view, activePage);
@@ -677,6 +690,7 @@ function drawWalk(view) {
 export function buildPanelSnapshot() {
   return {
     cartText: String(elements.cartInput?.value || ""),
+    cartReadAt,
     desiredQuantityByCard: state.desiredQuantityByCard,
     variantPreferences: state.variantPreferences,
     inputSource: state.inputSource,
@@ -724,6 +738,7 @@ async function restorePanelState() {
   }
   if (!saved) return false;
   const data = saved.state;
+  cartReadAt = data.cartReadAt || null; restoringCart = true;
   // A save from before the step flow that had reached a plan is past lists and seller stock.
   const legacyPast = data.listsAccepted === undefined && data.wasOptimized === true;
   flow = {

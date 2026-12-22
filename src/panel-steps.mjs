@@ -20,14 +20,46 @@
 
 export const STEP_IDS = ["cart", "lists", "sync", "plan", "walk", "verify"];
 
-export const STEP_LABELS = {
-  cart: "Cart",
-  lists: "Lists",
-  sync: "Seller stock",
-  plan: "Plan",
-  walk: "Seller walk",
-  verify: "Verify"
+export const STEP_COPY = {
+  "cart": {
+    "label": "Cart",
+    "title": "Cart",
+    "sub": "Read the cart you want to optimize",
+    "tip": "KAIKATA reads sellers, cards, prices and shipping from your Cardmarket cart or a Shopping Wizard result. Nothing is changed on Cardmarket."
+  },
+  "lists": {
+    "label": "Lists",
+    "title": "Wants list",
+    "sub": "Confirm which cards and copies you need",
+    "tip": "Your wants list says which printing, language and condition count. Rows KAIKATA cannot verify are marked for review, so a wrong copy is never bought."
+  },
+  "sync": {
+    "label": "Stock",
+    "title": "Seller stock",
+    "sub": "Find stock that lowers your total",
+    "tip": "Optional. KAIKATA opens each seller's “Articles on my wants list” page one at a time (about 3 s each) and finds stock that lowers your total: cheaper copies, cards that fit in a shipment you already pay for, or cards that let you drop a seller and its shipping."
+  },
+  "plan": {
+    "label": "Plan",
+    "title": "Buying plan",
+    "sub": "Check the cheapest split, then confirm it",
+    "tip": "The optimizer tries every seller split, including shipping by country and weight and the trustee fee, and recommends the lowest total."
+  },
+  "walk": {
+    "label": "Add",
+    "title": "Add cards",
+    "sub": "Add the planned cards at each seller",
+    "tip": "Open each seller's page. Rows to add are marked ADD on Cardmarket; you click Cardmarket's own button. KAIKATA sees when the copies reach your cart."
+  },
+  "verify": {
+    "label": "Check",
+    "title": "Check cart",
+    "sub": "Remove what the plan drops",
+    "tip": "Your cart shows KEEP or REMOVE on every row. Remove the marked rows yourself; the counter here goes down to zero."
+  }
 };
+
+export const STEP_LABELS = Object.fromEntries(Object.entries(STEP_COPY).map(([id, copy]) => [id, copy.label]));
 
 export function pageTypeOf(pageType) {
   return typeof pageType === "string" ? pageType : pageType?.type || "other";
@@ -110,7 +142,8 @@ export function walkKeyOf(plan) {
 
 // Whether a step has anything to do at all: a plan without add rows skips the walk.
 export function isStepSkipped(stepId, state) {
-  return stepId === "walk" && !addRowsOf(state).length;
+  return (stepId === "walk" && !addRowsOf(state).length)
+    || (stepId === "sync" && state?.panelFlow?.syncSkipped === true && !captureCount(state));
 }
 
 // open: the user's explicit choice (a finished step they reopened) or null for the current step.

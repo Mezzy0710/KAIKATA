@@ -7,7 +7,7 @@ import {
   PANEL_STATE_KEY,
   STORE_VERSION,
   PANEL_STATE_FIELDS
-} from "../src/store.mjs";
+} from "../src/store.mjs?v=20261222a";
 import {
   INCOMING_CART_KEY,
   CANDIDATES_KEY,
@@ -96,6 +96,7 @@ for (const schemaVersion of [1, 2]) {
   assert.equal(await store.loadPanelState(), null, "nothing saved yet");
   await store.savePanelState({
     cartText: "CARTFORGE_CART={}",
+    cartReadAt: 1797854400000,
     desiredQuantityByCard: { swamp: 2 },
     variantPreferences: { swamp: { foil: true } },
     inputSource: "extension",
@@ -116,6 +117,7 @@ for (const schemaVersion of [1, 2]) {
   assert.deepEqual(Object.keys(stored.state).sort(), [...PANEL_STATE_FIELDS].sort());
   const loaded = await store.loadPanelState();
   assert.equal(loaded.state.cartText, "CARTFORGE_CART={}");
+  assert.equal(loaded.state.cartReadAt, 1797854400000);
   assert.deepEqual(loaded.state.desiredQuantityByCard, { swamp: 2 });
   assert.equal(loaded.state.wasOptimized, true);
   assert.equal(loaded.state.optimizationResult, undefined);
