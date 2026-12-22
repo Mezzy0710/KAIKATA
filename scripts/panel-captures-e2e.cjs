@@ -13,7 +13,10 @@ const ORIGIN = 'https://www.cardmarket.com';
 const LIST = `${ORIGIN}/en/Magic/Wants/90000001`;
 const WIZARD = `${ORIGIN}/en/Magic/Wants/ShoppingWizard/Result`;
 const KEY = 'kaikataPageCapturesV1';
-const wantsHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12/wants-list.html'), 'utf8');
+const realWantsHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12/wants-list.html'), 'utf8');
+// Every real want now matches a cart copy (condition codes, product IDs). Blank one minimum
+// condition so the Lists review and the Accept flow still have a row to check.
+const wantsHtml = realWantsHtml.replace('<span class="badge ">EX', '<span class="badge ">');
 const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12/wizard-results.html'), 'utf8');
 (async () => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kaikata-captures-e2e-'));

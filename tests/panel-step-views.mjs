@@ -93,12 +93,16 @@ assert.equal(lists({ activePage: page('wants-list', 'https://www.cardmarket.com/
 assert.equal(lists({ parsed: { ...parsed, wantsListIds: ['7'] }, activePage: page('wants-list', LIST) }).otherList, true);
 assert.equal(lists({ captures: view({ error: 'Cardmarket page changed.' }) }).errors[0].text, 'Cardmarket page changed.');
 
-const applyWith = (overrides, data = listData) => {
+// The real fixture's wants all resolve since condition codes and product IDs match (PR 105).
+// Blank two minimum conditions so the review states still have rows to show.
+const reviewData = { ...listData, wants: listData.wants.map((want, index) => index < 2 ? { ...want, minCondition: null } : want) };
+const applyWith = (overrides, data = reviewData) => {
   const all = adaptSelectedWants({ capture: { data }, offerGroups, overrides: {} });
   const result = adaptSelectedWants({ capture: { data }, offerGroups, overrides });
   return { demandGroups: result.groups, desired: result.desiredQuantityByCard,
     captures: view({ overrides, applied: { capture: { ...capture, data }, entries: all.ambiguities } }) };
 };
+assert.equal(lists(applyWith({}, listData)).review, 0, 'every real fixture want matches a cart copy');
 list = lists(applyWith({}));
 assert.equal(list.mode, 'read');
 assert.equal(list.meta, '12 wants · 30 copies · read 2 h ago');
