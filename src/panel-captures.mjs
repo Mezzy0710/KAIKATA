@@ -277,12 +277,20 @@ export async function initPanelCaptures(host, parent, { saved, onChange = () => 
     if (!page) { status.textContent = 'Open the selected wants list on Cardmarket, then refresh. Refresh reads the open page without reloading it.'; return; }
     await readPage('wants-list', page);
   }));
+  // After a reload: the list that was in use, or for older saves the selected one.
+  function reapply() {
+    const restored = saved === undefined ? selectedCapture() : store.state.lists[saved?.listId]?.capture;
+    if (!restored || applied || !state.parsed?.sellers?.length) return;
+    applyCapture(restored, saved?.quantities);
+    render();
+  }
   retrySave.addEventListener('click', async () => {
     if (!loadError) return persist(() => store.retry());
     try {
       await store.load();
       loadError = false;
       saveError = '';
+      reapply();
       render();
       scheduleScan();
     } catch { saveError = 'Could not restore saved captures. Retry loading to keep existing data safe.'; render(); }
@@ -317,12 +325,7 @@ export async function initPanelCaptures(host, parent, { saved, onChange = () => 
   try { await store.load(); }
   catch { loadError = true; saveError = 'Could not restore saved captures. Retry loading to keep existing data safe.'; root.open = true; }
   render();
-  // After a reload: the list that was in use, or for older saves the selected one.
-  const restored = saved === undefined ? selectedCapture() : store.state.lists[saved?.listId]?.capture;
-  if (restored && state.parsed?.sellers?.length) {
-    applyCapture(restored, saved?.quantities);
-    render();
-  }
+  if (!loadError) reapply();
   if (state.parsed?.sellers?.length) await loadCandidatesFromExtension();
 
   // Scan existing tabs on startup and new/navigated tabs afterwards. Each loaded URL is

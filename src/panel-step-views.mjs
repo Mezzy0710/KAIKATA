@@ -77,7 +77,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast }) {
     const common = { parsed: state.parsed, activePage, cartUrl: state.cardmarketCartUrl, editable: !reviewing };
     let model = null;
     if (open === 'cart') {
-      model = cartStepModel({ ...common, busy, notice: views.notice });
+      model = cartStepModel({ ...common, busy, notice: views.notice, storageError: views.captures?.view.saveError });
       drawCartStep(q('#panelCartView'), model, run);
     } else if (open === 'lists') {
       model = listsStepModel({ ...common, accepted, offerGroups, captures: views.captures?.view, demandGroups: state.activeDemandGroups,

@@ -196,11 +196,11 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     await failedLoadPanel.goto(`chrome-extension://${extId}/app/panel.html`);
     await failedLoadPanel.waitForSelector('#panelHeader[aria-busy=false]');
     if (await failedLoadPanel.locator('#panelHome').isVisible()) await failedLoadPanel.getByRole('button', { name: /Cart Optimizer.*Find the cheapest/ }).click();
-    await failedLoadPanel.getByRole('button', { name: 'Retry loading', exact: true }).waitFor();
-    assert.equal(await failedLoadPanel.getByRole('button', { name: 'Read active Wizard', exact: true }).isDisabled(), true);
+    await failedLoadPanel.getByRole('alert').or(failedLoadPanel.locator('#panelCaptures')).filter({ hasText: 'Could not restore saved captures', visible: true }).first().waitFor();
+    assert.equal(await failedLoadPanel.getByRole('button', { name: 'Read active Wizard', exact: true, includeHidden: true }).isDisabled(), true);
     assert.deepEqual(await worker.evaluate(async key => (await chrome.storage.local.get(key))[key], KEY), savedBeforeReadFailure);
     await failedLoadPanel.evaluate(() => { chrome.storage.local.get = window.__realGet; });
-    await failedLoadPanel.getByRole('button', { name: 'Retry loading', exact: true }).click();
+    await failedLoadPanel.getByRole('button', { name: /^(Try again|Retry loading)$/ }).first().click();
     await failedLoadPanel.waitForFunction(() => document.querySelectorAll('#panelWantsList option').length === 13);
     assert.equal(await failedLoadPanel.inputValue('#panelWantsList'), unread.id);
     await failedLoadPanel.close();

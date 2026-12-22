@@ -699,9 +699,9 @@ function drawWalk(view) {
 
 // ── persistence ──────────────────────────────────────────────────────────────────────────
 
-// Until the capture review has started, what was restored still counts.
+// Until the capture review has loaded its data, what was restored still counts.
 function wantsApplied() {
-  if (!stepViews.captures) return savedWants;
+  if (!stepViews.captures || stepViews.captures.view.loadError) return savedWants;
   const { applied, overrides } = stepViews.captures.view;
   return applied ? { listId: applied.capture.data.id, overrides } : null;
 }

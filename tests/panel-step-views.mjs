@@ -207,6 +207,9 @@ const drawnText = (draw, model) => { const root = new Node('div'); draw(root, mo
 let root = drawnText(drawCartStep, cartStepModel({ activePage: page('cart') }));
 assert.match(root.text, /Start from either one.*Shopping Wizard result.*Open ↗.*Cardmarket cart.*✓Open/);
 assert.match(drawnText(drawCartStep, cart).text, /Cardmarket page changed/);
+root = drawnText(drawCartStep, cartStepModel({ activePage: page('other'), storageError: 'Could not restore saved captures.' }));
+await byText(root, 'button', 'Try again').fire('click');
+assert.equal(calls.pop()[0], 'retry', 'a storage failure is visible on the Cart step too');
 root = drawnText(drawCartStep, { ...cartRead, sellers: [{ ...cartRead.sellers[0], name: '<img src=x>' }] });
 assert.match(root.text, /<img src=x>/);
 assert.equal(root.querySelectorAll('img').length, 0, 'seller names are text');
