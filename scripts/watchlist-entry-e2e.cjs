@@ -17,7 +17,7 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
         path: path.resolve(__dirname, "../tests/fixtures/pages-2026-12/wants-list.html")
       });
       if (route.request().url() === product) return route.fulfill({
-        contentType: "text/html", body: '<main data-product-id="445566"><h1>Fixture Phoenix</h1></main>'
+        contentType: "text/html", body: '<main><h1>Fixture Phoenix</h1><form><input type="hidden" name="idProduct" value="445566"></form></main>'
       });
       return route.abort();
     });
