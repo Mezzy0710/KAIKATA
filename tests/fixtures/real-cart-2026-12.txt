@@ -25,6 +25,10 @@ CARTFORGE_CART={
           "setName": "#236",
           "rarity": "",
           "condition": "EX",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "104,99 €",
           "rawLine": "1x Ancient Tomb \n#236\nEX\n104,99 € \n1"
@@ -37,6 +41,10 @@ CARTFORGE_CART={
           "setName": "#236",
           "rarity": "",
           "condition": "",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "104,99 €",
           "rawLine": "1xAncient TombAncient Tomb#236EX104,99 €1"
@@ -64,6 +72,10 @@ CARTFORGE_CART={
           "setName": "#2365",
           "rarity": "",
           "condition": "NM",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "14,45 €",
           "rawLine": "1x Hardened Scales \n#2365\nNM\ncomment\n14,45 € \n1"
@@ -76,6 +88,10 @@ CARTFORGE_CART={
           "setName": "#2365",
           "rarity": "",
           "condition": "",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "14,45 €",
           "rawLine": "1xHardened ScalesHardened Scales#2365NMcomment14,45 €1"
@@ -103,6 +119,10 @@ CARTFORGE_CART={
           "setName": "#3",
           "rarity": "",
           "condition": "EX",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "19,95 €",
           "rawLine": "1x Trouble in Pairs \n#3\nEX\ncomment\n19,95 € \n1"
@@ -115,6 +135,10 @@ CARTFORGE_CART={
           "setName": "#3",
           "rarity": "",
           "condition": "",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "19,95 €",
           "rawLine": "1xTrouble in PairsTrouble in Pairs#3EXcomment19,95 €1"
@@ -142,6 +166,10 @@ CARTFORGE_CART={
           "setName": "#29",
           "rarity": "",
           "condition": "NM",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "18,98 €",
           "rawLine": "1x Phyrexian Tower \n#29\nNM\ncomment\n18,98 € \n1"
@@ -154,6 +182,10 @@ CARTFORGE_CART={
           "setName": "#29",
           "rarity": "",
           "condition": "",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "18,98 €",
           "rawLine": "1xPhyrexian TowerPhyrexian Tower#29NMcomment18,98 €1"
@@ -181,6 +213,13 @@ CARTFORGE_CART={
           "setName": "#388",
           "rarity": "",
           "condition": "NM",
+          "language": "English",
+          "foil": true,
+          "signed": false,
+          "altered": false,
+          "extras": [
+            "Foil"
+          ],
           "quantity": 7,
           "price": "0,47 €",
           "rawLine": "7x Swamp (V.1) \n#388\nNM\n0,47 € \n1\n2\n3\n4\n5\n6\n7"
@@ -193,6 +232,13 @@ CARTFORGE_CART={
           "setName": "#389",
           "rarity": "",
           "condition": "NM",
+          "language": "English",
+          "foil": true,
+          "signed": false,
+          "altered": false,
+          "extras": [
+            "Foil"
+          ],
           "quantity": 7,
           "price": "0,47 €",
           "rawLine": "7x Swamp (V.2) \n#389\nNM\n0,47 € \n1\n2\n3\n4\n5\n6\n7"
@@ -205,6 +251,13 @@ CARTFORGE_CART={
           "setName": "#390",
           "rarity": "",
           "condition": "NM",
+          "language": "English",
+          "foil": true,
+          "signed": false,
+          "altered": false,
+          "extras": [
+            "Foil"
+          ],
           "quantity": 7,
           "price": "0,35 €",
           "rawLine": "7x Swamp (V.3) \n#390\nNM\n0,35 € \n1\n2\n3\n4\n5\n6\n7"
@@ -217,6 +270,13 @@ CARTFORGE_CART={
           "setName": "#388",
           "rarity": "",
           "condition": "",
+          "language": "English",
+          "foil": true,
+          "signed": false,
+          "altered": false,
+          "extras": [
+            "Foil"
+          ],
           "quantity": 1,
           "price": "0,47 €",
           "rawLine": "7xSwamp (V.1)Swamp (V.1)#388NM0,47 €1234567"
@@ -229,6 +289,13 @@ CARTFORGE_CART={
           "setName": "#389",
           "rarity": "",
           "condition": "",
+          "language": "English",
+          "foil": true,
+          "signed": false,
+          "altered": false,
+          "extras": [
+            "Foil"
+          ],
           "quantity": 1,
           "price": "0,47 €",
           "rawLine": "7xSwamp (V.2)Swamp (V.2)#389NM0,47 €1234567"
@@ -241,6 +308,13 @@ CARTFORGE_CART={
           "setName": "#390",
           "rarity": "",
           "condition": "",
+          "language": "English",
+          "foil": true,
+          "signed": false,
+          "altered": false,
+          "extras": [
+            "Foil"
+          ],
           "quantity": 1,
           "price": "0,35 €",
           "rawLine": "7xSwamp (V.3)Swamp (V.3)#390NM0,35 €1234567"
@@ -268,6 +342,10 @@ CARTFORGE_CART={
           "setName": "#223",
           "rarity": "",
           "condition": "EX",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "35,00 €",
           "rawLine": "1x Nykthos, Shrine to Nyx \n#223\nEX\ncomment\n35,00 € \n1"
@@ -280,6 +358,10 @@ CARTFORGE_CART={
           "setName": "#223",
           "rarity": "",
           "condition": "",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "35,00 €",
           "rawLine": "1xNykthos, Shrine to NyxNykthos, Shrine to Nyx#223EXcomment35,00 €1"
@@ -307,6 +389,10 @@ CARTFORGE_CART={
           "setName": "#28",
           "rarity": "",
           "condition": "NM",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "17,49 €",
           "rawLine": "1x Talon Gates of Madara \n#28\nNM\ncomment\n17,49 € \n1"
@@ -319,6 +405,10 @@ CARTFORGE_CART={
           "setName": "#28",
           "rarity": "",
           "condition": "",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "17,49 €",
           "rawLine": "1xTalon Gates of MadaraTalon Gates of Madara#28NMcomment17,49 €1"
@@ -346,6 +436,10 @@ CARTFORGE_CART={
           "setName": "#261",
           "rarity": "",
           "condition": "NM",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "5,00 €",
           "rawLine": "1x Crystalline Entity \n#261\nNM\n5,00 € \n1"
@@ -358,6 +452,10 @@ CARTFORGE_CART={
           "setName": "#261",
           "rarity": "",
           "condition": "",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "5,00 €",
           "rawLine": "1xCrystalline EntityCrystalline Entity#261NM5,00 €1"
@@ -385,6 +483,10 @@ CARTFORGE_CART={
           "setName": "#320",
           "rarity": "",
           "condition": "NM",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "34,99 €",
           "rawLine": "1x Cavern of Souls \n#320\nNM\n34,99 € \n1"
@@ -397,6 +499,10 @@ CARTFORGE_CART={
           "setName": "#320",
           "rarity": "",
           "condition": "",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "34,99 €",
           "rawLine": "1xCavern of SoulsCavern of Souls#320NM34,99 €1"
@@ -424,6 +530,10 @@ CARTFORGE_CART={
           "setName": "#27",
           "rarity": "",
           "condition": "NM",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "16,00 €",
           "rawLine": "1x Minamo, School at Water's Edge \n#27\nNM\n16,00 € \n1"
@@ -436,6 +546,10 @@ CARTFORGE_CART={
           "setName": "#27",
           "rarity": "",
           "condition": "",
+          "language": "English",
+          "foil": false,
+          "signed": false,
+          "altered": false,
           "quantity": 1,
           "price": "16,00 €",
           "rawLine": "1xMinamo, School at Water's EdgeMinamo, School at Water's Edge#27NM16,00 €1"

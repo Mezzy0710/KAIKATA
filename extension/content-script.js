@@ -1422,10 +1422,19 @@
         readFirst(row, ["[data-rarity]", ".rarity"]) ||
         inferLabel(text, /\b(common|uncommon|rare|mythic(?: rare)?)\b/i),
       condition: readFirst(row, ["[data-condition]", ".condition"]) || inferCondition(text),
+      ...readRowDetails(row),
       quantity: inferQuantity(text),
       price: readLastMoney(text),
       rawLine: text
     };
+  }
+
+  // Language and extras (foil, signed, altered) come from the row's own data and icons.
+  function readRowDetails(row) {
+    const cell = row.querySelector(".col-extras");
+    const labels = cell && [...cell.querySelectorAll("[aria-label], [title], [data-bs-original-title]")]
+      .map((node) => node.getAttribute("data-bs-original-title") || node.getAttribute("title") || node.getAttribute("aria-label"));
+    return globalThis.CartforgePageHealth?.readRowDetails({ languageId: row.getAttribute("data-language"), extras: labels }) || {};
   }
 
   function readFirst(root, selectors) {
