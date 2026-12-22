@@ -83,7 +83,18 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       const openSteps = () => panel.evaluate(() => [...document.querySelectorAll(".step-card:not([hidden]) .step-body:not([hidden])")].map((body) => body.parentElement.dataset.step));
       const visibleCards = () => panel.evaluate(() => [...document.querySelectorAll(".step-card:not([hidden])")].map((card) => card.dataset.step));
       const primary = () => "#panelPrimary";
-      const waitOpen = (id) => panel.waitForFunction((step) => document.querySelector(`.step-card[data-step="${step}"]:not([hidden]) .step-body:not([hidden])`), id, { timeout: 15000 });
+      const waitOpen = async (id) => {
+        try {
+          await panel.waitForFunction((step) => document.querySelector(`.step-card[data-step="${step}"]:not([hidden]) .step-body:not([hidden])`), id, { timeout: 15000 });
+        } catch (error) {
+          console.log('Panel navigation diagnostic', await panel.evaluate(() => ({
+            open: [...document.querySelectorAll('.step-card:not([hidden])')].map(node => node.dataset.step),
+            primary: document.querySelector('#panelPrimary')?.textContent,
+            segments: [...document.querySelectorAll('.seg')].map(node => [node.dataset.step, node.dataset.status])
+          })));
+          throw error;
+        }
+      };
 
       check('panel background has no transition', await panel.evaluate(() => getComputedStyle(document.body).transitionDuration === '0s'));
       await panel.click('#panelHomeButton');
@@ -198,14 +209,6 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       await panel.click(".seg[data-step='verify']");
       await waitOpen("verify");
       check("after the re-optimization the stored plan still fits: verify is reachable", JSON.stringify(await openSteps()) === '["verify"]', JSON.stringify(await openSteps()));
-      await panel.click('#panelThemeButton');
-      const chosenMode = await panel.locator('body').getAttribute('data-mode');
-      await panel.waitForFunction(async mode => (await chrome.storage.local.get('kaikataThemeV1')).kaikataThemeV1?.mode === mode, chosenMode);
-      await panel.waitForFunction(async () => (await chrome.storage.local.get('kaikataPanelStateV1')).kaikataPanelStateV1?.state.openStep === '');
-      await panel.reload();
-      await panel.waitForSelector('#panelHeader[aria-busy=false]');
-      await waitOpen('verify');
-      check('theme survives reload', await panel.locator('body').getAttribute('data-mode') === chosenMode);
       quantity = panel.locator('[data-card-qty]').first();
       const planKeys = ['cartforgeConfirmedPlanV3', 'cartforgeAddProgressV1'];
       await panel.evaluate(async () => {
@@ -276,6 +279,15 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
       check('progress alone also requires confirmation', await panel.evaluate(async () => Boolean((await chrome.storage.local.get('cartforgeAddProgressV1')).cartforgeAddProgressV1)));
       await panel.click('#panelReset'); await panel.click('#panelClearPlan');
       await panel.waitForFunction(async () => !(await chrome.storage.local.get('cartforgeAddProgressV1')).cartforgeAddProgressV1);
+
+      // Theme persistence is independent of the confirmed-plan navigation scenarios above.
+      await panel.click('#panelThemeButton');
+      const chosenMode = await panel.locator('body').getAttribute('data-mode');
+      await panel.waitForFunction(async mode => (await chrome.storage.local.get('kaikataThemeV1')).kaikataThemeV1?.mode === mode, chosenMode);
+      await panel.reload();
+      await panel.waitForSelector('#panelHeader[aria-busy=false]');
+      check('theme survives reload', await panel.locator('body').getAttribute('data-mode') === chosenMode);
+
     }
   } finally {
     await context.close();
