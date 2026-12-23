@@ -44,6 +44,8 @@ Seller stock counts each article once and follows your list
 - Without an applied list, a Wizard card only takes offers in a language the Wizard chose, in at least the worst condition it chose, and signed or altered only if it chose one.
 - When the stock shows new prices for cards in your cart, the plan's saving compares with your cart at those prices. If only prices changed, nothing is saved.
 - Extra copies of a card you already hold can share its cart row, also when Cardmarket gives them a new article number. Check counts both parts, and reading the cart again keeps the plan.
+- If a seller offers more copies equal to the ones in your cart, at the same price, the plan keeps yours and adds only the difference. Before, it could say "remove 1, add 3".
+- Copies you added on the plan's advice are no longer marked REMOVE when Cardmarket gives them a new article number, joins them to another row or lists them in another order.
 - "Checked but not used" also names offers that could not be read, and copies in another language or condition than the Wizard chose.
 - Cart cards that are not on the applied list stay in the plan. Lists shows them under "Not on this list, kept"; set 0 to leave one out. Before, they disappeared and counted as a saving.
 - A Wizard plan keeps its "(estimate)" labels when all of its sellers are new.

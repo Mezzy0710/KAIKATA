@@ -1,21 +1,21 @@
 // One optimization run: sellers + offer groups -> result object. Reads state.shippingData, desiredQuantityByCard and variantPreferences (an explicit context is roadmap step 5).
-import { buildShippingIndex } from "./parser.mjs?v=20261224b";
-import { state } from "./app-context.mjs?v=20261224b";
-import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261224b";
-import { splitCartAdditions } from "./candidates.mjs?v=20261224b";
-import { makeVariantKey } from "./offer-groups.mjs?v=20261224b";
-import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261224b";
+import { buildShippingIndex } from "./parser.mjs?v=20261224c";
+import { state } from "./app-context.mjs?v=20261224c";
+import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261224c";
+import { splitCartAdditions, topUpCartCopies } from "./candidates.mjs?v=20261224c";
+import { makeVariantKey } from "./offer-groups.mjs?v=20261224c";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261224c";
 import {
   buildInitialAssignment,
   optimizeBySellerMoves,
   assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
-} from "./optimizer-search.mjs?v=20261224b";
-import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261224b";
+} from "./optimizer-search.mjs?v=20261224c";
+import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261224c";
 
 export function optimizeCart(sellers, offerGroups) {
   const shippingRecords = buildShippingIndex(state.shippingData);
-  const { groups, demands } = buildDemandGroups(offerGroups, {
+  const { groups, demands, eligibleByDemand } = buildDemandGroups(offerGroups, {
     desiredQuantityByCard: state.desiredQuantityByCard,
     variantPreferences: state.variantPreferences,
     makeVariantKey
@@ -51,7 +51,7 @@ export function optimizeCart(sellers, offerGroups) {
       desiredQuantity: demand.desiredQuantity,
       availableQuantity: demand.availableQuantity
     }));
-  const selectedListings = mergeUnitSlots(optimization.selectedOffers);
+  const selectedListings = mergeUnitSlots(topUpCartCopies(optimization.selectedOffers, eligibleByDemand));
   assertListingCapacity(selectedListings);
   const selectedOffers = splitCartAdditions(selectedListings);
   const priceChanges = cartPriceChanges(offerGroups, sellers);

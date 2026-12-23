@@ -15,7 +15,7 @@
 // row keeps `cartQuantity` and, after a price change, `cartUnitPrice`; copies above cartQuantity
 // become an "add" of their own after the optimization (splitCartAdditions). A cart article that is
 // missing from the stock is left alone: a page does not prove that it was sold.
-import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261224b";
+import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261224c";
 
 const PRICE_EPSILON = 0.005;
 export const MAX_CANDIDATES_PER_CARD_SELLER = 3;
@@ -217,7 +217,7 @@ function sameDetails(item, captured) {
     && !differs(versionOf(item.cardName), versionOf(captured.cardName))
     && !differs(text(item.language), text(captured.language))
     && !differs(condition(item.condition), condition(captured.condition))
-    && !(typeof item.foil === "boolean" && typeof captured.foil === "boolean" && item.foil !== captured.foil)
+    && ["foil", "signed", "altered"].every((field) => typeof item[field] !== "boolean" || typeof captured[field] !== "boolean" || item[field] === captured[field])
     && Number.isFinite(item.price) && Math.abs(item.price - captured.price) <= PRICE_EPSILON;
 }
 
@@ -260,6 +260,32 @@ export function splitCartAdditions(selectedOffers) {
     delete added.cartQuantity;
     delete added.cartUnitPrice;
     return offer.cartQuantity > 0 ? [{ ...offer, quantity: offer.cartQuantity, requiredQuantity: offer.cartQuantity }, added] : [added];
+  });
+}
+
+// Copies in the cart are as good as equal ones of another listing of the same seller, at the same
+// price today: keep those, and add only the difference. Before the slots of one listing are merged,
+// because a demand only keeps cart copies that its own rules allow (eligibleOffers, by demandId).
+// Copies per demand, prices and sellers stay the same.
+export function topUpCartCopies(selectedOffers, eligibleOffers) {
+  const used = new Map();
+  const use = (offer, copies) => used.set(listingKey(offer), (used.get(listingKey(offer)) || 0) + copies);
+  const inCart = (offer) => (offer.source === "candidate" ? 0 : Math.min(Number(offer.quantity), offer.cartQuantity ?? Number(offer.quantity)));
+  selectedOffers.forEach((offer) => use(offer, Number(offer.requiredQuantity)));
+  return selectedOffers.flatMap((offer) => {
+    const moved = [];
+    let left = Number(offer.requiredQuantity);
+    for (const own of eligibleOffers.get(offer.demandId) || []) {
+      if (own.sellerIndex !== offer.sellerIndex || listingKey(own) === listingKey(offer) || own.unitPrice !== offer.unitPrice
+        || own.source === "candidate" || !sameDetails({ ...own, price: own.unitPrice }, { ...offer, price: offer.unitPrice })) continue;
+      const copies = Math.min(left, (used.get(listingKey(offer)) || 0) - inCart(offer), inCart(own) - (used.get(listingKey(own)) || 0));
+      if (!(copies > 0)) continue;
+      use(offer, -copies);
+      use(own, copies);
+      left -= copies;
+      moved.push({ ...own, requiredQuantity: copies, demandId: offer.demandId, demandKey: offer.demandKey });
+    }
+    return moved.length ? [...moved, ...(left > 0 ? [{ ...offer, requiredQuantity: left }] : [])] : [offer];
   });
 }
 
