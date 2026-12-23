@@ -90,6 +90,7 @@ TEST_FILES=(
   "tests/stock-rules.mjs"
   "tests/stock-estimate-labels.mjs"
   "tests/stock-property.mjs"
+  "tests/stock-check-marks.mjs"
   "tests/stock-sync.mjs"
   "tests/ui-dropped-sellers.mjs"
   "tests/wants-flow.mjs"

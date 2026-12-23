@@ -1,12 +1,12 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261224a";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261224a";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261224a";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261224a";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261224a";
-import { host } from "./host.mjs?v=20261224a";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224a";
-import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261224a";
+import { state, ui } from "./app-context.mjs?v=20261224c";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261224c";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261224c";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261224c";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261224c";
+import { host } from "./host.mjs?v=20261224c";
+import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224c";
+import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261224c";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Always false on the website and in the app tab. Returns whether it changed.

@@ -1,21 +1,21 @@
 // One optimization run: sellers + offer groups -> result object. Reads state.shippingData, desiredQuantityByCard and variantPreferences (an explicit context is roadmap step 5).
-import { buildShippingIndex } from "./parser.mjs?v=20261224a";
-import { state } from "./app-context.mjs?v=20261224a";
-import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261224a";
-import { splitCartAdditions } from "./candidates.mjs?v=20261224a";
-import { makeVariantKey } from "./offer-groups.mjs?v=20261224a";
-import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261224a";
+import { buildShippingIndex } from "./parser.mjs?v=20261224c";
+import { state } from "./app-context.mjs?v=20261224c";
+import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261224c";
+import { splitCartAdditions, topUpCartCopies } from "./candidates.mjs?v=20261224c";
+import { makeVariantKey } from "./offer-groups.mjs?v=20261224c";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261224c";
 import {
   buildInitialAssignment,
   optimizeBySellerMoves,
   assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
-} from "./optimizer-search.mjs?v=20261224a";
-import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261224a";
+} from "./optimizer-search.mjs?v=20261224c";
+import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261224c";
 
 export function optimizeCart(sellers, offerGroups) {
   const shippingRecords = buildShippingIndex(state.shippingData);
-  const { groups, demands } = buildDemandGroups(offerGroups, {
+  const { groups, demands, eligibleByDemand } = buildDemandGroups(offerGroups, {
     desiredQuantityByCard: state.desiredQuantityByCard,
     variantPreferences: state.variantPreferences,
     makeVariantKey
@@ -51,17 +51,14 @@ export function optimizeCart(sellers, offerGroups) {
       desiredQuantity: demand.desiredQuantity,
       availableQuantity: demand.availableQuantity
     }));
-  const selectedListings = mergeUnitSlots(optimization.selectedOffers);
+  const selectedListings = mergeUnitSlots(topUpCartCopies(optimization.selectedOffers, eligibleByDemand));
   assertListingCapacity(selectedListings);
   const selectedOffers = splitCartAdditions(selectedListings);
   const priceChanges = cartPriceChanges(offerGroups, sellers);
   const score = optimization.score;
   const currentTotal = estimateCurrentTotal(sellers);
-  // What the saving compares with: the cart at today's prices, for every copy it holds. A plan that
-  // keeps the cart as it is saves nothing; its shipping and fees only follow the new card values.
-  const comparisonTotal = !Number.isFinite(currentTotal) ? currentTotal
-    : priceChanges.length && keepsWholeCart(sellers, selectedOffers) ? score.resolvedTotal
-    : priceChanges.reduce((sum, change) => sum + (change.unitPrice - change.cartUnitPrice) * change.cartQuantity, currentTotal);
+  // What the saving compares with: the cart at today's prices, for every copy it holds.
+  const comparisonTotal = currentTotalToday(currentTotal, sellers, priceChanges, sellerShippingRecords);
   const usedSellerIndexes = new Set(selectedOffers.map((offer) => offer.sellerIndex));
   const usedSellers = sellers
     .map((seller, sellerIndex) => ({ seller, sellerIndex }))
@@ -182,16 +179,6 @@ export function optimizeCart(sellers, offerGroups) {
     shippingCorrections: shippingCalibration.corrections,
     ignoredShippingObservations: shippingCalibration.ignored
   };
-}
-
-function keepsWholeCart(sellers, selectedOffers) {
-  const kept = new Map();
-  for (const { sellerIndex, itemIndex, requiredQuantity, quantity } of selectedOffers) {
-    const key = `${sellerIndex}:${itemIndex}`;
-    kept.set(key, (kept.get(key) || 0) + Number(requiredQuantity || quantity || 1));
-  }
-  const cart = sellers.flatMap((seller, sellerIndex) => seller.source === "candidate" ? [] : seller.items.map((item, itemIndex) => [`${sellerIndex}:${itemIndex}`, Number(item.quantity || 1)]));
-  return kept.size === cart.length && cart.every(([key, quantity]) => kept.get(key) === quantity);
 }
 
 // Cart rows whose price differs in the seller stock (candidates.mjs), once per row.

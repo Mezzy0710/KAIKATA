@@ -105,6 +105,8 @@ export async function buildConfirmedPlan(parsed, optimizationResult, options = {
           languageCode: item.languageCode || "",
           condition: item.condition || "",
           conditionCode: item.conditionCode || "",
+          // Only what was read; the cart page tells look-alike copies apart by it.
+          ...Object.fromEntries(["foil", "signed", "altered"].filter((field) => typeof item[field] === "boolean").map((field) => [field, item[field]])),
           quantity: Number(item.quantity || 1),
           selectedQuantity: selectedOffer ? Number(selectedOffer.requiredQuantity || selectedOffer.quantity || item.quantity || 1) : 0,
           unitPrice: Number(item.price || 0),
@@ -185,6 +187,7 @@ function addRows(cartSellers, optimizationResult) {
         condition: offer.condition || "",
         conditionCode: offer.conditionCode || "",
         foil: Boolean(offer.foil),
+        ...Object.fromEntries(["signed", "altered"].filter((field) => typeof offer[field] === "boolean").map((field) => [field, offer[field]])),
         quantity: 0,
         selectedQuantity: addQuantity,
         addQuantity,

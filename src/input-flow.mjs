@@ -1,18 +1,18 @@
 // Getting a cart in and resetting: incoming cart, sample, shipping data, parse, clear, Scryfall enrichment.
-import { state, ui, elements } from "./app-context.mjs?v=20261224a";
-import { host } from "./host.mjs?v=20261224a";
-import { setMessage, updateWorkflowStatus } from "./view-helpers.mjs?v=20261224a";
-import { parseExtractedCartPayload, decodeCartForgePayload } from "./importer.mjs?v=20261224a";
-import { parseCart, buildShippingIndex, inferSellerCountry } from "./parser.mjs?v=20261224a";
+import { state, ui, elements } from "./app-context.mjs?v=20261224c";
+import { host } from "./host.mjs?v=20261224c";
+import { setMessage, updateWorkflowStatus } from "./view-helpers.mjs?v=20261224c";
+import { parseExtractedCartPayload, decodeCartForgePayload } from "./importer.mjs?v=20261224c";
+import { parseCart, buildShippingIndex, inferSellerCountry } from "./parser.mjs?v=20261224c";
 import {
   buildOfferGroups,
   buildDefaultDesiredQuantities,
   getTotalCopies,
   unresolvedOfferRows
-} from "./offer-groups.mjs?v=20261224a";
-import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261224a";
-import { enrichCardsWithReferencePrices } from "./scryfall.mjs?v=20261224a";
-import { updateReferenceTooltips } from "./reference-prices.mjs?v=20261224a";
+} from "./offer-groups.mjs?v=20261224c";
+import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261224c";
+import { enrichCardsWithReferencePrices } from "./scryfall.mjs?v=20261224c";
+import { updateReferenceTooltips } from "./reference-prices.mjs?v=20261224c";
 
 // Cart sent by the extension: chrome.storage on the extension page, URL hash on the website.
 export async function loadIncomingCart() {

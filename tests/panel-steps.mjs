@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
-import { panelCartSummary, isEditableReopen } from "../src/panel-shell.mjs?v=20261224a";
+import { panelCartSummary, isEditableReopen } from "../src/panel-shell.mjs?v=20261224c";
 import { buildOfferGroups } from "../src/offer-groups.mjs";
 import {
   STEP_IDS, STEP_COPY, STEP_LABELS,
@@ -27,7 +27,7 @@ import {
   sellerFromOffersUrl,
   restoreFlow,
   isCartOnly
-} from "../src/panel-steps.mjs?v=20261224a";
+} from "../src/panel-steps.mjs?v=20261224c";
 
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
 const styles = await readFile(new URL("../styles.css", import.meta.url), "utf8");

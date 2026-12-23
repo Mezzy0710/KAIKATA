@@ -1,15 +1,16 @@
 // Which stock offers exist: one article is one listing, only offers that were really read count,
 // a page read replaces what it covers, and a small cheap lot never hides a bigger one.
 import assert from "node:assert/strict";
-import { onlyExpectedAdditions } from "../src/cart-change.mjs";
-import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261224a";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261224a";
-import { computeSellerSavings } from "../src/seller-savings.mjs?v=20261224a";
-import { describeCandidateImpact } from "../src/candidate-impact.mjs?v=20261224a";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261224a";
-import { planProgress } from "../src/plan-progress.mjs?v=20261224a";
-import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261224a";
-import { applyWantsCapture, mergeStock, stockOutcomes } from "../src/candidates-flow.mjs?v=20261224a";
+import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261224c";
+import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261224c";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261224c";
+import { computeSellerSavings } from "../src/seller-savings.mjs?v=20261224c";
+import { describeCandidateImpact } from "../src/candidate-impact.mjs?v=20261224c";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261224c";
+import { planProgress } from "../src/plan-progress.mjs?v=20261224c";
+import { withEstimatedTrustee } from "../src/seller-cost.mjs?v=20261224c";
+import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261224c";
+import { applyWantsCapture, mergeStock, stockOutcomes } from "../src/candidates-flow.mjs?v=20261224c";
 import {
   LIST, SOURCES, addsOf, capture, cartResult, copiesOf, extension, findItem, fullStock, groupsNow, itemsOf, listData, merge, optimizeCart,
   plain, round, state, stockRow, suite, wizardResult, withStock
@@ -55,8 +56,21 @@ for (const [source, prepare] of SOURCES) {
     const { result } = withStock([capture(own.seller.sellerName, [stockRow(own, { price: 8 })])]);
     assert.equal(result.selectedOffers.find(offer => offer.articleId === own.item.articleId).unitPrice, 8);
     assert.ok(result.costNotes.some(note => /1 article.*price.*stock/i.test(note)), result.costNotes.join("\n"));
-    // The total of the cart keeps the prices that were read with it.
-    assert.ok(Math.abs(result.currentTotal - before) < 1, `${result.currentTotal} is the total as read (${before}), plus at most the estimated fee`);
+    // The cart costs today's prices too, so a dearer article is not a loss of the plan.
+    const fee = result.comparisonTotal - before - 3;
+    assert.ok(fee > -0.001 && fee < 1, `${result.comparisonTotal} is ${before} + €3, plus at most the estimated fee`);
+  });
+
+  for (const factor of [0.5, 0.98, 1.02, 1.5, 3]) await test(`${source}: if only prices changed (×${factor}), the plan saves nothing, everywhere`, () => {
+    prepare();
+    const { result, impact } = withStock(fullStock(item => ({ price: round(item.price * factor) })));
+    assert.equal(impact.state, "nothing-better");
+    const shown = source === "cart" ? result : optimizeCart(withEstimatedTrustee(state.parsed.sellers), merge(state.candidateSellers).cartOfferGroups);
+    assert.equal(shown.priceChanges.length > 0, true);
+    const sameCopies = shown.droppedSellers.length === 0 && copiesOf(shown.selectedOffers) === copiesOf(itemsOf(state.parsed).map(({ item }) => ({ requiredQuantity: item.quantity })));
+    assert.equal(sameCopies, true, "the plan is the cart");
+    assert.ok(Math.abs(shown.savings) < 0.005, `${shown.savings}`);
+    assert.equal(planStepModel({ parsed: state.parsed, result: shown }).saving, "No cheaper split found");
   });
 
   await test(`${source}: an older capture does not overwrite a newer price`, () => {
@@ -165,8 +179,8 @@ for (const [source, prepare] of SOURCES) {
 
 // The real lists on both sides use different words for the same copy ("NM", "Near Mint").
 await test("a new price does not change a Wizard shipment, unless the value needs a dearer method", async () => {
-  const { estimateSellerCost } = await import("../src/seller-cost.mjs?v=20261224a");
-  const { buildShippingIndex } = await import("../src/parser.mjs?v=20261224a");
+  const { estimateSellerCost } = await import("../src/seller-cost.mjs?v=20261224c");
+  const { buildShippingIndex } = await import("../src/parser.mjs?v=20260924c");
   const rows = buildShippingIndex(state.shippingData);
   wizardResult();
   const cost = (name, price) => {
@@ -199,6 +213,47 @@ await test("re-reading the cart after adding extra copies at the new price keeps
   assert.equal(onlyExpectedAdditions(cart(1, 5), cart(3, 4.9), add, { quantities: { 1: 2 } }), true);
   assert.equal(onlyExpectedAdditions(cart(1, 5), cart(3, 9), add, { quantities: { 1: 2 } }), false);
   assert.equal(onlyExpectedAdditions(cart(1, 5), cart(4, 4.9), add, { quantities: { 1: 2 } }), false);
+});
+
+await test("copies that get a new article ID in the cart are still the planned addition", () => {
+  const row = (articleId, quantity, changes = {}) => ({ articleId, cardName: "Swamp (V.1)", quantity, price: 0.5, condition: "NM", language: "English", foil: false, ...changes });
+  const cart = (...items) => ({ sellers: [{ sellerName: "Seller09", items }] });
+  const add = (changes = {}) => ({ sellerName: "Seller09", articleId: "1", cardName: "Swamp (V.1)", condition: "Near Mint", language: "English", foil: false, quantity: 2, unitPrice: 0.5, ...changes });
+  const expected = (before, after, adds = [add()], quantities = { 1: 2 }) => onlyExpectedAdditions(before, after, adds, { quantities });
+  const kept = row("7", 1, { cardName: "Forest" });
+  assert.equal(expected(cart(kept), cart(kept, row("99", 2))), true, "a new row with another ID");
+  assert.equal(expected(cart(row("7", 1)), cart(row("7", 3))), true, "added to the row that was there");
+  assert.equal(expected(cart(kept), cart(kept, row("99", 3))), false, "more than was added");
+  assert.equal(expected(cart(kept), cart(kept, row("98", 2), row("99", 2))), false, "the planned copies count once");
+  assert.equal(expected(cart(kept), cart(kept, row("1", 2), row("99", 1))), false, "the row with the planned ID comes first");
+  for (const change of [{ cardName: "Swamp (V.2)" }, { condition: "GD" }, { price: 0.6 }, { language: "German" }, { foil: true }]) {
+    assert.equal(expected(cart(kept), cart(kept, row("99", 2, change))), false, JSON.stringify(change));
+  }
+  const elsewhere = { sellers: [cart(kept).sellers[0], { sellerName: "Seller02", items: [row("99", 2)] }] };
+  assert.equal(expected(cart(kept), elsewhere), false, "another seller");
+});
+
+await test("one cart row stands for kept and added copies with different article IDs", () => {
+  const planRow = (decision, articleId, selectedQuantity, changes = {}) => ({ sellerIndex: 0, sellerDisplayName: "Seller09", decision, articleId, cardName: "Swamp (V.1)", condition: "Near Mint", language: "English", foil: false, unitPrice: 0.5,
+    quantity: decision === "add" ? 0 : selectedQuantity, selectedQuantity, ...(decision === "add" ? { addQuantity: selectedQuantity } : {}), ...changes });
+  const cartRow = (articleId, quantity, changes = {}) => ({ articleId, cardName: "Swamp (V.1)", condition: "NM", price: 0.5, quantity, ...changes });
+  const check = (rows, items) => {
+    const plan = { optimizationSessionId: "s", sellers: [{ sellerIndex: 0, sellerDisplayName: "Seller09", decision: "keep" }], rows };
+    const { state: status, totals } = planProgress(plan, buildCheckProgress(plan, { health: { ok: true }, sellers: [{ name: "Seller09", items }] }));
+    return [status, totals.added, totals.toAdd, totals.toRemove, totals.unknown];
+  };
+  const rows = [planRow("selected", "7", 1), planRow("add", "1", 2)];
+  assert.deepEqual(check(rows, [cartRow("7", 3)]), ["done", 2, 0, 0, 0]);
+  assert.deepEqual(check(rows, [cartRow("7", 2)]), ["open", 1, 1, 0, 0]);
+  assert.deepEqual(check(rows, [cartRow("7", 5)]), ["open", 2, 0, 2, 0]);
+  assert.deepEqual(check(rows, [cartRow("1", 3)]), ["done", 2, 0, 0, 0], "the row took the added copies' ID");
+  assert.deepEqual(check(rows, [cartRow("7", 2), cartRow("1", 2)]), ["open", 2, 0, 1, 0], "an add row with its own cart row is not counted twice");
+  for (const change of [{ cardName: "Swamp (V.2)" }, { condition: "Good" }, { unitPrice: 0.6 }, { language: "German" }, { foil: true }]) {
+    assert.deepEqual(check([rows[0], planRow("add", "1", 2, change)], [cartRow("7", 3)]), ["open", 0, 2, 2, 0], JSON.stringify(change));
+  }
+  // The add row of the same article wins over a look-alike, whatever the order.
+  const twins = [planRow("selected", "7", 1), planRow("selected", "8", 1), planRow("add", "8", 1)];
+  assert.deepEqual(check(twins, [cartRow("7", 2), cartRow("8", 2)]), ["open", 1, 0, 1, 0]);
 });
 
 await test("the Plan step names the reason of an unused offer, and a new price", () => {
@@ -294,7 +349,7 @@ await test("a page read again also replaces that page of an unfinished walk", as
 });
 
 await test("the check in the app and in the extension accept the same offers", async () => {
-  const { isReadableOffer } = await import("../src/offer-check.mjs?v=20261224a");
+  const { isReadableOffer } = await import("../src/offer-check.mjs?v=20261224c");
   const base = { idArticle: "1", cardName: "Card", price: 1, available: 1 };
   const values = { idArticle: ["1", 1, "", null, "0", "x1", undefined], cardName: ["Card", "", " ", null], price: [0, 1, -1, null, "1", Number.NaN, Infinity, undefined], available: [1, 30, 0, -1, 1.5, null, "2", undefined], stockUnknown: [true, false, undefined] };
   for (const [field, options] of Object.entries(values)) for (const value of options) {

@@ -8,6 +8,7 @@
 export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantPreferences, makeVariantKey }) {
   const groups = [];
   const demands = [];
+  const eligibleByDemand = new Map(); // demandId → every offer its preferences allow
 
   // Detect competition after filtering. A whole listing can appear sufficient
   // until a different want needs part of it. Only shared demands need to split.
@@ -53,6 +54,7 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
     }
 
     const { preferences, eligibleOffers, sharesStock } = prepared[demandIndex];
+    eligibleByDemand.set(demandId, eligibleOffers);
     const availableQuantity = eligibleOffers.reduce((sum, offer) => sum + listingQuantity(offer), 0);
     const wholeOffers = eligibleOffers.filter((offer) => listingQuantity(offer) >= desiredQuantity);
     const sortOffers = (offers, requiredQuantity = desiredQuantity, unitSlot = false) => offers
@@ -126,7 +128,7 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
     demands.push({ cardName: sourceGroup.cardName, demandId, desiredQuantity, availableQuantity: 0, mode: "short", group: empty });
   }
 
-  return { groups, demands };
+  return { groups, demands, eligibleByDemand };
 }
 
 function listingQuantity(offer) {

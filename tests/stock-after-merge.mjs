@@ -1,13 +1,13 @@
 // Seller stock in a confirmed plan, after the cart changed: extra copies of a cart article share
 // its row, Cardmarket may give them a new article ID, and a saving compares at today's prices.
 import assert from "node:assert/strict";
-import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261224a";
-import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261224a";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261224a";
-import { homeTileStatus } from "../src/panel-home.mjs?v=20261224a";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261224a";
-import { stepSummary, summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261224a";
-import { planProgress } from "../src/plan-progress.mjs?v=20261224a";
+import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261224c";
+import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261224c";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261224c";
+import { homeTileStatus } from "../src/panel-home.mjs?v=20261224c";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261224c";
+import { stepSummary, summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261224c";
+import { planProgress } from "../src/plan-progress.mjs?v=20261224c";
 import { SOURCES, cartResult, capture, extension, findItem, fullStock, groupsNow, itemsOf, merge, optimizeCart, plain, round, state, stockRow, suite } from "./helpers/december.mjs";
 
 const { test, finish } = suite("stock-after-merge");
@@ -111,8 +111,8 @@ for (const [name, load] of SOURCES) {
       load();
       const result = planned(fullStock((one) => ({ price: round(one.price * factor) })));
       assert.ok(result.priceChanges.length > 5);
-      assert.equal(round(result.savings), round(before), `prices × ${factor}`);
-      assert.equal(round(before), 0);
+      assert.ok(Math.abs(result.savings - before) < 0.005, `prices × ${factor}: ${result.savings}`);
+      assert.ok(Math.abs(before) < 0.005);
     }
   });
 }
@@ -123,7 +123,9 @@ await test("every copy in the cart counts at its new price, also the ones the pl
   assert.equal(swamp.item.quantity, 7);
   state.desiredQuantityByCard[groupsNow().find((group) => group.displayCardName === "Swamp (V.1)" || group.cardName.includes("(V.1)")).cardName] = 1;
   const result = planned([capture(swamp.seller.sellerName, [stockRow(swamp, { price: round(swamp.item.price + 0.1) })])]);
-  assert.equal(round(result.comparisonTotal - result.currentTotal), 0.7);
+  // 7 × €0.10. The €0.05 fee Cardmarket showed belongs to the old prices only: the plan would not pay
+  // it at the new ones (trustee rule), so the cart at today's prices does not either.
+  assert.equal(round(result.comparisonTotal - result.currentTotal), 0.65);
   assert.equal(round(result.savings), round(result.comparisonTotal - result.selectedTotal));
 });
 
