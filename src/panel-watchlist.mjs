@@ -6,7 +6,7 @@ import { parseCents } from './watchlist-ui.mjs?v=20261222c';
 import { createPriceGuideLookup } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { dataAge, hitRuleIds } from './panel-home.mjs?v=20261223c';
-import { alertBox, badge, button, disclosure, el, mountView, panelMoney, select } from './panel-view.mjs?v=20261222a';
+import { alertBox, badge, button, disclosure, el, mountView, panelMoney, select, conditionText } from './panel-view.mjs?v=20261223c';
 
 const CONDITIONS = [['M', 'Mint'], ['NM', 'Near Mint'], ['EX', 'Excellent'], ['GD', 'Good'], ['LP', 'Light Played'], ['PL', 'Played'], ['PO', 'Poor']];
 const LANGUAGES = ['English', 'French', 'German', 'Spanish', 'Italian', 'Simplified Chinese', 'Japanese', 'Portuguese', 'Russian', 'Korean', 'Traditional Chinese'];
@@ -96,7 +96,7 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
     return {
       id: entry.id, name: entry.cardName, state,
       sub: [entry.targetBasis === 'delivered' ? `Below ${panelMoney(target)} delivered for ${entry.quantity}` : `Below ${panelMoney(target)}`,
-        entry.filters.condition ? `${entry.filters.condition}+` : 'Any condition', entry.filters.language || 'Any language',
+        conditionText(entry.filters.condition), entry.filters.language || 'Any language',
         any ? 'Any printing' : entry.printing.expansion || 'One printing', entry.finish === 'foil' && 'Foil'].filter(Boolean).join(' · '),
       low: panelMoney(low), trend: panelMoney(trend), reached: low !== null && entry.targetBasis === 'unit' && Math.round(low * 100) <= entry.targetCents,
       hit: latest ? alertText(latest) : '', any, deleting: deleting === entry.id

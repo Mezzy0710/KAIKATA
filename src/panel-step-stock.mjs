@@ -9,7 +9,7 @@ import { normalizeOfferKey } from './offer-groups.mjs?v=20261223c';
 import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261223c';
 import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261223c';
 import { CAPTURES_KEY } from './page-captures.mjs?v=20261220a';
-import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261222a';
+import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261223c';
 
 const nameKey = normalizeSellerName;
 const LOCK_POLL_MS = 10_000;

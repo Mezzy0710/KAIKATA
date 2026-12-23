@@ -3,6 +3,7 @@ import { createCaptureStore, captureAge, listLabel, validCapture } from './page-
 import { importCartPayload } from './input-flow.mjs?v=20261223c';
 import { applyWantsCapture, loadCandidatesFromExtension } from './candidates-flow.mjs?v=20261223c';
 import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261223c';
+import { recognizeWantsList } from './wizard-list-match.mjs?v=20261223c';
 import { state, ui } from './app-context.mjs?v=20261223c';
 
 const el = (tag, text, className = '') => {
@@ -29,8 +30,9 @@ function detail(title) {
 }
 
 // options.saved: { listId, overrides, quantities } of the wants list in use before a reload, null when none
-// was used, undefined for older saves. options.onChange(api) runs after every change of this review.
-export async function initPanelCaptures(host, parent, { saved, onChange = () => {} } = {}) {
+// was used, undefined for older saves. options.mayUseList(): false once the user went on without a list.
+// options.onChange(api) runs after every change of this review.
+export async function initPanelCaptures(host, parent, { saved, mayUseList = () => true, onChange = () => {} } = {}) {
   if (host.surface !== 'panel' || !parent) return;
   const store = createCaptureStore(host.storage);
   const root = detail('Wants lists and Wizard review');
@@ -60,6 +62,8 @@ export async function initPanelCaptures(host, parent, { saved, onChange = () => 
   let appliedEntries = null;
   let applied = null; // the capture in use: { parsed, capture, entries }
   let manualError = '';
+  let choosing = false; // the user asked for another list than the one in use
+  let recognized = null; // { parsed, kind, ids }: which stored lists fit the Wizard result
   let demandOverrides = { ...(saved?.overrides || {}) };
   let saveError = '';
   let loadError = false;
@@ -165,6 +169,7 @@ export async function initPanelCaptures(host, parent, { saved, onChange = () => 
     const entries = applyWantsCapture(capture, {}).ambiguities;
     const result = applyWantsCapture(capture, demandOverrides);
     applied = { parsed: state.parsed, capture, entries };
+    choosing = false;
     appliedEntries = entries;
     keepQuantities(quantities);
     return result;
@@ -197,25 +202,38 @@ export async function initPanelCaptures(host, parent, { saved, onChange = () => 
     applyCapture(capture);
     render();
   }
+  // The Wizard page names no wants list: look for the stored list its articles fit. Only a single
+  // fresh match is used without asking, and never in place of a list the user already chose.
+  async function recognizeList() {
+    const parsed = state.parsed;
+    if (loadError || parsed?.source !== 'wizard-capture' || !parsed.sellers?.length) { recognized = null; return; }
+    recognized = { parsed, ...recognizeWantsList({ sellers: parsed.sellers, lists: Object.values(store.state.lists) }) };
+    if (recognized.kind === 'one' && applied?.parsed !== parsed && mayUseList()) await useStored(recognized.ids[0]);
+    else render();
+  }
   const api = {
     get view() {
       return {
         busy, loadError, saveError, error: manualError, selectedId: store.state.selectedListId, overrides: demandOverrides,
-        lists: Object.values(store.state.lists), wizard: store.state.wizard, applied: applied?.parsed === state.parsed ? applied : null
+        lists: Object.values(store.state.lists), wizard: store.state.wizard, applied: applied?.parsed === state.parsed ? applied : null,
+        recognized: recognized?.parsed === state.parsed ? recognized : null, choosing: choosing && applied?.parsed === state.parsed
       };
     },
     async readList() {
       let read = null;
       if (loadError) { manualError = saveError; render(); return false; } // never write over data that could not be read
       await manual(async () => { read = await readPage('wants-list'); });
-      if (read) await useStored(read.data.id);
+      if (read) { await useStored(read.data.id); await recognizeList(); }
     },
     async readWizard() {
       let read = null;
       if (loadError) { manualError = saveError; render(); return false; } // never write over data that could not be read
       await manual(async () => { read = await readPage('wizard'); });
-      return Boolean(read) && importWizardResult();
+      if (!read || !importWizardResult()) return false;
+      await recognizeList();
+      return true;
     },
+    choose(on) { choosing = on; render(); },
     accept: key => setOverride(key, true), selectList, useStored, retry: () => retrySave.click()
   };
   async function persist(action) {
@@ -245,6 +263,7 @@ export async function initPanelCaptures(host, parent, { saved, onChange = () => 
       if (kind === 'wants-list' && result.capture.data.id === store.state.selectedListId) appliedEntries = null;
       readErrors.delete(key);
       lastFailedCapture = null;
+      if (kind === 'wants-list' && !busy) await recognizeList();
       status.textContent = 'Page read. Review the extracted data and any warnings below.';
       render();
       return result.capture;
@@ -291,6 +310,7 @@ export async function initPanelCaptures(host, parent, { saved, onChange = () => 
       loadError = false;
       saveError = '';
       reapply();
+      await recognizeList();
       render();
       scheduleScan();
     } catch { saveError = 'Could not restore saved captures. Retry loading to keep existing data safe.'; render(); }
@@ -316,7 +336,7 @@ export async function initPanelCaptures(host, parent, { saved, onChange = () => 
       return true;
     } catch (error) { status.textContent = error.message; manualError = error.message; render(); return false; }
   }
-  importWizard.addEventListener('click', importWizardResult);
+  importWizard.addEventListener('click', () => { if (importWizardResult()) void recognizeList(); });
   review.addEventListener('change', event => {
     const input = event.target.closest('[data-allow-want-key]');
     if (!input) return;
@@ -326,6 +346,7 @@ export async function initPanelCaptures(host, parent, { saved, onChange = () => 
   catch { loadError = true; saveError = 'Could not restore saved captures. Retry loading to keep existing data safe.'; root.open = true; }
   render();
   if (!loadError) reapply();
+  await recognizeList();
   if (state.parsed?.sellers?.length) await loadCandidatesFromExtension();
 
   // Scan existing tabs on startup and new/navigated tabs afterwards. Each loaded URL is

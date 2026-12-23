@@ -89,6 +89,7 @@ TEST_FILES=(
   "tests/wants-flow.mjs"
   "tests/wants-parser.mjs"
   "tests/wantslist-parser.mjs"
+  "tests/wizard-list-match.mjs"
   "tests/wizard-parser.mjs"
   "tests/wizard-import-regressions.mjs"
   "tests/wizard-stock-match.mjs"

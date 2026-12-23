@@ -3,7 +3,7 @@
 import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261223b';
 import { sellerCartCuts } from './plan-cuts.mjs?v=20260926a';
 import { countryCode } from './panel-step-cart.mjs?v=20261223c';
-import { alertBox, badge, button, count, disclosure, el, icon, mountView, panelMoney } from './panel-view.mjs?v=20261222a';
+import { alertBox, badge, button, count, disclosure, el, icon, mountView, panelMoney } from './panel-view.mjs?v=20261223c';
 
 const EPSILON = 0.005;
 export const MAX_UNUSED = 20;

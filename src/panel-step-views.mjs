@@ -10,7 +10,7 @@ import { checkStepModel, drawCheckStep } from './panel-step-check.mjs?v=20261223
 import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261223c';
 import { normalizeSellerName } from './candidates.mjs?v=20261223c';
 import { stockOutcomes } from './candidates-flow.mjs?v=20261223c';
-import { el } from './panel-view.mjs?v=20261222a';
+import { el } from './panel-view.mjs?v=20261223c';
 
 const q = selector => document.querySelector(selector);
 
@@ -44,6 +44,8 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
     'accept-lists': () => q('[data-step-primary="lists"]')?.click(),
     'read-list': () => views.captures?.readList(),
     'use-stored': ({ id }) => views.captures?.useStored(id),
+    'change-list': () => views.captures?.choose(true),
+    'keep-list': () => views.captures?.choose(false),
     'select-list': ({ id }) => views.captures?.selectList(id),
     'skip-list': () => {
       const fewer = context().offerGroups.some(group => (state.desiredQuantityByCard[group.cardName] ?? 1) < group.requiredQuantity);
@@ -117,11 +119,11 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
   }
 
   function draw(open, reviewing) {
-    const { activePage, offerGroups, accepted, confirmedPlan, planCurrent, storedPlan, progress, planBusy, planBlocked, finished } = context();
+    const { activePage, cartReadAt, offerGroups, accepted, confirmedPlan, planCurrent, storedPlan, progress, planBusy, planBlocked, finished } = context();
     const common = { parsed: state.parsed, activePage, cartUrl: state.cardmarketCartUrl, editable: !reviewing };
     let model = null;
     if (open === 'cart') {
-      model = cartStepModel({ ...common, busy, notice: views.notice, storageError: views.captures?.view.saveError });
+      model = cartStepModel({ ...common, readAt: cartReadAt, busy, notice: views.notice, storageError: views.captures?.view.saveError });
       drawCartStep(q('#panelCartView'), model, run);
     } else if (open === 'lists') {
       model = listsStepModel({ ...common, accepted, offerGroups, captures: views.captures?.view, demandGroups: state.activeDemandGroups,

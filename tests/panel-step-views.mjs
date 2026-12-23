@@ -8,7 +8,7 @@ import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-gr
 import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261223c';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
-import { panelMoney } from '../src/panel-view.mjs?v=20261222a';
+import { panelMoney } from '../src/panel-view.mjs?v=20261223c';
 import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261223c';
 import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261223c';
 import { fakeDocument } from './helpers/fake-dom.mjs';
@@ -54,7 +54,7 @@ assert.equal(`${cartRead.alert.strong} ${cartRead.alert.text}`, 'Cart read. All 
 assert.equal(cartRead.sellers.length, 10);
 assert.deepEqual(cartRead.sellers[4], { code: 'IT', country: 'Italy', name: 'Seller06', cards: '21 cards', total: '€17.88' });
 assert.deepEqual([cartRead.primary.label, cartRead.primary.disabled, cartRead.reread], ['Use this cart →', false, null]);
-assert.equal(cartStepModel({ parsed, activePage: page('cart') }).reread.action, 'read-cart');
+assert.deepEqual(cartStepModel({ parsed, activePage: page('cart'), readAt: NOW - 13 * 60000, now: NOW }).reread, { action: 'read-cart', label: 'Refresh', age: 'Read 13 min ago', disabled: false });
 assert.equal(cartStepModel({ parsed, activePage: page('cart'), editable: false }).reread, null, 'a finished step has no actions');
 assert.equal(cartStepModel({ parsed: { ...parsed, warnings: ['x'] }, activePage: page('cart') }).alert.tone, 'warning');
 assert.equal(cartStepModel({ parsed: { ...parsed, sellers: [{ ...parsed.sellers[0], total: null }] } }).stats[2][0], 'Unknown');
@@ -88,8 +88,8 @@ const linked = { ...parsed, wantsListIds: ['90000001'] };
 list = lists({ parsed: linked, activePage: page('cart', CART) });
 assert.deepEqual([list.fromCart, list.name, list.href], [true, listData.name, 'https://www.cardmarket.com/de/Magic/Wants/90000001'], "the name comes from the cart's seller link");
 assert.equal(lists({ parsed: linked, captures: view({ lists: [], selectedId: '' }) }).name, 'List 90000001', 'an unseen list is named by its number');
-assert.equal(list.stored, 'read 2 h ago');
-assert.equal(lists({ now: NOW + 86400000 }).stored, '', 'an old copy is not offered');
+assert.deepEqual(list.stored, { label: `Use ${listData.name}`, age: 'Read 2 h ago' });
+assert.equal(lists({ now: NOW + 86400000 }).stored, null, 'an old copy is not offered');
 list = lists({ parsed: linked, activePage: page('wants-list', LIST) });
 assert.deepEqual([list.onPage, list.otherList, list.primary.disabled, list.primary.note], [true, false, false, '']);
 assert.equal(lists({ activePage: page('wants-list', 'https://www.cardmarket.com/en/Magic/Wants') }).primary.disabled, true, 'the overview is not a list');
@@ -115,7 +115,17 @@ const flagged = list.rows.filter(row => row.review);
 assert.ok(flagged.length > 1);
 assert.equal(list.review, flagged.length);
 assert.deepEqual([list.primary.disabled, list.primary.note], [true, `Review ${flagged.length} cards to continue`]);
-assert.ok(flagged.every(row => row.why && row.chips.some(chip => chip.unknown)), 'each flagged row names its reason and marks a chip');
+assert.ok(flagged.every(row => row.why && row.details.some(part => part.unknown)), 'each flagged row names its reason and marks the unknown detail');
+// The usual rule is said once, in words; a row only shows what differs from it.
+{
+  const calm = lists(applyWith({}, listData));
+  assert.equal(calm.rule, 'Excellent or better, English, any printing');
+  assert.deepEqual(calm.rows.find(row => row.name === 'Ancient Tomb').details, []);
+  assert.deepEqual(calm.rows.find(row => row.name === 'Swamp (V.1)').details.map(part => part.text), ['Near Mint or better', 'Any language', 'Reality Fracture: Extras Version 1', 'Foil']);
+  assert.deepEqual(calm.rows.find(row => row.name === 'Hardened Scales').details.map(part => part.text), ['Secret Lair Drop Series: Totally TubuLair Superdrop']);
+  assert.doesNotMatch(JSON.stringify(calm), /EX\+|NM\+/);
+  assert.equal(calm.absent.length, 0);
+}
 // Accepting row by row: disabled until the very last one.
 const entries = applyWith({}).captures.applied.entries, overrides = {};
 flagged.forEach((row, index) => {
@@ -128,9 +138,13 @@ const done = lists(applyWith(overrides));
 assert.deepEqual([done.primary.label, done.primary.note], ['Continue to seller stock →', '']);
 assert.equal(done.short, done.rows.filter(row => row.why).length);
 assert.ok(done.rows.filter(row => row.why).every(row => /No copy in your cart fits/.test(row.why)), 'uncovered wants are named, not hidden');
-const absent = lists(applyWith({}, { ...listData, wants: [{ ...listData.wants[0], cardName: 'Not In This Cart' }] }));
-assert.match(absent.rows[0].why, /not in your cart\. Accept to plan without it/);
-assert.equal(absent.primary.note, 'Review 1 card to continue');
+// Wants the cart does not hold are listed apart: nothing to accept, nothing added to the plan.
+const absentData = { ...listData, wants: [listData.wants[1], { ...listData.wants[0], idWant: 'x1', row: 98, cardName: 'Not In This Cart' }, { ...listData.wants[3], idWant: 'x2', row: 99, idProduct: '1' }] };
+const absent = lists(applyWith({}, absentData));
+assert.deepEqual([absent.rows.length, absent.absent.map(row => row.name), absent.review], [1, ['Not In This Cart', 'Hardened Scales'], 0]);
+assert.equal(absent.absentTitle, '2 cards on your list are not in this cart');
+assert.equal(absent.primary.disabled, false);
+assert.equal(applyWith({}, absentData).demandGroups.length, 1);
 // Quantities: editable while the step is current or reopened for editing, read-only when finished.
 assert.ok(list.rows.filter(row => row.qtyKey).every(row => row.editQty));
 assert.ok(lists({ ...applyWith({}), editable: false }).rows.every(row => !row.editQty));
@@ -143,6 +157,21 @@ const wizardData = parseWith(/wizard/i, 'wizard-results.html', 'https://www.card
 const wizard = parseExtractedCartPayload(JSON.stringify(wizardCaptureToCartPayload({ data: wizardData, sourceUrl: 'x' })), shipping).parsed;
 const wizardRead = cartStepModel({ parsed: wizard });
 assert.deepEqual(wizardRead.stats, [['30', 'cards'], ['10', 'sellers'], ['€336.28', 'Wizard total']]);
+// The list a Wizard result was made from: said when it was found, asked when several fit.
+{
+  const wizardGroups = buildOfferGroups(wizard.sellers), used = adaptSelectedWants({ capture: { data: listData }, offerGroups: wizardGroups });
+  const found = { capture, entries: used.ambiguities };
+  const wizardLists = extra => lists({ parsed: wizard, offerGroups: wizardGroups, ...extra });
+  const other = { id: '90000002', name: 'Other list', capture: { ...capture, data: { ...listData, id: '90000002' } } };
+  const one = wizardLists({ demandGroups: used.groups, desired: used.desiredQuantityByCard, captures: view({ lists: [entry, other], applied: found, recognized: { kind: 'one', ids: ['90000001'] } }) });
+  assert.deepEqual([one.mode, one.found, one.canChange], ['read', `Using ${listData.name}, it matches your Wizard result.`, true]);
+  const change = wizardLists({ demandGroups: used.groups, captures: view({ lists: [entry, other], applied: found, choosing: true }) });
+  assert.deepEqual([change.mode, change.keep, change.choices.length], ['unread', listData.name, 2]);
+  const several = wizardLists({ captures: view({ lists: [entry, other], recognized: { kind: 'several', ids: ['90000001', '90000002'] } }) });
+  assert.deepEqual([several.mode, several.question.options.map(option => [option.name, option.usable])], ['unread', [[listData.name, true], ['Other list', true]]]);
+  const old = wizardLists({ now: NOW + 86400000, captures: view({ recognized: { kind: 'old', ids: ['90000001'] } }) });
+  assert.deepEqual([old.mode, old.question.options[0].usable, old.targetId, old.stored], ['unread', false, '90000001', null]);
+}
 assert.ok(lists({ parsed: wizard, offerGroups: buildOfferGroups(wizard.sellers), accepted: true }).rows.every(row => !row.editQty), 'a Wizard result fixes its own counts');
 
 // ── watchlist ──────────────────────────────────────────────────────────────────────────────
@@ -182,7 +211,7 @@ const watch = watchlistModel({ guide, entries: saved, alerts, now: NOW });
 assert.deepEqual(watch.watches.map(item => item.state), ['hit', 'watching', 'paused']);
 assert.deepEqual([watch.watches[0].low, watch.watches[0].trend, watch.watches[0].reached], ['€29.50', '€31.20', true]);
 assert.match(watch.watches[0].hit, /Seller06.*€29\.50/);
-assert.equal(watch.watches[1].sub, 'Below €28.00 · EX+ · English · Any printing');
+assert.equal(watch.watches[1].sub, 'Below €28.00 · Excellent or better · English · Any printing');
 assert.deepEqual([watch.guide.text, watch.guide.stale, watch.primary.label], ['Cardmarket price guide · loaded yesterday', false, '+ New watch']);
 assert.equal(watchlistModel({ guide, now: NOW + 2 * 86400000 }).guide.stale, true, 'Old after 2 days');
 assert.equal(watchlistModel({ formOpen: true, now: NOW }).primary.label, 'Save watch');

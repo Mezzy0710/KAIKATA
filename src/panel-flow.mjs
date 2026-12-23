@@ -32,7 +32,7 @@ import {
   walkKeyOf
 } from "./panel-steps.mjs?v=20261223c";
 import { planProgress } from "./plan-progress.mjs?v=20261223c";
-import { cardmarketUrl } from "./panel-view.mjs?v=20261222a";
+import { cardmarketUrl } from "./panel-view.mjs?v=20261223c";
 import { initPanelTheme } from "./panel-theme.mjs?v=20261222a";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261222a";
 import { createStepViews } from "./panel-step-views.mjs?v=20261223c";
@@ -93,7 +93,7 @@ const stepViews = createStepViews({
   context: () => {
     const view = stepView(), missing = unresolvedOfferRows(state.parsed?.sellers || []);
     return {
-      activePage, offerGroups: lastOfferGroups, accepted: flow.listsAccepted, confirmedPlan, storedPlan, progress: view.progress, planCurrent: isPlanCurrent(view),
+      activePage, cartReadAt, offerGroups: lastOfferGroups, accepted: flow.listsAccepted, confirmedPlan, storedPlan, progress: view.progress, planCurrent: isPlanCurrent(view),
       finished: isPlanDone(view), planBusy: preparing,
       planBlocked: missing.length ? `The ${missing.map(row => `${row.field} of ${row.context}`).join(', ')} could not be read. Read your cart again.` : ''
     };
@@ -238,7 +238,7 @@ export async function initPanel() {
   await refreshActivePage();
   refreshConfirmedPlan();
   watchlist = initPanelWatchlist({ host, view: q('#watchlistView'), onHome: () => showPanelView('home'), toast, captures: () => stepViews.captures?.view, refresh: refreshHomeData });
-  await initPanelCaptures(host, elements.panelBar, { saved: savedWants, onChange: api => { stepViews.captures = api; renderPanelSteps(); schedulePanelPersist(); } });
+  await initPanelCaptures(host, elements.panelBar, { saved: savedWants, mayUseList: () => !flow.listsAccepted, onChange: api => { stepViews.captures = api; renderPanelSteps(); schedulePanelPersist(); } });
   await refreshHomeData();
   await stock.refresh();
   q("#panelHeader").setAttribute("aria-busy", "false");

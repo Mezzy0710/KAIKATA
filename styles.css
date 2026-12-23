@@ -4500,3 +4500,7 @@ body.surface-panel .unresolved-sellers-panel, body.surface-panel .unresolved-sel
 body.surface-panel .unresolved-sellers-panel :is(h2,strong,span,p,label){color:var(--foreground);font-size:13px}
 body.surface-panel .unresolved-sellers-panel :is(.fix-below-link,.panel-description){display:none}
 body.surface-panel .unresolved-fix-form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+
+/* Lists rows: long set names wrap, the full text is the row's title. */
+body.surface-panel #panelListsView .item .p-min{min-width:0;overflow-wrap:anywhere}
+body.surface-panel #panelListsView .meta .chip{height:auto;min-height:20px;white-space:normal}
