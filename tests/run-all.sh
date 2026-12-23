@@ -61,6 +61,7 @@ TEST_FILES=(
   "tests/offer-demand-adapter.mjs"
   "tests/page-capture-content.mjs"
   "tests/page-type.mjs"
+  "tests/plan-progress.mjs"
   "tests/panel-steps.mjs"
   "tests/panel-step-views.mjs"
   "tests/panel-step-stock.mjs"

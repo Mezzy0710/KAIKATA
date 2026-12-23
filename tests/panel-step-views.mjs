@@ -9,9 +9,9 @@ import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-dem
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
 import { panelMoney } from '../src/panel-view.mjs?v=20261222a';
-import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261222a';
+import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261223c';
 import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261223b';
-import { WATCH_FORM_DEFAULTS, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261223b';
+import { WATCH_FORM_DEFAULTS, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261223c';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const shipping = JSON.parse(read('../shipping_data.json'));

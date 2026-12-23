@@ -18,9 +18,10 @@ import {
   INCOMING_CART_KEY,
   CANDIDATES_KEY,
   CONFIRMED_PLAN_KEY,
+  CHECK_PROGRESS_KEY,
   PLAN_TTL_MS,
   SUPPORTED_PLAN_SCHEMA_VERSIONS
-} from "./host.mjs?v=20261221b";
+} from "./host.mjs?v=20261223c";
 
 export const STORE_META_KEY = "kaikataStoreV1";
 export const PANEL_STATE_KEY = "kaikataPanelStateV1";
@@ -31,7 +32,7 @@ export const STORE_VERSION = 1;
 export const PANEL_STATE_VERSION = 1;
 
 // Wire keys this store knows about (for documentation and for clearAll in tests).
-export const WIRE_KEYS = [INCOMING_CART_KEY, CANDIDATES_KEY, CONFIRMED_PLAN_KEY, CART_SNAPSHOT_KEY, OVERLAY_FILTER_KEY];
+export const WIRE_KEYS = [INCOMING_CART_KEY, CANDIDATES_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY, CART_SNAPSHOT_KEY, OVERLAY_FILTER_KEY];
 
 // Which `state` fields survive a reload (docs/app-split-plan.md section 9). Everything else is
 // recomputed (optimization result, shipping data, candidates impact, price references) or UI-only.

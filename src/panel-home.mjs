@@ -1,7 +1,7 @@
 import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
 import { PRICE_GUIDE_STORAGE_KEY } from './price-guide.mjs';
-import { deriveStep, STEP_IDS, STEP_COPY } from './panel-steps.mjs?v=20261223b';
+import { deriveStep, STEP_IDS, STEP_COPY } from './panel-steps.mjs?v=20261223c';
 import { PAGE_TYPES, isCardmarketUrl } from './page-type.mjs?v=20261218a';
 
 export function suggestedTile(page) {

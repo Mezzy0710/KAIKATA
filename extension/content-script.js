@@ -2,6 +2,8 @@
   const LIVE_CARTFORGE_URL = "https://mezzy0710.github.io/KAIKATA/";
   const PANEL_ID = "cartforge-cardmarket-extractor";
   const STORAGE_KEY = "cartforgeConfirmedPlanV3";
+  // How this cart compares with the confirmed plan, for the panel's Check step.
+  const CHECK_PROGRESS_KEY = "cartforgeCheckProgressV1";
   // Cart handed to the KAIKATA extension page (read once, then removed, by src/host.mjs).
   const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
   const FILTER_STORAGE_KEY = "cartforgeOverlayFilterV1";
@@ -39,12 +41,19 @@
 
   // A plan confirmed in the KAIKATA side panel arrives while this page is open: show the marks
   // right away instead of waiting for a reload. A different plan replacing a live overlay
-  // reloads the page (the old overlay's observers belong to the old plan).
+  // reloads the page (the old overlay's observers belong to the old plan). A plan that was
+  // cleared takes its marks with it.
   let overlayPlanId = null;
+  let overlayObserver = null;
+  let publishedCheck = "";
   try {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== "local" || !changes[STORAGE_KEY]) return;
       const plan = changes[STORAGE_KEY].newValue?.plan;
+      if (!plan && overlayPlanId !== null) {
+        clearPlanOverlay();
+        return;
+      }
       if (!plan || !Array.isArray(plan.sellers) || plan.sellers.length === 0) return;
       if (overlayPlanId === (plan.optimizationSessionId || "")) return;
       if (overlayPlanId !== null) {
@@ -62,6 +71,18 @@
   // local to this page; the panel never fetches Cardmarket itself.
   try {
     chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      // Check step: compare this page with the confirmed plan, nothing is imported.
+      if (message?.type === "KAIKATA_CHECK_CART") {
+        const plan = message.plan;
+        if (!Matching || !Array.isArray(plan?.rows)) {
+          sendResponse({ ok: false, code: "no-plan", error: "The cart could not be compared with the plan. Reload the cart page and try again." });
+          return false;
+        }
+        const progress = readCheckProgress(plan);
+        publishCheckProgress(progress);
+        sendResponse({ ok: true, progress });
+        return false;
+      }
       if (!message || message.type !== "KAIKATA_READ_CART") return false;
       const payload = extractCartPayload(document);
       if (payload.health && payload.health.ok === false) {
@@ -175,6 +196,47 @@
       debounceTimer = setTimeout(() => refreshOverlay(plan), 150);
     });
     observer.observe(document.body, { childList: true, subtree: true });
+    overlayObserver = { disconnect() { clearTimeout(debounceTimer); observer.disconnect(); } };
+  }
+
+  // Removes the marks, badges and panel of the plan. Nothing on the page itself changes.
+  function clearPlanOverlay() {
+    overlayObserver?.disconnect();
+    overlayObserver = null;
+    overlayPlanId = null;
+    publishedCheck = "";
+    showFilteredElements();
+    removeAllRowMarks();
+    document.querySelectorAll("[data-cartforge-badge]").forEach((el) => el.remove());
+    document.querySelectorAll("[data-cartforge-accordion]").forEach((el) => el.remove());
+    document.querySelectorAll("[data-cartforge-section]").forEach((el) => el.removeAttribute("data-cartforge-section"));
+    document.getElementById(PANEL_ID)?.remove();
+  }
+
+  // The cart as it is on the page now, matched with the plan. Hidden rows read as flattened
+  // text, so the "Only removals" filter has to be off (refreshOverlay) or lifted meanwhile.
+  function readCheckProgress(plan) {
+    const filtered = Boolean(document.querySelector("[data-cartforge-hidden]"));
+    if (filtered) showFilteredElements();
+    const health = Health ? Health.checkCartHealth(Health.countCartAnchors(document)) : null;
+    const sellers = health?.ok === false ? [] : findSellerSections(document).map((section, sellerIndex) => ({
+      name: extractSellerNameFromSection(section, visibleText(section)),
+      items: findItemRows(section).map((row, rowIndex) => extractItem(row, sellerIndex, rowIndex))
+    }));
+    if (filtered) applyFilter();
+    return Matching.buildCheckProgress(plan, { health, sellers });
+  }
+
+  // Written only when it changed: every page mutation runs a marking pass.
+  function publishCheckProgress(progress) {
+    const signature = JSON.stringify(progress);
+    if (signature === publishedCheck) return;
+    publishedCheck = signature;
+    try {
+      chrome.storage.local.set({ [CHECK_PROGRESS_KEY]: { ...progress, updatedAt: new Date().toISOString() } });
+    } catch {
+      publishedCheck = ""; // Storage unavailable: the next pass tries again.
+    }
   }
 
   // One marking pass. Idempotent: it only touches the DOM when a mark changes, so the
@@ -201,6 +263,7 @@
         });
       }
     });
+    publishCheckProgress(readCheckProgress(plan));
     applyFilter();
     updateCounter();
     updateAddedCounter(addedRows.size, (plan.rows || []).filter((row) => row.decision === "add").length);
@@ -390,16 +453,7 @@
     // Clear plan — remove storage, badges, and panel
     clearBtn.addEventListener("click", () => {
       try {
-        chrome.storage.local.remove([STORAGE_KEY], () => {
-          showFilteredElements();
-          removeAllRowMarks();
-          document.querySelectorAll("[data-cartforge-badge]").forEach((el) => el.remove());
-          document.querySelectorAll("[data-cartforge-accordion]").forEach((el) => el.remove());
-          document.querySelectorAll("[data-cartforge-section]").forEach((el) => {
-            el.removeAttribute("data-cartforge-section");
-          });
-          panel.remove();
-        });
+        chrome.storage.local.remove([STORAGE_KEY, CHECK_PROGRESS_KEY], clearPlanOverlay);
       } catch {
         panel.remove();
       }

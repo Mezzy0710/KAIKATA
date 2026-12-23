@@ -5,10 +5,10 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { __testing } from '../src/app.mjs';
 import { mergeCandidateOffers } from '../src/candidates.mjs?v=20261223b';
-import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261223b';
+import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261223c';
 import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261221a';
 import { wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261223b';
-import { createStockComparer, createStockStep, drawStockStep, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261223b';
+import { createStockComparer, createStockStep, drawStockStep, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261223c';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const LIST = '90000001', NOW = Date.parse('2026-12-23T12:00:00Z');

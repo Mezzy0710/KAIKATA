@@ -124,7 +124,8 @@ export function deriveStep(state, pageType) {
     // done; only then does the cart check (verify) open.
     return isWalkDone(state) ? "verify" : "walk";
   }
-  if (type === "cart") return "verify";
+  // A Wizard plan starts outside the cart: Check is where the user learns to put it there.
+  if (type === "cart" || state.confirmedPlan.wizard) return "verify";
   return "plan";
 }
 
@@ -343,6 +344,7 @@ export function summarizeConfirmedPlan(envelope, { now = Date.now(), progress = 
   return {
     sessionId: String(plan.optimizationSessionId || ""),
     cartFingerprint: String(plan.cartFingerprint || ""),
+    wizard: plan.source === "wizard-capture",
     confirmedAt: String(plan.confirmedAt || ""),
     selectedTotal: Number.isFinite(Number(plan.totals?.selectedTotal)) && plan.totals?.selectedTotal !== null
       ? Number(plan.totals.selectedTotal)
@@ -383,12 +385,12 @@ export function primaryAction(stepId, state, pageType) {
         return { label: state?.optimizationResult ? "Re-optimize your cart" : "Optimize your cart", action: "optimize", disabled: false };
       }
       return state.confirmedPlan && isPlanCurrent(state)
-        ? { label: "Send plan again", action: "confirm", disabled: false }
+        ? { label: "Open your cart on Cardmarket ↗", action: "open-cart", disabled: false }
         : { label: "Confirm plan", action: "confirm", disabled: false };
     case "walk":
       return { label: "Done adding, check my cart", action: "walk-done", disabled: !addRowsOf(state).length };
     case "verify":
-      return { label: "Send plan again", action: "confirm", disabled: !state?.optimizationResult };
+      return { label: "Read cart again", action: "check-cart", disabled: type !== "cart" };
     default:
       return { label: "Continue", action: "none", disabled: true };
   }

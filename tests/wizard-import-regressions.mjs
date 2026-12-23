@@ -5,9 +5,9 @@ import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261221a";
 import { buildOfferGroups, unresolvedOfferRows } from "../src/offer-groups.mjs?v=20261223b";
 import { coerceItemField } from "../src/format.mjs?v=20261221a";
 import { state } from "../src/app-context.mjs?v=20261218a";
-import { buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20261223b";
-import { __testing } from "../src/app.mjs?v=20261223b";
-import { desiredCardTemplate, variantBodyTemplate } from "../src/view-review.mjs?v=20261223b";
+import { buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20261223c";
+import { __testing } from "../src/app.mjs?v=20261223c";
+import { desiredCardTemplate, variantBodyTemplate } from "../src/view-review.mjs?v=20261223c";
 
 await import("../extension/cartforge-wants-parser.js");
 await import("../extension/cartforge-wizard-parser.js");

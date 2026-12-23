@@ -24,9 +24,12 @@ export function countryCode(name) {
 const copiesOf = seller => (seller.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
 const known = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
 
-// What re-reading the cart means while a plan is confirmed for it.
-export function classifyCartRead({ payload, current, shippingData, confirmedPlan, progress }) {
+// What re-reading the cart means while a plan is confirmed for it. In Check the cart is compared
+// with the plan (src/plan-progress.mjs) and never imported: removing the planned rows, or putting
+// a Wizard result in the cart, is what the plan asks for.
+export function classifyCartRead({ payload, current, shippingData, confirmedPlan, progress, step = 'cart' }) {
   if (!confirmedPlan) return 'new';
+  if (step === 'verify') return 'check';
   const read = parseExtractedCartPayload(JSON.stringify(payload), shippingData);
   if (!read.ok) return 'changed';
   const snapshot = parsed => stableStringify(buildCanonicalCartSnapshot(parsed));

@@ -1,18 +1,18 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
 import { state, elements, ui } from "./app-context.mjs?v=20261218a";
-import { host, CONFIRMED_PLAN_KEY } from "./host.mjs?v=20261221b";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261223b";
-import { createStore } from "./store.mjs?v=20261223a";
+import { host, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261223c";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261223c";
+import { createStore } from "./store.mjs?v=20261223c";
 import { detectPageType } from "./page-type.mjs?v=20261218a";
 import { setMessage } from "./view-helpers.mjs?v=20261218a";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261223b";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261223b";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261223c";
+import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261223c";
 import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261223b";
-import { mergeStock, setPlanCartOnly } from "./candidates-flow.mjs?v=20261223b";
-import { captureNotes } from "./candidate-impact.mjs?v=20261223b";
+import { mergeStock, setPlanCartOnly } from "./candidates-flow.mjs?v=20261223c";
+import { captureNotes } from "./candidate-impact.mjs?v=20261223c";
 import { optimizeCart } from "./cart-optimizer.mjs?v=20261223b";
-import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261223b";
+import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261223c";
 import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261221a";
 import {
   STEP_IDS,
@@ -30,15 +30,17 @@ import {
   summarizeConfirmedPlan,
   walkKeyOf,
   walkRowsToShow
-} from "./panel-steps.mjs?v=20261223b";
+} from "./panel-steps.mjs?v=20261223c";
+import { planProgress } from "./plan-progress.mjs?v=20261223c";
+import { cardmarketUrl } from "./panel-view.mjs?v=20261222a";
 import { initPanelTheme } from "./panel-theme.mjs?v=20261222a";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261222a";
-import { createStepViews } from "./panel-step-views.mjs?v=20261223b";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261222a";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261223b";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261223b";
+import { createStepViews } from "./panel-step-views.mjs?v=20261223c";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261223c";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261223c";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261223c";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261223b";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261223c";
 
 let homeVisible = true, watchSummary = {}, guideMeta = null, cartReadAt = null, restoringCart = false;
 let toastTimer;
@@ -92,22 +94,25 @@ const stepViews = createStepViews({
   dispatchFlow: action => dispatchFlow(action), redraw: () => renderPanelSteps(), toast, stock
 });
 let clearingPlan = false;
-async function clearPanelPlan(step = null) {
+// step: reopen it for editing. payload: a cart that was just read and starts a new plan.
+async function clearPanelPlan(step = null, payload = null) {
   if (clearingPlan) return;
   clearingPlan = true;
   try {
-    const stored = await host.storage.get([CONFIRMED_PLAN_KEY, ADD_PROGRESS_KEY]);
-    if ((step || stored?.[CONFIRMED_PLAN_KEY] || stored?.[ADD_PROGRESS_KEY]) && !await confirmPanelPlanClear()) return;
+    const stored = await host.storage.get(PLAN_KEYS);
+    if ((step || payload || PLAN_KEYS.some(key => stored?.[key])) && !await confirmPanelPlanClear()) return;
     // Shared storage must succeed before the UI claims the plan is cleared.
-    await host.storage.remove([CONFIRMED_PLAN_KEY, ADD_PROGRESS_KEY]);
+    await host.storage.remove(PLAN_KEYS);
     await store.clearPanelState();
-    ++confirmToken; confirmedPlan = null; cartChangeWarning = false; stepViews.notice = null; lastSavedSignature = '';
+    ++confirmToken; confirmedPlan = null; storedPlan = null; checkRecord = null;
+    cartChangeWarning = false; stepViews.notice = null; lastSavedSignature = '';
     if (step) {
       flow = reduceFlow({ ...flow, walkDoneFor: '' }, { type: 'reopen', step, editable: true });
       ui.render(); schedulePanelPersist();
     } else {
       flow = reduceFlow(flow, { type: 'reset' });
-      clearInput(); showPanelView('optimizer');
+      if (payload) { importCartPayload(payload); stepViews.openReadCart(); }
+      else { clearInput(); showPanelView('optimizer'); }
     }
     toast('Old plan cleared');
   } catch { toast('Could not clear the old plan. Try again.'); }
@@ -120,6 +125,8 @@ export function openPanelStepForEditing(step = 'lists') {
 
 const PERSIST_DELAY_MS = 400;
 const ADD_PROGRESS_KEY = "cartforgeAddProgressV1";
+// Everything stored for one confirmed plan: cleared together.
+const PLAN_KEYS = [CONFIRMED_PLAN_KEY, ADD_PROGRESS_KEY, CHECK_PROGRESS_KEY];
 
 let store = null;
 let persistEnabled = false;
@@ -132,6 +139,8 @@ let flow = { ...INITIAL_FLOW };
 let activePage = { type: "other", seller: "", url: "" };
 let activePageKnown = false;
 let confirmedPlan = null; // summarizeConfirmedPlan() of the stored plan, if it fits the cart
+let storedPlan = null; // that plan itself
+let checkRecord = null; // what the cart page last held, compared with it (planProgress)
 let cartChangeWarning = false;
 let confirmToken = 0;
 let lastParsed = null;
@@ -196,7 +205,7 @@ export async function initPanel() {
   // write it too: follow the stored plan.
   globalThis.chrome?.storage?.onChanged?.addListener?.((changes, areaName) => {
     if (areaName === 'local' && HOME_STORAGE_KEYS.some(key => changes[key])) refreshHomeData();
-    if (areaName === "local" && (changes?.[CONFIRMED_PLAN_KEY] || changes?.[ADD_PROGRESS_KEY])) refreshConfirmedPlan();
+    if (areaName === "local" && PLAN_KEYS.some(key => changes?.[key])) refreshConfirmedPlan();
   });
   globalThis.window?.addEventListener?.("kaikata-seller-stock-context-changed", () => { void stock.refresh(); });
 
@@ -236,7 +245,26 @@ export async function refreshActivePage() {
   return info;
 }
 
+// Check: the cart page compares its rows with the confirmed plan. Never an import.
+async function checkCart() {
+  const result = await stepViews.whileReading(() => host.checkActiveCart(storedPlan));
+  if (!result) return null;
+  if (result.ok) checkRecord = result.progress;
+  else stepViews.notice = { tone: "danger", text: result.code === "no-script" || !result.error ? "The cart page did not answer. Reload it on Cardmarket and read it again." : result.error };
+  renderPanelSteps();
+  return result;
+}
+
+// Only offered when the cart holds cards the plan does not know. Read first, then ask.
+async function planOpenCart() {
+  const result = await stepViews.whileReading(() => host.readActiveCart());
+  if (result?.ok) await clearPanelPlan(null, result.payload);
+  else if (result) stepViews.notice = { tone: "danger", text: result.error || "Could not read the cart." };
+  renderPanelSteps();
+}
+
 export async function readCartFromActivePage() {
+  if (classifyCartRead({ confirmedPlan, step: lastRendered }) === "check") return checkCart();
   const result = await stepViews.whileReading(() => host.readActiveCart());
   if (!result) return null; // a read is already running
   if (!result.ok) {
@@ -330,7 +358,8 @@ function stepView() {
     optimizationStale: state.optimizationStale,
     cardmarketCartUrl: state.cardmarketCartUrl,
     panelFlow: flow,
-    confirmedPlan
+    confirmedPlan,
+    progress: storedPlan ? planProgress(storedPlan, checkRecord) : null
   };
 }
 
@@ -362,9 +391,9 @@ function syncCartIdentity() {
 export async function refreshConfirmedPlan() {
   if (!isPanel() || !host.storage) return;
   const token = ++confirmToken;
-  let summary = null;
+  let summary = null, stored = null;
   try {
-    const stored = await host.storage.get([CONFIRMED_PLAN_KEY, ADD_PROGRESS_KEY]);
+    stored = await host.storage.get(PLAN_KEYS);
     summary = summarizeConfirmedPlan(stored?.[CONFIRMED_PLAN_KEY], { progress: stored?.[ADD_PROGRESS_KEY] });
     if (summary && state.parsed?.sellers?.length) {
       const fingerprint = await createCartFingerprint(buildCanonicalCartSnapshot(state.parsed));
@@ -376,9 +405,12 @@ export async function refreshConfirmedPlan() {
     summary = null;
   }
   if (token !== confirmToken) return;
-  if (JSON.stringify(summary) === JSON.stringify(confirmedPlan)) return;
+  const record = summary ? stored[CHECK_PROGRESS_KEY] || null : null;
+  if (JSON.stringify([summary, record]) === JSON.stringify([confirmedPlan, checkRecord])) return;
   if (summary && summary.sessionId !== confirmedPlan?.sessionId) cartChangeWarning = false;
   confirmedPlan = summary;
+  storedPlan = summary ? stored[CONFIRMED_PLAN_KEY].plan : null;
+  checkRecord = record;
   ui.render();
 }
 
@@ -420,6 +452,9 @@ function drawCard(step, view) {
   }
 }
 
+const cartUrl = () => cardmarketUrl("ShoppingCart", activePage.url, state.cardmarketCartUrl);
+const openCart = () => window.open(cartUrl(), "_blank", "noopener,noreferrer");
+
 // The primary buttons drive the app's own controls; nothing is re-implemented here.
 function performPrimary(stepId) {
   const action = primaryAction(stepId, stepView(), activePage).action;
@@ -435,9 +470,7 @@ function performPrimary(stepId) {
     case "walk-done":
       dispatchFlow({ type: "walk-done", walkKey: walkKeyOf(confirmedPlan) });
       // Verify is checked on the cart: open it unless the cart tab is already the active one.
-      if (pageTypeOf(activePage) !== "cart" && state.cardmarketCartUrl) {
-        window.open(state.cardmarketCartUrl, "_blank", "noopener,noreferrer");
-      }
+      if (pageTypeOf(activePage) !== "cart") openCart();
       return;
     case "optimize":
       ui.render();
@@ -448,7 +481,11 @@ function performPrimary(stepId) {
       q("#confirmPlanButton")?.click();
       return;
     case "open-cart":
-      if (state.cardmarketCartUrl) window.open(state.cardmarketCartUrl, "_blank", "noopener,noreferrer");
+      ui.render();
+      openCart();
+      return;
+    case "check-cart":
+      void checkCart();
       return;
     default:
       ui.render();

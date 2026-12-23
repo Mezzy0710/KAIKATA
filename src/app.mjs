@@ -1,5 +1,5 @@
 import { initScryallCache } from "./scryfall.mjs?v=20260509m";
-import { host } from "./host.mjs?v=20261221b";
+import { host } from "./host.mjs?v=20261223c";
 import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261218a";
 import { initWatchlistUi } from "./watchlist-ui.mjs?v=20261222c";
 import {
@@ -30,31 +30,31 @@ import {
   buildCurrentConfirmedPlan,
   sendCurrentConfirmedPlanToExtension,
   buildBuyingPlanText
-} from "./plan-confirm.mjs?v=20261223b";
-import { offerContext, loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261223b";
+} from "./plan-confirm.mjs?v=20261223c";
+import { offerContext, loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261223c";
 import {
   loadIncomingCart,
   loadShippingData,
   loadSampleCart,
   parseCurrentInput,
   clearInput
-} from "./input-flow.mjs?v=20261223b";
+} from "./input-flow.mjs?v=20261223c";
 import {
   renderInputCopy,
   renderStepper,
   renderInputState,
   renderSummary
-} from "./view-input.mjs?v=20261223b";
-import { desiredCardsTableTemplate } from "./view-review.mjs?v=20261223b";
-import { renderOptimizationViews } from "./optimize-run.mjs?v=20261223b";
-import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261223b";
+} from "./view-input.mjs?v=20261223c";
+import { desiredCardsTableTemplate } from "./view-review.mjs?v=20261223c";
+import { renderOptimizationViews } from "./optimize-run.mjs?v=20261223c";
+import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261223c";
 import {
   renderDesiredCards,
   handleReviewChange,
   handleReviewClick,
   handleDesiredQuantityChange,
   handleDesiredQuantityClick
-} from "./view-review-handlers.mjs?v=20261223b";
+} from "./view-review-handlers.mjs?v=20261223c";
 
 ui.render = render;
 

@@ -2,9 +2,9 @@
 import { state, ui } from "./app-context.mjs?v=20261218a";
 import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261223b";
 import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261223b";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261223b";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261223c";
 import { optimizeCart } from "./cart-optimizer.mjs?v=20261223b";
-import { host } from "./host.mjs?v=20261221b";
+import { host } from "./host.mjs?v=20261223c";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
 import { adaptSelectedWants, candidateOfferEligible } from "./offer-demand-adapter.mjs?v=20261223b";
 
@@ -65,7 +65,9 @@ export function runPlanOptimization() {
     optimize: optimizeCart,
     captures,
     excluded: state.candidateExcluded,
-    fallback: state.candidateFallback
+    fallback: state.candidateFallback,
+    // The side panel always shows a total: a Wizard result's trustee fees are estimated there.
+    estimateTrustee: host.surface === "panel"
   });
   state.candidateImpact = impact;
   if (state.demandAmbiguities.length) {

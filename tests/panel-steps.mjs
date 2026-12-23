@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
-import { panelCartSummary, isEditableReopen } from "../src/panel-shell.mjs?v=20261223b";
+import { panelCartSummary, isEditableReopen } from "../src/panel-shell.mjs?v=20261223c";
 import { buildOfferGroups } from "../src/offer-groups.mjs";
 import {
   STEP_IDS, STEP_COPY, STEP_LABELS,
@@ -26,7 +26,7 @@ import {
   sellerFromOffersUrl,
   restoreFlow,
   isCartOnly
-} from "../src/panel-steps.mjs?v=20261223b";
+} from "../src/panel-steps.mjs?v=20261223c";
 
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
 const styles = await readFile(new URL("../styles.css", import.meta.url), "utf8");
@@ -119,6 +119,14 @@ assert.equal(deriveStep(confirmed(planWithAdds), "wizard"), "walk");
 assert.equal(deriveStep(confirmed(planWithoutAdds), "seller-offers"), "plan");
 assert.equal(deriveStep(confirmed(planWithoutAdds), "cart"), "verify");
 assert.equal(isStepSkipped("walk", confirmed(planWithoutAdds)), true);
+// A Wizard plan is not in the cart yet: Check opens on any page, and after the adds.
+for (const page of ["other", "wizard", "seller-offers", "cart"]) {
+  assert.equal(deriveStep(confirmed({ ...planWithoutAdds, wizard: true }), page), "verify", `Wizard plan without adds, ${page}`);
+  assert.equal(deriveStep(confirmed({ ...planWithAdds, wizard: true }), page), "walk", `Wizard plan with adds, ${page}`);
+  assert.equal(deriveStep(walked({ ...planWithAdds, wizard: true }), page), "verify", `Wizard plan, adds done, ${page}`);
+}
+assert.equal(summarizeConfirmedPlan({ plan: { source: "wizard-capture", rows: [] } }).wizard, true);
+assert.equal(summarizeConfirmedPlan({ plan: { source: "", rows: [] } }).wizard, false);
 assert.equal(isStepSkipped("walk", confirmed(planWithAdds)), false);
 assert.equal(isStepSkipped("plan", confirmed(planWithoutAdds)), false);
 
@@ -346,10 +354,11 @@ assert.match(styles, /body\.surface-panel \.tile\[aria-disabled="true"\] \.chev\
   assert.equal(primaryAction("plan", makeState(), "cart").label, "Optimize your cart");
   assert.equal(primaryAction("plan", makeState({ optimizationResult: result, optimizationStale: true }), "cart").label, "Re-optimize your cart");
   assert.deepEqual(primaryAction("plan", makeState({ optimizationResult: result }), "cart"), { label: "Confirm plan", action: "confirm", disabled: false });
-  assert.equal(primaryAction("plan", confirmed(planWithAdds), "other").label, "Send plan again");
+  assert.equal(primaryAction("plan", confirmed(planWithAdds), "other").label, "Open your cart on Cardmarket ↗");
   assert.deepEqual(primaryAction("walk", confirmed(planWithAdds), "seller-offers"), { label: "Done adding, check my cart", action: "walk-done", disabled: false });
   assert.equal(primaryAction("walk", confirmed(planWithoutAdds), "cart").disabled, true);
-  assert.equal(primaryAction("verify", confirmed(planWithAdds), "cart").action, "confirm");
+  assert.deepEqual(primaryAction("verify", confirmed(planWithAdds), "cart"), { label: "Read cart again", action: "check-cart", disabled: false });
+  assert.equal(primaryAction("verify", confirmed(planWithAdds), "other").disabled, true);
 }
 
 // ── the stored plan → panel summary ────────────────────────────────────────────────────────

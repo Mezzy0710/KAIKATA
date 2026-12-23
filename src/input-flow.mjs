@@ -1,6 +1,6 @@
 // Getting a cart in and resetting: incoming cart, sample, shipping data, parse, clear, Scryfall enrichment.
 import { state, ui, elements } from "./app-context.mjs?v=20261218a";
-import { host } from "./host.mjs?v=20261221b";
+import { host } from "./host.mjs?v=20261223c";
 import { setMessage, updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
 import { parseExtractedCartPayload, decodeCartForgePayload } from "./importer.mjs?v=20261221a";
 import { parseCart, buildShippingIndex, inferSellerCountry } from "./parser.mjs?v=20260924c";
@@ -10,7 +10,7 @@ import {
   getTotalCopies,
   unresolvedOfferRows
 } from "./offer-groups.mjs?v=20261223b";
-import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261223b";
+import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261223c";
 import { enrichCardsWithReferencePrices } from "./scryfall.mjs?v=20260509m";
 import { updateReferenceTooltips } from "./reference-prices.mjs?v=20261223b";
 

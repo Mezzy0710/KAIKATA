@@ -11,7 +11,7 @@ import {
   referenceDeltaTitle
 } from "./reference-prices.mjs?v=20261223b";
 import { calculatePriceDelta, getDeltaColor, formatDeltaDisplay } from "./price-verdict.mjs?v=20260509m";
-import { captureNotes, describeCandidateImpact } from "./candidate-impact.mjs?v=20261223b";
+import { captureNotes, describeCandidateImpact } from "./candidate-impact.mjs?v=20261223c";
 
 export function desiredCardsTableTemplate(offerGroups) {
   const cardCount = offerGroups.length;
