@@ -31,6 +31,8 @@ export function mergeStock(sellers, offerGroups, captures) {
     cardKey: (name) => normalizeOfferKey(name),
     variantKey: makeVariantKey,
     variantPreferences: state.variantPreferences,
+    desiredQuantityByCard: state.desiredQuantityByCard,
+    cartReadAt: state.parsed?.extractedAt || "",
     candidateEligible: ({ group, offer }) => candidateOfferEligible({
       want: group.selectedWant,
       offer,

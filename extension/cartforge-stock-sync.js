@@ -47,16 +47,9 @@
     let rejected = 0;
     for (const offer of Array.isArray(offers) ? offers : []) {
       const idArticle = String(offer?.idArticle || "");
-      const available = offer?.available;
-      const price = offer?.price;
       const valid = sellerKey(offer?.sellerName) === sellerKey(target.sellerName)
         && String(offer?.wantsListId || "") === target.wantsListId
-        && /^\d+$/.test(idArticle)
-        && Number(idArticle) > 0
-        && String(offer?.cardName || "").trim()
-        && offer?.stockUnknown !== true
-        && Number.isInteger(available) && available > 0
-        && Number.isFinite(price) && price >= 0;
+        && globalThis.CartforgeStockCapture.isReadableOffer(offer);
       if (!valid) {
         rejected += 1;
         continue;
@@ -184,6 +177,7 @@
       const saveResult = {
         ...result,
         offers: validation.offers,
+        rejectedOffers: validation.rejected,
         stoppedReason: result.stoppedReason || (noValidatedRows ? "No parsed offer passed validation." : null),
         complete: !result.stoppedReason && !noValidatedRows && (result.meta?.hits == null || validation.offers.length >= result.meta.hits)
       };

@@ -106,6 +106,7 @@ export function createStockComparer({ read, merge, optimize, defer = work => set
     const inCart = new Set((ctx.parsed.sellers || []).flatMap(seller => (seller.items || []).map(item => cardKey(item.cardName))));
     const offers = (capture.offers || []).map(offer => {
       const { stats } = merge(ctx.parsed.sellers, cartOf(ctx).offerGroups, [{ ...capture, offers: [offer] }]);
+      if (stats.unreadable) return 'unreadable';
       if (stats.notInCart) return inCart.has(cardKey(offer.cardName)) ? 'not-compared' : 'not-in-cart';
       if (stats.alreadyInCart) return 'in-cart';
       if (stats.otherPrinting) return 'other-printing';
@@ -157,12 +158,14 @@ export function createStockComparer({ read, merge, optimize, defer = work => set
 const LABELS = {
   used: ['Used in the plan', 'success'], 'in-cart': ['Already in your cart', 'info'], none: ["Doesn't lower your total", 'muted'],
   settings: ["Doesn't match your list settings", 'warning'], 'not-in-cart': ['Not in your cart', 'muted'],
-  'other-printing': ['No exact printing match', 'muted'],
+  'other-printing': ['No exact printing match', 'muted'], unreadable: ['Price or quantity not read', 'warning'],
   'not-compared': ['Not compared', 'warning'], 'not-needed': ['Not needed in the plan', 'muted'], pending: ['Comparing…', 'muted']
 };
 
 function offerLabel(kind, id, entry, full) {
   if (!kind) return 'pending';
+  // More copies of an article that is already in the cart.
+  if (kind === 'in-cart' && full?.used.has(id)) return 'used';
   if (kind !== 'compared') return kind;
   if (full?.used.has(id)) return 'used';
   if (entry.row.saving === null || full?.failed) return 'not-compared';

@@ -351,7 +351,8 @@
         meta = parsed.meta;
         totalPages = Math.max(1, parsed.meta.pages || 1);
       }
-      parsed.offers.forEach((offer) => offersById.set(offer.idArticle, offer));
+      // The page number lets a later read of one page replace what this page held.
+      parsed.offers.forEach((offer) => offersById.set(offer.idArticle, { ...offer, page }));
       onProgress({ page, totalPages: Math.min(totalPages, limit), offers: offersById.size });
     }
 

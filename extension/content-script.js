@@ -198,6 +198,7 @@
         const matches = markSectionRows(section, planSeller, (plan.rows || []).filter((row) => row.sellerIndex === planSeller.sellerIndex));
         matches.forEach((match) => {
           if (match.planRow?.decision === "add") addedRows.add(match.planRow);
+          if (match.addRow) addedRows.add(match.addRow);
         });
       }
     });

@@ -7,6 +7,9 @@
 // plan is shown unchanged, so "nothing better" really means "your plan uses only cart items".
 //
 // A Wizard result has no trustee fees, so its totals are incomplete and could never be compared.
+// Both runs use today's prices for the cart's own articles where the stock was read
+// (merged.cartOfferGroups), so a price that rose is not hidden behind the cart's old one.
+//
 // Both runs then use the estimated fee, and the impact (and an improved plan) says "estimate".
 import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261223b";
 
@@ -30,15 +33,16 @@ export function optimizeWithCandidates({
   const compares = Boolean(merged && captures.length);
   const estimate = compares && cart.sellers.some((seller) => seller?.trusteeUnknown === true);
   const comparable = (sellers) => (estimate ? withEstimatedTrustee(sellers) : sellers);
+  const cartGroups = (compares && merged.cartOfferGroups) || cart.offerGroups;
   const cartStart = clock();
-  const cartResult = optimize(comparable(cart.sellers), cart.offerGroups);
+  const cartResult = optimize(comparable(cart.sellers), cartGroups);
   const timings = { cartMs: clock() - cartStart, candidateMs: null };
 
   let candidateResult = null;
   if (compares) {
-    // No offer survived the merge (all for other cards / already in the cart): the
+    // No offer survived the merge (all for other cards / already in the cart, without more copies): the
     // second run would only repeat the first.
-    if ((merged.stats?.afterFilter ?? 1) > 0) {
+    if ((merged.stats?.afterFilter ?? 1) > 0 || merged.stats?.moreInCart > 0) {
       const candidateStart = clock();
       candidateResult = optimize(comparable(merged.sellers), merged.offerGroups);
       timings.candidateMs = clock() - candidateStart;
@@ -61,7 +65,7 @@ export function optimizeWithCandidates({
   if (estimate) impact.estimate = true;
   return {
     // Without a better plan the Wizard result stays as it is without stock: its fees are unknown.
-    result: impact.state === "improved" ? candidateResult : estimate ? optimize(cart.sellers, cart.offerGroups) : cartResult,
+    result: impact.state === "improved" ? candidateResult : estimate ? optimize(cart.sellers, cartGroups) : cartResult,
     cartResult,
     candidateResult,
     impact
@@ -95,6 +99,7 @@ export function buildCandidateImpact({
     alreadyInCart: stats?.alreadyInCart ?? 0
   };
   if (Number(stats?.excludedByDemand) > 0) breakdown.excludedByDemand = Number(stats.excludedByDemand);
+  if (Number(stats?.unreadable) > 0) breakdown.unreadable = Number(stats.unreadable);
   if (Number(stats?.otherPrinting) > 0) breakdown.otherPrinting = Number(stats.otherPrinting);
   const before = scoreOf(cartResult);
   const after = scoreOf(candidateResult);
@@ -156,7 +161,7 @@ export function describeCandidateImpact(impact, formatMoney = (value) => `€${N
   }
 
   const checked = `Checked ${plural(impact.offersChecked, "offer")} from ${plural(impact.sellersChecked, "seller")}`;
-  lines.detail = `Of ${plural(impact.offersChecked, "offer")}: ${impact.breakdown.inCart} for cards in your cart, ${impact.breakdown.otherCards} for other wants-list cards (ignored), ${impact.breakdown.alreadyInCart} already in your cart${impact.breakdown.excludedByDemand ? `, ${impact.breakdown.excludedByDemand} failed the selected wants rules` : ""}${impact.breakdown.otherPrinting ? `, ${impact.breakdown.otherPrinting} without an exact printing match` : ""}.`;
+  lines.detail = `Of ${plural(impact.offersChecked, "offer")}: ${impact.breakdown.inCart} for cards in your cart, ${impact.breakdown.otherCards} for other wants-list cards (ignored), ${impact.breakdown.alreadyInCart} already in your cart${impact.breakdown.excludedByDemand ? `, ${impact.breakdown.excludedByDemand} failed the selected wants rules` : ""}${impact.breakdown.otherPrinting ? `, ${impact.breakdown.otherPrinting} without an exact printing match` : ""}${impact.breakdown.unreadable ? `, ${impact.breakdown.unreadable} with an unread price or quantity (not used)` : ""}.`;
 
   if (impact.state === "nothing-better") {
     lines.headline = { lead: `${checked} — `, strong: "nothing beats your cart", tail: ". Your plan uses only cart items." };

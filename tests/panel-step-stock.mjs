@@ -174,7 +174,7 @@ const labels = row => row.offers.map(item => item.label);
     capture('Seller04', { hits: 33, offers: dear }),
     capture('Seller02', { offers: [offer(900, 'Hardened Scales', 15)] }),
     capture('Seller05', { hits: 0, offers: [] }),
-    capture('Seller01', { offers: [offer(901, own.cardName, own.price, { condition: own.condition }), offer(902, 'Hardened Scales', 700, { language: 'French' }), offer(903, 'Not wanted here', 1, { foil: true, available: 3 })] })
+    capture('Seller01', { offers: [offer(own.articleId, own.cardName, own.price, { condition: own.condition }), offer(902, 'Hardened Scales', 700, { language: 'French' }), offer(903, 'Not wanted here', 1, { foil: true, available: 3 })] })
   ];
   const result = compare(cart, stock, { eligible: ({ offer: item }) => item.language !== 'French' });
   view = result.view();

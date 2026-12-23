@@ -2,6 +2,7 @@
 import { buildShippingIndex } from "./parser.mjs?v=20260924c";
 import { state } from "./app-context.mjs?v=20261218a";
 import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261221a";
+import { splitCartAdditions } from "./candidates.mjs?v=20261223b";
 import { makeVariantKey } from "./offer-groups.mjs?v=20261223b";
 import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261218a";
 import {
@@ -50,8 +51,10 @@ export function optimizeCart(sellers, offerGroups) {
       desiredQuantity: demand.desiredQuantity,
       availableQuantity: demand.availableQuantity
     }));
-  const selectedOffers = mergeUnitSlots(optimization.selectedOffers);
-  assertListingCapacity(selectedOffers);
+  const selectedListings = mergeUnitSlots(optimization.selectedOffers);
+  assertListingCapacity(selectedListings);
+  const selectedOffers = splitCartAdditions(selectedListings);
+  const priceChanges = cartPriceChanges(offerGroups);
   const score = optimization.score;
   const currentTotal = estimateCurrentTotal(sellers);
   const usedSellerIndexes = new Set(selectedOffers.map((offer) => offer.sellerIndex));
@@ -121,6 +124,9 @@ export function optimizeCart(sellers, offerGroups) {
   if (unresolvedShippingCosts.length && !changedWizardShipping.length) {
     costNotes.push(`Shipping is unknown for ${unresolvedShippingCosts.length} selected seller(s); unknown shipping is excluded from the known-cost subtotal.`);
   }
+  if (priceChanges.length) {
+    costNotes.push(`${priceChanges.length} ${priceChanges.length === 1 ? "article has" : "articles have"} a new price in the seller stock. The plan uses the new price; your current total keeps the prices that were read with it.`);
+  }
   if (!Number.isFinite(currentTotal)) {
     costNotes.push("Original cart total is missing or incomplete; comparison savings are not calculated.");
   }
@@ -160,6 +166,7 @@ export function optimizeCart(sellers, offerGroups) {
     usedSellers,
     droppedSellers,
     selectedOffers,
+    priceChanges,
     warnings,
     costNotes,
     countryWarnings,
@@ -169,4 +176,13 @@ export function optimizeCart(sellers, offerGroups) {
     shippingCorrections: shippingCalibration.corrections,
     ignoredShippingObservations: shippingCalibration.ignored
   };
+}
+
+// Cart rows whose price differs in the seller stock (candidates.mjs), once per row.
+function cartPriceChanges(offerGroups) {
+  const changes = new Map();
+  for (const { offers = [] } of offerGroups) for (const { sellerIndex, itemIndex, cartUnitPrice, unitPrice } of offers) {
+    if (cartUnitPrice !== undefined) changes.set(`${sellerIndex}:${itemIndex}`, { sellerIndex, itemIndex, cartUnitPrice, unitPrice });
+  }
+  return [...changes.values()];
 }

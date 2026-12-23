@@ -18,29 +18,32 @@ export function computeSellerSavings({ cart, captures = [], mergeFor, optimize: 
   const estimate = (cart.sellers || []).some(seller => seller?.trusteeUnknown === true);
   const optimize = estimate ? (sellers, groups) => runOptimizer(withEstimatedTrustee(sellers), groups) : runOptimizer;
   const baseline = (estimate ? null : cartResult) ?? optimize(cart.sellers, cart.offerGroups);
+  // The cart alone, at the prices the stock shows today for its own articles.
+  const baselineFor = merged => !merged?.cartOfferGroups || merged.cartOfferGroups === cart.offerGroups ? baseline : optimize(cart.sellers, merged.cartOfferGroups);
   const rows = captures.map(capture => {
     // Let the real merger decide membership, duplicates and variant eligibility.
     // This also skips captures for other cards without duplicating normalization.
     const merged = mergeFor([capture]);
-    const empty = merged.stats?.afterFilter === 0;
-    const result = empty ? baseline : optimize(merged.sellers, merged.offerGroups);
+    const empty = merged.stats?.afterFilter === 0 && !merged.stats.moreInCart;
+    const before = baselineFor(merged);
+    const result = empty ? before : optimize(merged.sellers, merged.offerGroups);
     const sellerIndex = merged.sellers.findIndex(seller => nameKey(seller.sellerName) === nameKey(capture.sellerName));
     const seller = merged.sellers[sellerIndex];
     const adds = (result.selectedOffers || []).filter(offer => offer.source === "candidate");
     const movedCopies = adds.reduce((sum, offer) => sum + quantity(offer), 0);
     const movedCost = round(adds.reduce((sum, offer) => sum + quantity(offer) * offer.unitPrice, 0));
-    const unknownReason = comparisonProblem(baseline, result);
-    const saving = movedCopies === 0 ? 0 : unknownReason ? null : round(total(baseline) - total(result));
+    const unknownReason = comparisonProblem(before, result);
+    const saving = movedCopies === 0 ? 0 : unknownReason ? null : round(total(before) - total(result));
     const usedAfter = usedIndexes(result);
-    const droppedSellers = [...usedIndexes(baseline)]
+    const droppedSellers = [...usedIndexes(before)]
       .filter(index => !usedAfter.has(index) && cart.sellers[index])
       .map(index => cart.sellers[index].sellerName);
     const beforeIndex = cart.sellers.findIndex(entry => nameKey(entry.sellerName) === nameKey(capture.sellerName));
-    const alreadyShipping = usedIndexes(baseline).has(beforeIndex);
-    const beforeShipping = shipping(baseline, beforeIndex);
+    const alreadyShipping = usedIndexes(before).has(beforeIndex);
+    const beforeShipping = shipping(before, beforeIndex);
     const afterShipping = shipping(result, sellerIndex);
     const shippingDelta = beforeShipping === null || afterShipping === null ? null : round(afterShipping - beforeShipping);
-    const replacedCost = replacementCost(baseline, result, adds);
+    const replacedCost = replacementCost(before, result, adds);
     const premium = replacedCost === null ? null : round(movedCost - replacedCost);
     let kind = "unknown";
     if (saving !== null) {
@@ -67,15 +70,16 @@ export function computeSellerSavings({ cart, captures = [], mergeFor, optimize: 
   // optimizeWithCandidates always asks for the baseline first. Supply the cached
   // result on that call so the entire operation costs at most N + 2 real runs.
   let first = true;
+  const merged = captures.length ? mergeFor(captures) : null;
   const full = optimizeWithCandidates({
-    cart: estimate ? { ...cart, sellers: withEstimatedTrustee(cart.sellers) } : cart, captures, merged: captures.length ? mergeFor(captures) : null,
+    cart: estimate ? { ...cart, sellers: withEstimatedTrustee(cart.sellers) } : cart, captures, merged,
     optimize: (sellers, groups) => {
-      if (first) { first = false; return baseline; }
+      if (first) { first = false; return baselineFor(merged); }
       return optimize(sellers, groups);
     }
   });
   const fullResult = full.candidateResult ?? baseline;
-  const planSaving = comparisonProblem(baseline, fullResult) ? null
+  const planSaving = comparisonProblem(full.cartResult, fullResult) ? null
     : full.impact.state === "improved" ? full.impact.savings : 0;
   rows.sort((a, b) => (b.saving ?? -Infinity) - (a.saving ?? -Infinity));
   return { rows, planSaving, estimate, cartResult: baseline, fullResult: full.candidateResult, note: "Per-seller savings need not add up to the plan saving; moves can interact." };

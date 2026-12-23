@@ -15,26 +15,59 @@
     busy = false;
   }
 
-  // Every page was read, but not every announced offer: say that, not that pages are missing.
-  function unreadableReason(hits, offerCount) {
-    return `The page lists ${hits} ${hits === 1 ? "offer" : "offers"}, KAIKATA could read ${offerCount}.`;
+  // Only what was really read is stock. Same check as src/offer-check.mjs (a test keeps both equal):
+  // the app applies it again, because older captures are already stored.
+  function isReadableOffer(offer) {
+    return Boolean(offer)
+      && /^\d+$/.test(String(offer.idArticle ?? "")) && Number(offer.idArticle) > 0
+      && String(offer.cardName ?? "").trim() !== ""
+      && offer.stockUnknown !== true && Number.isInteger(offer.available) && offer.available > 0
+      && Number.isFinite(offer.price) && offer.price >= 0;
   }
 
+  // Why a capture is not the seller's whole stock; null when it is.
+  function partialReason({ result, rejected, allPagesRead, pagesTogether, hits, offerCount }) {
+    const reasons = [];
+    if (result?.stoppedReason) reasons.push(result.stoppedReason);
+    else if (!allPagesRead && pagesTogether) reasons.push("Its pages were read one at a time, so KAIKATA cannot tell whether every offer is still there.");
+    if (rejected) reasons.push(`${rejected} ${rejected === 1 ? "offer was" : "offers were"} left out: the price, quantity or article number could not be read.`);
+    // Every page was read, but not every announced offer: say that, not that pages are missing.
+    else if (!reasons.length && allPagesRead && hits !== null && offerCount < hits) {
+      reasons.push(`The page lists ${hits} ${hits === 1 ? "offer" : "offers"}, KAIKATA could read ${offerCount}.`);
+    }
+    return reasons.join(" ") || null;
+  }
+
+  // mergeRecent: a single page of a seller. It adds to an earlier capture only while the pages
+  // together are not the whole stock; otherwise what was read now replaces the old offers.
   async function storeResult({ meta, result, storage, now = Date.now(), mergeRecent = false }) {
     if (!meta?.sellerName || !meta?.wantsListId) throw new Error("Seller or wants list is missing from the capture.");
     const stored = await storage.get(KEY);
     const captures = { ...(stored?.[KEY] || {}) };
     const sellerKey = meta.sellerName.toLowerCase();
     const previous = captures[sellerKey];
-    const merge = mergeRecent && previous?.wantsListId === meta.wantsListId
-      && now - Date.parse(previous.capturedAt) <= FRESH_MS;
-    const byId = new Map((merge ? previous.offers || [] : []).map((offer) => [offer.idArticle, offer]));
-    for (const offer of result?.offers || []) byId.set(offer.idArticle, offer);
     const hits = Number.isFinite(meta.hits) ? meta.hits : null;
     const totalPages = result?.totalPages ?? meta.pages ?? 1;
     const pagesFetched = Number(result?.pagesFetched) || 0;
     const allPagesRead = !result?.stoppedReason && pagesFetched > 0 && pagesFetched >= totalPages;
-    const allOffersRead = hits === null || byId.size >= hits;
+
+    const readNow = new Map();
+    let rejected = Number(result?.rejectedOffers) || 0;
+    for (const offer of result?.offers || []) {
+      if (isReadableOffer(offer)) readNow.set(offer.idArticle, mergeRecent ? { ...offer, page: meta.page } : offer);
+      else rejected += 1;
+    }
+    // Which pages the capture consists of; a walk always reads them from the first one on.
+    const pagesOf = (entry) => entry.pagesRead || Array.from({ length: Number(entry.pagesFetched) || 0 }, (_, index) => index + 1);
+    const merge = mergeRecent && !allPagesRead && previous?.wantsListId === meta.wantsListId
+      && now - Date.parse(previous.capturedAt) <= FRESH_MS
+      && previous.complete !== true && previous.totalPages === totalPages && pagesOf(previous).length < totalPages;
+    const pagesRead = mergeRecent ? [...new Set([...(merge ? pagesOf(previous) : []), meta.page])].sort((a, b) => a - b) : null;
+    const kept = merge ? (previous.offers || []).filter((offer) => isReadableOffer(offer) && offer.page !== meta.page) : [];
+    const byId = new Map([...kept.map((offer) => [offer.idArticle, offer]), ...readNow]);
+
+    // Judged by the offers read now, never by older ones that were kept.
+    const complete = rejected === 0 && (result?.complete === true || (allPagesRead && (hits === null || readNow.size >= hits)));
     const entry = {
       sellerName: meta.sellerName,
       sellerCountry: meta.sellerCountry || previous?.sellerCountry || "",
@@ -43,8 +76,10 @@
       hits,
       totalPages,
       pagesFetched,
-      stoppedReason: result?.stoppedReason || (allPagesRead && !allOffersRead ? unreadableReason(hits, byId.size) : null),
-      complete: result?.complete === true || (!result?.stoppedReason && hits === null) || (allPagesRead && allOffersRead),
+      ...(pagesRead ? { pagesRead } : {}),
+      rejectedOffers: rejected,
+      stoppedReason: complete ? null : partialReason({ result, rejected, allPagesRead, pagesTogether: pagesRead?.length >= totalPages, hits, offerCount: readNow.size }),
+      complete,
       offers: [...byId.values()]
     };
     captures[sellerKey] = entry;
@@ -66,10 +101,10 @@
       return { ok: false, error: result.stoppedReason || "No offers found on this page.", stoppedReason: result.stoppedReason || null };
     }
     const entry = await storeResult({ meta, result, storage, now, mergeRecent: mode === "page" });
-    return { ok: true, sellerName: meta.sellerName, offerCount: entry.offers.length,
+    return { ok: true, sellerName: meta.sellerName, offerCount: entry.offers.length, rejectedOffers: entry.rejectedOffers,
       pagesFetched: result.pagesFetched, stoppedReason: entry.stoppedReason };
   }
 
-  globalThis.CartforgeStockCapture = { capture, storeResult, tryBegin, end, KEY };
+  globalThis.CartforgeStockCapture = { capture, storeResult, isReadableOffer, tryBegin, end, KEY };
   if (typeof module !== "undefined") module.exports = globalThis.CartforgeStockCapture;
 })();

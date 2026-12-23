@@ -36,7 +36,9 @@ export function onlyExpectedAdditions(original, next, addRows, progress) {
   let additions = 0;
   for (const [key, old] of before) {
     const current = after.get(key);
-    if (!current || old.name !== current.name || old.price !== current.price || old.condition !== current.condition) return false;
+    // More copies of a cart article can arrive at the price the plan read in the seller stock.
+    const samePrice = old.price === current?.price || cents(current?.price) === permitted.get(key)?.priceCents;
+    if (!current || old.name !== current.name || !samePrice || old.condition !== current.condition) return false;
     const delta = current.quantity - old.quantity;
     if (delta < 0) return false;
     if (delta && (!permitted.has(key) || delta > permitted.get(key).quantity
