@@ -119,9 +119,10 @@ const wizardHtml = fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12
     assert.equal(await panel.locator('#panelPrimary').innerText(), 'Read wants list');
     assert.equal(await panel.locator('#panelPrimary').isDisabled(), true);
     await panel.getByRole('button', { name: 'Continue without a wants list' }).click();
-    for (const step of ['sync', 'plan']) {
-      await panel.locator('#panelPrimary').click({ timeout: 5000 });
-    }
+    // A list is selected, so Stock's primary button would start a real check: skip it here.
+    await panel.getByRole('button', { name: 'Skip, plan with the cart only' }).click();
+    await panel.waitForFunction(() => document.querySelector('#panelPrimary').textContent === 'Optimize your cart');
+    await panel.locator('#panelPrimary').click({ timeout: 5000 });
     await panel.waitForFunction(() => document.querySelector('#optimizationSummary')?.textContent.includes('Known-cost subtotal'));
     const summary = await panel.locator('#optimizationSummary').innerText();
     assert.match(summary, /trustee fees are unknown/);

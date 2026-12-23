@@ -1,6 +1,6 @@
 // Scryfall reference price lookups and formatting.
 import { state } from "./app-context.mjs?v=20261218a";
-import { getComparableDisplayName } from "./offer-groups.mjs?v=20261221a";
+import { getComparableDisplayName } from "./offer-groups.mjs?v=20261223b";
 import { formatMoney } from "./parser.mjs?v=20260924c";
 import { enrichCardWithReference } from "./price-verdict.mjs?v=20260509m";
 

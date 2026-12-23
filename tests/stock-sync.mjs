@@ -154,6 +154,38 @@ for (const mode of ["login", "challenge"]) {
   assert.match(result.stoppedReason, /partial captures/);
 }
 
+// A page that announces 5 offers of which 4 can be read is partial for that reason, not for the budget.
+{
+  const store = storageWith();
+  const sellerPage = ids => async url => ({ status: 200, url, text: async () => makeHtml(1, 1, ids, 5) });
+  const result = await sync.run({ parser, capture, targets: [target("Seller01")], maxPages: 40,
+    fetchPage: sellerPage([11, 12, 13, 14]), sleep: async () => {}, storage: store, now });
+  assert.equal(result.pagesFetched, 1);
+  assert.equal(result.partialSellers.length, 1);
+  assert.equal(result.partialSellers[0].stoppedReason, "The page lists 5 offers, KAIKATA could read 4.");
+  assert.equal(result.stoppedReason, null, "every page was read, so the check did not stop early");
+  assert.doesNotMatch(JSON.stringify(result), /budget left|allowance/i);
+  const saved = store.data.cartforgeCandidatesV1.seller01;
+  assert.deepEqual([saved.complete, saved.stoppedReason, saved.offers.length], [false, "The page lists 5 offers, KAIKATA could read 4.", 4]);
+
+  // Read again with all 5: complete, and the old reason is gone.
+  await sync.run({ parser, capture, targets: [target("Seller01")], maxPages: 40,
+    fetchPage: sellerPage([11, 12, 13, 14, 15]), sleep: async () => {}, storage: store, now });
+  assert.deepEqual([store.data.cartforgeCandidatesV1.seller01.complete, store.data.cartforgeCandidatesV1.seller01.stoppedReason], [true, null]);
+}
+
+// The budget is named only for the sellers it really cut short.
+{
+  const store = storageWith();
+  const result = await sync.run({ parser, capture, targets: [target("Seller01"), target("Seller02")], maxPages: 2,
+    fetchPage: async url => ({ status: 200, url, text: async () => /Seller01/.test(url) ? makeHtml(1, 1, [11, 12], 3) : makeHtml(1, 4, [21, 22, 23], 12) }),
+    sleep: async () => {}, storage: store, now });
+  assert.equal(result.partialSellers.length, 2);
+  assert.equal(result.stoppedReason, "The 2-page budget left partial captures for 1 seller(s).");
+  assert.match(store.data.cartforgeCandidatesV1.seller01.stoppedReason, /lists 3 offers, KAIKATA could read 2/);
+  assert.match(store.data.cartforgeCandidatesV1.seller02.stoppedReason, /1-page limit \(4 pages\)/);
+}
+
 // Invalid domains, list mismatches and unvalidated stock rows never enter the candidate store.
 assert.equal(sync.validTarget({ ...target("Seller01"), url: target("Seller01").url.replace("www.cardmarket.com", "evil-cardmarket.com") }).ok, false);
 assert.equal(sync.validTarget({ ...target("Seller01"), wantsListId: "90000002" }).ok, false);

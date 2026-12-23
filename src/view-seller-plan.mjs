@@ -1,18 +1,18 @@
 // The per-seller card: add/cut lists, plan card, offer row.
 import { escapeHtml, escapeAttribute } from "./utils.mjs";
 import { formatMoney } from "./parser.mjs?v=20260924c";
-import { wantsPageUrl } from "./candidates.mjs?v=20260926b";
+import { wantsPageUrl } from "./candidates.mjs?v=20261223b";
 import { sellerCartCuts } from "./plan-cuts.mjs?v=20260926a";
 import { offerSubtotal, roundMoney, countryFlag, formatEstimatedMoney } from "./format.mjs?v=20261221a";
 import { estimateShipmentWeight, SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261218a";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261221a";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261223b";
 import { tooltipChip } from "./view-helpers.mjs?v=20261218a";
 import {
   enrichOfferWithReference,
   referenceDeltaTitle,
   getReferenceData,
   formatReferenceMoney
-} from "./reference-prices.mjs?v=20261218a";
+} from "./reference-prices.mjs?v=20261223b";
 import { state } from "./app-context.mjs?v=20261218a";
 
 // Chosen wants-page offers for this seller: what to add to the Cardmarket cart.
@@ -51,6 +51,9 @@ export function sellerPlanTemplate(seller, sellerIndex, displayNumber, offers, s
   const trusteeTotal = sellerCost?.trusteeFeeValue ?? 0;
   const fixedTotal = sellerCost?.totalCost ?? (shippingTotal + feeTotal + trusteeTotal);
   const displayTotal = Number.isFinite(fixedTotal) ? roundMoney(cardTotal + fixedTotal) : Number.POSITIVE_INFINITY;
+  // Wizard costs that had to be estimated: a changed shipment, the fee the Wizard does not report.
+  const shippingText = `${formatMoney(shippingTotal)}${sellerCost?.shippingEstimated ? " (estimate)" : ""}`;
+  const trusteeText = seller.trusteeUnknown ? "Unknown" : `${formatMoney(trusteeTotal)}${seller.trusteeEstimated ? " (estimate)" : ""}`;
   const shippingMethod = sellerCost?.shippingMethod || seller.shippingMethod || "Unknown shipping";
   const trackingLabel = sellerCost?.trackingStatus || seller.trackingStatus || "unknown";
   const itemCount = offers.reduce((sum, offer) => sum + Number(offer.requiredQuantity || offer.quantity || 1), 0);
@@ -123,11 +126,11 @@ export function sellerPlanTemplate(seller, sellerIndex, displayNumber, offers, s
         </div>
         <div class="seller-data-item">
           <span class="seller-data-label">Shipping</span>
-          <span class="seller-data-value">${escapeHtml(formatMoney(shippingTotal))}</span>
+          <span class="seller-data-value">${escapeHtml(shippingText)}</span>
         </div>
         <div class="seller-data-item">
           <span class="seller-data-label">Trustee fee</span>
-          <span class="seller-data-value">${seller.trusteeUnknown ? "Unknown" : escapeHtml(formatMoney(trusteeTotal))}</span>
+          <span class="seller-data-value">${escapeHtml(trusteeText)}</span>
         </div>
       </div>
 
@@ -153,11 +156,11 @@ export function sellerPlanTemplate(seller, sellerIndex, displayNumber, offers, s
         </div>
         <div class="breakdown-item">
           <span>Shipping ${tooltipChip(`${shippingMethod} · ${trackingLabel} · ~${estimatedWeight}g`)}</span>
-          <strong>${escapeHtml(formatMoney(shippingTotal))}</strong>
+          <strong>${escapeHtml(shippingText)}</strong>
         </div>
         <div class="breakdown-item">
           <span>Trustee</span>
-          <strong>${seller.trusteeUnknown ? "Unknown" : escapeHtml(formatMoney(trusteeTotal))}</strong>
+          <strong>${escapeHtml(trusteeText)}</strong>
         </div>
         ${SHIPPING_DATA_INCLUDES_CARDMARKET_FEE ? "" : `
           <div class="breakdown-item">

@@ -7,6 +7,7 @@ import { estimateSellerCost, isEquivalentObservedShipment } from "../src/seller-
 import { scoreSelection, isBetterScore } from "../src/optimizer-search.mjs";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
 import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs";
+import { mergeCandidateOffers } from "../src/candidates.mjs";
 
 const state = __testing.state;
 state.shippingData = [];
@@ -185,9 +186,21 @@ function optimize(sellers, desired = {}) {
     wizardSeller("Wizard", [{ cardName: "A", quantity: 1, unitPrice: 10 }, { cardName: "B", quantity: 1, unitPrice: 10 }], 2),
     wizardSeller("Other", [{ cardName: "C", quantity: 1, unitPrice: 1 }], 1)
   ]);
-  // Address the actual printing group even when Wizard display labels include product and finish.
-  const result = optimize(parsed.sellers, { A: 0, B: 1, C: 1 });
-  assert.deepEqual(result.selectedOffers.map(offer => offer.cardName).sort(), ["B", "C"]);
+  // Only removing cards keeps the observed price: the smaller shipment cannot cost more.
+  const smaller = optimize(parsed.sellers, { A: 0, B: 1, C: 1 });
+  assert.deepEqual(smaller.selectedOffers.map(offer => offer.cardName).sort(), ["B", "C"]);
+  const smallerCost = smaller.sellerCosts.find((cost) => cost.sellerIndex === 0);
+  assert.deepEqual([smaller.shippingIncomplete, smallerCost.shippingUnknown, smallerCost.shippingEstimated, smallerCost.shippingValue], [false, false, true, 2]);
+
+  // An added card needs the shipping table, which is empty here. Two copies of C exist only as stock of "Wizard".
+  const groups = __testing.buildOfferGroups(parsed.sellers);
+  const merged = mergeCandidateOffers({
+    cartSellers: parsed.sellers, offerGroups: groups, cardKey: __testing.normalizeOfferKey, variantKey: __testing.makeVariantKey,
+    candidateSellers: [{ sellerName: "Wizard", sellerCountry: "Germany", offers: [{ idArticle: "900", productId: "Other-product-0", cardName: "C", condition: "Near Mint", language: "English", foil: false, price: 1, available: 2 }] }]
+  });
+  state.desiredQuantityByCard = Object.fromEntries(groups.map((group) => [group.cardName, group.offers[0].cardName === "C" ? 2 : 1]));
+  const result = __testing.optimizeCart(merged.sellers, merged.offerGroups);
+  assert.deepEqual(result.selectedOffers.map(offer => `${offer.sellerName} ${offer.cardName}`).sort(), ["Wizard A", "Wizard B", "Wizard C"]);
   assert.equal(result.shippingIncomplete, true);
   assert.equal(result.trusteeIncomplete, true);
   assert.equal(result.savings, null);
@@ -195,7 +208,7 @@ function optimize(sellers, desired = {}) {
   assert.equal(wizardCost.shippingUnknown, true);
   assert.equal(wizardCost.shippingReferenceValue, 2);
   assert.equal(result.selectedTotal, result.cardTotal + result.sellerCosts.reduce((sum, cost) => sum + (Number.isFinite(cost.shippingValue) ? cost.shippingValue : 0), 0));
-  assert.equal(result.selectedTotal, 12, "the €2 Wizard reference charge is excluded from the €12 known-cost subtotal");
+  assert.equal(result.selectedTotal, 22, "the €2 Wizard reference charge is excluded from the €22 known-cost subtotal");
   assert.match(resultSummaryTemplate(result), /Known-cost subtotal/);
   assert.match(optimizationSummaryTemplate(result), /shipping is unknown/);
   const text = buildBuyingPlanText(result);
@@ -212,7 +225,7 @@ function optimize(sellers, desired = {}) {
   const wizardSellerRecord = parsed.sellers[0];
   const knownSeller = seller("Known cost", [{ card: "A", quantity: 1, price: 5 }, { card: "B", quantity: 1, price: 5 }], { shipping: 100 });
   const unknownShippingScore = scoreSelection([
-    { sellerIndex: 0, itemIndex: 1, articleId: wizardSellerRecord.items[1].articleId, productId: wizardSellerRecord.items[1].productId, cardName: "B", quantity: 1, requiredQuantity: 1, unitPrice: 10 },
+    { sellerIndex: 0, itemIndex: 1, articleId: "another-article", productId: wizardSellerRecord.items[1].productId, cardName: "B", quantity: 1, requiredQuantity: 1, unitPrice: 10 },
     { sellerIndex: 1, itemIndex: 0, cardName: "A", quantity: 1, requiredQuantity: 1, unitPrice: 5 }
   ], [wizardSellerRecord, knownSeller], []);
   const knownShippingScore = scoreSelection([
