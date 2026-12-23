@@ -9,7 +9,7 @@ import { setMessage } from "./view-helpers.mjs?v=20261218a";
 import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261223b";
 import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261223b";
 import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261223b";
-import { mergeStock, setPlanCartOnly } from "./candidates-flow.mjs?v=20261223b";
+import { mergeStock, setPlanCartOnly, stockCaptures } from "./candidates-flow.mjs?v=20261223b";
 import { captureNotes } from "./candidate-impact.mjs?v=20261223b";
 import { optimizeCart } from "./cart-optimizer.mjs?v=20261223b";
 import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261223b";
@@ -70,7 +70,7 @@ let savedWants, watchlist = null;
 const stock = createStockStep({
   host, dispatchFlow: action => dispatchFlow(action), redraw: () => renderPanelSteps(),
   read: () => ({
-    parsed: state.parsed, captures: state.candidateSellers, activePage,
+    parsed: state.parsed, captures: stockCaptures(), activePage,
     storageError: stepViews.captures?.view.saveError || "", excludedNote: captureNotes({ excluded: state.candidateExcluded }).excludedLine
   }),
   comparer: createStockComparer({ read: stockContext, merge: mergeStock, optimize: optimizeCart, onChange: () => renderPanelSteps() })

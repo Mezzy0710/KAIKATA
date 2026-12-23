@@ -5,7 +5,8 @@
 // Demand stays the cart: a candidate is only used for a card that is already in the cart, and
 // never changes how many copies are wanted. It is tested against every demand with its card name
 // (three Swamp versions are three demands) and joins each one whose rules it meets: the demand's
-// printing rule (offer-groups.mjs) and the caller's candidateEligible (the applied wants row).
+// printing rule (offer-groups.mjs) and the caller's candidateEligible (the applied wants row, or
+// the Wizard's own choices without one).
 // A candidate seller already in the cart is the same seller (same sellerIndex, country
 // and shipping calibration); any other seller is appended as a new seller entry.
 //
@@ -48,7 +49,7 @@ export function mergeCandidateOffers({
   desiredQuantityByCard = null,
   cartReadAt = ""
 }) {
-  const stats = { received: 0, unreadable: 0, notInCart: 0, alreadyInCart: 0, moreInCart: 0, excludedByDemand: 0, otherPrinting: 0, excludedByPreference: 0, beforeFilter: 0, afterFilter: 0, newSellers: 0, staleSellers: 0 };
+  const stats = { received: 0, unreadable: 0, notInCart: 0, alreadyInCart: 0, moreInCart: 0, excludedByDemand: 0, otherCopy: 0, otherPrinting: 0, excludedByPreference: 0, beforeFilter: 0, afterFilter: 0, newSellers: 0, staleSellers: 0 };
   const groupsByKey = new Map();
   for (const group of offerGroups) {
     const key = group.cardKey ?? cardKey(group.displayCardName || group.cardName);
@@ -102,7 +103,8 @@ export function mergeCandidateOffers({
         .map((group) => ({ group, offer: candidateOffer(captured, group, seller, sellerIndex, capture) }))
         .filter(({ group, offer }) => candidateEligible({ capture, captured, group, offer }));
       if (!matches.length) {
-        stats.excludedByDemand += 1;
+        // Without a wants row, a Wizard demand compares with the copies the Wizard chose.
+        stats[samePrinting.some((group) => group.selectedWant || !group.wizardSelection) ? "excludedByDemand" : "otherCopy"] += 1;
         continue;
       }
       for (const { group, offer } of matches) {
@@ -325,7 +327,7 @@ function candidateOffer(captured, group, seller, sellerIndex, capture) {
     foil: Boolean(captured.foil),
     signed: typeof captured.signed === "boolean" ? captured.signed : null,
     altered: typeof captured.altered === "boolean" ? captured.altered : null,
-    extras: Array.isArray(captured.extras) ? captured.extras : [],
+    extras: Array.isArray(captured.extras) ? captured.extras : null, // null: not read
     comment: "",
     quantity: captured.available,
     unitPrice: captured.price,

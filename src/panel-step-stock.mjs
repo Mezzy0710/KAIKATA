@@ -110,6 +110,7 @@ export function createStockComparer({ read, merge, optimize, defer = work => set
       if (stats.notInCart) return inCart.has(cardKey(offer.cardName)) ? 'not-compared' : 'not-in-cart';
       if (stats.alreadyInCart) return 'in-cart';
       if (stats.otherPrinting) return 'other-printing';
+      if (stats.otherCopy) return 'other-copy';
       return stats.excludedByDemand || stats.excludedByPreference ? 'settings' : 'compared';
     });
     const { rows: [row], fullResult } = savings(ctx, [capture]);
@@ -158,7 +159,7 @@ export function createStockComparer({ read, merge, optimize, defer = work => set
 const LABELS = {
   used: ['Used in the plan', 'success'], 'in-cart': ['Already in your cart', 'info'], none: ["Doesn't lower your total", 'muted'],
   settings: ["Doesn't match your list settings", 'warning'], 'not-in-cart': ['Not in your cart', 'muted'],
-  'other-printing': ['No exact printing match', 'muted'], unreadable: ['Price or quantity not read', 'warning'],
+  'other-printing': ['No exact printing match', 'muted'], 'other-copy': ["Not the Wizard's language or condition", 'muted'], unreadable: ['Price or quantity not read', 'warning'],
   'not-compared': ['Not compared', 'warning'], 'not-needed': ['Not needed in the plan', 'muted'], pending: ['Comparing…', 'muted']
 };
 

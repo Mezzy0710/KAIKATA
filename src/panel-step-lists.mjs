@@ -98,10 +98,11 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
       ...(group ? quantity(group) : { qtyKey: '', qty: want.quantity ?? '?', editQty: false, inCart: 0, variants: [] })
     };
   });
+  const kept = (demandGroups || []).filter(group => group.notOnList).map(group => ({ key: `kept-${group.cardName}`, name: group.displayCardName || group.cardName, ...quantity(group) }));
   const review = rows.filter(row => row.review).length;
   const newer = entry?.capture && Date.parse(entry.capture.capturedAt) > Date.parse(applied.capture.capturedAt);
   return {
-    ...base, mode: 'read', rows, review, stale: age.stale, newer: Boolean(newer),
+    ...base, mode: 'read', rows, kept, review, stale: age.stale, newer: Boolean(newer),
     meta: `${count(rows.length, 'want')} · ${data.wants.reduce((sum, want) => sum + (Number(want.quantity) || 0), 0)} copies · ${age.text.replace(/^Read/, 'read')}`,
     short: rows.filter(row => !row.review && row.why).length,
     primary: review ? { ...go, disabled: true, note: `Review ${count(review, 'card')} to continue` } : go
@@ -190,6 +191,8 @@ export function drawListsStep(root, model, run) {
       : model.short ? alertBox('warning', `${count(model.short, 'want is', 'wants are')} not covered by your cart.`, 'See the rows below.')
         : alertBox('success', `All ${count(model.rows.length, 'want is', 'wants are')} clear.`, ''),
     disclosure('lists-rows', model.review + model.short > 0, [el('span', '', 'Wanted cards'), el('span', 'p-hint', model.review ? `${model.review} to review` : `${model.rows.length - model.short} ready`)], model.rows.map(row => rowNode(row, model, run))),
+    model.kept.length > 0 && disclosure('lists-kept', true, [el('span', '', 'Not on this list, kept'), el('span', 'p-hint', String(model.kept.length))],
+      [el('p', 'p-hint', 'These cards are in your cart, so the plan keeps them. Set 0 to leave one out.'), ...model.kept.map(row => rowNode(row, model, run))]),
     pickupRow(), reread];
   });
 }
