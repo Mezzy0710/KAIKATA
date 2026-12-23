@@ -3,16 +3,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261223d';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261223d';
-import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261223d';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261224a';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261224a';
+import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261224a';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
-import { panelMoney } from '../src/panel-view.mjs?v=20261223d';
-import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261223d';
-import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261223d';
+import { panelMoney } from '../src/panel-view.mjs?v=20261224a';
+import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261224a';
+import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261224a';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261223d';
+import { WATCH_FORM_DEFAULTS, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261224a';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const shipping = JSON.parse(read('../shipping_data.json'));
@@ -145,6 +145,7 @@ assert.deepEqual([absent.rows.length, absent.absent.map(row => row.name), absent
 assert.equal(absent.absentTitle, '2 cards on your list are not in this cart');
 assert.equal(absent.primary.disabled, false);
 assert.equal(applyWith({}, absentData).demandGroups.filter(group => !group.notOnList).length, 1, 'the other groups are cart cards the list does not name');
+assert.equal(absent.kept.length, applyWith({}, absentData).demandGroups.length - 1, 'and they are shown');
 assert.deepEqual(lists({ captures: view({ saveError: 'Not saved.', readErrors: ['An open wants list could not be read.'] }) }).errors,
   [{ text: 'Not saved.', retry: true }, { text: 'An open wants list could not be read.', retry: false }]);
 assert.deepEqual(lists(applyWith({}, { ...listData, warnings: ['Row count differs.'] })).notes, ['Row count differs.']);

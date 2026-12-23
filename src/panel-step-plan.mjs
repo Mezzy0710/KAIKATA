@@ -1,15 +1,16 @@
 // Plan step of the side panel: the recommended total, what changes at which seller and why.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261223d';
-import { sellerCartCuts } from './plan-cuts.mjs?v=20260926a';
-import { countryCode } from './panel-step-cart.mjs?v=20261223d';
-import { alertBox, badge, button, count, disclosure, el, icon, mountView, panelMoney } from './panel-view.mjs?v=20261223d';
+import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261224a';
+import { sellerCartCuts } from './plan-cuts.mjs?v=20261224a';
+import { countryCode } from './panel-step-cart.mjs?v=20261224a';
+import { alertBox, badge, button, count, disclosure, el, icon, mountView, panelMoney } from './panel-view.mjs?v=20261224a';
 
 const EPSILON = 0.005;
 export const MAX_UNUSED = 20;
 const NOTE = 'Confirming puts ADD and REMOVE marks on Cardmarket. Nothing is bought.';
-const REASONS = { rules: 'Fails your wants rule', printing: 'Other printing', compared: 'Does not lower the total',
-  'other-copy': "Not the Wizard's language or condition", unreadable: 'Price or quantity not read' };
+const REASONS = {
+  unreadable: 'Price or quantity not read', otherCopy: "Not the Wizard's language or condition", rules: 'Fails your wants rule', printing: 'Other printing', compared: 'Does not lower the total'
+};
 const copiesOf = offers => offers.reduce((sum, offer) => sum + Number(offer.requiredQuantity || offer.quantity || 1), 0);
 const sum = (list, read) => list.reduce((total, item) => total + read(item), 0);
 const joined = parts => parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`;
@@ -78,7 +79,7 @@ function howLines(result, costs, wizard) {
     wizard && 'The Wizard does not list trustee fees, so KAIKATA adds the estimate to both totals.',
     result.countryWarnings?.length && `The country is not certain for ${names(result.countryWarnings)}. Check it before you buy.`,
     result.shippingCorrections?.length && `${count(result.shippingCorrections.length, 'shipping price was', 'shipping prices were')} corrected with what your cart shows.`,
-    result.priceChanges?.length && `${count(result.priceChanges.length, 'article has', 'articles have')} a new price in the seller stock. The plan uses the new price.`,
+    result.priceChanges?.length && `${count(result.priceChanges.length, 'article has', 'articles have')} a new price in the seller stock. The plan uses the new price, and the saving compares with your cart at it.`,
     !Number.isFinite(result.currentTotal) && 'The total of your cart could not be read, so there is nothing to compare with.'
   ].filter(Boolean);
 }
@@ -117,7 +118,7 @@ export function planStepModel({ parsed, result, outcomes = [], stock = null, con
     mode: 'plan', error, editable, total: panelMoney(result.selectedTotal), badge: mark,
     totalNote: result.partialPlan ? 'Only the copies found so far.' : result.shippingIncomplete ? 'Without the unknown shipping.' : '',
     saving: !saves ? '' : result.savings > EPSILON ? `Save ${panelMoney(result.savings)}` : 'No cheaper split found',
-    versus: saves && result.savings > EPSILON ? `vs ${panelMoney(result.currentTotal)} now` : '',
+    versus: saves && result.savings > EPSILON ? `vs ${panelMoney(result.comparisonTotal ?? result.currentTotal)} now` : '',
     sentence: planSentence({
       sellers: result.usedSellers.length, added: sum(changes, seller => seller.added), addSellers: changes.filter(seller => seller.added).length,
       removed: sum(changes, seller => seller.removed), dropped: result.droppedSellers.length, wizard

@@ -15,7 +15,7 @@
 // row keeps `cartQuantity` and, after a price change, `cartUnitPrice`; copies above cartQuantity
 // become an "add" of their own after the optimization (splitCartAdditions). A cart article that is
 // missing from the stock is left alone: a page does not prove that it was sold.
-import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261223d";
+import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261224a";
 
 const PRICE_EPSILON = 0.005;
 export const MAX_CANDIDATES_PER_CARD_SELLER = 3;
@@ -59,13 +59,13 @@ export function mergeCandidateOffers({
   const sellers = [...cartSellers];
   const sellerIndexByName = new Map(cartSellers.map((seller, index) => [normalizeSellerName(seller.sellerName), index]));
   const candidatesByGroup = new Map(); // group → Map(sellerIndex → offers[])
-  const cartRows = indexCartRows(cartSellers, cardKey);
-  const updates = new Map(); // listing key of a cart row → what the stock says about it
   // What became of every captured offer: "not-wanted" (another card), "printing", "in-cart",
-  // "rules" (the wants rules or the user's own preferences), "other-copy" (not a language or
-  // condition the Wizard chose), "unreadable" (price or quantity not read) or "compared" (the optimizer saw it,
+  // "unreadable" (price or quantity), "otherCopy" (another language or condition than the Wizard chose),
+  // "rules" (the wants rules or the user's own preferences) or "compared" (the optimizer saw it,
   // or a cheaper equal one of the same seller).
   const outcomes = [];
+  const cartRows = indexCartRows(cartSellers, cardKey);
+  const updates = new Map(); // listing key of a cart row → what the stock says about it
 
   for (const capture of candidateSellers) {
     const nameKey = normalizeSellerName(capture.sellerName);
@@ -87,7 +87,7 @@ export function mergeCandidateOffers({
       outcomes.push(outcome);
       if (!isReadableOffer(captured)) {
         stats.unreadable += 1;
-        outcome.reason = "unreadable";
+        outcome.reason = groupsByKey.has(cardKey(captured.cardName)) ? "unreadable" : "not-wanted";
         continue;
       }
       // The wants page also lists articles that are already in the cart.
@@ -115,9 +115,9 @@ export function mergeCandidateOffers({
         .filter(({ group, offer }) => candidateEligible({ capture, captured, group, offer }));
       if (!matches.length) {
         // Without a wants row, a Wizard demand compares with the copies the Wizard chose.
-        const listRules = samePrinting.some((group) => group.selectedWant || !group.wizardSelection);
-        stats[listRules ? "excludedByDemand" : "otherCopy"] += 1;
-        outcome.reason = listRules ? "rules" : "other-copy";
+        const byRules = samePrinting.some((group) => group.selectedWant || !group.wizardSelection);
+        stats[byRules ? "excludedByDemand" : "otherCopy"] += 1;
+        outcome.reason = byRules ? "rules" : "otherCopy";
         continue;
       }
       for (const { group, offer } of matches) {

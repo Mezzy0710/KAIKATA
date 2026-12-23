@@ -1,7 +1,7 @@
 // Explicit boundary between 6B page captures and the existing cart offer groups.
 // Every unresolved field remains a blocking ambiguity until the user records an override.
-import { conditionRank } from './offer-check.mjs?v=20261223d';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261223d';
+import { conditionRank } from './offer-check.mjs?v=20261224a';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261224a';
 
 const norm = value => String(value ?? '').trim().toLocaleLowerCase();
 const has = value => value !== null && value !== undefined && value !== '';

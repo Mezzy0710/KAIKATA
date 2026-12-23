@@ -1,11 +1,11 @@
 // Reads, stores and applies wants lists and Wizard results for the panel. It has no screen of its
 // own: the step views show its `view` (lists, the list in use, every failure) and call its actions.
-import { createCaptureStore, validCapture } from './page-captures.mjs?v=20261223d';
-import { importCartPayload } from './input-flow.mjs?v=20261223d';
-import { applyWantsCapture, loadCandidatesFromExtension } from './candidates-flow.mjs?v=20261223d';
-import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261223d';
-import { recognizeWantsList } from './wizard-list-match.mjs?v=20261223d';
-import { state, ui } from './app-context.mjs?v=20261223d';
+import { createCaptureStore, validCapture } from './page-captures.mjs?v=20261224a';
+import { importCartPayload } from './input-flow.mjs?v=20261224a';
+import { applyWantsCapture, loadCandidatesFromExtension } from './candidates-flow.mjs?v=20261224a';
+import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261224a';
+import { recognizeWantsList } from './wizard-list-match.mjs?v=20261224a';
+import { state, ui } from './app-context.mjs?v=20261224a';
 
 const LOAD_ERROR = 'Your saved wants lists could not be loaded. Try again, so nothing saved is overwritten.';
 
