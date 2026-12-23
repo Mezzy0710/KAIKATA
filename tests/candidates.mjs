@@ -56,7 +56,8 @@ function optimizeWith(candidateSellers) {
     candidateSellers,
     cardKey: (name) => __testing.normalizeOfferKey(name),
     variantKey: __testing.makeVariantKey,
-    variantPreferences: __testing.state.variantPreferences
+    variantPreferences: __testing.state.variantPreferences,
+    desiredQuantityByCard: __testing.buildDefaultDesiredQuantities(cartGroups)
   });
   __testing.state.desiredQuantityByCard = __testing.buildDefaultDesiredQuantities(cartGroups);
   const start = performance.now();

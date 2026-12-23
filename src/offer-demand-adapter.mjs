@@ -1,11 +1,8 @@
 // Explicit boundary between 6B page captures and the existing cart offer groups.
 // Every unresolved field remains a blocking ambiguity until the user records an override.
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261223c';
+import { conditionRank } from './offer-check.mjs?v=20261224a';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261224a';
 
-// Worst to best. Wants lists carry the code, offers the full name.
-const CONDITION_RANKS = new Map([['po', 'poor'], ['pl', 'played'], ['lp', 'light played'], ['gd', 'good'], ['ex', 'excellent'], ['nm', 'near mint'], ['mt', 'mint'], ['m', 'mint']]
-  .flatMap(([code, name], rank) => [[code, Math.min(rank, 6)], [name, Math.min(rank, 6)]]));
-const conditionRank = value => CONDITION_RANKS.get(norm(value)) ?? -1;
 const norm = value => String(value ?? '').trim().toLocaleLowerCase();
 const has = value => value !== null && value !== undefined && value !== '';
 
@@ -57,6 +54,27 @@ export function candidateOfferEligible({ want, offer, allowedUnknownReasons = []
   return check.eligible || (check.reasons.length > 0 && check.reasons.every(reason => allowedUnknownReasons.includes(reason)));
 }
 
+// Without an applied wants list the Wizard's own choices are the rule for a card: its languages,
+// nothing worse than the worst copy it chose, signed or altered only if it chose one. Unknown
+// values on either side stay out. (The printing and foil state: printingRule in offer-groups.mjs.)
+export function wizardOfferEligible(group, offer) {
+  const chosen = (group.offers || []).filter(item => item.source !== 'candidate');
+  const languages = new Set(chosen.map(item => norm(item.language)).filter(Boolean));
+  const ranks = chosen.map(item => conditionRank(item.condition));
+  const marked = (item, field) => typeof item[field] === 'boolean' ? item[field] : Array.isArray(item.extras) ? item.extras.some(value => norm(value) === field) : null;
+  const rank = conditionRank(offer.condition);
+  return languages.has(norm(offer.language))
+    && rank >= 0 && ranks.length > 0 && !ranks.includes(-1) && rank >= Math.min(...ranks)
+    && ['signed', 'altered'].every(field => marked(offer, field) === false || (marked(offer, field) === true && chosen.some(item => marked(item, field) === true)));
+}
+
+// Is this group's card one the list names? "Swamp (V.1)" on the list says nothing about "Swamp (V.2)".
+const versionOf = name => norm(name).match(/\(v\.\d+\)$/)?.[0] || '';
+const onList = (group, wants) => wants.some(want => group.offers.some(offer => normalizeOfferKey(offer.cardName) === normalizeOfferKey(want.cardName)
+  && (!versionOf(offer.cardName) || !versionOf(want.cardName) || versionOf(offer.cardName) === versionOf(want.cardName))));
+
+// Cart cards the list does not name are kept as they are (notOnList), with the cart's quantity:
+// leaving them out would count their price as a saving.
 export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }) {
   const data = capture?.data || capture;
   if (!Array.isArray(data?.wants)) return { groups: [], desiredQuantityByCard: {}, ambiguities: ['Selected wants list is missing or malformed.'], warnings: [] };
@@ -99,6 +117,11 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }
     const demandKey = `want:${key}:${base.cardName}`;
     groups.push({ ...base, cardName: demandKey, displayCardName: base.cardName, cardKey: normalizeOfferKey(want.cardName), printingRule: null, offers: eligible, requiredQuantity: want.quantity, variantCount: new Set(eligible.map(o => `${o.productId}|${o.setName}|${o.language}|${o.condition}|${o.foil}`)).size || 1, wantRow: want.row, wantId: key, exactPrinting: want.productPath === "product", selectedWant: { ...want }, allowedUnknownWantReasons: [...allowed] });
     desiredQuantityByCard[demandKey] = want.quantity;
+  }
+  for (const group of offerGroups) {
+    if (onList(group, data.wants)) continue;
+    groups.push({ ...group, notOnList: true });
+    desiredQuantityByCard[group.cardName] = group.requiredQuantity;
   }
   return { groups, desiredQuantityByCard, ambiguities, warnings };
 }

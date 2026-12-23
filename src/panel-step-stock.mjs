@@ -2,14 +2,14 @@
 // has on the selected wants list and what that does to the total. Pure model + DOM + run control.
 // Requests stay in the content script (extension/stock-sync-content.js); captures never move the
 // flow, only the user's own click does (panel-steps.mjs).
-import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261223c';
-import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261223c';
-import { normalizeSellerName } from './candidates.mjs?v=20261223c';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261223c';
-import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261223c';
-import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261223c';
-import { CAPTURES_KEY } from './page-captures.mjs?v=20261220a';
-import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261223c';
+import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261224a';
+import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261224a';
+import { normalizeSellerName } from './candidates.mjs?v=20261224a';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261224a';
+import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261224a';
+import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261224a';
+import { CAPTURES_KEY } from './page-captures.mjs?v=20261224a';
+import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261224a';
 
 const nameKey = normalizeSellerName;
 const LOCK_POLL_MS = 10_000;
@@ -106,9 +106,11 @@ export function createStockComparer({ read, merge, optimize, defer = work => set
     const inCart = new Set((ctx.parsed.sellers || []).flatMap(seller => (seller.items || []).map(item => cardKey(item.cardName))));
     const offers = (capture.offers || []).map(offer => {
       const { stats } = merge(ctx.parsed.sellers, cartOf(ctx).offerGroups, [{ ...capture, offers: [offer] }]);
+      if (stats.unreadable) return 'unreadable';
       if (stats.notInCart) return inCart.has(cardKey(offer.cardName)) ? 'not-compared' : 'not-in-cart';
       if (stats.alreadyInCart) return 'in-cart';
       if (stats.otherPrinting) return 'other-printing';
+      if (stats.otherCopy) return 'other-copy';
       return stats.excludedByDemand || stats.excludedByPreference ? 'settings' : 'compared';
     });
     const { rows: [row], fullResult } = savings(ctx, [capture]);
@@ -157,12 +159,14 @@ export function createStockComparer({ read, merge, optimize, defer = work => set
 const LABELS = {
   used: ['Used in the plan', 'success'], 'in-cart': ['Already in your cart', 'info'], none: ["Doesn't lower your total", 'muted'],
   settings: ["Doesn't match your list settings", 'warning'], 'not-in-cart': ['Not in your cart', 'muted'],
-  'other-printing': ['No exact printing match', 'muted'],
+  'other-printing': ['No exact printing match', 'muted'], 'other-copy': ["Not the Wizard's language or condition", 'muted'], unreadable: ['Price or quantity not read', 'warning'],
   'not-compared': ['Not compared', 'warning'], 'not-needed': ['Not needed in the plan', 'muted'], pending: ['Comparing…', 'muted']
 };
 
 function offerLabel(kind, id, entry, full) {
   if (!kind) return 'pending';
+  // More copies of an article that is already in the cart.
+  if (kind === 'in-cart' && full?.used.has(id)) return 'used';
   if (kind !== 'compared') return kind;
   if (full?.used.has(id)) return 'used';
   if (entry.row.saving === null || full?.failed) return 'not-compared';

@@ -5,9 +5,17 @@
 // Demand stays the cart: a candidate is only used for a card that is already in the cart, and
 // never changes how many copies are wanted. It is tested against every demand with its card name
 // (three Swamp versions are three demands) and joins each one whose rules it meets: the demand's
-// printing rule (offer-groups.mjs) and the caller's candidateEligible (the applied wants row).
+// printing rule (offer-groups.mjs) and the caller's candidateEligible (the applied wants row, or
+// the Wizard's own choices without one).
 // A candidate seller already in the cart is the same seller (same sellerIndex, country
 // and shipping calibration); any other seller is appended as a new seller entry.
+//
+// One article is one listing, whatever its price: stock of an article that is already in the cart
+// updates the cart's row (newer price, available copies) instead of adding a second offer. The
+// row keeps `cartQuantity` and, after a price change, `cartUnitPrice`; copies above cartQuantity
+// become an "add" of their own after the optimization (splitCartAdditions). A cart article that is
+// missing from the stock is left alone: a page does not prove that it was sold.
+import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261224a";
 
 const PRICE_EPSILON = 0.005;
 export const MAX_CANDIDATES_PER_CARD_SELLER = 3;
@@ -25,6 +33,10 @@ export function isCandidateStale(capturedAt, now = Date.now()) {
 // cartSellers / offerGroups: the cart-only data (buildOfferGroups output).
 // candidateSellers: [{ sellerName, sellerCountry, capturedAt, stale, offers: [...] }] from the extension.
 // cardKey(name) → grouping key (the app's normalizeOfferKey); variantKey(offer) → variant key.
+// desiredQuantityByCard: wanted copies per group name (as in demand-fill.mjs), group.requiredQuantity without it.
+// cartReadAt: when the cart was read; an older capture does not change its prices.
+// Returns the offers with stock (offerGroups) and the cart alone at today's prices (cartOfferGroups:
+// the very same groups when the stock says nothing new about the cart's articles).
 export function mergeCandidateOffers({
   cartSellers = [],
   offerGroups = [],
@@ -33,9 +45,11 @@ export function mergeCandidateOffers({
   variantKey,
   variantPreferences = {},
   candidateEligible = () => true,
-  maxPerCardSeller = MAX_CANDIDATES_PER_CARD_SELLER
+  maxPerCardSeller = MAX_CANDIDATES_PER_CARD_SELLER,
+  desiredQuantityByCard = null,
+  cartReadAt = ""
 }) {
-  const stats = { received: 0, notInCart: 0, alreadyInCart: 0, excludedByDemand: 0, otherPrinting: 0, excludedByPreference: 0, beforeFilter: 0, afterFilter: 0, newSellers: 0, staleSellers: 0 };
+  const stats = { received: 0, unreadable: 0, notInCart: 0, alreadyInCart: 0, moreInCart: 0, excludedByDemand: 0, otherCopy: 0, otherPrinting: 0, excludedByPreference: 0, beforeFilter: 0, afterFilter: 0, newSellers: 0, staleSellers: 0 };
   const groupsByKey = new Map();
   for (const group of offerGroups) {
     const key = group.cardKey ?? cardKey(group.displayCardName || group.cardName);
@@ -46,9 +60,12 @@ export function mergeCandidateOffers({
   const sellerIndexByName = new Map(cartSellers.map((seller, index) => [normalizeSellerName(seller.sellerName), index]));
   const candidatesByGroup = new Map(); // group → Map(sellerIndex → offers[])
   // What became of every captured offer: "not-wanted" (another card), "printing", "in-cart",
+  // "unreadable" (price or quantity), "otherCopy" (another language or condition than the Wizard chose),
   // "rules" (the wants rules or the user's own preferences) or "compared" (the optimizer saw it,
   // or a cheaper equal one of the same seller).
   const outcomes = [];
+  const cartRows = indexCartRows(cartSellers, cardKey);
+  const updates = new Map(); // listing key of a cart row → what the stock says about it
 
   for (const capture of candidateSellers) {
     const nameKey = normalizeSellerName(capture.sellerName);
@@ -68,6 +85,19 @@ export function mergeCandidateOffers({
       stats.received += 1;
       const outcome = { sellerIndex, sellerName: seller.sellerName, offer: captured, reason: "compared" };
       outcomes.push(outcome);
+      if (!isReadableOffer(captured)) {
+        stats.unreadable += 1;
+        outcome.reason = groupsByKey.has(cardKey(captured.cardName)) ? "unreadable" : "not-wanted";
+        continue;
+      }
+      // The wants page also lists articles that are already in the cart.
+      const ownRows = takeCartRows(cartRows.get(nameKey), captured, cardKey);
+      if (ownRows.length) {
+        stats.alreadyInCart += 1;
+        outcome.reason = "in-cart";
+        if (updateCartRows(updates, ownRows, captured, isNewer(captured.capturedAt || capture.capturedAt, cartReadAt))) stats.moreInCart += 1;
+        continue;
+      }
       const sameName = groupsByKey.get(cardKey(captured.cardName));
       if (!sameName) {
         stats.notInCart += 1;
@@ -80,18 +110,14 @@ export function mergeCandidateOffers({
         outcome.reason = "printing";
         continue;
       }
-      // The wants page also lists articles that are already in the cart.
-      if (seller.source !== "candidate" && samePrinting.some((group) => isCartArticle(group, sellerIndex, captured))) {
-        stats.alreadyInCart += 1;
-        outcome.reason = "in-cart";
-        continue;
-      }
       const matches = samePrinting
         .map((group) => ({ group, offer: candidateOffer(captured, group, seller, sellerIndex, capture) }))
         .filter(({ group, offer }) => candidateEligible({ capture, captured, group, offer }));
       if (!matches.length) {
-        stats.excludedByDemand += 1;
-        outcome.reason = "rules";
+        // Without a wants row, a Wizard demand compares with the copies the Wizard chose.
+        const byRules = samePrinting.some((group) => group.selectedWant || !group.wizardSelection);
+        stats[byRules ? "excludedByDemand" : "otherCopy"] += 1;
+        outcome.reason = byRules ? "rules" : "otherCopy";
         continue;
       }
       for (const { group, offer } of matches) {
@@ -104,28 +130,32 @@ export function mergeCandidateOffers({
     }
   }
 
+  const updated = offerGroups.map((group) => {
+    const offers = group.offers.map((offer) => ({ ...offer, source: offer.source || "cart", ...updates.get(listingKey(offer)) }));
+    return { group, offers, changed: offers.some((offer) => updates.has(listingKey(offer))) };
+  });
+  const wantedCopies = (group) => Number(desiredQuantityByCard ? desiredQuantityByCard[group.cardName] ?? 1 : group.requiredQuantity ?? 1);
+
   // An offer that joined several demands counts once.
   const keptOffers = new Set();
   const refusedOffers = new Set();
-  const mergedGroups = offerGroups.map((group) => {
+  const mergedGroups = updated.map(({ group, offers: cartOffers, changed }) => {
     const bySeller = candidatesByGroup.get(group);
-    const cartOffers = group.offers.map((offer) => (offer.source ? offer : { ...offer, source: "cart" }));
-    if (!bySeller) return { ...group, offers: cartOffers, candidateCount: 0 };
+    if (!bySeller) return { ...withPriceRange(group, cartOffers, changed), candidateCount: 0 };
 
     const kept = [];
-    bySeller.forEach((offers) => {
-      const filtered = prefilter(offers, variantPreferences[group.cardName] || variantPreferences[group.displayCardName] || {}, variantKey, maxPerCardSeller, refusedOffers);
-      kept.push(...filtered);
+    bySeller.forEach((offers, sellerIndex) => {
+      // Demands that share a listing can each need their copies of it.
+      const ids = new Set(offers.map(listingKey));
+      const together = [...candidatesByGroup].reduce((sum, [other, sellersOf]) => (
+        other !== group && sellersOf.get(sellerIndex)?.some((offer) => ids.has(listingKey(offer))) ? sum + wantedCopies(other) : sum), wantedCopies(group));
+      kept.push(...prefilter(offers, {
+        prefs: variantPreferences[group.cardName] || variantPreferences[group.displayCardName] || {},
+        variantKey, maxVersions: maxPerCardSeller, wanted: wantedCopies(group), together, refused: refusedOffers
+      }));
     });
     kept.forEach((offer) => keptOffers.add(listingKey(offer)));
-    const prices = [...cartOffers, ...kept].map((offer) => Number(offer.unitPrice)).filter(Number.isFinite);
-    return {
-      ...group,
-      offers: [...cartOffers, ...kept],
-      candidateCount: kept.length,
-      lowestUnitPrice: prices.length ? Math.min(...prices) : group.lowestUnitPrice,
-      highestUnitPrice: prices.length ? Math.max(...prices) : group.highestUnitPrice
-    };
+    return { ...withPriceRange(group, [...cartOffers, ...kept], true), candidateCount: kept.length };
   });
 
   stats.afterFilter = keptOffers.size;
@@ -134,7 +164,103 @@ export function mergeCandidateOffers({
   for (const outcome of outcomes) {
     if (outcome.reason === "compared" && refused.has(`${outcome.sellerIndex}:cand:${outcome.offer.idArticle}`)) outcome.reason = "rules";
   }
-  return { sellers, offerGroups: mergedGroups, stats, outcomes };
+  const cartOfferGroups = updated.some(({ changed }) => changed)
+    ? updated.map(({ group, offers, changed }) => (changed
+      ? withPriceRange(group, offers.map((offer) => ({ ...offer, quantity: Math.min(offer.quantity, offer.cartQuantity ?? offer.quantity) })), true)
+      : group))
+    : offerGroups;
+  return { sellers, offerGroups: mergedGroups, cartOfferGroups, stats, outcomes };
+}
+
+function withPriceRange(group, offers, changed) {
+  const prices = changed ? offers.map((offer) => offer.unitPrice).filter(Number.isFinite) : [];
+  return prices.length ? { ...group, offers, lowestUnitPrice: Math.min(...prices), highestUnitPrice: Math.max(...prices) } : { ...group, offers };
+}
+
+// ── the cart's own articles ─────────────────────────────────────────────────────────────────
+// seller name → rows. A seller can have more than one block in a cart.
+function indexCartRows(cartSellers, cardKey) {
+  const bySeller = new Map();
+  cartSellers.forEach((seller, sellerIndex) => {
+    const key = normalizeSellerName(seller.sellerName);
+    if (!key) return;
+    if (!bySeller.has(key)) bySeller.set(key, []);
+    (seller.items || []).forEach((item, itemIndex) => bySeller.get(key).push({
+      key: `${sellerIndex}:${itemIndex}`, item, name: cardKey(item.cardName), articleId: String(item.articleId || ""), taken: false
+    }));
+  });
+  return bySeller;
+}
+
+// The cart rows a captured offer is about. The article ID decides; only a row without one is
+// compared by its details, and it stands for one article.
+function takeCartRows(rows = [], captured, cardKey) {
+  const articleId = String(captured.idArticle);
+  const own = rows.filter((row) => row.articleId === articleId);
+  if (own.length) return own;
+  const name = cardKey(captured.cardName);
+  const alike = rows.find((row) => !row.articleId && !row.taken && row.name === name && sameDetails(row.item, captured));
+  if (!alike) return [];
+  alike.taken = true;
+  return [alike];
+}
+
+const versionOf = (name) => String(name || "").match(/\(V\.\d+\)\s*$/i)?.[0].trim().toLowerCase() || "";
+const text = (value) => String(value ?? "").trim().toLowerCase();
+
+// Known on both sides and different = another article. Set names are not compared: a cart names
+// the collector number, a stock page the set.
+function sameDetails(item, captured) {
+  const differs = (left, right) => left !== "" && right !== "" && left !== right;
+  const condition = (value) => { const rank = conditionRank(value); return rank < 0 ? text(value) : String(rank); };
+  return !differs(text(item.productId), text(captured.productId))
+    && !differs(versionOf(item.cardName), versionOf(captured.cardName))
+    && !differs(text(item.language), text(captured.language))
+    && !differs(condition(item.condition), condition(captured.condition))
+    && !(typeof item.foil === "boolean" && typeof captured.foil === "boolean" && item.foil !== captured.foil)
+    && Number.isFinite(item.price) && Math.abs(item.price - captured.price) <= PRICE_EPSILON;
+}
+
+function isNewer(capturedAt, cartReadAt) {
+  const captured = Date.parse(capturedAt || ""), cart = Date.parse(cartReadAt || "");
+  return !(Number.isFinite(captured) && Number.isFinite(cart) && captured < cart);
+}
+
+// Records price and available copies for the rows of one article. Rows that share an article
+// share its copies; what is left over belongs to the first row. Returns whether there is more
+// than the cart holds.
+function updateCartRows(updates, rows, captured, newer) {
+  let left = captured.available;
+  for (const { key, item } of rows) {
+    const cartQuantity = Number.isInteger(item.quantity) ? item.quantity : 0;
+    const quantity = Math.min(cartQuantity, left);
+    left -= quantity;
+    const priceChanged = newer && Number.isFinite(item.price) && Math.abs(item.price - captured.price) > PRICE_EPSILON;
+    updates.set(key, {
+      cartQuantity, quantity, stockArticleId: String(captured.idArticle), wantsListId: String(captured.wantsListId || ""),
+      ...(priceChanged ? { unitPrice: captured.price, cartUnitPrice: item.price } : {})
+    });
+  }
+  const first = updates.get(rows[0].key);
+  first.quantity += left;
+  return left > 0;
+}
+
+// The optimizer buys one listing; the plan says what to do: keep the copies that are in the cart,
+// add the ones above that.
+export function splitCartAdditions(selectedOffers) {
+  return selectedOffers.flatMap((offer) => {
+    const extra = Number(offer.requiredQuantity) - offer.cartQuantity;
+    if (!Number.isInteger(offer.cartQuantity) || !(extra > 0)) return [offer];
+    const id = offer.articleId || offer.stockArticleId;
+    const added = {
+      ...offer, articleId: id, itemIndex: `cand:${id}`, itemId: `cand-${id}`, source: "candidate",
+      quantity: offer.quantity - offer.cartQuantity, requiredQuantity: extra
+    };
+    delete added.cartQuantity;
+    delete added.cartUnitPrice;
+    return offer.cartQuantity > 0 ? [{ ...offer, quantity: offer.cartQuantity, requiredQuantity: offer.cartQuantity }, added] : [added];
+  });
 }
 
 const listingKey = (offer) => `${offer.sellerIndex}:${offer.itemIndex}`;
@@ -156,35 +282,37 @@ function demandsForPrinting(groups, captured) {
   });
 }
 
-// Per (card, seller): apply the user's variant preferences, keep the cheapest offer per
-// variant, and at most `max` offers overall (cheapest first).
-function prefilter(offers, prefs, variantKey, max, refused) {
+// Per (card, seller): apply the user's variant preferences, then keep for each of the cheapest
+// `maxVersions` versions the cheapest listings that together hold the wanted copies, and the
+// cheapest listing that holds them alone (demand-fill.mjs buys from one listing where it can).
+function prefilter(offers, { prefs, variantKey, maxVersions, wanted, together, refused }) {
   const hasRequire = Object.values(prefs).some((pref) => pref === "require");
-  const allowed = offers.filter((offer) => {
-    const pref = prefs[variantKey(offer)] || "any";
-    const ok = pref !== "exclude" && (!hasRequire || pref === "require");
-    if (!ok) refused.add(listingKey(offer));
-    return ok;
-  });
-  const cheapestByVariant = new Map();
-  allowed.forEach((offer) => {
+  const versions = new Map();
+  offers.forEach((offer) => {
     const key = variantKey(offer);
-    const best = cheapestByVariant.get(key);
-    if (!best || offer.unitPrice < best.unitPrice) cheapestByVariant.set(key, offer);
+    const pref = prefs[key] || "any";
+    if (pref === "exclude" || (hasRequire && pref !== "require")) {
+      refused.add(listingKey(offer));
+      return;
+    }
+    if (!versions.has(key)) versions.set(key, []);
+    versions.get(key).push(offer);
   });
-  return [...cheapestByVariant.values()].sort((a, b) => a.unitPrice - b.unitPrice).slice(0, max);
-}
-
-function isCartArticle(group, sellerIndex, captured) {
-  return group.offers.some((offer) => (
-    offer.sellerIndex === sellerIndex &&
-    normalizeCondition(offer.condition) === normalizeCondition(captured.condition) &&
-    Math.abs(Number(offer.unitPrice) - Number(captured.price)) <= PRICE_EPSILON
-  ));
-}
-
-function normalizeCondition(value) {
-  return String(value || "").trim().toLowerCase();
+  const byPrice = (a, b) => a.unitPrice - b.unitPrice;
+  return [...versions.values()]
+    .map((listings) => listings.sort(byPrice))
+    .sort((a, b) => byPrice(a[0], b[0]))
+    .slice(0, maxVersions)
+    .flatMap((listings) => {
+      const alone = listings.find((offer) => offer.quantity >= wanted);
+      let copies = 0;
+      return listings.filter((offer) => {
+        const needed = copies === 0 || copies < together;
+        if (needed) copies += offer.quantity;
+        return needed || offer === alone;
+      });
+    })
+    .sort(byPrice);
 }
 
 function candidateOffer(captured, group, seller, sellerIndex, capture) {
@@ -216,10 +344,10 @@ function candidateOffer(captured, group, seller, sellerIndex, capture) {
     foil: Boolean(captured.foil),
     signed: typeof captured.signed === "boolean" ? captured.signed : null,
     altered: typeof captured.altered === "boolean" ? captured.altered : null,
-    extras: Array.isArray(captured.extras) ? captured.extras : [],
+    extras: Array.isArray(captured.extras) ? captured.extras : null, // null: not read
     comment: "",
-    quantity: Math.max(1, Number(captured.available) || 1),
-    unitPrice: Number(captured.price) || 0,
+    quantity: captured.available,
+    unitPrice: captured.price,
     sellerCountry: seller.sellerCountry,
     shippingMethod: seller.shippingMethod || "",
     tracked: seller.trackingStatus || "unknown",

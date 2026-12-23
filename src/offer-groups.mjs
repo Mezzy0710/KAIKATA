@@ -1,5 +1,5 @@
 // Demand model: cart sellers -> offer groups, variant keys, default quantities, review data.
-import { state } from "./app-context.mjs?v=20261223c";
+import { state } from "./app-context.mjs?v=20261224a";
 
 // The card name without a trailing "(...)" (a version "(V.n)" or an embedded set name).
 export function getComparableDisplayName(cardName) {

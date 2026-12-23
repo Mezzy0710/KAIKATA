@@ -34,6 +34,20 @@ Seller stock now counts for a Shopping Wizard result
 - Only stock of the applied wants list counts for a Wizard result.
 - A partly read seller shows the real reason, for example "The page lists 5 offers, KAIKATA could read 4." The page budget is named only when it was the cause.
 
+Seller stock counts each article once and follows your list
+
+- An article that is in your cart and in the seller's stock is one article, recognized by its article number. A new price in the stock replaces the old one in the plan, on both sides of the saving. If the seller has more copies than you hold, only the extra copies are an addition.
+- Offers whose price or quantity could not be read are never used. The seller then counts as partly read.
+- "Capture this page only" replaces that page of an earlier capture and no longer marks the seller as completely read.
+- A larger listing is no longer hidden behind three cheaper ones that cannot cover the copies you want.
+- Once a wants list is applied, only stock of that list enters a plan or a saving, for a cart too.
+- Without an applied list, a Wizard card only takes offers in a language the Wizard chose, in at least the worst condition it chose, and signed or altered only if it chose one.
+- When the stock shows new prices for cards in your cart, the plan's saving compares with your cart at those prices. If only prices changed, nothing is saved.
+- Extra copies of a card you already hold can share its cart row, also when Cardmarket gives them a new article number. Check counts both parts, and reading the cart again keeps the plan.
+- "Checked but not used" also names offers that could not be read, and copies in another language or condition than the Wizard chose.
+- Cart cards that are not on the applied list stay in the plan. Lists shows them under "Not on this list, kept"; set 0 to leave one out. Before, they disappeared and counted as a saving.
+- A Wizard plan keeps its "(estimate)" labels when all of its sellers are new.
+
 ## 2.8.0 — 2026-12-21
 
 - **Step 8 seller stock sync**: one panel action builds seller-specific `Articles on My Wants List` URLs from the selected Wants list and the current cart or Wizard sellers. It runs only in an already-open Cardmarket tab's content script, sequentially, with 2–4 second spacing and a shared 40-page ceiling. The panel previews sellers, page budget and estimated spacing time, reports progress, and can cancel the run.

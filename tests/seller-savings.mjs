@@ -124,8 +124,8 @@ const offerGroups = __testing.buildOfferGroups(realSellers);
 __testing.state.desiredQuantityByCard = Object.fromEntries(offerGroups.map(g => [g.cardName, g.requiredQuantity]));
 const captures = realSellers.slice(0, 8).map((seller, s) => ({
   sellerName: seller.sellerName, sellerCountry: seller.sellerCountry,
-  offers: [...offerGroups.map((g, c) => ({ idArticle: `${s}-${c}`, cardName: g.cardName, price: 1 + ((s * 7 + c * 13) % 40), available: 30, condition: "Near Mint", language: "English" })),
-    ...Array.from({ length: 150 }, (_, c) => ({ idArticle: `${s}-other-${c}`, cardName: `Other card ${c}`, price: 1, available: 1 }))]
+  offers: [...offerGroups.map((g, c) => ({ idArticle: String(1000 * (s + 1) + c), cardName: g.cardName, price: 1 + ((s * 7 + c * 13) % 40), available: 30, condition: "Near Mint", language: "English" })),
+    ...Array.from({ length: 150 }, (_, c) => ({ idArticle: String(1000 * (s + 1) + 500 + c), cardName: `Other card ${c}`, price: 1, available: 1 }))]
 }));
 let realRuns = 0;
 const realArgs = {
@@ -136,7 +136,7 @@ const realArgs = {
 };
 const realStockRow = (sellerName, cardName, price, available) => computeSellerSavings({ ...realArgs,
   captures: [{ sellerName, sellerCountry: "Germany", offers: [
-    { idArticle: `regression-${sellerName}`, cardName, price, available, condition: "Near Mint", language: "English" }
+    { idArticle: "99001", cardName, price, available, condition: "Near Mint", language: "English" }
   ] }]
 }).rows[0];
 const newShipment = realStockRow("NewSeller", "Swamp (V.1)", 0.01, 7);
@@ -164,7 +164,7 @@ const wizardArgs = { ...realArgs, cart: { sellers: wizardSellers, offerGroups },
 const unknownOnly = __testing.optimizeCart(wizardSellers, offerGroups);
 assert.equal(unknownOnly.totalIncomplete, true, "Fixture premise: unknown trustee marks the total incomplete");
 const wizard = computeSellerSavings({ ...wizardArgs, cartResult: unknownOnly, captures: [{ sellerName: "Seller02", sellerCountry: "Germany", offers: [
-  { idArticle: "wizard-Seller02", cardName: "Hardened Scales", price: 15, available: 1, condition: "Near Mint", language: "English" }] }] });
+  { idArticle: "99002", cardName: "Hardened Scales", price: 15, available: 1, condition: "Near Mint", language: "English" }] }] });
 assert.equal(JSON.stringify(wizardSellers), wizardSnapshot, "Wizard sellers are not mutated");
 assert.equal(wizard.estimate, true);
 assert.equal(wizard.rows[0].estimate, true);

@@ -15,6 +15,7 @@ export async function buildConfirmedPlan(parsed, optimizationResult, options = {
   const countryWarningIndexes = new Set((optimizationResult?.countryWarnings || []).map(({ sellerIndex }) => sellerIndex));
   const sellerCostsByIndex = new Map((optimizationResult?.sellerCosts || []).map((cost) => [cost.sellerIndex, cost]));
   const selectedByRow = new Map(selectedOffers.map((offer) => [rowKey(offer.sellerIndex, offer.itemIndex), offer]));
+  const newPriceByRow = new Map((optimizationResult?.priceChanges || []).map((change) => [rowKey(change.sellerIndex, change.itemIndex), change.unitPrice]));
   const canonicalCart = buildCanonicalCartSnapshot(parsed);
   const cartFingerprint = options.cartFingerprint || await createCartFingerprint(canonicalCart);
   const confirmedAt = options.confirmedAt || new Date().toISOString();
@@ -107,6 +108,8 @@ export async function buildConfirmedPlan(parsed, optimizationResult, options = {
           quantity: Number(item.quantity || 1),
           selectedQuantity: selectedOffer ? Number(selectedOffer.requiredQuantity || selectedOffer.quantity || item.quantity || 1) : 0,
           unitPrice: Number(item.price || 0),
+          // The seller stock shows another price than the cart: the cart page may show either.
+          ...(newPriceByRow.has(rowKey(sellerIndex, itemIndex)) ? { currentUnitPrice: newPriceByRow.get(rowKey(sellerIndex, itemIndex)) } : {}),
           decision,
           reason: rowDecisionReason(decision),
           matchConfidence: rowMatchConfidence(item, seller),
@@ -152,7 +155,7 @@ function candidateOnlySellers(cartSellers, optimizationResult) {
     });
 }
 
-// Chosen wants-page offers: articles to add to the Cardmarket cart.
+// Chosen wants-page offers, and copies above the cart's of an article it holds: what to add to the Cardmarket cart.
 function addRows(cartSellers, optimizationResult) {
   const usedSellers = new Map((optimizationResult?.usedSellers || []).map(({ seller, sellerIndex }) => [sellerIndex, seller]));
   return (optimizationResult?.selectedOffers || [])
@@ -167,7 +170,7 @@ function addRows(cartSellers, optimizationResult) {
         sellerDisplayName: seller.sellerName || offer.sellerName || "",
         itemIndex: null,
         articleId: offer.articleId || "",
-        productId: "",
+        productId: offer.productId || "",
         productUrl: offer.productUrl || "",
         cardName: offer.cardName || "",
         normalizedCardName: normalizePlanKey(offer.cardName),
@@ -256,7 +259,8 @@ export function normalizePlanKey(value) {
 
 function buildTotals(result) {
   return {
-    originalTotal: finiteNumberOrNull(result?.currentTotal),
+    // The cart at today's prices, so that original − selected is the saving.
+    originalTotal: finiteNumberOrNull(result?.comparisonTotal ?? result?.currentTotal),
     selectedTotal: finiteNumberOrNull(result?.selectedTotal),
     cardTotal: finiteNumberOrNull(result?.cardTotal),
     shippingTotal: finiteNumberOrNull(result?.shippingTotal),

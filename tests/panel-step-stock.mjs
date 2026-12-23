@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { __testing } from '../src/app.mjs';
-import { mergeCandidateOffers } from '../src/candidates.mjs?v=20261223c';
-import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261223c';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261221a';
-import { wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261223c';
-import { createStockComparer, createStockStep, drawStockStep, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261223c';
+import { mergeCandidateOffers } from '../src/candidates.mjs?v=20261224a';
+import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261224a';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261224a';
+import { wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261224a';
+import { createStockComparer, createStockStep, drawStockStep, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261224a';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const LIST = '90000001', NOW = Date.parse('2026-12-23T12:00:00Z');
@@ -174,7 +174,7 @@ const labels = row => row.offers.map(item => item.label);
     capture('Seller04', { hits: 33, offers: dear }),
     capture('Seller02', { offers: [offer(900, 'Hardened Scales', 15)] }),
     capture('Seller05', { hits: 0, offers: [] }),
-    capture('Seller01', { offers: [offer(901, own.cardName, own.price, { condition: own.condition }), offer(902, 'Hardened Scales', 700, { language: 'French' }), offer(903, 'Not wanted here', 1, { foil: true, available: 3 })] })
+    capture('Seller01', { offers: [offer(own.articleId, own.cardName, own.price, { condition: own.condition }), offer(902, 'Hardened Scales', 700, { language: 'French' }), offer(903, 'Not wanted here', 1, { foil: true, available: 3 })] })
   ];
   const result = compare(cart, stock, { eligible: ({ offer: item }) => item.language !== 'French' });
   view = result.view();
