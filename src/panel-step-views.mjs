@@ -146,7 +146,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
     } else if (open === 'verify') {
       const result = state.optimizationResult;
       model = checkStepModel({ ...common, plan: storedPlan, progress, usedSellers: result?.usedSellers.length, busy, notice: views.notice, finished,
-        estimated: result ? planStepModel({ parsed: state.parsed, result }).badge.text === 'Estimate' : false });
+        estimated: result ? planStepModel({ parsed: state.parsed, result }).badge?.text === 'Estimate' : false });
       drawCheckStep(q('#panelCheckView'), model, run);
     }
     views.primary = model && !reviewing ? model.primary : null;

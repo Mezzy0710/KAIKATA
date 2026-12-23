@@ -247,6 +247,7 @@ const shots = createShots(check);
       await planReady();
       const planText = (await planView.innerText()).replace(/\s+/g, ' ');
       check('plan: total, saving, one sentence, changes', /Recommended total, delivered €\d+\.\d\d Save €\d+\.\d\d vs €336\.53 now/.test(planText) && /Buy from \d+ sellers?: /.test(planText) && /Changes by seller/.test(planText), planText);
+      check('plan: not called confirmed before the click', !/Confirmed/.test(planText), planText);
       check('plan: nothing technical is open', await planView.locator('details[open]').count() === 0);
       check('plan: says what confirming does', /Nothing is bought\./.test(await panel.locator('#panelPrimaryNote').innerText()));
       check('the old result views are not visible', await panel.locator('#summarySection, #notesPanel, #recommendationSection, #advancedSection').evaluateAll(nodes => nodes.every(node => !node.getClientRects().length)));

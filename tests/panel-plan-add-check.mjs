@@ -120,7 +120,8 @@ const planOf = (parsed, result, extra = {}) => planStepModel({ parsed, result, o
 {
   const base = plan(cart);
   const exact = { ...base, savings: 5, sellerCosts: base.sellerCosts.map((cost) => ({ ...cost, trusteeSource: "parsed_exact" })) };
-  assert.equal(planOf(cart, exact).badge.text, "Confirmed", "every cost was read from Cardmarket");
+  assert.equal(planOf(cart, exact).badge, null, "no badge before the user confirmed");
+  assert.equal(planOf(cart, exact, { confirmed: true }).badge.text, "Confirmed");
   assert.equal(planOf(cart, { ...exact, estimated: true }).badge.text, "Estimate");
   assert.equal(planOf(cart, { ...exact, estimated: true }, { confirmed: true }).badge.text, "Estimate");
   const unknown = planOf(cart, { ...exact, estimated: true, shippingIncomplete: true, totalIncomplete: true, savings: 5 });
@@ -243,6 +244,8 @@ const click = (root, text) => root.querySelectorAll("button").find((node) => nod
   const base = planOf(cart, plan(cart));
   const seller = { key: "0", name: "Seller06", country: "Italy", code: "IT", dropped: false, added: 0, removed: 18, total: "€10.09", rows: [] };
   drawPlanStep(root, { ...base, changes: [seller] }, () => {});
+  drawPlanStep(root, { ...base, badge: null, changes: [seller] }, () => {});
+  assert.doesNotMatch(root.text, /Confirmed|null/);
   assert.match(root.text, /Seller06−18/, "no stray 0 for a seller without additions");
 }
 console.log("✓ panel-plan-add-check: plan, add and check models and DOM");

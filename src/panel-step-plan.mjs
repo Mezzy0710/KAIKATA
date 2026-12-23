@@ -29,7 +29,8 @@ const shippingEstimated = (cost, seller) => cost.shippingEstimated === true
   || (cost.source === 'recalculated' && !seller?.observedShipping && Math.abs(Number(seller?.shippingValue ?? NaN) - cost.shippingValue) > EPSILON)
   || (cost.source === 'recalculated' && seller?.shippingValue === null);
 
-function badgeFor(result, costs) {
+// One badge. "Confirmed" needs both: the user confirmed, and every cost was read from Cardmarket.
+function badgeFor(result, costs, confirmed) {
   if (result.partialPlan || result.totalIncomplete || result.shippingIncomplete || result.unresolvedSellers?.length) {
     return { tone: 'warning', glyph: 'alert', text: 'Needs review', tip: 'Something is missing or unknown, so the saving is not shown.' };
   }
@@ -38,7 +39,7 @@ function badgeFor(result, costs) {
     const which = [shipping && `shipping at ${count(shipping, 'seller')}`, fees && `the trustee fee at ${count(fees, 'seller')}`].filter(Boolean);
     return { tone: 'info', glyph: 'info', text: 'Estimate', tip: `Estimated: ${joined(which) || 'some costs'}. The final cost can differ a little.` };
   }
-  return { tone: 'success', glyph: 'check', text: 'Confirmed', tip: 'Every cost was read from Cardmarket.' };
+  return !confirmed ? null : { tone: 'success', glyph: 'check', text: 'Confirmed', tip: 'You confirmed this plan. Every cost was read from Cardmarket.' };
 }
 
 function sellerChange({ seller, sellerIndex }, offers, cost, dropped) {
@@ -100,7 +101,7 @@ export function planStepModel({ parsed, result, outcomes = [], stock = null, con
   ];
   const changes = sellers.filter(seller => seller.dropped || seller.added || seller.removed);
   const same = sellers.filter(seller => !changes.includes(seller));
-  const mark = badgeFor(result, costs), review = mark.text === 'Needs review';
+  const mark = badgeFor(result, costs, confirmed), review = mark?.text === 'Needs review';
   const saves = !review && Number.isFinite(result.savings);
 
   const picked = new Set(result.selectedOffers.filter(offer => offer.source === 'candidate').map(offer => `${offer.sellerIndex}:${offer.itemIndex}`));
@@ -154,8 +155,8 @@ export function drawPlanStep(root, model, run) {
     if (model.mode === 'waiting') {
       return [error, model.blocked ? alertBox('warning', '', model.blocked) : el('p', 'p-text', model.busy ? 'Comparing seller splits…' : 'The plan could not be prepared.'), secondary];
     }
-    const mark = badge(model.badge.tone, model.badge.glyph, model.badge.text);
-    mark.tabIndex = 0; mark.dataset.tip = model.badge.tip;
+    const mark = model.badge && badge(model.badge.tone, model.badge.glyph, model.badge.text);
+    if (mark) { mark.tabIndex = 0; mark.dataset.tip = model.badge.tip; }
     const { unused } = model;
     return [error,
       el('div', 'card p-pad p-hero', el('p', 'p-hint', 'Recommended total, delivered'), el('div', 'p-total', model.total),

@@ -65,7 +65,7 @@
 
 **4.4 Ask before loading pages, show the cost.** The Stock step shows sellers, maximum pages and time before the one button, and Cancel during the run keeps what was found. This is the approved Step 8 one-click check and the "never silent / calm around Cardmarket" principles from the designer brief.
 
-**4.5 Savings only at plan level, always with a confidence badge.** The plan's hero shows the delivered total, "Save €12.40 vs €336.53 now" and a badge: **✓ Confirmed** (every cost read from Cardmarket), **ⓘ Estimate** (some shipping or trustee estimated; tooltip says which), or the saving is hidden and a **⚠ Needs review** badge says why. The Stock step may show "about €12.40" as a first estimate and labels it so.
+**4.5 Savings only at plan level, always with a confidence badge.** The plan's hero shows the delivered total, "Save €12.40 vs €336.53 now" and a badge: **✓ Confirmed** (only after the user confirmed the plan, and every cost was read from Cardmarket; no badge before that), **ⓘ Estimate** (some shipping or trustee estimated; tooltip says which), or the saving is hidden and a **⚠ Needs review** badge says why. The Stock step may show "about €12.40" as a first estimate and labels it so.
 
 **4.6 One sentence tells you what the plan means.** "Buy from 8 sellers: add 5 cards at 2 sellers, remove 6, and drop 2 sellers." Then a list of only the sellers that change, unchanged sellers folded into one line. That answers D5 ("what is this plan telling you to do?").
 
