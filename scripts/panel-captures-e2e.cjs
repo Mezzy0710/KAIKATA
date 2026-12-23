@@ -19,8 +19,8 @@ const CART = `${ORIGIN}/en/Magic/ShoppingCart`;
 const KEY = 'kaikataPageCapturesV1';
 const page = name => fs.readFileSync(path.join(ROOT, 'tests/fixtures/pages-2026-12', name), 'utf8');
 const wantsHtml = page('wants-list.html'), wizardHtml = page('wizard-results.html'), 
-  // One card came from another seller when this cart was filled; give it the Wizard's seller.
-  fullCart = page('cart.html').replaceAll('Seller11', 'Seller03');
+  // One card of this cart is another article than the Wizard's; make it the same one.
+  fullCart = page('cart.html').replaceAll('Seller11', 'Seller03').replaceAll('16,00 €', '16,95 €').replaceAll('data-price="16"', 'data-price="16.95"');
 // Every want of the fixture matches a copy. Blank one minimum condition for the Accept flow.
 const unclearHtml = wantsHtml.replace('<span class="badge ">EX', '<span class="badge ">');
 const emptyCart = '<html><body><h1>Shopping Cart</h1><p>Your shopping cart is empty.</p></body></html>';
