@@ -45,6 +45,10 @@ export function mergeCandidateOffers({
   const sellers = [...cartSellers];
   const sellerIndexByName = new Map(cartSellers.map((seller, index) => [normalizeSellerName(seller.sellerName), index]));
   const candidatesByGroup = new Map(); // group → Map(sellerIndex → offers[])
+  // What became of every captured offer: "not-wanted" (another card), "printing", "in-cart",
+  // "rules" (the wants rules or the user's own preferences) or "compared" (the optimizer saw it,
+  // or a cheaper equal one of the same seller).
+  const outcomes = [];
 
   for (const capture of candidateSellers) {
     const nameKey = normalizeSellerName(capture.sellerName);
@@ -62,19 +66,24 @@ export function mergeCandidateOffers({
 
     for (const captured of capture.offers) {
       stats.received += 1;
+      const outcome = { sellerIndex, sellerName: seller.sellerName, offer: captured, reason: "compared" };
+      outcomes.push(outcome);
       const sameName = groupsByKey.get(cardKey(captured.cardName));
       if (!sameName) {
         stats.notInCart += 1;
+        outcome.reason = "not-wanted";
         continue;
       }
       const samePrinting = demandsForPrinting(sameName, captured);
       if (!samePrinting.length) {
         stats.otherPrinting += 1;
+        outcome.reason = "printing";
         continue;
       }
       // The wants page also lists articles that are already in the cart.
       if (seller.source !== "candidate" && samePrinting.some((group) => isCartArticle(group, sellerIndex, captured))) {
         stats.alreadyInCart += 1;
+        outcome.reason = "in-cart";
         continue;
       }
       const matches = samePrinting
@@ -82,6 +91,7 @@ export function mergeCandidateOffers({
         .filter(({ group, offer }) => candidateEligible({ capture, captured, group, offer }));
       if (!matches.length) {
         stats.excludedByDemand += 1;
+        outcome.reason = "rules";
         continue;
       }
       for (const { group, offer } of matches) {
@@ -119,8 +129,12 @@ export function mergeCandidateOffers({
   });
 
   stats.afterFilter = keptOffers.size;
-  stats.excludedByPreference = [...refusedOffers].filter((key) => !keptOffers.has(key)).length;
-  return { sellers, offerGroups: mergedGroups, stats };
+  const refused = new Set([...refusedOffers].filter((key) => !keptOffers.has(key)));
+  stats.excludedByPreference = refused.size;
+  for (const outcome of outcomes) {
+    if (outcome.reason === "compared" && refused.has(`${outcome.sellerIndex}:cand:${outcome.offer.idArticle}`)) outcome.reason = "rules";
+  }
+  return { sellers, offerGroups: mergedGroups, stats, outcomes };
 }
 
 const listingKey = (offer) => `${offer.sellerIndex}:${offer.itemIndex}`;

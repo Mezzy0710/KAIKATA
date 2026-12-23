@@ -1,6 +1,6 @@
 import { initScryallCache } from "./scryfall.mjs?v=20260509m";
-import { host } from "./host.mjs?v=20261221b";
-import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261218a";
+import { host } from "./host.mjs?v=20261223c";
+import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261223c";
 import { initWatchlistUi } from "./watchlist-ui.mjs?v=20261222c";
 import {
   buildOfferGroups,
@@ -8,16 +8,16 @@ import {
   buildDefaultDesiredQuantities,
   getTotalCopies,
   normalizeOfferKey
-} from "./offer-groups.mjs?v=20261223b";
-import { normalizeReferenceKey } from "./reference-prices.mjs?v=20261223b";
+} from "./offer-groups.mjs?v=20261223c";
+import { normalizeReferenceKey } from "./reference-prices.mjs?v=20261223c";
 import {
   buildInitialAssignment,
   scoreSelection,
   isBetterScore,
   groupSelectedOffersBySeller
 } from "./optimizer-search.mjs?v=20261223b";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261223b";
-import { sellerPlanTemplate, recommendationOfferRowTemplate } from "./view-seller-plan.mjs?v=20261223b";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261223c";
+import { sellerPlanTemplate, recommendationOfferRowTemplate } from "./view-seller-plan.mjs?v=20261223c";
 import {
   optimizationSummaryTemplate,
   resultSummaryTemplate,
@@ -25,36 +25,36 @@ import {
   buildResultWarnings,
   droppedSellersTemplate,
   advancedDetailsTemplate
-} from "./view-results.mjs?v=20261223b";
+} from "./view-results.mjs?v=20261223c";
 import {
   buildCurrentConfirmedPlan,
   sendCurrentConfirmedPlanToExtension,
   buildBuyingPlanText
-} from "./plan-confirm.mjs?v=20261223b";
-import { offerContext, loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261223b";
+} from "./plan-confirm.mjs?v=20261223c";
+import { offerContext, loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261223c";
 import {
   loadIncomingCart,
   loadShippingData,
   loadSampleCart,
   parseCurrentInput,
   clearInput
-} from "./input-flow.mjs?v=20261223b";
+} from "./input-flow.mjs?v=20261223c";
 import {
   renderInputCopy,
   renderStepper,
   renderInputState,
   renderSummary
-} from "./view-input.mjs?v=20261223b";
-import { desiredCardsTableTemplate } from "./view-review.mjs?v=20261223b";
-import { renderOptimizationViews } from "./optimize-run.mjs?v=20261223b";
-import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261223b";
+} from "./view-input.mjs?v=20261223c";
+import { desiredCardsTableTemplate } from "./view-review.mjs?v=20261223c";
+import { renderOptimizationViews } from "./optimize-run.mjs?v=20261223c";
+import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261223c";
 import {
   renderDesiredCards,
   handleReviewChange,
   handleReviewClick,
   handleDesiredQuantityChange,
   handleDesiredQuantityClick
-} from "./view-review-handlers.mjs?v=20261223b";
+} from "./view-review-handlers.mjs?v=20261223c";
 
 ui.render = render;
 

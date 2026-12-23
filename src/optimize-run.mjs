@@ -1,22 +1,22 @@
 // The Optimize action, preview refresh, result views, unresolved-seller handlers.
-import { state, elements, ui } from "./app-context.mjs?v=20261218a";
-import { candidateImpactTemplate } from "./view-review.mjs?v=20261223b";
+import { state, elements, ui } from "./app-context.mjs?v=20261223c";
+import { candidateImpactTemplate } from "./view-review.mjs?v=20261223c";
 import {
   optimizationSummaryTemplate,
   buildResultWarnings,
   warningBannerTemplate,
   recommendationsTemplate,
   advancedDetailsTemplate
-} from "./view-results.mjs?v=20261223b";
-import { handleConfirmPlan } from "./plan-confirm.mjs?v=20261223b";
+} from "./view-results.mjs?v=20261223c";
+import { handleConfirmPlan } from "./plan-confirm.mjs?v=20261223c";
 import {
   offerContext,
   runPlanOptimization,
   candidateCaptureForSeller
-} from "./candidates-flow.mjs?v=20261223b";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261223b";
-import { renderSummary } from "./view-input.mjs?v=20261223b";
+} from "./candidates-flow.mjs?v=20261223c";
+import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261223c";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261223c";
+import { renderSummary } from "./view-input.mjs?v=20261223c";
 
 export function renderOptimizationViews() {
   if (!state.optimizationResult) {
@@ -57,7 +57,8 @@ export function renderOptimizationViews() {
 
 let optimizationInProgress = false;
 
-export function runOptimizationPlaceholder() {
+// Resolves when the run has ended.
+export async function runOptimizationPlaceholder() {
   const { sellers, offerGroups } = offerContext();
 
   if (!sellers.length || !offerGroups.length) {
@@ -88,7 +89,7 @@ export function runOptimizationPlaceholder() {
   // optimizeCart is synchronous; yield a frame first so the status and disabled button paint.
   // Hidden tabs never run animation frames, so there it only yields to the event loop.
   const afterPaint = (callback) => (document.hidden ? setTimeout(callback, 0) : requestAnimationFrame(() => setTimeout(callback, 0)));
-  afterPaint(() => {
+  await new Promise((resolve) => afterPaint(() => {
     try {
       state.optimizationStale = false;
       state.optimizationResult = runPlanOptimization();
@@ -108,8 +109,9 @@ export function runOptimizationPlaceholder() {
         button.disabled = false;
         button.removeAttribute("aria-busy");
       }
+      resolve();
     }
-  });
+  }));
 }
 
 export function updateOptimizationPreview() {

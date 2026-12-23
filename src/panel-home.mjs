@@ -1,7 +1,7 @@
 import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
 import { PRICE_GUIDE_STORAGE_KEY } from './price-guide.mjs';
-import { deriveStep, STEP_IDS, STEP_COPY } from './panel-steps.mjs?v=20261223b';
+import { deriveStep, STEP_IDS, STEP_COPY } from './panel-steps.mjs?v=20261223c';
 import { PAGE_TYPES, isCardmarketUrl } from './page-type.mjs?v=20261218a';
 
 export function suggestedTile(page) {
@@ -27,7 +27,7 @@ export function homeTileStatus(state = {}, watchSummary = {}, guideMeta = null) 
     : state.parsed?.sellers?.length ? `Step ${STEP_IDS.indexOf(step) + 1} of 6 · ${STEP_COPY[step].title}` : 'No cart yet';
   const hits = Math.max(0, Number(watchSummary.hits) || 0), watches = Math.max(0, Number(watchSummary.watches) || 0);
   return {
-    optimizer,
+    optimizer, resume: state.planDone !== true && Boolean(state.parsed?.sellers?.length),
     watchlist: `${hits} price ${hits === 1 ? 'hit' : 'hits'} · ${watches} ${watches === 1 ? 'watch' : 'watches'}`,
     guide: guideMeta?.savedAt != null ? `Daily prices loaded ${dataAge(guideMeta.savedAt, guideMeta.now)}` : 'Daily prices not loaded'
   };
@@ -41,9 +41,9 @@ export function renderPanelHome(root, state, watchSummary, guideMeta, onOpen) {
   heading.append(el('h1', '', 'What do you want to do?'), el('p', 'tile-desc', `You are on: ${suggested === 'watchlist' ? 'Product page' : PAGE_TYPES[state.activePage?.type] || 'Other page'}`));
   const tiles = el('div', 'tiles');
   for (const [id, name, icon, desc] of [
-    ['optimizer', 'Cart Optimizer', 'cart', 'Find the cheapest way to buy the cards in your cart.'],
-    ['watchlist', 'Watchlist', 'eye', 'Get told when a card drops below your price.'],
-    ['guide', 'Price Guide', 'chart', 'Trends and price history for a card.']
+    ['optimizer', 'Cart Optimizer', 'cart', 'Buy your cards for less'],
+    ['watchlist', 'Watchlist', 'eye', 'Get told when prices drop'],
+    ['guide', 'Price Guide', 'chart', 'See price trends']
   ]) {
     const tile = el('button', `tile${suggested === id ? ' suggested' : ''}`); tile.type = 'button';
     const symbol = el('span', 'tile-icon');
@@ -57,6 +57,7 @@ export function renderPanelHome(root, state, watchSummary, guideMeta, onOpen) {
     if (id === 'guide') { tile.dataset.tip = 'Planned: price history and trend statistics per card, to judge whether to buy now or wait.'; tile.setAttribute('aria-disabled', 'true'); title.append(el('span', 'badge b-muted', '◷ Coming later')); }
     else tile.addEventListener('click', () => onOpen(id));
     copy.append(title, el('span', 'tile-desc', desc), el('span', 'tile-status', statuses[id]));
+    if (id === 'optimizer' && statuses.resume) copy.append(el('span', 'tile-resume', 'Resume →'));
     tile.append(symbol, copy);
     if (tile.getAttribute('aria-disabled') !== 'true') tile.append(el('span', 'chev', '›'));
     tiles.append(tile);

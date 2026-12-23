@@ -1,6 +1,6 @@
 // Panel shell rendering only. Flow data and navigation are supplied by the controller.
-import { STEP_IDS, STEP_COPY, stepSummary, primaryAction, isPlanCurrent } from './panel-steps.mjs?v=20261223b';
-import { dataAge } from './panel-home.mjs?v=20261223b';
+import { STEP_IDS, STEP_COPY, stepSummary, primaryAction, isPlanCurrent } from './panel-steps.mjs?v=20261223c';
+import { dataAge } from './panel-home.mjs?v=20261223c';
 const q = selector => document.querySelector(selector);
 function el(tag, className = '', text) {
   const node = document.createElement(tag); node.className = className;
@@ -73,8 +73,6 @@ export function drawActions(steps, view, activePage) {
   q('#panelBack').hidden = open.id === 'cart';
   q('#panelPrimary').textContent = reviewing ? `Back to ${STEP_COPY[current.id].title}` : action.label;
   q('#panelPrimary').disabled = !reviewing && action.disabled;
-  const captures = q('#panelCaptures');
-  if (captures) { captures.hidden = reviewing; captures.inert = reviewing; }
 }
 
 let pendingClear = false;

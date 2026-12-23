@@ -124,7 +124,8 @@ export function deriveStep(state, pageType) {
     // done; only then does the cart check (verify) open.
     return isWalkDone(state) ? "verify" : "walk";
   }
-  if (type === "cart") return "verify";
+  // A Wizard plan starts outside the cart: Check is where the user learns to put it there.
+  if (type === "cart" || state.confirmedPlan.wizard) return "verify";
   return "plan";
 }
 
@@ -134,6 +135,12 @@ export function isWalkDone(state) {
   const done = state?.panelFlow?.walkDoneFor;
   return Boolean(plan && ((done && done === walkKeyOf(plan))
     || (plan.addRows?.length && plan.addRows.every((row) => row.addedQuantity >= row.quantity))));
+}
+
+// "Done" in Check, for this very plan. Never inferred from the confirmation.
+export function isPlanDone(state) {
+  const done = state?.panelFlow?.planDoneFor;
+  return Boolean(done && isPlanCurrent(state) && done === walkKeyOf(state.confirmedPlan));
 }
 
 // Which confirmed plan a "walk done" belongs to: a new confirmation starts the walk again.
@@ -185,7 +192,7 @@ export function describeSteps(state, pageType, override = null) {
 
 // cartKey: which cart the two "moved past" flags were given for (see cartKeyOf); a different
 // cart starts the flow again.
-export const INITIAL_FLOW = Object.freeze({ listsAccepted: false, syncSkipped: false, syncDone: false, walkDoneFor: "", cartKey: "", open: null, editable: false });
+export const INITIAL_FLOW = Object.freeze({ listsAccepted: false, syncSkipped: false, syncDone: false, walkDoneFor: "", planDoneFor: "", cartKey: "", open: null, editable: false });
 
 // A short stable key of a canonical cart string (djb2): equal carts, equal keys.
 export function cartKeyOf(text) {
@@ -217,6 +224,7 @@ export function restoreFlow(data = {}) {
     syncSkipped,
     syncDone: data.syncDone === undefined ? syncSkipped || planned : data.syncDone === true,
     walkDoneFor: typeof data.walkDoneFor === "string" ? data.walkDoneFor : "",
+    planDoneFor: typeof data.planDoneFor === "string" ? data.planDoneFor : "",
     cartKey: typeof data.flowCartKey === "string" ? data.flowCartKey : "",
     open: STEP_IDS.includes(data.openStep) ? data.openStep : null,
     editable: data.openStep === "cart" && data.listsAccepted !== true
@@ -241,6 +249,8 @@ export function reduceFlow(flow, action) {
       return { ...base, syncSkipped: false, syncDone: false, open: null, editable: false };
     case "walk-done":
       return { ...base, walkDoneFor: String(action.walkKey || ""), open: null, editable: false };
+    case "plan-done": // the cart matched the plan and the user said so
+      return { ...base, planDoneFor: String(action.walkKey || ""), open: null, editable: false };
     case "reset": // a new or cleared cart starts the flow again
       return { ...INITIAL_FLOW };
     default:
@@ -343,6 +353,7 @@ export function summarizeConfirmedPlan(envelope, { now = Date.now(), progress = 
   return {
     sessionId: String(plan.optimizationSessionId || ""),
     cartFingerprint: String(plan.cartFingerprint || ""),
+    wizard: plan.source === "wizard-capture",
     confirmedAt: String(plan.confirmedAt || ""),
     selectedTotal: Number.isFinite(Number(plan.totals?.selectedTotal)) && plan.totals?.selectedTotal !== null
       ? Number(plan.totals.selectedTotal)
@@ -383,12 +394,12 @@ export function primaryAction(stepId, state, pageType) {
         return { label: state?.optimizationResult ? "Re-optimize your cart" : "Optimize your cart", action: "optimize", disabled: false };
       }
       return state.confirmedPlan && isPlanCurrent(state)
-        ? { label: "Send plan again", action: "confirm", disabled: false }
+        ? { label: "Open your cart on Cardmarket ↗", action: "open-cart", disabled: false }
         : { label: "Confirm plan", action: "confirm", disabled: false };
     case "walk":
       return { label: "Done adding, check my cart", action: "walk-done", disabled: !addRowsOf(state).length };
     case "verify":
-      return { label: "Send plan again", action: "confirm", disabled: !state?.optimizationResult };
+      return { label: "Read cart again", action: "check-cart", disabled: type !== "cart" };
     default:
       return { label: "Continue", action: "none", disabled: true };
   }

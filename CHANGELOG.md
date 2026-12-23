@@ -17,6 +17,16 @@ Side panel redesign, part 3: Stock step
 - "Plan with the cart only" now ignores saved seller stock.
 - The "Wants stock" card in the plan is readable in dark mode.
 
+Side panel redesign, part 4: Plan, Add and Check steps, Home
+
+- Plan shows the delivered total, what you save, and one badge (Confirmed, Estimate or Needs review), then the changes by seller. "Checked but not used" names the reason for each offer. An incomplete plan shows no saving and cannot be confirmed.
+- Add shows one seller at a time with the copies that already reached your cart.
+- Check compares your cart with the plan: "4 of 5 removals left". "Read cart again" keeps the plan, and ends in "Your cart matches the plan" when it does. Cards missing from the cart, or not in the plan, are listed. This works for a Wizard plan too, which first asks you to put the result into your cart.
+- A Wizard plan always shows a total, with an estimated trustee fee, with and without seller stock.
+- The wants list a Wizard result was made from is found by its cards. If several lists fit, KAIKATA asks. A list read more than 24 hours ago is not used without asking.
+- Lists states your usual rule once, in words, and marks only what differs. Wants that are not in the cart are listed apart.
+- The panel always opens on Home, with "Resume" for a saved cart. New Home button; "Start over" replaces "Start new cart". The box "Wants lists and Wizard review" and "Open in a tab" are gone from the panel.
+
 Seller stock now counts for a Shopping Wizard result
 
 - Offers are matched by card name plus the wants row's own rules. Without an applied wants list, only the same printing and finish counts. Several versions of one card (Swamp V.1, V.2, V.3) each get their own printing, in a cart too.

@@ -1,0 +1,103 @@
+// The panel's wants-list and Wizard reading without a screen: storing, automatic scanning, list
+// recognition, and every failure handed to the step views.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+globalThis.window = { addEventListener() {}, dispatchEvent() {}, requestAnimationFrame: (run) => setTimeout(run, 0), setTimeout };
+const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261223c");
+const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261221a");
+const { state, ui } = await import("../src/app-context.mjs?v=20261223c");
+const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261220a");
+ui.render = () => {};
+const importCart = (payload) => {
+  state.parsed = parseExtractedCartPayload(JSON.stringify(payload), state.shippingData).parsed;
+  state.activeDemandGroups = null;
+};
+
+const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
+state.shippingData = JSON.parse(read("../shipping_data.json"));
+const sandbox = vm.createContext({ URL });
+for (const name of ["wants-parser", "wantslist-parser", "wizard-parser"]) vm.runInContext(read(`../extension/cartforge-${name}.js`), sandbox);
+const plain = (value) => JSON.parse(JSON.stringify(value));
+const wizardData = plain(sandbox.CartforgeWizardParser.parseWizardResults(read("fixtures/pages-2026-12/wizard-results.html")));
+const wantsApi = Object.entries(sandbox).find(([key]) => /wantslist/i.test(key))[1];
+const listData = plain(Object.values(wantsApi).find((value) => typeof value === "function")(read("fixtures/pages-2026-12/wants-list.html"), "https://www.cardmarket.com/en/Magic/Wants/90000001"));
+
+const listCapture = (id = "90000001", hours = 0) => ({ schemaVersion: 1, kind: "wants-list", capturedAt: new Date(Date.now() - hours * 3600000).toISOString(), sourceUrl: `https://www.cardmarket.com/en/Magic/Wants/${id}`,
+  data: { ...listData, id, name: `List ${id}` } });
+const wizardCapture = { schemaVersion: 1, kind: "wizard", capturedAt: new Date().toISOString(), sourceUrl: "https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard/Result", data: wizardData };
+
+async function start({ stored, pages = [], answers = {}, options = {} } = {}) {
+  const data = stored ? { [CAPTURES_KEY]: stored } : {};
+  const fake = { failGet: false, failSet: false, listener: null, data, answers, pages };
+  fake.host = {
+    surface: "panel",
+    storage: {
+      get: async () => { if (fake.failGet) throw new Error("locked"); return structuredClone(data); },
+      set: async (values) => { if (fake.failSet) throw new Error("QUOTA_BYTES"); Object.assign(data, structuredClone(values)); }
+    },
+    getActivePage: async () => fake.active || { tabId: 9, url: "" },
+    getOpenCapturePages: async () => fake.pages,
+    readCapturePage: async (kind, page) => fake.answers[page?.tabId ?? 9] || { ok: false, error: "Reload that tab." },
+    onActivePageChanged: (listener) => { fake.listener = listener; }
+  };
+  Object.assign(fake, options.before || {});
+  await initPanelCaptures(fake.host, { saved: null, importCart, ...options, onChange: (api) => { fake.api = api; } });
+  return fake;
+}
+const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+state.parsed = { sellers: [] };
+// Open list pages are read by themselves and stored; the Wizard result then finds its list.
+let panel = await start({ pages: [{ tabId: 1, url: "https://www.cardmarket.com/en/Magic/Wants/90000001" }], answers: { 1: { ok: true, capture: listCapture() }, 9: { ok: true, capture: wizardCapture } } });
+assert.equal(panel.api.view.lists.find((list) => list.capture)?.id, "90000001");
+assert.ok(panel.data[CAPTURES_KEY].lists["90000001"].capture, "the automatic read is stored");
+const wizardRead = await panel.api.readWizard();
+assert.equal(wizardRead, true, panel.api.view.error);
+assert.equal(state.parsed.source, "wizard-capture");
+assert.deepEqual([panel.api.view.recognized.kind, panel.api.view.applied?.capture.data.id], ["one", "90000001"]);
+assert.equal(state.activeDemandGroups.length, 12);
+panel.api.choose(true); assert.equal(panel.api.view.choosing, true);
+await panel.api.useStored("90000001"); assert.equal(panel.api.view.choosing, false);
+
+// Two fitting lists: a question. Later scans never apply one either; the user's answer does.
+const two = { schemaVersion: 1, selectedListId: "90000001", wizard: null, lists: Object.fromEntries(["90000001", "90000002"].map((id) => [id, { id, name: `List ${id}`, capture: listCapture(id) }])) };
+panel = await start({ stored: two, answers: { 9: { ok: true, capture: wizardCapture } } });
+await panel.api.readWizard();
+assert.deepEqual([panel.api.view.recognized.kind, panel.api.view.applied], ["several", null]);
+await panel.api.useStored("90000002");
+assert.equal(panel.api.view.applied.capture.data.id, "90000002");
+
+// An old match is not used until its page was read again; the scan does that.
+const old = { ...two, lists: { 90000001: { id: "90000001", name: "List", capture: listCapture("90000001", 25) } } };
+panel = await start({ stored: old, answers: { 9: { ok: true, capture: wizardCapture }, 1: { ok: true, capture: listCapture() } } });
+await panel.api.readWizard();
+assert.deepEqual([panel.api.view.recognized.kind, panel.api.view.applied], ["old", null]);
+panel.pages = [{ tabId: 1, url: "https://www.cardmarket.com/en/Magic/Wants/90000001" }];
+panel.listener(); await settle();
+assert.deepEqual([panel.api.view.recognized.kind, panel.api.view.applied?.capture.data.id], ["one", "90000001"]);
+
+// Once the user went on without a list, nothing is applied behind their back.
+panel = await start({ stored: { ...two, lists: { 90000001: two.lists["90000001"] } }, answers: { 9: { ok: true, capture: wizardCapture } }, options: { mayUseList: () => false } });
+await panel.api.readWizard();
+assert.equal(panel.api.view.applied, null);
+
+// Failures reach the views: a page that could not be read by itself, a full storage, a lost store.
+panel = await start({ pages: [{ tabId: 3, url: "https://www.cardmarket.com/en/Magic/Wants/7" }], answers: { 3: { ok: false, error: "Cardmarket page changed: no rows." } } });
+assert.match(panel.api.view.readErrors[0], /Cardmarket page changed: no rows\./);
+panel.pages = []; panel.listener(); await settle();
+assert.deepEqual(panel.api.view.readErrors, [], "gone with its tab");
+panel.answers[9] = { ok: true, capture: listCapture() }; panel.failSet = true;
+await panel.api.readList();
+assert.match(panel.api.view.saveError, /not saved/i);
+assert.ok(panel.api.view.lists.length, "kept in the panel");
+panel.failSet = false; await panel.api.retry();
+assert.equal(panel.api.view.saveError, "");
+panel = await start({ options: { before: { failGet: true } } });
+assert.equal(panel.api.view.loadError, true);
+assert.equal(await panel.api.readList(), false, "never writes over data that could not be read");
+panel.failGet = false; await panel.api.retry();
+assert.deepEqual([panel.api.view.loadError, panel.api.view.saveError], [false, ""]);
+console.log("✓ panel-captures: scan, store, recognition, failures");
+process.exit(0);

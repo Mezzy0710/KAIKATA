@@ -8,6 +8,8 @@
 //
 // A Wizard result has no trustee fees, so its totals are incomplete and could never be compared.
 // Both runs then use the estimated fee, and the impact (and an improved plan) says "estimate".
+// The side panel always plans with the estimate (estimateTrustee), so a Wizard plan has a total
+// and a saving with and without stock.
 import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261223b";
 
 export const SAVINGS_EPSILON = 0.005;
@@ -25,10 +27,11 @@ export function optimizeWithCandidates({
   captures = [],
   excluded = null,
   fallback = false,
+  estimateTrustee = false,
   clock = defaultClock
 }) {
   const compares = Boolean(merged && captures.length);
-  const estimate = compares && cart.sellers.some((seller) => seller?.trusteeUnknown === true);
+  const estimate = (compares || estimateTrustee) && cart.sellers.some((seller) => seller?.trusteeUnknown === true);
   const comparable = (sellers) => (estimate ? withEstimatedTrustee(sellers) : sellers);
   const cartStart = clock();
   const cartResult = optimize(comparable(cart.sellers), cart.offerGroups);
@@ -58,10 +61,10 @@ export function optimizeWithCandidates({
     fallback,
     timings
   });
-  if (estimate) impact.estimate = true;
+  if (estimate && compares) impact.estimate = true;
   return {
-    // Without a better plan the Wizard result stays as it is without stock: its fees are unknown.
-    result: impact.state === "improved" ? candidateResult : estimate ? optimize(cart.sellers, cart.offerGroups) : cartResult,
+    // Outside the panel, a Wizard result without a better plan stays as it is without stock: its fees are unknown.
+    result: impact.state === "improved" ? candidateResult : estimate && !estimateTrustee ? optimize(cart.sellers, cart.offerGroups) : cartResult,
     cartResult,
     candidateResult,
     impact

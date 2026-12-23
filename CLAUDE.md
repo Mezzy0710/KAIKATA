@@ -19,6 +19,8 @@ Known limits: any-printing watches show prices but never raise a price hit (sign
 **2.9.0 panel redesign, part C2a (Stock):** captures never complete the step. `deriveStep` leaves `sync` only through the user's click: `finish-sync` ("Prepare buying plan →", flag `syncDone`) or `skip-sync` ("Skip, plan with the cart only", flag `syncSkipped`); starting a check dispatches `restart-sync`, so a reload during or after a run returns to Stock. `syncDone` is additive in `kaikataPanelStateV1`; `restoreFlow` reads older saves (skipped or optimized = past Stock). `isCartOnly(flow)` → `setPlanCartOnly` in `candidates-flow.mjs` keeps saved captures out of a cart-only plan. `src/panel-step-stock.mjs` holds everything else: `reduceStockRun` (run events of the content script), `stockStepModel` (one row per seller of the cart/Wizard result, coverage by `reusableCapture`, captures of other sellers or lists under "Other saved stock" and never counted), `createStockComparer` (one capture per tick, the app's own merge and optimizer, `seller-savings.mjs` for the reason) and `createStockStep` (start, stop, follow another panel's run by its lock). `extension/` and the Step 8 limits are unchanged.
 Known limits (Stock): Wants-list cards outside the cart are listed, not optimized.
 
+**2.9.0 panel redesign, part C2b (Plan, Add, Check, Home; 23 Dec 2026):** `panel-step-plan.mjs`, `panel-step-add.mjs` and `panel-step-check.mjs` are pure models plus DOM, connected in `panel-step-views.mjs`. **Cart against plan:** the cart's content script matches rows (`extension/cartforge-matching.js`, `buildCheckProgress`) and writes `cartforgeCheckProgressV1`; pure `src/plan-progress.mjs` compares quantities only. "Read cart again" in Check never re-imports the cart, so the plan survives; only "Use this cart for a new plan" does, after the clear-plan question. `deriveStep` sends a confirmed Wizard plan without open adds to `verify` on any page. "Done" is stored per plan (`planDoneFor` in the flow and `kaikataPanelStateV1`). **Plan step:** the plan is prepared automatically (`preparePlan` in `panel-flow.mjs`; one failed run is not repeated for the same inputs); `mergeCandidateOffers` returns `outcomes` with the reason per stock offer; in the panel a Wizard plan always uses the estimated trustee fee. The website's result sections stay in the page but hidden; only the country/shipping form is shown. **Lists:** `src/wizard-list-match.mjs` (pure) finds the stored list a Wizard result fits (one / several / none / old). `panel-captures.mjs` has no DOM any more: it reads, stores, scans and hands every failure to the step views. The panel always opens on Home (watch buttons still open the Watchlist).
+
 **2.9.0 seller stock for a Wizard result (23 Dec 2026):** `buildOfferGroups` gives each group a plain `cardKey` and a `printingRule` (Wizard demand: exact `productIds` + `foil`; split cart version: `productIds` when all are known; otherwise null = any printing). `mergeCandidateOffers` tests an offer against **every** demand with its card key; one offer may join several demands (the optimizer shares its stock by `(sellerIndex, itemIndex)`), and it never changes `requiredQuantity`. An applied wants row replaces the printing rule with its own rules (`candidateOfferEligible`). `stats.otherPrinting` counts offers without an exact printing match. A cart-version offer without a product ID still goes to the last version, as before. `withEstimatedTrustee` (`seller-cost.mjs`) is used by `optimizeWithCandidates` for both runs when a Wizard seller's fee is unknown: `impact.estimate`, `result.estimated`; without a better plan the Wizard result is returned as without stock (fees unknown). Changed Wizard shipments (`observedShipmentChange`): same → observed price; only removed → observed price; added/swapped → max(observed, table); no table row → unknown. Removed and added/swapped shipments set `shippingEstimated`. `candidates-flow.mjs` remembers the applied list: a Wizard result uses only its captures (before a list is applied: the panel's selected list; none → no stock). `cartforge-stock-capture.js` saves the true reason of a partial capture; `cartforge-stock-sync.js` names the budget only for sellers it cut short. Limits: with no wants list applied, condition and language are not restricted.
 
 ### What's Working Well
@@ -183,6 +185,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 ├── scripts/anonymize-page.mjs      # Turns saved Cardmarket pages into slim, anonymized HTML fixtures (shared seller aliases)
 ├── scripts/extract-cart-fixture.cjs  # Runs the real content script on a cart page fixture in Playwright → CARTFORGE_CART= payload
 ├── scripts/price-guide-subset.mjs  # Cuts Cardmarket's public price guide to the products of a set of page fixtures
+├── scripts/panel-e2e-tools.cjs     # Shared by the panel browser scripts: cart fixture edits, screenshots + layout/contrast audit
 ├── scripts/panel-e2e.cjs           # Local Playwright run of the side panel in real Chromium (read cart → optimize → confirm → marks → reload)
 ├── scripts/dom-snapshot.cjs        # Local Playwright guard: hashes rendered regions on 3 fixtures (--write/--compare, baseline in _private/)
 ├── scripts/package-extension.mjs   # Builds dist/kaikata-extension/ (+ app/) and the versioned ZIP
@@ -193,10 +196,15 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── store.mjs                   # Versioned extension store: one-time migration, panel state envelope (pure, storage injected)
 │   ├── panel-steps.mjs             # Side panel step flow: deriveStep, summaries, primary actions, flow flags (pure)
 │   ├── page-captures.mjs           # Versioned wants/Wizard review store, list labels and freshness (6B)
-│   ├── panel-captures.mjs          # Panel-only capture controls, open-page reads, warnings and review (6B)
+│   ├── panel-captures.mjs          # Reads, stores, scans and applies wants lists and Wizard results for the panel (no DOM)
 │   ├── panel-theme.mjs             # Pure theme resolution + injected store/system controller
 │   ├── panel-tooltip.mjs           # Shared hover/focus tooltip, Esc dismissal, safe text content
 │   ├── panel-home.mjs              # Home status helpers, local watch/guide adapter, feature tiles
+│   ├── plan-progress.mjs           # Confirmed plan vs what the cart page holds: removals left, missing, unknown, done (pure)
+│   ├── panel-step-plan.mjs         # Plan step: total, badge, changes by seller, unused offers (pure model + DOM)
+│   ├── panel-step-add.mjs          # Add step: one seller at a time (pure model + DOM)
+│   ├── panel-step-check.mjs        # Check step: removals left, missing/unknown cards, done (pure model + DOM)
+│   ├── wizard-list-match.mjs       # Which stored wants list a Wizard result fits (pure)
 │   ├── panel-shell.mjs             # Stepper/footer renderer, injected navigation (keeps flow under 800 lines)
 │   ├── panel-view.mjs              # Panel DOM helpers: el, money, badge, alert, disclosure, mountView (2.9)
 │   ├── panel-step-cart.mjs         # Cart step: model + DOM, cart re-read classification
@@ -324,6 +332,10 @@ node tests/store.mjs
 node tests/page-health.mjs
 node tests/panel-host.mjs
 node tests/panel-steps.mjs
+node tests/plan-progress.mjs
+node tests/panel-plan-add-check.mjs
+node tests/panel-captures.mjs
+node tests/wizard-list-match.mjs
 node tests/panel-step-views.mjs
 node tests/panel-step-stock.mjs
 node tests/wizard-stock-match.mjs

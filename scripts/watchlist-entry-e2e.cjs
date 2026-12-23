@@ -64,7 +64,7 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
     await panel.locator("#panelWatchPrimary").click();
     await view.locator("[data-panel-watch]").waitFor();
-    assert.match(await view.innerText(), /Below €28[.]00 · EX[+] · English · Any printing/);
+    assert.match(await view.innerText(), /Below €28[.]00 · Excellent or better · English · Any printing/);
     console.log("✓ Panel watchlist: card search, any printing, saved without a product ID");
     console.log("✓ Wants opens a draft and product reuses the existing app tab");
   } finally { await context.close(); }

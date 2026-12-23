@@ -2,6 +2,7 @@
 if (!globalThis.CartforgeWantsFlow) importScripts("cartforge-wants-flow.js");
 
 const PLAN_STORAGE_KEY = "cartforgeConfirmedPlanV3";
+const CHECK_PROGRESS_KEY = "cartforgeCheckProgressV1";
 const PLAN_TTL_MS = 24 * 60 * 60 * 1000;
 // v2 adds "add" rows (wants-page offers); v1 plans from older KAIKATA builds still work.
 const SUPPORTED_PLAN_SCHEMA_VERSIONS = [1, 2];
@@ -65,7 +66,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === "CARTFORGE_V3_CLEAR_CONFIRMED_PLAN") {
-    chrome.storage.local.remove(PLAN_STORAGE_KEY)
+    chrome.storage.local.remove([PLAN_STORAGE_KEY, CHECK_PROGRESS_KEY])
       .then(() => sendResponse({ ok: true }))
       .catch((error) => sendResponse({ ok: false, error: error.message || "Could not clear confirmed plan." }));
     return true;
@@ -82,6 +83,7 @@ async function storeConfirmedPlan(plan) {
 
   const storedAt = new Date().toISOString();
   const expiresAt = new Date(Date.now() + PLAN_TTL_MS).toISOString();
+  await chrome.storage.local.remove(CHECK_PROGRESS_KEY); // the check of an older plan
   await chrome.storage.local.set({
     [PLAN_STORAGE_KEY]: {
       plan,

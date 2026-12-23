@@ -1,12 +1,12 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261218a";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261223b";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261223b";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261223b";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261223b";
-import { host } from "./host.mjs?v=20261221b";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
-import { adaptSelectedWants, candidateOfferEligible } from "./offer-demand-adapter.mjs?v=20261223b";
+import { state, ui } from "./app-context.mjs?v=20261223c";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261223c";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261223c";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261223c";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261223c";
+import { host } from "./host.mjs?v=20261223c";
+import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261223c";
+import { adaptSelectedWants, candidateOfferEligible } from "./offer-demand-adapter.mjs?v=20261223c";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Always false on the website and in the app tab. Returns whether it changed.
@@ -52,6 +52,10 @@ export function offerContext() {
   return context;
 }
 
+// What became of every loaded offer in the last run, for "Checked but not used" in the panel.
+let outcomes = [];
+export const stockOutcomes = () => outcomes;
+
 // Optimizes the cart alone and, with wants stock, cart + stock; shows the stock plan
 // only when it beats the cart (src/candidate-impact.mjs). Returns the plan to show.
 export function runPlanOptimization() {
@@ -65,9 +69,12 @@ export function runPlanOptimization() {
     optimize: optimizeCart,
     captures,
     excluded: state.candidateExcluded,
-    fallback: state.candidateFallback
+    fallback: state.candidateFallback,
+    // The side panel always shows a total: a Wizard result's trustee fees are estimated there.
+    estimateTrustee: host.surface === "panel"
   });
   state.candidateImpact = impact;
+  outcomes = merged?.outcomes || [];
   if (state.demandAmbiguities.length) {
     result.warnings.push(`${state.demandAmbiguities.length} want row(s) need review; unresolved restrictions were not relaxed.`);
   }

@@ -69,35 +69,49 @@
   // domRows: items read from one seller section (extractItem output), in document order.
   // planRows: confirmed-plan rows for that seller.
   // Returns one { status, keepQty, cartQty, planRow } per DOM row. Each plan row is
-  // consumed once; ties go to the first unconsumed plan row in plan order.
+  // consumed once; among equal rows the same article id wins, then plan order.
   function matchRowsToPlan(domRows, planRows, options = {}) {
     const sellerDropped = options.sellerDecision === "drop";
     const candidates = (planRows || []).map((row) => ({
       row,
       used: false,
+      articleId: String(row.articleId || ""),
       name: row.normalizedCardName || normalizeCardName(row.cardName),
       collector: normalizeCollector(row.collectorNumber),
       condition: normalizeCondition(row.condition),
       price: parsePrice(row.unitPrice)
     }));
 
-    return (domRows || []).map((domRow) => {
-      const cartQty = Math.max(1, Number.parseInt(domRow.quantity, 10) || 1);
+    const rows = (domRows || []).map((domRow) => ({
+      cartQty: Math.max(1, Number.parseInt(domRow.quantity, 10) || 1),
+      articleId: String(domRow.articleId || ""),
+      name: normalizeCardName(domRow.cardName),
+      collector: readCollector(domRow),
+      condition: normalizeCondition(domRow.condition),
+      price: parsePrice(domRow.price)
+    }));
+    const found = new Map();
+    const take = (dom, fits) => {
+      const candidate = candidates.find((entry) => !entry.used && rowMatches(dom, entry) && fits(entry));
+      if (!candidate) return;
+      candidate.used = true;
+      found.set(dom, candidate);
+    };
+    // Twins at one seller differ only in their article id. The id alone is never enough: a
+    // Wizard article can get another id once it is in the cart.
+    rows.forEach((dom) => { if (dom.articleId) take(dom, (entry) => entry.articleId === dom.articleId); });
+    rows.forEach((dom) => { if (!found.has(dom)) take(dom, () => true); });
+
+    return rows.map((dom) => {
+      const { cartQty } = dom;
+      const candidate = found.get(dom);
       if (sellerDropped) {
         // Every article of a dropped seller goes, matched or not.
-        return { status: "remove", keepQty: 0, cartQty, planRow: null };
+        return { status: "remove", keepQty: 0, cartQty, planRow: candidate?.row || null };
       }
-      const dom = {
-        name: normalizeCardName(domRow.cardName),
-        collector: readCollector(domRow),
-        condition: normalizeCondition(domRow.condition),
-        price: parsePrice(domRow.price)
-      };
-      const candidate = candidates.find((entry) => !entry.used && rowMatches(dom, entry));
       if (!candidate) {
         return { status: "unmatched", keepQty: null, cartQty, planRow: null };
       }
-      candidate.used = true;
       const planRow = candidate.row;
       if (planRow.decision === "manual_review") {
         return { status: "review", keepQty: null, cartQty, planRow };
@@ -157,7 +171,67 @@
     }, { removeArticles: 0, reduceRows: 0, unmatchedRows: 0, reviewRows: 0 });
   }
 
+  // The cart page can hold a second, flattened copy of a row (see dropNestedDuplicateRows in
+  // content-script.js): one article is one row, and the readable copy wins.
+  function mergeRowCopies(items) {
+    const readable = (item) => (item.condition ? 2 : 0) + (String(item.rawLine || "").includes("\n") ? 1 : 0);
+    const flattened = (item) => /^\d+x\S/.test(String(item.rawLine || "").trim()) && !String(item.rawLine).includes("\n");
+    const cleanNames = new Set(items.filter((item) => !flattened(item)).map((item) => normalizeCardName(item.cardName)));
+    const byArticle = new Map();
+    const rows = [];
+    for (const item of items) {
+      if (flattened(item) && cleanNames.has(normalizeCardName(item.cardName))) continue;
+      const id = String(item.articleId || "");
+      if (id && byArticle.has(id)) {
+        const at = byArticle.get(id);
+        if (readable(item) > readable(rows[at])) rows[at] = item;
+        continue;
+      }
+      if (id) byArticle.set(id, rows.length);
+      rows.push(item);
+    }
+    return rows;
+  }
+
+  // What the cart page tells the KAIKATA panel about the confirmed plan (storage key
+  // cartforgeCheckProgressV1, read by src/plan-progress.mjs): which plan row each cart row is.
+  //   page.health    result of the cart page's health check; not ok → "unreadable", without rows
+  //   page.sellers   [{ name, items }] as read from the page
+  // rows[].row is the index in plan.rows, null for a row the plan does not know.
+  function buildCheckProgress(plan, { health = null, sellers = [] } = {}) {
+    const progress = { schemaVersion: 1, sessionId: String(plan?.optimizationSessionId || ""), status: "ok", message: "", rows: [] };
+    if (health && health.ok === false) {
+      return { ...progress, status: "unreadable", message: String(health.message || "The cart page could not be read.") };
+    }
+    const nameKey = (name) => String(name || "").toLowerCase().trim().replace(/\s+/g, " ");
+    const planRows = plan?.rows || [];
+    // A seller can have more than one block on the page; its plan rows are used once.
+    const groups = new Map();
+    for (const seller of sellers) {
+      const key = nameKey(seller.name);
+      if (!groups.has(key)) groups.set(key, { name: String(seller.name || ""), items: [] });
+      groups.get(key).items.push(...(seller.items || []));
+    }
+    for (const [key, group] of groups) {
+      const planSeller = (plan?.sellers || []).find((entry) => nameKey(entry.sellerDisplayName) === key);
+      const own = planSeller ? planRows.filter((row) => row.sellerIndex === planSeller.sellerIndex) : [];
+      const items = mergeRowCopies(group.items);
+      matchRowsToPlan(items, own, { sellerDecision: planSeller?.decision }).forEach((match, index) => {
+        progress.rows.push({
+          row: match.planRow ? planRows.indexOf(match.planRow) : null,
+          quantity: match.cartQty,
+          sellerName: group.name,
+          cardName: String(items[index].cardName || ""),
+          condition: String(items[index].condition || ""),
+          unitPrice: parsePrice(items[index].price)
+        });
+      });
+    }
+    return progress;
+  }
+
   globalThis.CartforgeMatching = {
+    buildCheckProgress,
     normalizeCardName,
     normalizeCondition,
     normalizeCollector,

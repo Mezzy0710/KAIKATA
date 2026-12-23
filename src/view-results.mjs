@@ -3,12 +3,12 @@ import { escapeHtml, escapeAttribute } from "./utils.mjs";
 import { formatMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20260924c";
 import { formatEstimatedMoney, offerSubtotal, countryFlag, countryOptions } from "./format.mjs?v=20261221a";
 import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261218a";
-import { addOffersBySeller } from "./candidates.mjs?v=20261223b";
+import { addOffersBySeller } from "./candidates.mjs?v=20261223c";
 import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261223b";
-import { enrichOfferWithReference } from "./reference-prices.mjs?v=20261223b";
+import { enrichOfferWithReference } from "./reference-prices.mjs?v=20261223c";
 import { hasHighPricedCards, generateHighPriceNote } from "./price-verdict.mjs?v=20260509m";
-import { sellerPlanTemplate } from "./view-seller-plan.mjs?v=20261223b";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261223b";
+import { sellerPlanTemplate } from "./view-seller-plan.mjs?v=20261223c";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261223c";
 import {
   emptyStateBlockTemplate,
   ICON_CHART,
@@ -16,9 +16,9 @@ import {
   ICON_LIST,
   ICON_INFO,
   selectFieldTemplate
-} from "./view-helpers.mjs?v=20261218a";
+} from "./view-helpers.mjs?v=20261223c";
 import { cartRow } from "./plan-cuts.mjs?v=20260926a";
-import { state } from "./app-context.mjs?v=20261218a";
+import { state } from "./app-context.mjs?v=20261223c";
 
 export function offerMatrixTemplate(offerGroups) {
   return `

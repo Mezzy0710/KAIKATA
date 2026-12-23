@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { homeTileStatus, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261223b';
-import { STEP_COPY } from '../src/panel-steps.mjs?v=20261223b';
+import { readFileSync } from 'node:fs';
+import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261223c';
+import { STEP_COPY } from '../src/panel-steps.mjs?v=20261223c';
 const cart = { parsed: { sellers: [{}] }, activePage: 'cart' };
 const pastLists = { ...cart, panelFlow: { listsAccepted: true } };
 const pastStock = { ...cart, candidateSellers: [{}], panelFlow: { listsAccepted: true, syncDone: true } };
@@ -19,6 +20,38 @@ assert.equal(homeTileStatus({ ...plan, planDone: true, optimizationResult: { sav
 for (const savings of [null, undefined, NaN, -2, 0]) {
   assert.equal(homeTileStatus({ ...plan, planDone: true, optimizationResult: { savings } }).optimizer, 'Plan done');
 }
+// A saved cart: the tile names its step and offers "Resume"; a finished plan or no cart does not.
+assert.equal(homeTileStatus(pastLists).resume, true);
+assert.equal(homeTileStatus().resume, false);
+assert.equal(homeTileStatus({ ...plan, planDone: true, optimizationResult: {} }).resume, false);
+{
+  class Node {
+    constructor(tag) { Object.assign(this, { tag, className: '', children: [], dataset: {}, attributes: {}, ownerDocument: doc }); }
+    append(...nodes) { this.children.push(...nodes); }
+    replaceChildren(...nodes) { this.children = nodes; }
+    setAttribute(name, value) { this.attributes[name] = value; }
+    getAttribute(name) { return this.attributes[name] ?? null; }
+    addEventListener(type, listener) { this[type] = listener; }
+    set textContent(value) { this.children = [String(value)]; }
+    get text() { return this.children.map(child => child instanceof Node ? child.text : child).join(' '); }
+  }
+  const doc = { createElement: tag => new Node(tag), createElementNS: (ns, tag) => new Node(tag) };
+  const root = new Node('div'), opened = [];
+  renderPanelHome(root, pastLists, {}, null, id => opened.push(id));
+  const tiles = root.children[1].children;
+  assert.match(tiles[0].text, /Cart Optimizer.*Buy your cards for less.*Step 3 of 6 · Seller stock.*Resume/);
+  assert.match(tiles[1].text, /Watchlist.*Get told when prices drop/);
+  assert.match(tiles[2].text, /Price Guide.*See price trends/);
+  tiles[0].click(); assert.deepEqual(opened, ['optimizer']);
+}
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+assert.match(html, /<button id="panelGoHome"[^>]*>.*Home<\/button>/, 'a Home button with an icon and the word');
+assert.match(html, /<button id="panelReset" class="btn btn-sm btn-outline"[^>]*>Start over<\/button>/);
+assert.doesNotMatch(html, /Open in a tab|Start new cart/);
+for (const file of ['captures', 'shell', 'flow', 'home', 'step-cart', 'step-lists', 'step-check', 'step-plan', 'step-add', 'step-stock', 'step-views', 'watchlist']) {
+  assert.doesNotMatch(readFileSync(new URL(`../src/panel-${file}.mjs`, import.meta.url), 'utf8'), /Send plan again|EX\+|Open in a tab|Start new cart|STEP 3|Wants lists and Wizard review/, file);
+}
+assert.match(css, /surface-panel \.tiles\{[^}]*grid-auto-rows:1fr/, 'all tiles are as high as the highest');
 for (const hits of [0, 1, 4]) assert.equal(homeTileStatus({}, { hits, watches: 5 }).watchlist, `${hits} price ${hits === 1 ? 'hit' : 'hits'} · 5 watches`);
 const now = Date.parse('2026-12-21T12:00Z');
 for (const [days, age] of [[0, 'today'], [1, 'yesterday'], [8, '8 days ago']]) {

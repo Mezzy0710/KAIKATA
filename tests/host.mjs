@@ -208,6 +208,17 @@ assert.equal(
   assert.equal(readBack.ok, true);
   assert.deepEqual(readBack.plan, plan);
 
+  // A new plan starts its own cart check; clearing the plan clears it too.
+  const CHECK = "cartforgeCheckProgressV1";
+  for (const store of [(chrome) => createExtensionHost({ chrome, flow: Flow, now: () => NOW }).storeConfirmedPlan(plan),
+    async (chrome) => (await loadBackground(chrome))({ type: "CARTFORGE_V3_STORE_CONFIRMED_PLAN", plan }),
+    async (chrome) => (await loadBackground(chrome))({ type: "CARTFORGE_V3_CLEAR_CONFIRMED_PLAN" })]) {
+    const chrome = fakeChrome({ [CHECK]: { sessionId: "older" } });
+    chrome.data[CHECK] = { sessionId: "older" };
+    assert.equal((await store(chrome)).ok, true);
+    assert.equal(CHECK in chrome.data, false);
+  }
+
   for (const invalid of [null, { ...plan, schemaVersion: 3 }, { ...plan, optimizationSessionId: "" }, { ...plan, cartFingerprint: 7 }, { ...plan, rows: null }]) {
     const hostResult = await createExtensionHost({ chrome: fakeChrome(), flow: Flow, now: () => NOW }).storeConfirmedPlan(invalid);
     const backgroundResult = plain(await (await loadBackground(fakeChrome()))({ type: "CARTFORGE_V3_STORE_CONFIRMED_PLAN", plan: invalid }));

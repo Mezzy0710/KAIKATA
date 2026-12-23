@@ -1,6 +1,6 @@
 // Explicit boundary between 6B page captures and the existing cart offer groups.
 // Every unresolved field remains a blocking ambiguity until the user records an override.
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261223b';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261223c';
 
 // Worst to best. Wants lists carry the code, offers the full name.
 const CONDITION_RANKS = new Map([['po', 'poor'], ['pl', 'played'], ['lp', 'light played'], ['gd', 'good'], ['ex', 'excellent'], ['nm', 'near mint'], ['mt', 'mint'], ['m', 'mint']]
