@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { onlyExpectedAdditions } from "../src/cart-change.mjs";
+import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261223d";
 
 const source = await readFile(new URL("../extension/cartforge-additions.js", import.meta.url), "utf8");
 const sandbox = { globalThis: {} };

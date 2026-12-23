@@ -1,8 +1,27 @@
 // Is a freshly read cart exactly the confirmed plan's observed additions to the original cart?
 // Seller totals/shipping can change when cards are added, so compare article rows instead.
+//
+// Cardmarket can give copies another article ID once they are in the cart. A row that no planned
+// ID explains is therefore compared by seller, card (with its version), condition and price.
+import { conditionRank } from "./offer-check.mjs?v=20261223d";
+
+const text = (value) => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+const cents = (value) => Math.round(Number(value) * 100);
+const differs = (left, right) => left !== "" && right !== "" && left !== right;
+
+function sameCondition(left, right) {
+  const rank = conditionRank(left);
+  return rank >= 0 ? rank === conditionRank(right) : text(left) !== "" && text(left) === text(right);
+}
+
+function sameCopy(item, plan) {
+  return text(item.name) !== "" && text(item.name) === text(plan.name) && sameCondition(item.condition, plan.condition)
+    && cents(item.price) === plan.priceCents && !differs(text(item.language), text(plan.language))
+    && !(typeof item.foil === "boolean" && typeof plan.foil === "boolean" && item.foil !== plan.foil);
+}
+
 export function onlyExpectedAdditions(original, next, addRows, progress) {
   if (!original?.sellers?.length || !next?.sellers?.length || !addRows?.length || !progress?.quantities) return false;
-  const cents = (value) => Math.round(Number(value) * 100);
   const isPositiveInt = (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0;
   const rows = (cart) => {
     const result = new Map();
@@ -15,7 +34,7 @@ export function onlyExpectedAdditions(original, next, addRows, progress) {
       const price = Number(item.price);
       if (!isPositiveInt(quantity) || item.price === null || item.price === undefined || item.price === ""
         || !Number.isFinite(price) || price < 0) return null;
-      result.set(key, { quantity, name: item.cardName, price, condition: item.condition });
+      result.set(key, { quantity, name: item.cardName, price, condition: item.condition, language: item.language, foil: item.foil, seller: text(seller.sellerName) });
     }
     return result;
   };
@@ -31,25 +50,29 @@ export function onlyExpectedAdditions(original, next, addRows, progress) {
       || !Number.isFinite(Number(row.unitPrice)) || Number(row.unitPrice) < 0
       || !Number.isSafeInteger(observed) || observed < 0 || observed > Number(row.quantity)
       || permitted.has(key)) return false;
-    permitted.set(key, { quantity: observed, priceCents: cents(row.unitPrice) });
+    permitted.set(key, {
+      quantity: observed, priceCents: cents(row.unitPrice), seller: text(row.sellerName),
+      name: row.cardName, condition: row.condition, language: row.language, foil: row.foil
+    });
   }
-  let additions = 0;
+  const lookAlikes = (current) => [...permitted.values()].filter((plan) => plan.seller === current.seller && sameCopy(current, plan));
+  const added = []; // rows with more copies than before, or new ones
   for (const [key, old] of before) {
     const current = after.get(key);
+    if (!current || old.name !== current.name || old.condition !== current.condition) return false;
     // More copies of a cart article can arrive at the price the plan read in the seller stock.
-    const samePrice = old.price === current?.price || cents(current?.price) === permitted.get(key)?.priceCents;
-    if (!current || old.name !== current.name || !samePrice || old.condition !== current.condition) return false;
+    if (old.price !== current.price && cents(current.price) !== permitted.get(key)?.priceCents && !lookAlikes(current).length) return false;
     const delta = current.quantity - old.quantity;
     if (delta < 0) return false;
-    if (delta && (!permitted.has(key) || delta > permitted.get(key).quantity
-      || cents(current.price) !== permitted.get(key).priceCents)) return false;
-    additions += delta;
+    if (delta) added.push({ key, current, quantity: delta });
   }
-  for (const [key, current] of after) {
-    if (before.has(key)) continue;
-    const plan = permitted.get(key);
-    if (!plan || current.quantity > plan.quantity || cents(current.price) !== plan.priceCents) return false;
-    additions += current.quantity;
+  for (const [key, current] of after) if (!before.has(key)) added.push({ key, current, quantity: current.quantity });
+
+  const take = (plan, quantity) => { if (!plan || quantity > plan.quantity) return false; plan.quantity -= quantity; return true; };
+  // The article ID decides first; what is left is compared by its details.
+  for (const { key, current, quantity } of added.filter((row) => permitted.has(row.key))) {
+    if (cents(current.price) !== permitted.get(key).priceCents || !take(permitted.get(key), quantity)) return false;
   }
-  return additions > 0;
+  return added.length > 0 && added.filter((row) => !permitted.has(row.key))
+    .every(({ current, quantity }) => take(lookAlikes(current).find((plan) => plan.quantity >= quantity), quantity));
 }

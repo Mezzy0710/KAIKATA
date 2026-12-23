@@ -78,7 +78,7 @@ function howLines(result, costs, wizard) {
     wizard && 'The Wizard does not list trustee fees, so KAIKATA adds the estimate to both totals.',
     result.countryWarnings?.length && `The country is not certain for ${names(result.countryWarnings)}. Check it before you buy.`,
     result.shippingCorrections?.length && `${count(result.shippingCorrections.length, 'shipping price was', 'shipping prices were')} corrected with what your cart shows.`,
-    result.priceChanges?.length && `${count(result.priceChanges.length, 'article has', 'articles have')} a new price in the seller stock. The plan uses the new price.`,
+    result.priceChanges?.length && `${count(result.priceChanges.length, 'article has', 'articles have')} a new price in the seller stock. Both totals use it.`,
     !Number.isFinite(result.currentTotal) && 'The total of your cart could not be read, so there is nothing to compare with.'
   ].filter(Boolean);
 }

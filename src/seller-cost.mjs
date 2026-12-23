@@ -175,6 +175,26 @@ export function estimateCurrentTotal(sellers) {
   return cartSellers.reduce((sum, seller) => sum + Number(seller.total) + missingTrusteeFee(seller), 0);
 }
 
+// The same cart at the prices the seller stock shows today, so a saving never counts a price that
+// moved. A new article value can also move the trustee fee or need another shipping method; the
+// plan pays that too, so both sides carry it.
+// priceChanges: [{ sellerIndex, itemIndex, unitPrice }], once per cart row.
+export function currentTotalToday(currentTotal, sellers, priceChanges, shippingRecords) {
+  if (!Number.isFinite(currentTotal) || !priceChanges.length) return currentTotal;
+  const today = new Map(priceChanges.map((change) => [`${change.sellerIndex}:${change.itemIndex}`, change.unitPrice]));
+  return [...new Set(priceChanges.map((change) => change.sellerIndex))].reduce((total, sellerIndex) => {
+    const seller = sellers[sellerIndex];
+    const read = seller.items.map((item, itemIndex) => ({ ...item, itemIndex, unitPrice: item.price, requiredQuantity: item.quantity }));
+    const now = read.map((offer) => {
+      const unitPrice = today.get(`${sellerIndex}:${offer.itemIndex}`);
+      return unitPrice === undefined ? offer : { ...offer, unitPrice, cartUnitPrice: offer.unitPrice };
+    });
+    const costs = [now, read].map((offers) => estimateSellerCost(seller, sellerIndex, offers, shippingRecords).totalCost);
+    const fees = costs.every(Number.isFinite) ? costs[0] - costs[1] : 0;
+    return total + offerSubtotal(now) - offerSubtotal(read) + fees;
+  }, currentTotal);
+}
+
 export function isEquivalentObservedShipment(seller, offers) {
   return observedShipmentChange(seller, offers) === "same";
 }

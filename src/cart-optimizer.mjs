@@ -11,7 +11,7 @@ import {
   assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
 } from "./optimizer-search.mjs?v=20261223d";
-import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261223d";
+import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261223d";
 
 export function optimizeCart(sellers, offerGroups) {
   const shippingRecords = buildShippingIndex(state.shippingData);
@@ -56,7 +56,7 @@ export function optimizeCart(sellers, offerGroups) {
   const selectedOffers = splitCartAdditions(selectedListings);
   const priceChanges = cartPriceChanges(offerGroups);
   const score = optimization.score;
-  const currentTotal = estimateCurrentTotal(sellers);
+  const currentTotal = currentTotalToday(estimateCurrentTotal(sellers), sellers, priceChanges, sellerShippingRecords);
   const usedSellerIndexes = new Set(selectedOffers.map((offer) => offer.sellerIndex));
   const usedSellers = sellers
     .map((seller, sellerIndex) => ({ seller, sellerIndex }))
@@ -125,7 +125,7 @@ export function optimizeCart(sellers, offerGroups) {
     costNotes.push(`Shipping is unknown for ${unresolvedShippingCosts.length} selected seller(s); unknown shipping is excluded from the known-cost subtotal.`);
   }
   if (priceChanges.length) {
-    costNotes.push(`${priceChanges.length} ${priceChanges.length === 1 ? "article has" : "articles have"} a new price in the seller stock. The plan uses the new price; your current total keeps the prices that were read with it.`);
+    costNotes.push(`${priceChanges.length} ${priceChanges.length === 1 ? "article has" : "articles have"} a new price in the seller stock. The plan and your current total use the new price.`);
   }
   if (!Number.isFinite(currentTotal)) {
     costNotes.push("Original cart total is missing or incomplete; comparison savings are not calculated.");

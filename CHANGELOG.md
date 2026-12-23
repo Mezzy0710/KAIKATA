@@ -37,6 +37,8 @@ Seller stock now counts for a Shopping Wizard result
 Seller stock counts each article once and follows your list
 
 - An article that is in your cart and in the seller's stock is one article, recognized by its article number. A new price in the stock replaces the old one in the plan, on both sides of the saving. If the seller has more copies than you hold, only the extra copies are an addition.
+- If only prices changed, the plan saves nothing: your cart is counted at today's prices too.
+- Copies you added on the plan's advice are recognized when Cardmarket gives them a new article number, in Check and when the cart is read again.
 - Offers whose price or quantity could not be read are never used. The seller then counts as partly read.
 - "Capture this page only" replaces that page of an earlier capture and no longer marks the seller as completely read.
 - A larger listing is no longer hidden behind three cheaper ones that cannot cover the copies you want.
