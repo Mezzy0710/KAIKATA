@@ -7,7 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="./styles.css?v=20261222c">
+    <link rel="stylesheet" href="./styles.css?v=20261223d">
   </head>
   <body>
     <div class="app-shell">
@@ -32,6 +32,7 @@
       <header id="panelHeader" class="hidden topbar" aria-busy="true">
         <button id="panelHomeButton" class="brand-btn" type="button" aria-label="KAIKATA home"><svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#D84A2B"/><path fill="#FFF9EF" transform="translate(24.19 21) scale(0.58)" d="M0 100L0 0L17 0L17 100ZM28 25.38L46.74 0L67.87 0L28 54ZM37.01 60.32L89 100L60.98 100L28 74.83L28 72.52Z"/></svg>
           <svg class="wm" viewBox="0 0 764 100" fill="currentColor" aria-hidden="true"><path d="M0 100L0 0L17 0L17 100ZM28 25.38L46.74 0L67.87 0L28 54ZM37.01 60.32L89 100L60.98 100L28 74.83L28 72.52ZM119 100L151.5 15.34L160.61 39.06L137.21 100ZM175.6 0L214 100L195.79 100L157.4 0ZM258 100L258 0L275 0L275 100ZM321 100L321 0L338 0L338 100ZM349 25.38L367.74 0L388.87 0L349 54ZM358.01 60.32L410 100L381.98 100L349 74.83L349 72.52ZM440 100L472.5 15.34L481.61 39.06L458.21 100ZM496.6 0L535 100L516.79 100L478.4 0ZM563 0L641 0L641 17L563 17ZM593.5 100L593.5 28L610.5 28L610.5 100ZM669 100L701.5 15.34L710.61 39.06L687.21 100ZM725.6 0L764 100L745.79 100L707.4 0Z"/></svg></button>
+        <button id="panelGoHome" class="btn btn-sm btn-outline" type="button"><span class="icon" aria-hidden="true">⌂</span> Home</button>
         <span class="spacer"></span>
         <button id="panelThemeButton" class="icon-btn" type="button" aria-label="Switch to dark mode">☾</button>
         <span class="page-chip" tabindex="0" data-tip="KAIKATA follows the Cardmarket tab you are on and offers what you can do from that page."><span class="dot" aria-hidden="true"></span><span id="panelPageType">Other page</span></span>
@@ -72,16 +73,13 @@
       </nav>
 
       <section id="panelBar" class="panel panel-bar hidden" aria-live="polite">
-        <div class="crumb"><button id="panelStepHome" class="back" type="button"></button><button id="panelReset" class="link-btn" type="button">Start new cart</button></div>
+        <div class="crumb"><button id="panelStepHome" class="back" type="button"></button><button id="panelReset" class="btn btn-sm btn-outline" type="button">Start over</button></div>
         <h2 class="step-title"><span id="panelStepTitle"></span><button id="panelStepInfo" class="info-btn" type="button" aria-label="About this step">ⓘ</button></h2>
         <p id="panelStepSub" class="step-sub"></p>
         <ol id="panelStepBar" class="segments" aria-label="Cart Optimizer steps"></ol>
         <p id="panelCartContext" class="context" hidden></p>
         <div id="panelViewing" class="viewing" hidden><span>Viewing a finished step</span><button id="panelReturn" class="btn btn-outline" type="button"></button></div>
         <p id="panelMessage" class="workflow-hint"></p>
-        <div class="panel-bar-actions">
-          <button id="panelOpenTabButton" class="ghost-button" type="button">Open in a tab</button>
-        </div>
       </section>
 
       <footer id="panelActions" class="hidden panel-actions">
@@ -286,6 +284,6 @@
       </div>
     </template>
 
-    <script type="module" src="./src/app.mjs?v=20261223c"></script>
+    <script type="module" src="./src/app.mjs?v=20261223d"></script>
   </body>
 </html>

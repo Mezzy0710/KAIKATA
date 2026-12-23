@@ -13,6 +13,10 @@ export function panelMoney(value) {
 
 export const count = (number, word, plural = `${word}s`) => `${number} ${number === 1 ? word : plural}`;
 
+// "EX" → "Excellent or better", the way people say it.
+const CONDITIONS = { MT: 'Mint', M: 'Mint', NM: 'Near Mint or better', EX: 'Excellent or better', GD: 'Good or better', LP: 'Light Played or better', PL: 'Played or better', PO: 'Any condition' };
+export const conditionText = code => CONDITIONS[String(code || '').toUpperCase()] || (code ? `${code} or better` : 'Any condition');
+
 const GLYPHS = { check: '✓', clock: '◷', alert: '!', info: 'ⓘ', plus: '+', eye: '◉', pause: 'Ⅱ', bell: '●' };
 export function icon(name) {
   const node = el('span', 'icon', GLYPHS[name] || '');

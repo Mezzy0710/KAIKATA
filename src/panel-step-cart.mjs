@@ -1,9 +1,10 @@
 // Cart step of the side panel: what it shows (pure model) and its DOM. Reading and importing stay
 // with the app's own controls; see STEP_ACTIONS in panel-flow.mjs.
-import { parseExtractedCartPayload } from './importer.mjs?v=20261221a';
-import { onlyExpectedAdditions } from './cart-change.mjs?v=20261223c';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261223c';
-import { alertBox, badge, button, cardmarketUrl, count, disclosure, el, mountView, pageLink, panelMoney } from './panel-view.mjs?v=20261222a';
+import { parseExtractedCartPayload } from './importer.mjs?v=20261223d';
+import { onlyExpectedAdditions } from './cart-change.mjs?v=20261223d';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261223d';
+import { captureAge } from './page-captures.mjs?v=20261223d';
+import { alertBox, badge, button, cardmarketUrl, count, disclosure, el, mountView, pageLink, panelMoney } from './panel-view.mjs?v=20261223d';
 
 let countryCodes = null;
 export function countryCode(name) {
@@ -24,9 +25,12 @@ export function countryCode(name) {
 const copiesOf = seller => (seller.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
 const known = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
 
-// What re-reading the cart means while a plan is confirmed for it.
-export function classifyCartRead({ payload, current, shippingData, confirmedPlan, progress }) {
+// What re-reading the cart means while a plan is confirmed for it. In Check the cart is compared
+// with the plan (src/plan-progress.mjs) and never imported: removing the planned rows, or putting
+// a Wizard result in the cart, is what the plan asks for.
+export function classifyCartRead({ payload, current, shippingData, confirmedPlan, progress, step = 'cart' }) {
   if (!confirmedPlan) return 'new';
+  if (step === 'verify') return 'check';
   const read = parseExtractedCartPayload(JSON.stringify(payload), shippingData);
   if (!read.ok) return 'changed';
   const snapshot = parsed => stableStringify(buildCanonicalCartSnapshot(parsed));
@@ -36,7 +40,7 @@ export function classifyCartRead({ payload, current, shippingData, confirmedPlan
 }
 
 // notice: { tone, text } from the last read; a changed Cardmarket page arrives here as "danger".
-export function cartStepModel({ parsed, activePage = {}, busy = false, notice = null, storageError = '', editable = true, cartUrl = '' } = {}) {
+export function cartStepModel({ parsed, activePage = {}, busy = false, notice = null, storageError = '', editable = true, cartUrl = '', readAt = null, now = Date.now() } = {}) {
   const sellers = parsed?.sellers || [];
   const type = activePage.type || 'other';
   const readable = type === 'cart' ? { label: 'Read this cart', action: 'read-cart' }
@@ -71,7 +75,7 @@ export function cartStepModel({ parsed, activePage = {}, busy = false, notice = 
       code: countryCode(seller.sellerCountry), country: seller.sellerCountry || 'Unknown country',
       name: seller.sellerName, cards: count(copiesOf(seller), 'card'), total: panelMoney(seller.total)
     })),
-    reread: editable && readable ? { action: readable.action, label: busy ? 'Reading…' : type === 'cart' ? 'Read the open cart again' : 'Read the open Wizard result', disabled: busy } : null,
+    reread: editable && readable ? { action: readable.action, label: busy ? 'Reading…' : 'Refresh', age: readAt ? captureAge({ capturedAt: new Date(readAt).toISOString() }, now).text : '', disabled: busy } : null,
     primary: { label: 'Use this cart →', action: 'use-cart', disabled: busy, note: '' }
   };
 }
@@ -104,6 +108,6 @@ export function drawCartStep(root, model, run) {
       disclosure('cart-sellers', false, [el('span', '', `Sellers in this ${model.wizard ? 'result' : 'cart'}`), el('span', 'p-hint', String(model.sellers.length))], list),
       model.notes.length > 0 && disclosure('cart-notes', false, [el('span', '', 'Details to check'), el('span', 'p-hint', String(model.notes.length))],
         model.notes.map(note => el('p', 'p-note-row', note))),
-      model.reread && Object.assign(button('link-btn p-start', model.reread.label, () => run(model.reread.action), 'cart-reread'), { disabled: model.reread.disabled })];
+      model.reread && el('div', 'p-row', Object.assign(button('btn btn-sm btn-outline', model.reread.label, () => run(model.reread.action), 'cart-reread'), { disabled: model.reread.disabled }), model.reread.age && el('span', 'p-hint', model.reread.age))];
   });
 }

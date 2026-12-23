@@ -1,8 +1,8 @@
 // Lists step of the side panel. The model reads the applied wants capture and the app's own
 // quantities; every action goes back to an existing control (see panel-flow.mjs).
-import { captureAge } from './page-captures.mjs?v=20261220a';
-import { makeVariantKey } from './offer-groups.mjs?v=20261223c';
-import { alertBox, badge, button, cardmarketUrl, count, disclosure, el, icon, mountView, pageLink, panelMoney, select } from './panel-view.mjs?v=20261222a';
+import { captureAge } from './page-captures.mjs?v=20261223d';
+import { makeVariantKey } from './offer-groups.mjs?v=20261223d';
+import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, icon, mountView, pageLink, panelMoney, select } from './panel-view.mjs?v=20261223d';
 
 const PREFERENCES = [['any', 'Any'], ['prefer', 'Prefer'], ['require', 'Require'], ['exclude', 'Exclude']];
 const REASONS = {
@@ -17,26 +17,42 @@ const REASONS = {
   'offer condition is unknown': 'The condition of a copy in your cart is unknown.',
   'condition cannot be compared': 'KAIKATA cannot compare the condition.'
 };
+const ABSENT = ['no required card with this name exists in the cart or Wizard result', 'required printing is absent from the cart or Wizard result'];
 const reasonText = reason => REASONS[reason] || `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`;
 
 export const wantsListIdOf = url => {
   try { return new URL(url).pathname.match(/\/Wants\/(\d+)/i)?.[1] || ''; } catch { return ''; }
 };
 
-function chipsFor(want, reasons) {
+const languageText = want => want.languageAny === true ? 'Any language' : (want.languages || []).join(' or ');
+// The value most rows share, '' without one.
+function usual(values) {
+  const counts = new Map();
+  for (const value of values) if (value) counts.set(value, (counts.get(value) || 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] || '';
+}
+export function usualRule(wants) {
+  return {
+    condition: usual(wants.map(want => want.minCondition && conditionText(want.minCondition))), language: usual(wants.map(languageText)),
+    anyPrinting: wants.filter(want => want.productPath === 'any').length * 2 > wants.length
+  };
+}
+const ruleText = rule => [rule.condition, rule.language, rule.anyPrinting && 'any printing'].filter(Boolean).map((text, index) => index && text.startsWith('Any ') ? text.toLowerCase() : text).join(', ');
+
+// Only what differs from the usual rule, and everything that is unknown.
+function detailsFor(want, reasons, rule) {
   const flagged = pattern => reasons.some(reason => pattern.test(reason));
-  const chips = [
-    { text: want.minCondition ? `${want.minCondition}+` : 'Condition ?', unknown: !want.minCondition || flagged(/condition/) },
-    { text: want.languageAny === true ? 'Any language' : want.languages?.length ? want.languages.join(', ') : 'Language ?',
-      unknown: (want.languageAny !== true && !want.languages?.length) || flagged(/language/) },
-    { text: want.productPath === 'any' ? 'Any printing' : want.productPath === 'product' ? want.expansion || 'One printing' : 'Printing ?',
-      unknown: !['any', 'product'].includes(want.productPath) || flagged(/printing|expansion/) }
-  ];
+  const parts = [], say = (text, unknown, same) => { if (unknown || !same) parts.push({ text, unknown }); };
+  const condition = want.minCondition ? conditionText(want.minCondition) : 'Condition unknown', language = languageText(want) || 'Language unknown';
+  say(condition, !want.minCondition || flagged(/condition/), condition === rule.condition);
+  say(language, language === 'Language unknown' || flagged(/language/), language === rule.language);
+  say(want.productPath === 'any' ? 'Any printing' : want.productPath === 'product' ? want.expansion || 'One printing' : 'Printing unknown',
+    !['any', 'product'].includes(want.productPath) || flagged(/printing|expansion/), want.productPath === 'any' && rule.anyPrinting);
   for (const [field, label] of [['foil', 'Foil'], ['signed', 'Signed'], ['altered', 'Altered']]) {
     const unknown = !['yes', 'no', 'any'].includes(want[field]) || flagged(new RegExp(`^${field} `));
-    if (unknown || want[field] === 'yes') chips.push({ text: unknown ? `${label} ?` : label, unknown });
+    if (unknown || want[field] === 'yes') parts.push({ text: unknown ? `${label} unknown` : label, unknown });
   }
-  return chips;
+  return parts;
 }
 
 function variantsOf(group, preferences) {
@@ -56,9 +72,11 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
   const lists = captures?.lists || [], applied = captures?.applied || null, busy = captures?.busy === true;
   const openId = wantsListIdOf(activePage.url);
   const cartIds = parsed?.wantsListIds || [];
-  const targetId = applied?.capture.data.id || cartIds[0] || openId || captures?.selectedId || '';
+  const recognized = captures?.recognized || null, wizard = parsed?.source === 'wizard-capture', choosing = captures?.choosing === true && editable;
+  const targetId = (choosing && (openId || captures.selectedId)) || applied?.capture.data.id || cartIds[0] || (recognized?.kind === 'old' && !openId ? recognized.ids[0] : '') || openId || captures?.selectedId || '';
   const entry = lists.find(list => list.id === targetId);
-  const errors = [captures?.saveError && { text: captures.saveError, retry: true }, captures?.error && { text: captures.error, retry: false }].filter(Boolean);
+  const errors = [captures?.saveError && { text: captures.saveError, retry: true }, captures?.error && { text: captures.error, retry: false },
+    ...(captures?.readErrors || []).map(text => ({ text, retry: false }))].filter(Boolean);
   const base = {
     errors, editable, busy, openId, targetId,
     name: applied?.capture.data.name || entry?.name || (targetId ? `List ${targetId}` : ''),
@@ -69,12 +87,21 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
   const canEdit = editable && !(parsed?.source === 'wizard-capture' && !demandGroups);
   const quantity = group => ({ qtyKey: group.cardName, qty: desired[group.cardName] ?? 1, editQty: canEdit, inCart: Number(group.requiredQuantity) || 0, variants: variantsOf(group, preferences) });
 
-  if (!applied && !accepted) {
+  if (choosing || (!applied && !accepted)) {
     const age = captureAge(entry?.capture, now);
     return {
       ...base, mode: 'unread', fromCart: cartIds.length > 0, onPage: Boolean(openId), otherList: Boolean(openId && cartIds.length && !cartIds.includes(openId)),
-      choices: !cartIds.length && !openId && lists.length > 1 ? lists.map(list => [list.id, list.name]) : [],
-      stored: entry?.capture && !age.stale && !openId ? age.text.replace(/^Read/, 'read') : '',
+      keep: choosing ? applied?.capture.data.name || '' : '',
+      question: !choosing && ['several', 'old'].includes(recognized?.kind) ? {
+        text: recognized.kind === 'old' ? 'This list matches your Wizard result, but it was read more than 24 hours ago. Open it once so KAIKATA reads it again.'
+          : `${recognized.ids.length} of your lists match your Wizard result. Which one did you use?`,
+        options: lists.filter(list => recognized.ids.includes(list.id)).map(list => {
+          const age = captureAge(list.capture, now);
+          return { id: list.id, name: list.name, age: age.text, usable: !age.stale, href: cardmarketUrl(`Wants/${list.id}`, activePage.url, cartUrl) };
+        })
+      } : null,
+      choices: lists.length > 1 && !openId && (choosing || (!cartIds.length && recognized?.kind !== 'several')) ? lists.map(list => [list.id, list.name]) : [],
+      stored: entry?.capture && !age.stale && !openId && (choosing || recognized?.kind !== 'several') ? { label: `Use ${entry.name}`, age: age.text } : null,
       primary: { label: busy ? 'Reading…' : 'Read wants list', action: 'read-list', disabled: busy || !openId || Boolean(captures?.loadError) || !captures, note: openId ? '' : 'Open the wants list first' }
     };
   }
@@ -83,27 +110,33 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
       rows: offerGroups.map(group => ({ key: group.cardName, name: group.displayCardName || group.cardName, ...quantity(group) })), primary: go };
   }
 
-  const data = applied.capture.data, age = captureAge(applied.capture, now);
-  const rows = data.wants.map((want, index) => {
+  const data = applied.capture.data, age = captureAge(applied.capture, now), rule = usualRule(data.wants);
+  const place = wizard ? 'your Wizard result' : 'this cart';
+  const all = data.wants.map((want, index) => {
     const group = (demandGroups || []).find(item => item.wantRow === want.row);
     const ambiguity = applied.entries.find(item => item.row === want.row);
     const allowed = captures.overrides?.[ambiguity?.key] || [];
     const reasons = (ambiguity?.reasons || []).filter(reason => !allowed.includes(reason));
-    const review = reasons.length > 0;
+    // Neither the card nor its wanted printing is there: nothing to review, listed apart.
+    const absent = !group && (ambiguity?.reasons || []).some(reason => ABSENT.includes(reason));
+    const review = !absent && reasons.length > 0;
     const why = review ? `${reasons.map(reasonText).join(' ')}${group ? '' : ' Accept to plan without it.'}`
       : !group ? 'Not in your cart, left out of the plan.'
         : !group.offers.length ? 'No copy in your cart fits this want, so the plan stays short of it.' : '';
     return {
-      key: ambiguity?.key || group?.wantId || `row-${want.row ?? index}`, name: want.cardName || 'Unknown card', chips: chipsFor(want, reasons), review, why,
+      key: ambiguity?.key || group?.wantId || `row-${want.row ?? index}`, name: want.cardName || 'Unknown card', details: detailsFor(want, reasons, rule), absent, review,
+      why: absent ? ambiguity.reasons.includes(ABSENT[1]) ? 'Only another printing is there.' : '' : why,
       ...(group ? quantity(group) : { qtyKey: '', qty: want.quantity ?? '?', editQty: false, inCart: 0, variants: [] })
     };
   });
   const kept = (demandGroups || []).filter(group => group.notOnList).map(group => ({ key: `kept-${group.cardName}`, name: group.displayCardName || group.cardName, ...quantity(group) }));
+  const rows = all.filter(row => !row.absent), absent = all.filter(row => row.absent);
   const review = rows.filter(row => row.review).length;
   const newer = entry?.capture && Date.parse(entry.capture.capturedAt) > Date.parse(applied.capture.capturedAt);
   return {
-    ...base, mode: 'read', rows, kept, review, stale: age.stale, newer: Boolean(newer),
-    meta: `${count(rows.length, 'want')} · ${data.wants.reduce((sum, want) => sum + (Number(want.quantity) || 0), 0)} copies · ${age.text.replace(/^Read/, 'read')}`,
+    ...base, mode: 'read', notes: data.warnings || [], rows, kept, review, rule: ruleText(rule), absent, absentTitle: `${count(absent.length, 'card')} on your list ${absent.length === 1 ? 'is' : 'are'} not in ${place}`,
+    found: recognized?.kind === 'one' && recognized.ids[0] === data.id ? `Using ${data.name}, it matches your Wizard result.` : '', canChange: wizard && editable, age: age.text, stale: age.stale, newer: Boolean(newer),
+    meta: `${count(all.length, 'want')} · ${data.wants.reduce((sum, want) => sum + (Number(want.quantity) || 0), 0)} copies · ${age.text.replace(/^Read/, 'read')}`,
     short: rows.filter(row => !row.review && row.why).length,
     primary: review ? { ...go, disabled: true, note: `Review ${count(review, 'card')} to continue` } : go
   };
@@ -124,9 +157,17 @@ function quantityNode(row, run) {
   return input;
 }
 
+function detailLine(details) {
+  if (!details?.length) return '';
+  const line = el('span', 'meta p-block'), full = details.map(part => part.text).join(' · ');
+  details.forEach((part, index) => line.append(index ? ' · ' : '', part.unknown ? el('span', 'chip unknown', `? ${part.text}`) : part.text));
+  line.title = full;
+  return line;
+}
+
 function rowNode(row, model, run) {
   const info = el('span', 'p-min', el('span', 'title', row.name),
-    row.chips && el('span', 'chips', ...row.chips.map(chip => el('span', `chip${chip.unknown ? ' unknown' : ''}`, chip.text))),
+    detailLine(row.details),
     row.inCart > 0 && Number(row.qty) !== row.inCart && el('span', 'meta p-block', `${row.inCart} in cart`),
     row.why && el('span', 'meta p-why', row.why));
   const ready = el('span', 'p-ready', icon('check'), el('span', 'sr-only', 'Ready'));
@@ -168,15 +209,19 @@ export function drawListsStep(root, model, run) {
       else copy.append(model.name && !model.choices.length ? el('strong', '', `${model.name}. `) : '', `Open the wants list you are buying from once ${why}`);
       return [...errors, el('div', 'card p-pad p-stack',
         between(el('h3', 'p-title', 'Your wants list'), badge('muted', 'clock', 'Not read yet')), copy,
+        model.question && el('p', 'p-text', model.question.text),
+        ...(model.question?.options || []).map(option => el('div', 'p-between', el('span', 'p-min', el('strong', '', option.name), el('span', 'p-hint', option.age)),
+          option.usable ? button('btn btn-sm btn-outline', `Use ${option.name}`, () => run('use-stored', { id: option.id }), `lists-use-${option.id}`) : pageLink('btn btn-sm btn-outline', 'Open ↗', option.href))),
         model.choices.length > 0 && select(model.choices, model.targetId, id => run('select-list', { id }), { key: 'lists-choice', label: 'Wants list' }),
         model.otherList ? alertBox('warning', 'Another wants list is open.', 'Reading it uses that list for this cart.')
           : model.onPage ? alertBox('success', '', 'Wants list is open in your Cardmarket tab.') : openLink('Open wants list on Cardmarket ↗'),
-        model.stored && button('btn btn-outline', `Use the copy ${model.stored}`, () => run('use-stored', { id: model.targetId }), 'lists-stored')),
-      pickupRow(), button('link-btn p-start', 'Continue without a wants list', () => run('skip-list'), 'lists-skip')];
+        model.stored && el('div', 'p-stack p-tight', button('btn btn-outline', model.stored.label, () => run('use-stored', { id: model.targetId }), 'lists-stored'), el('span', 'p-hint', model.stored.age)),
+        model.keep && button('link-btn p-start', `Keep ${model.keep}`, () => run('keep-list'), 'lists-keep')),
+      pickupRow(), !model.keep && button('link-btn p-start', 'Continue without a wants list', () => run('skip-list'), 'lists-skip')];
     }
 
     const reread = model.editable && (model.openId
-      ? Object.assign(button('link-btn p-start', model.busy ? 'Reading…' : 'Read the open wants list', () => run('read-list'), 'lists-reread'), { disabled: model.busy })
+      ? Object.assign(button('link-btn p-start', model.busy ? 'Reading…' : model.mode === 'read' && model.openId === model.targetId ? 'Refresh' : 'Read the open wants list', () => run('read-list'), 'lists-reread'), { disabled: model.busy })
       : pageLink('link-btn p-start', model.mode === 'read' ? 'Open this list on Cardmarket ↗' : 'Open wants list on Cardmarket ↗', model.href));
     if (model.mode === 'cart-only') {
       return [...errors, el('div', 'card p-pad', el('h3', 'p-title', 'No wants list used'),
@@ -187,10 +232,18 @@ export function drawListsStep(root, model, run) {
     return [...errors, el('div', 'card p-pad', between(el('span', '', el('h3', 'p-title', model.name), el('span', 'p-hint', model.meta)),
       model.stale ? badge('warning', 'clock', 'Old') : badge('success', 'check', 'Fresh'))),
     model.newer && model.editable && button('btn btn-outline', 'Use the newer read of this list', () => run('use-stored', { id: model.targetId }), 'lists-newer'),
+    model.found && alertBox('success', '', model.found),
+    model.canChange && button('btn btn-sm btn-outline p-start', 'Change list', () => run('change-list'), 'lists-change'),
+    ...model.notes.map(text => alertBox('warning', 'Read with a gap.', text)),
     model.review ? alertBox('warning', `${count(model.review, 'card needs', 'cards need')} a look.`, 'KAIKATA could not check every detail. Accept a row to allow any value there, or fix it on Cardmarket and read again.')
       : model.short ? alertBox('warning', `${count(model.short, 'want is', 'wants are')} not covered by your cart.`, 'See the rows below.')
         : alertBox('success', `All ${count(model.rows.length, 'want is', 'wants are')} clear.`, ''),
-    disclosure('lists-rows', model.review + model.short > 0, [el('span', '', 'Wanted cards'), el('span', 'p-hint', model.review ? `${model.review} to review` : `${model.rows.length - model.short} ready`)], model.rows.map(row => rowNode(row, model, run))),
+    model.rule && el('p', 'p-text', 'Your usual rule: ', el('strong', '', model.rule), '. Other rules are shown on the card.'),
+    // Rows that need a look open again, also when the user had closed the finished list.
+    disclosure(model.review ? 'lists-review' : 'lists-rows', model.review + model.short > 0, [el('span', '', 'Wanted cards'), el('span', 'p-hint', model.review ? `${model.review} to review` : `${model.rows.length - model.short} ready`)], model.rows.map(row => rowNode(row, model, run))),
+    model.absent.length > 0 && disclosure('lists-absent', false, [el('span', 'p-min', model.absentTitle), ''], [
+      el('p', 'p-note-row', 'They are not part of the plan.'),
+      ...model.absent.map(row => el('div', 'item', el('span', 'qty', `${row.qty}×`), el('span', 'p-min', el('span', 'title', row.name), detailLine(row.details), row.why && el('span', 'meta p-block', row.why)), ''))]),
     model.kept.length > 0 && disclosure('lists-kept', true, [el('span', '', 'Not on this list, kept'), el('span', 'p-hint', String(model.kept.length))],
       [el('p', 'p-hint', 'These cards are in your cart, so the plan keeps them. Set 0 to leave one out.'), ...model.kept.map(row => rowNode(row, model, run))]),
     pickupRow(), reread];

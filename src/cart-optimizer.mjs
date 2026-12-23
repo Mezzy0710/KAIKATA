@@ -1,17 +1,17 @@
 // One optimization run: sellers + offer groups -> result object. Reads state.shippingData, desiredQuantityByCard and variantPreferences (an explicit context is roadmap step 5).
 import { buildShippingIndex } from "./parser.mjs?v=20260924c";
-import { state } from "./app-context.mjs?v=20261218a";
-import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261221a";
-import { splitCartAdditions } from "./candidates.mjs?v=20261223c";
-import { makeVariantKey } from "./offer-groups.mjs?v=20261223c";
+import { state } from "./app-context.mjs?v=20261223d";
+import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261223d";
+import { splitCartAdditions } from "./candidates.mjs?v=20261223d";
+import { makeVariantKey } from "./offer-groups.mjs?v=20261223d";
 import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261218a";
 import {
   buildInitialAssignment,
   optimizeBySellerMoves,
   assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
-} from "./optimizer-search.mjs?v=20261223c";
-import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261223c";
+} from "./optimizer-search.mjs?v=20261223d";
+import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261223d";
 
 export function optimizeCart(sellers, offerGroups) {
   const shippingRecords = buildShippingIndex(state.shippingData);

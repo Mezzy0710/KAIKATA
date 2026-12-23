@@ -15,7 +15,7 @@
 // row keeps `cartQuantity` and, after a price change, `cartUnitPrice`; copies above cartQuantity
 // become an "add" of their own after the optimization (splitCartAdditions). A cart article that is
 // missing from the stock is left alone: a page does not prove that it was sold.
-import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261223c";
+import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261223d";
 
 const PRICE_EPSILON = 0.005;
 export const MAX_CANDIDATES_PER_CARD_SELLER = 3;
@@ -61,6 +61,11 @@ export function mergeCandidateOffers({
   const candidatesByGroup = new Map(); // group → Map(sellerIndex → offers[])
   const cartRows = indexCartRows(cartSellers, cardKey);
   const updates = new Map(); // listing key of a cart row → what the stock says about it
+  // What became of every captured offer: "not-wanted" (another card), "printing", "in-cart",
+  // "rules" (the wants rules or the user's own preferences), "other-copy" (not a language or
+  // condition the Wizard chose), "unreadable" (price or quantity not read) or "compared" (the optimizer saw it,
+  // or a cheaper equal one of the same seller).
+  const outcomes = [];
 
   for (const capture of candidateSellers) {
     const nameKey = normalizeSellerName(capture.sellerName);
@@ -78,25 +83,31 @@ export function mergeCandidateOffers({
 
     for (const captured of capture.offers) {
       stats.received += 1;
+      const outcome = { sellerIndex, sellerName: seller.sellerName, offer: captured, reason: "compared" };
+      outcomes.push(outcome);
       if (!isReadableOffer(captured)) {
         stats.unreadable += 1;
+        outcome.reason = "unreadable";
         continue;
       }
       // The wants page also lists articles that are already in the cart.
       const ownRows = takeCartRows(cartRows.get(nameKey), captured, cardKey);
       if (ownRows.length) {
         stats.alreadyInCart += 1;
+        outcome.reason = "in-cart";
         if (updateCartRows(updates, ownRows, captured, isNewer(captured.capturedAt || capture.capturedAt, cartReadAt))) stats.moreInCart += 1;
         continue;
       }
       const sameName = groupsByKey.get(cardKey(captured.cardName));
       if (!sameName) {
         stats.notInCart += 1;
+        outcome.reason = "not-wanted";
         continue;
       }
       const samePrinting = demandsForPrinting(sameName, captured);
       if (!samePrinting.length) {
         stats.otherPrinting += 1;
+        outcome.reason = "printing";
         continue;
       }
       const matches = samePrinting
@@ -104,7 +115,9 @@ export function mergeCandidateOffers({
         .filter(({ group, offer }) => candidateEligible({ capture, captured, group, offer }));
       if (!matches.length) {
         // Without a wants row, a Wizard demand compares with the copies the Wizard chose.
-        stats[samePrinting.some((group) => group.selectedWant || !group.wizardSelection) ? "excludedByDemand" : "otherCopy"] += 1;
+        const listRules = samePrinting.some((group) => group.selectedWant || !group.wizardSelection);
+        stats[listRules ? "excludedByDemand" : "otherCopy"] += 1;
+        outcome.reason = listRules ? "rules" : "other-copy";
         continue;
       }
       for (const { group, offer } of matches) {
@@ -146,13 +159,17 @@ export function mergeCandidateOffers({
   });
 
   stats.afterFilter = keptOffers.size;
-  stats.excludedByPreference = [...refusedOffers].filter((key) => !keptOffers.has(key)).length;
+  const refused = new Set([...refusedOffers].filter((key) => !keptOffers.has(key)));
+  stats.excludedByPreference = refused.size;
+  for (const outcome of outcomes) {
+    if (outcome.reason === "compared" && refused.has(`${outcome.sellerIndex}:cand:${outcome.offer.idArticle}`)) outcome.reason = "rules";
+  }
   const cartOfferGroups = updated.some(({ changed }) => changed)
     ? updated.map(({ group, offers, changed }) => (changed
       ? withPriceRange(group, offers.map((offer) => ({ ...offer, quantity: Math.min(offer.quantity, offer.cartQuantity ?? offer.quantity) })), true)
       : group))
     : offerGroups;
-  return { sellers, offerGroups: mergedGroups, cartOfferGroups, stats };
+  return { sellers, offerGroups: mergedGroups, cartOfferGroups, stats, outcomes };
 }
 
 function withPriceRange(group, offers, changed) {

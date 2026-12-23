@@ -2,19 +2,21 @@
 // a page read replaces what it covers, and a small cheap lot never hides a bigger one.
 import assert from "node:assert/strict";
 import { onlyExpectedAdditions } from "../src/cart-change.mjs";
-import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261223c";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261223c";
-import { computeSellerSavings } from "../src/seller-savings.mjs?v=20261223c";
-import { describeCandidateImpact } from "../src/candidate-impact.mjs?v=20261223c";
-import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261223c";
-import { applyWantsCapture, mergeStock } from "../src/candidates-flow.mjs?v=20261223c";
+import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261223d";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261223d";
+import { computeSellerSavings } from "../src/seller-savings.mjs?v=20261223d";
+import { describeCandidateImpact } from "../src/candidate-impact.mjs?v=20261223d";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261223d";
+import { planProgress } from "../src/plan-progress.mjs?v=20261223d";
+import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261223d";
+import { applyWantsCapture, mergeStock, stockOutcomes } from "../src/candidates-flow.mjs?v=20261223d";
 import {
   LIST, SOURCES, addsOf, capture, cartResult, copiesOf, extension, findItem, fullStock, groupsNow, itemsOf, listData, merge, optimizeCart,
   plain, round, state, stockRow, suite, wizardResult, withStock
 } from "./helpers/december.mjs";
 
 const { test, finish } = suite("stock-listings");
-const { matchRowsToPlan, markLabel } = extension.CartforgeMatching;
+const { buildCheckProgress, matchRowsToPlan, markLabel } = extension.CartforgeMatching;
 const entity = "Crystalline Entity";
 const bought = (result, articleId) => copiesOf(result.selectedOffers.filter(offer => offer.articleId === String(articleId)));
 const want = (name, quantity) => { state.desiredQuantityByCard[groupsNow().find(group => group.offers.some(offer => offer.cardName === name)).cardName] = quantity; };
@@ -87,6 +89,12 @@ for (const [source, prepare] of SOURCES) {
       assert.deepEqual([1, 2, 3, 5].map(quantity => markLabel(mark(quantity))), ["KEEP", "KEEP", "KEEP", "KEEP 3 OF 5"]);
       assert.deepEqual([1, 3].map(quantity => mark(quantity).addRow?.decision ?? null), [null, "add"]);
     }
+    // The Check step counts the added copies of that one cart row too.
+    const check = quantity => planProgress(plan, buildCheckProgress(plan, { health: { ok: true }, sellers: state.parsed.sellers.map(seller => ({
+      name: seller.sellerName, items: seller.items.map(item => domRow(item, { articleId: item.articleId, ...(item === own.item ? { quantity } : {}) }))
+    })) }));
+    const summary = quantity => { const { state: status, totals } = check(quantity); return [status, totals.added, totals.toAdd, totals.toRemove]; };
+    assert.deepEqual([1, 2, 3, 5].map(summary), [["open", 0, 2, 0], ["open", 1, 1, 0], ["done", 2, 0, 0], ["open", 2, 0, 2]]);
     const separate = marks(plan, sellerIndex, [domRow(own.item, { quantity: 1 }), domRow(own.item, { quantity: 2, price: 4.9 })]);
     assert.deepEqual(separate.map(mark => [mark.status, mark.planRow.decision]), [["keep", "selected"], ["keep", "add"]]);
   });
@@ -157,7 +165,7 @@ for (const [source, prepare] of SOURCES) {
 
 // The real lists on both sides use different words for the same copy ("NM", "Near Mint").
 await test("a new price does not change a Wizard shipment, unless the value needs a dearer method", async () => {
-  const { estimateSellerCost } = await import("../src/seller-cost.mjs?v=20261223c");
+  const { estimateSellerCost } = await import("../src/seller-cost.mjs?v=20261223d");
   const { buildShippingIndex } = await import("../src/parser.mjs?v=20260924c");
   const rows = buildShippingIndex(state.shippingData);
   wizardResult();
@@ -191,6 +199,16 @@ await test("re-reading the cart after adding extra copies at the new price keeps
   assert.equal(onlyExpectedAdditions(cart(1, 5), cart(3, 4.9), add, { quantities: { 1: 2 } }), true);
   assert.equal(onlyExpectedAdditions(cart(1, 5), cart(3, 9), add, { quantities: { 1: 2 } }), false);
   assert.equal(onlyExpectedAdditions(cart(1, 5), cart(4, 4.9), add, { quantities: { 1: 2 } }), false);
+});
+
+await test("the Plan step names the reason of an unused offer, and a new price", () => {
+  wizardResult();
+  const own = findItem(entity);
+  const stock = [stockRow(own, { price: 5.5 }), stockRow(own, { idArticle: "1", price: null }), stockRow(own, { idArticle: "2", language: "German" })];
+  const { result } = withStock([capture(own.seller.sellerName, stock)]);
+  const model = planStepModel({ parsed: state.parsed, result, outcomes: stockOutcomes() });
+  assert.deepEqual(model.unused.rows.map(row => row.reason), ["Price or quantity not read", "Not the Wizard's language or condition"]);
+  assert.ok(model.how.some(line => /1 article has a new price in the seller stock/.test(line)), model.how.join("\n"));
 });
 
 await test("the limit of three counts versions, and each keeps the listings that cover the wanted copies", () => {
@@ -276,7 +294,7 @@ await test("a page read again also replaces that page of an unfinished walk", as
 });
 
 await test("the check in the app and in the extension accept the same offers", async () => {
-  const { isReadableOffer } = await import("../src/offer-check.mjs?v=20261223c");
+  const { isReadableOffer } = await import("../src/offer-check.mjs?v=20261223d");
   const base = { idArticle: "1", cardName: "Card", price: 1, available: 1 };
   const values = { idArticle: ["1", 1, "", null, "0", "x1", undefined], cardName: ["Card", "", " ", null], price: [0, 1, -1, null, "1", Number.NaN, Infinity, undefined], available: [1, 30, 0, -1, 1.5, null, "2", undefined], stockUnknown: [true, false, undefined] };
   for (const [field, options] of Object.entries(values)) for (const value of options) {

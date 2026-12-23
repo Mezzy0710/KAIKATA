@@ -1,7 +1,7 @@
 // The side panel's view of the extension host: surface marker, active page, reading the cart
 // in place (backlog S1.1, S3.2). Uses a fake chrome; no browser.
 import assert from "node:assert/strict";
-import { createExtensionHost, createWebHost, detectSurface, READ_CART_MESSAGE, CAPTURE_WANTS_STOCK_MESSAGE, SYNC_SELLER_STOCK_MESSAGE, CANCEL_SELLER_STOCK_SYNC_MESSAGE, SELLER_STOCK_SYNC_LOCK_KEY, sellerStockChannelError } from "../src/host.mjs";
+import { createExtensionHost, createWebHost, detectSurface, READ_CART_MESSAGE, CHECK_CART_MESSAGE, CAPTURE_WANTS_STOCK_MESSAGE, SYNC_SELLER_STOCK_MESSAGE, CANCEL_SELLER_STOCK_SYNC_MESSAGE, SELLER_STOCK_SYNC_LOCK_KEY, sellerStockChannelError } from "../src/host.mjs";
 
 assert.equal(detectSurface({ querySelector: () => ({ getAttribute: () => "panel" }) }), "panel");
 assert.equal(detectSurface({ querySelector: () => null }), "tab");
@@ -49,6 +49,17 @@ function fakeChrome({ tabs = [], sendMessage } = {}) {
   assert.deepEqual(result, { ok: true, payload });
   assert.deepEqual(seen, [[3, { type: READ_CART_MESSAGE }]]);
   assert.equal(READ_CART_MESSAGE, "KAIKATA_READ_CART", "same type as content-script.js");
+}
+
+// Check: the plan goes to the open cart page, which compares it with its own rows.
+{
+  const seen = [], plan = { optimizationSessionId: "s", rows: [] };
+  const answer = { ok: true, progress: { sessionId: "s", rows: [] } };
+  const chrome = fakeChrome({ tabs: [{ id: 3, url: "https://www.cardmarket.com/en/Magic/ShoppingCart" }], sendMessage: async (tabId, message) => { seen.push([tabId, message]); return answer; } });
+  assert.deepEqual(await createExtensionHost({ chrome }).checkActiveCart(plan), answer);
+  assert.deepEqual(seen, [[3, { type: CHECK_CART_MESSAGE, plan }]]);
+  const silent = fakeChrome({ tabs: [{ id: 3, url: "u" }], sendMessage: async () => { throw new Error("Receiving end does not exist."); } });
+  assert.equal((await createExtensionHost({ chrome: silent }).checkActiveCart(plan)).code, "no-script");
 }
 
 // Stock capture is a panel click sent to the active seller tab, never a panel fetch.

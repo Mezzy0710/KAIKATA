@@ -2,14 +2,14 @@
 // has on the selected wants list and what that does to the total. Pure model + DOM + run control.
 // Requests stay in the content script (extension/stock-sync-content.js); captures never move the
 // flow, only the user's own click does (panel-steps.mjs).
-import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261223c';
-import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261223c';
-import { normalizeSellerName } from './candidates.mjs?v=20261223c';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261223c';
-import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261223c';
-import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261221b';
-import { CAPTURES_KEY } from './page-captures.mjs?v=20261220a';
-import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261222a';
+import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261223d';
+import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261223d';
+import { normalizeSellerName } from './candidates.mjs?v=20261223d';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261223d';
+import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261223d';
+import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261223d';
+import { CAPTURES_KEY } from './page-captures.mjs?v=20261223d';
+import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261223d';
 
 const nameKey = normalizeSellerName;
 const LOCK_POLL_MS = 10_000;

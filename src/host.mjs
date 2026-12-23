@@ -7,18 +7,21 @@
 //   web host       → URL hash (cart) + postMessage bridge (src/extension-bridge.mjs)
 //
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
-import { decodeCartForgeHash } from "./importer.mjs?v=20261221a";
+import { decodeCartForgeHash } from "./importer.mjs?v=20261223d";
 import { requestCandidatesFromExtension, sendConfirmedPlanToExtension } from "./extension-bridge.mjs?v=20260927a";
-import { CAPTURES_KEY } from "./page-captures.mjs?v=20261220a";
+import { CAPTURES_KEY } from "./page-captures.mjs?v=20261223d";
 
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
 export const CANDIDATES_KEY = "cartforgeCandidatesV1";
 export const CONFIRMED_PLAN_KEY = "cartforgeConfirmedPlanV3";
+// Written by the cart page's content script, read by the panel (src/plan-progress.mjs).
+export const CHECK_PROGRESS_KEY = "cartforgeCheckProgressV1";
 // Same values as extension/background.js.
 export const PLAN_TTL_MS = 24 * 60 * 60 * 1000;
 export const SUPPORTED_PLAN_SCHEMA_VERSIONS = [1, 2];
 
 export const READ_CART_MESSAGE = "KAIKATA_READ_CART";
+export const CHECK_CART_MESSAGE = "KAIKATA_CHECK_CART";
 export const CAPTURE_WANTS_STOCK_MESSAGE = "KAIKATA_CAPTURE_WANTS_STOCK";
 export const SYNC_SELLER_STOCK_MESSAGE = "KAIKATA_SYNC_SELLER_STOCK";
 export const CANCEL_SELLER_STOCK_SYNC_MESSAGE = "KAIKATA_CANCEL_SELLER_STOCK_SYNC";
@@ -113,6 +116,8 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     const storedAt = new Date(time).toISOString();
     const expiresAt = new Date(time + PLAN_TTL_MS).toISOString();
     try {
+      // Before the plan is written: the cart page answers the new plan with its own progress.
+      await storage.remove(CHECK_PROGRESS_KEY);
       await storage.set({ [CONFIRMED_PLAN_KEY]: { plan, storedAt, expiresAt } });
     } catch (error) {
       return { ok: false, error: error?.message || "Could not store confirmed plan." };
@@ -161,11 +166,15 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
 
   // Cart in place (S3.2): ask the cart tab's content script. Codes: "no-tab", "no-script"
   // (tab not a cart page, or opened before the extension was loaded), "empty", "page-changed".
-  async function readActiveCart() {
+  const readActiveCart = () => askCartPage({ type: READ_CART_MESSAGE });
+  // Check: the page compares its rows with the plan. Nothing is imported or changed.
+  const checkActiveCart = (plan) => askCartPage({ type: CHECK_CART_MESSAGE, plan });
+
+  async function askCartPage(message) {
     const { tabId } = await getActivePage();
     if (tabId === null || tabId === undefined) return { ok: false, code: "no-tab", error: "No active tab." };
     try {
-      const response = await chrome.tabs.sendMessage(tabId, { type: READ_CART_MESSAGE });
+      const response = await chrome.tabs.sendMessage(tabId, message);
       if (response && typeof response === "object") return response;
       return { ok: false, code: "no-script", error: "The page did not answer." };
     } catch {
@@ -295,6 +304,7 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     onIncomingCart,
     getActivePage,
     readActiveCart,
+    checkActiveCart,
     readCapturePage,
     getOpenCapturePages,
     captureActiveSellerStock,
@@ -352,6 +362,7 @@ export function createWebHost({ window: win = globalThis.window, document: doc =
     onIncomingCart,
     getActivePage: async () => ({ tabId: null, url: "" }),
     readActiveCart: async () => unsupported,
+    checkActiveCart: async () => unsupported,
     readCapturePage: async () => unsupported,
     getOpenCapturePages: async () => [],
     captureActiveSellerStock: async () => unsupported,
