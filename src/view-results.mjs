@@ -3,12 +3,12 @@ import { escapeHtml, escapeAttribute } from "./utils.mjs";
 import { formatMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20260924c";
 import { formatEstimatedMoney, offerSubtotal, countryFlag, countryOptions } from "./format.mjs?v=20261221a";
 import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261218a";
-import { addOffersBySeller } from "./candidates.mjs?v=20260926b";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261221a";
-import { enrichOfferWithReference } from "./reference-prices.mjs?v=20261218a";
+import { addOffersBySeller } from "./candidates.mjs?v=20261223b";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261223b";
+import { enrichOfferWithReference } from "./reference-prices.mjs?v=20261223b";
 import { hasHighPricedCards, generateHighPriceNote } from "./price-verdict.mjs?v=20260509m";
-import { sellerPlanTemplate } from "./view-seller-plan.mjs?v=20261218a";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261221a";
+import { sellerPlanTemplate } from "./view-seller-plan.mjs?v=20261223b";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261223b";
 import {
   emptyStateBlockTemplate,
   ICON_CHART,
@@ -82,6 +82,7 @@ export function optimizationSummaryTemplate(result) {
     result.trusteeIncomplete ? "trustee fees are unknown for at least one selected seller" : "",
     result.insufficientGroups?.length ? "some requested copies are unavailable" : ""
   ].filter(Boolean);
+  const shippingEstimate = result.sellerCosts.some((sellerCost) => sellerCost.shippingEstimated) ? " (estimate)" : "";
   const totalNote = result.totalIncomplete
     ? `Known-cost subtotal only; ${incompleteNotes.join("; ") || "some costs need review"}. Savings are not calculated.`
     : "Buy the cards below from the selected sellers. Verify final totals at Cardmarket checkout.";
@@ -106,7 +107,7 @@ export function optimizationSummaryTemplate(result) {
         </div>
         <div class="summary-breakdown-row">
           <span>Shipping</span>
-          <strong>${escapeHtml(formatEstimatedMoney(shippingTotal))}</strong>
+          <strong>${escapeHtml(formatEstimatedMoney(shippingTotal))}${shippingEstimate}</strong>
         </div>
         <div class="summary-breakdown-row summary-breakdown-row-note">
           <span>${escapeHtml(trusteeLabel)}</span>
@@ -139,7 +140,7 @@ export function resultSummaryTemplate(result) {
   return `
     <div class="result-summary-strip">
       <div class="summary-metric summary-metric--total">
-        <div class="summary-metric-label">${result.partialPlan ? "Partial plan subtotal" : result.totalIncomplete ? "Known-cost subtotal" : "Total cost"}</div>
+        <div class="summary-metric-label">${result.partialPlan ? "Partial plan subtotal" : result.totalIncomplete ? "Known-cost subtotal" : result.estimated ? "Total cost (estimate)" : "Total cost"}</div>
         <div class="summary-metric-value">${escapeHtml(formatEstimatedMoney(result.selectedTotal))}</div>
       </div>
       <div class="summary-metric">

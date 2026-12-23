@@ -2,7 +2,10 @@
 // into extra optimizer candidates. Pure: card and variant keys are injected so this
 // module matches the app's grouping exactly.
 //
-// Demand stays the cart: a candidate is only used for a card that is already in the cart.
+// Demand stays the cart: a candidate is only used for a card that is already in the cart, and
+// never changes how many copies are wanted. It is tested against every demand with its card name
+// (three Swamp versions are three demands) and joins each one whose rules it meets: the demand's
+// printing rule (offer-groups.mjs) and the caller's candidateEligible (the applied wants row).
 // A candidate seller already in the cart is the same seller (same sellerIndex, country
 // and shipping calibration); any other seller is appended as a new seller entry.
 
@@ -32,8 +35,13 @@ export function mergeCandidateOffers({
   candidateEligible = () => true,
   maxPerCardSeller = MAX_CANDIDATES_PER_CARD_SELLER
 }) {
-  const stats = { received: 0, notInCart: 0, alreadyInCart: 0, excludedByDemand: 0, excludedByPreference: 0, beforeFilter: 0, afterFilter: 0, newSellers: 0, staleSellers: 0 };
-  const groupByKey = new Map(offerGroups.map((group) => [cardKey(group.displayCardName || group.cardName), group]));
+  const stats = { received: 0, notInCart: 0, alreadyInCart: 0, excludedByDemand: 0, otherPrinting: 0, excludedByPreference: 0, beforeFilter: 0, afterFilter: 0, newSellers: 0, staleSellers: 0 };
+  const groupsByKey = new Map();
+  for (const group of offerGroups) {
+    const key = group.cardKey ?? cardKey(group.displayCardName || group.cardName);
+    if (!groupsByKey.has(key)) groupsByKey.set(key, []);
+    groupsByKey.get(key).push(group);
+  }
   const sellers = [...cartSellers];
   const sellerIndexByName = new Map(cartSellers.map((seller, index) => [normalizeSellerName(seller.sellerName), index]));
   const candidatesByGroup = new Map(); // group → Map(sellerIndex → offers[])
@@ -54,29 +62,41 @@ export function mergeCandidateOffers({
 
     for (const captured of capture.offers) {
       stats.received += 1;
-      const group = groupByKey.get(cardKey(captured.cardName));
-      if (!group) {
+      const sameName = groupsByKey.get(cardKey(captured.cardName));
+      if (!sameName) {
         stats.notInCart += 1;
         continue;
       }
+      const samePrinting = demandsForPrinting(sameName, captured);
+      if (!samePrinting.length) {
+        stats.otherPrinting += 1;
+        continue;
+      }
       // The wants page also lists articles that are already in the cart.
-      if (seller.source !== "candidate" && isCartArticle(group, sellerIndex, captured)) {
+      if (seller.source !== "candidate" && samePrinting.some((group) => isCartArticle(group, sellerIndex, captured))) {
         stats.alreadyInCart += 1;
         continue;
       }
-      const offer = candidateOffer(captured, group, seller, sellerIndex, capture);
-      if (!candidateEligible({ capture, captured, group, offer })) {
+      const matches = samePrinting
+        .map((group) => ({ group, offer: candidateOffer(captured, group, seller, sellerIndex, capture) }))
+        .filter(({ group, offer }) => candidateEligible({ capture, captured, group, offer }));
+      if (!matches.length) {
         stats.excludedByDemand += 1;
         continue;
       }
-      if (!candidatesByGroup.has(group)) candidatesByGroup.set(group, new Map());
-      const bySeller = candidatesByGroup.get(group);
-      if (!bySeller.has(sellerIndex)) bySeller.set(sellerIndex, []);
-      bySeller.get(sellerIndex).push(offer);
+      for (const { group, offer } of matches) {
+        if (!candidatesByGroup.has(group)) candidatesByGroup.set(group, new Map());
+        const bySeller = candidatesByGroup.get(group);
+        if (!bySeller.has(sellerIndex)) bySeller.set(sellerIndex, []);
+        bySeller.get(sellerIndex).push(offer);
+      }
       stats.beforeFilter += 1;
     }
   }
 
+  // An offer that joined several demands counts once.
+  const keptOffers = new Set();
+  const refusedOffers = new Set();
   const mergedGroups = offerGroups.map((group) => {
     const bySeller = candidatesByGroup.get(group);
     const cartOffers = group.offers.map((offer) => (offer.source ? offer : { ...offer, source: "cart" }));
@@ -84,10 +104,10 @@ export function mergeCandidateOffers({
 
     const kept = [];
     bySeller.forEach((offers) => {
-      const filtered = prefilter(offers, variantPreferences[group.cardName] || variantPreferences[group.displayCardName] || {}, variantKey, maxPerCardSeller, stats);
+      const filtered = prefilter(offers, variantPreferences[group.cardName] || variantPreferences[group.displayCardName] || {}, variantKey, maxPerCardSeller, refusedOffers);
       kept.push(...filtered);
     });
-    stats.afterFilter += kept.length;
+    kept.forEach((offer) => keptOffers.add(listingKey(offer)));
     const prices = [...cartOffers, ...kept].map((offer) => Number(offer.unitPrice)).filter(Number.isFinite);
     return {
       ...group,
@@ -98,17 +118,38 @@ export function mergeCandidateOffers({
     };
   });
 
+  stats.afterFilter = keptOffers.size;
+  stats.excludedByPreference = [...refusedOffers].filter((key) => !keptOffers.has(key)).length;
   return { sellers, offerGroups: mergedGroups, stats };
+}
+
+const listingKey = (offer) => `${offer.sellerIndex}:${offer.itemIndex}`;
+
+// The demands of one card name whose printing rule the captured offer meets. A rule with a foil
+// state (Wizard demand) is exact: anything unknown on either side stays out.
+function demandsForPrinting(groups, captured) {
+  const productId = String(captured.productId || "");
+  const versions = groups.filter((group) => group.printingRule && !("foil" in group.printingRule));
+  return groups.filter((group) => {
+    const rule = group.printingRule;
+    if (!rule) return true;
+    if ("foil" in rule) {
+      return Boolean(productId) && rule.productIds.includes(productId) && typeof rule.foil === "boolean" && rule.foil === captured.foil;
+    }
+    // A cart version and an offer without a product ID (no picture on the page): the version
+    // cannot be told, so the offer stays with the last one, as before printing rules existed.
+    return productId ? rule.productIds.includes(productId) : group === versions.at(-1);
+  });
 }
 
 // Per (card, seller): apply the user's variant preferences, keep the cheapest offer per
 // variant, and at most `max` offers overall (cheapest first).
-function prefilter(offers, prefs, variantKey, max, stats) {
+function prefilter(offers, prefs, variantKey, max, refused) {
   const hasRequire = Object.values(prefs).some((pref) => pref === "require");
   const allowed = offers.filter((offer) => {
     const pref = prefs[variantKey(offer)] || "any";
     const ok = pref !== "exclude" && (!hasRequire || pref === "require");
-    if (!ok) stats.excludedByPreference += 1;
+    if (!ok) refused.add(listingKey(offer));
     return ok;
   });
   const cheapestByVariant = new Map();

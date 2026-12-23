@@ -15,6 +15,11 @@
     busy = false;
   }
 
+  // Every page was read, but not every announced offer: say that, not that pages are missing.
+  function unreadableReason(hits, offerCount) {
+    return `The page lists ${hits} ${hits === 1 ? "offer" : "offers"}, KAIKATA could read ${offerCount}.`;
+  }
+
   async function storeResult({ meta, result, storage, now = Date.now(), mergeRecent = false }) {
     if (!meta?.sellerName || !meta?.wantsListId) throw new Error("Seller or wants list is missing from the capture.");
     const stored = await storage.get(KEY);
@@ -25,16 +30,21 @@
       && now - Date.parse(previous.capturedAt) <= FRESH_MS;
     const byId = new Map((merge ? previous.offers || [] : []).map((offer) => [offer.idArticle, offer]));
     for (const offer of result?.offers || []) byId.set(offer.idArticle, offer);
+    const hits = Number.isFinite(meta.hits) ? meta.hits : null;
+    const totalPages = result?.totalPages ?? meta.pages ?? 1;
+    const pagesFetched = Number(result?.pagesFetched) || 0;
+    const allPagesRead = !result?.stoppedReason && pagesFetched > 0 && pagesFetched >= totalPages;
+    const allOffersRead = hits === null || byId.size >= hits;
     const entry = {
       sellerName: meta.sellerName,
       sellerCountry: meta.sellerCountry || previous?.sellerCountry || "",
       wantsListId: meta.wantsListId,
       capturedAt: new Date(now).toISOString(),
-      hits: Number.isFinite(meta.hits) ? meta.hits : null,
-      totalPages: result?.totalPages ?? meta.pages ?? 1,
-      pagesFetched: Number(result?.pagesFetched) || 0,
-      stoppedReason: result?.stoppedReason || null,
-      complete: result?.complete === true || (!result?.stoppedReason && meta.hits == null),
+      hits,
+      totalPages,
+      pagesFetched,
+      stoppedReason: result?.stoppedReason || (allPagesRead && !allOffersRead ? unreadableReason(hits, byId.size) : null),
+      complete: result?.complete === true || (!result?.stoppedReason && hits === null) || (allPagesRead && allOffersRead),
       offers: [...byId.values()]
     };
     captures[sellerKey] = entry;
@@ -57,7 +67,7 @@
     }
     const entry = await storeResult({ meta, result, storage, now, mergeRecent: mode === "page" });
     return { ok: true, sellerName: meta.sellerName, offerCount: entry.offers.length,
-      pagesFetched: result.pagesFetched, stoppedReason: result.stoppedReason || null };
+      pagesFetched: result.pagesFetched, stoppedReason: entry.stoppedReason };
   }
 
   globalThis.CartforgeStockCapture = { capture, storeResult, tryBegin, end, KEY };

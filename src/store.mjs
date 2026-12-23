@@ -26,6 +26,7 @@ export const STORE_META_KEY = "kaikataStoreV1";
 export const PANEL_STATE_KEY = "kaikataPanelStateV1";
 export const CART_SNAPSHOT_KEY = "cartforgeCartSnapshotV1";
 export const OVERLAY_FILTER_KEY = "cartforgeOverlayFilterV1";
+export const THEME_KEY = "kaikataThemeV1";
 export const STORE_VERSION = 1;
 export const PANEL_STATE_VERSION = 1;
 
@@ -36,6 +37,7 @@ export const WIRE_KEYS = [INCOMING_CART_KEY, CANDIDATES_KEY, CONFIRMED_PLAN_KEY,
 // recomputed (optimization result, shipping data, candidates impact, price references) or UI-only.
 export const PANEL_STATE_FIELDS = [
   "cartText",
+  "cartReadAt",
   "desiredQuantityByCard",
   "variantPreferences",
   "inputSource",
@@ -48,8 +50,11 @@ export const PANEL_STATE_FIELDS = [
   "openStep",
   "listsAccepted",
   "syncSkipped",
+  "syncDone",
   "walkDoneFor",
-  "flowCartKey"
+  "flowCartKey",
+  // The wants list in use and its accepted rows: { listId, overrides }, null without one.
+  "wantsApplied"
 ];
 
 // Panel-state migrations: PANEL_MIGRATIONS[n] upgrades schema n to n + 1. None yet; the table
@@ -159,5 +164,12 @@ export function createStore({ storage, now = () => Date.now() }) {
     await storage.remove(PANEL_STATE_KEY);
   }
 
-  return { init, loadPanelState, savePanelState, clearPanelState };
+  async function loadTheme() {
+    return (await storage.get(THEME_KEY))?.[THEME_KEY];
+  }
+  async function saveTheme(mode) {
+    if (!["light", "dark", "system"].includes(mode)) throw new TypeError("Invalid theme mode");
+    await storage.set({ [THEME_KEY]: { schemaVersion: 1, mode } });
+  }
+  return { init, loadPanelState, savePanelState, clearPanelState, loadTheme, saveTheme };
 }

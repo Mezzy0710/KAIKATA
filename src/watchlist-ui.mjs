@@ -62,7 +62,7 @@ function money(cents) {
   return new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" }).format(cents / 100);
 }
 
-function parseCents(value) {
+export function parseCents(value) {
   const clean = String(value || "").trim().replace(/\s|€/g, "");
   if (!/^\d+(?:[,.]\d{1,2})?$/.test(clean)) return null;
   const cents = Math.round(Number(clean.replace(",", ".")) * 100);

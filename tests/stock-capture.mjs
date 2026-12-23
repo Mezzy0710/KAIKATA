@@ -65,6 +65,16 @@ assert.equal(partial.pagesFetched, 1);
 assert.match(partial.stoppedReason, /429/);
 assert.equal(data[KEY].sampleseller.offers.length, 3, "partial capture survives a 429 stop");
 
+// One page read by hand: the saved capture says whether all announced offers could be read, and why not.
+const onePage = hits => html.replace("Page 1 of 12", "Page 1 of 1").replace(/\d+ Hits/, `${hits} Hits`);
+const load = (hits, mode = "full") => capture({ parser, mode, pageUrl: url, html: onePage(hits),
+  fetchPage: async requestUrl => ({ status: 200, url: requestUrl, text: async () => onePage(hits) }), sleep: async () => {}, storage, now: now + 4000 });
+const unreadable = await load(4);
+assert.equal(unreadable.stoppedReason, "The page lists 4 offers, KAIKATA could read 3.");
+assert.deepEqual([data[KEY].sampleseller.complete, data[KEY].sampleseller.stoppedReason], [false, "The page lists 4 offers, KAIKATA could read 3."]);
+assert.equal((await load(3)).stoppedReason, null);
+assert.deepEqual([data[KEY].sampleseller.complete, data[KEY].sampleseller.stoppedReason], [true, null], "all announced offers read");
+
 const rejected = await capture({ parser, mode: "page", pageUrl: url, html: "<h1>Challenge</h1>", fetchPage: forbiddenFetch, storage, now });
 assert.equal(rejected.ok, false);
 assert.equal(fetches, 0);

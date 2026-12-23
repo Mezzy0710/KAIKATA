@@ -14,20 +14,53 @@
 //   candidateSellers          usable wants-stock captures (already filtered for age / wants list)
 //   candidateStats            optional, "N offers" in the sync summary
 //   optimizationResult / optimizationStale          the plan on screen
-//   panelFlow                 { listsAccepted, syncSkipped, walkDoneFor }: "the user moved past" flags, UI only
+//   panelFlow                 { listsAccepted, syncSkipped, syncDone, walkDoneFor }: "the user moved past" flags, UI only
+//                             Captures never complete Stock: only "Prepare buying plan" (syncDone) or "Skip" (syncSkipped) do.
 //   confirmedPlan             summary of the plan stored for the cart tab (see summarizeConfirmedPlan)
 // Reopening a finished step changes only the open step (reduceFlow), never these.
 
 export const STEP_IDS = ["cart", "lists", "sync", "plan", "walk", "verify"];
 
-export const STEP_LABELS = {
-  cart: "Cart",
-  lists: "Lists",
-  sync: "Seller stock",
-  plan: "Plan",
-  walk: "Seller walk",
-  verify: "Verify"
+export const STEP_COPY = {
+  "cart": {
+    "label": "Cart",
+    "title": "Cart",
+    "sub": "Read the cart you want to optimize",
+    "tip": "KAIKATA reads sellers, cards, prices and shipping from your Cardmarket cart or a Shopping Wizard result. Nothing is changed on Cardmarket."
+  },
+  "lists": {
+    "label": "Lists",
+    "title": "Wants list",
+    "sub": "Confirm which cards and copies you need",
+    "tip": "Your wants list says which printing, language and condition count. Rows KAIKATA cannot verify are marked for review, so a wrong copy is never bought."
+  },
+  "sync": {
+    "label": "Stock",
+    "title": "Seller stock",
+    "sub": "Find stock that lowers your total",
+    "tip": "Optional. KAIKATA opens each seller's “Articles on my wants list” page one at a time (about 3 s each) and finds stock that lowers your total: a better price for a card you need, cards that fit in a shipment you already pay for, or cards that let you drop a seller and its shipping."
+  },
+  "plan": {
+    "label": "Plan",
+    "title": "Buying plan",
+    "sub": "Check the cheapest split, then confirm it",
+    "tip": "The optimizer tries every seller split, including shipping by country and weight and the trustee fee, and recommends the lowest total."
+  },
+  "walk": {
+    "label": "Add",
+    "title": "Add cards",
+    "sub": "Add the planned cards at each seller",
+    "tip": "Open each seller's page. Rows to add are marked ADD on Cardmarket; you click Cardmarket's own button. KAIKATA sees when the copies reach your cart."
+  },
+  "verify": {
+    "label": "Check",
+    "title": "Check cart",
+    "sub": "Remove what the plan drops",
+    "tip": "Your cart shows KEEP or REMOVE on every row. Remove the marked rows yourself; the counter here goes down to zero."
+  }
 };
+
+export const STEP_LABELS = Object.fromEntries(Object.entries(STEP_COPY).map(([id, copy]) => [id, copy.label]));
 
 export function pageTypeOf(pageType) {
   return typeof pageType === "string" ? pageType : pageType?.type || "other";
@@ -81,7 +114,7 @@ export function deriveStep(state, pageType) {
   if (!hasCart(state)) return "cart";
   const flow = state.panelFlow || {};
   if (!flow.listsAccepted) return "lists";
-  if (!captureCount(state) && !flow.syncSkipped) return "sync";
+  if (!flow.syncDone && !flow.syncSkipped) return "sync";
   if (!isPlanCurrent(state)) return "plan";
 
   const type = pageTypeOf(pageType);
@@ -110,7 +143,13 @@ export function walkKeyOf(plan) {
 
 // Whether a step has anything to do at all: a plan without add rows skips the walk.
 export function isStepSkipped(stepId, state) {
-  return stepId === "walk" && !addRowsOf(state).length;
+  return (stepId === "walk" && !addRowsOf(state).length)
+    || (stepId === "sync" && state?.panelFlow?.syncSkipped === true && !captureCount(state));
+}
+
+// "Skip, plan with the cart only": saved seller stock stays out of the plan.
+export function isCartOnly(flow) {
+  return flow?.syncSkipped === true && flow.syncDone !== true;
 }
 
 // open: the user's explicit choice (a finished step they reopened) or null for the current step.
@@ -146,7 +185,7 @@ export function describeSteps(state, pageType, override = null) {
 
 // cartKey: which cart the two "moved past" flags were given for (see cartKeyOf); a different
 // cart starts the flow again.
-export const INITIAL_FLOW = Object.freeze({ listsAccepted: false, syncSkipped: false, walkDoneFor: "", cartKey: "", open: null });
+export const INITIAL_FLOW = Object.freeze({ listsAccepted: false, syncSkipped: false, syncDone: false, walkDoneFor: "", cartKey: "", open: null, editable: false });
 
 // A short stable key of a canonical cart string (djb2): equal carts, equal keys.
 export function cartKeyOf(text) {
@@ -162,23 +201,46 @@ export function cartKeyOf(text) {
 // Flags given for another cart do not carry over; the user's open choice goes with them.
 export function flowForCart(flow, cartKey) {
   const base = { ...INITIAL_FLOW, ...(flow || {}) };
-  if (!cartKey) return base.listsAccepted || base.syncSkipped || base.cartKey ? { ...INITIAL_FLOW } : base;
+  if (!cartKey) return base.listsAccepted || base.syncSkipped || base.syncDone || base.cartKey || base.open || base.editable ? { ...INITIAL_FLOW } : base;
   return base.cartKey && base.cartKey !== cartKey ? { ...INITIAL_FLOW } : base;
+}
+
+// The flow of a saved panel state. Saves from before `syncDone` left Stock through captures or
+// through one button that set syncSkipped either way, so a save that skipped or planned is past it.
+export function restoreFlow(data = {}) {
+  const planned = data.wasOptimized === true;
+  const legacyPast = data.listsAccepted === undefined && planned; // from before the step flow
+  const syncSkipped = data.syncSkipped === true;
+  return {
+    ...INITIAL_FLOW,
+    listsAccepted: data.listsAccepted === true || legacyPast,
+    syncSkipped,
+    syncDone: data.syncDone === undefined ? syncSkipped || planned : data.syncDone === true,
+    walkDoneFor: typeof data.walkDoneFor === "string" ? data.walkDoneFor : "",
+    cartKey: typeof data.flowCartKey === "string" ? data.flowCartKey : "",
+    open: STEP_IDS.includes(data.openStep) ? data.openStep : null,
+    editable: data.openStep === "cart" && data.listsAccepted !== true
+  };
 }
 
 export function reduceFlow(flow, action) {
   const base = { ...INITIAL_FLOW, ...(flow || {}) };
   switch (action?.type) {
     case "reopen":
-      return STEP_IDS.includes(action.step) ? { ...base, open: action.step } : base;
+      return STEP_IDS.includes(action.step) ? { ...base, open: action.step, editable: action.editable === true } : base;
+    case "page-type-change":
     case "close-reopened":
-      return { ...base, open: null };
+      return { ...base, open: null, editable: false };
     case "accept-lists":
-      return { ...base, listsAccepted: true, cartKey: action.cartKey || base.cartKey, open: null };
+      return { ...base, listsAccepted: true, cartKey: action.cartKey || base.cartKey, open: null, editable: false };
     case "skip-sync":
-      return { ...base, syncSkipped: true, open: null };
+      return { ...base, syncSkipped: true, syncDone: false, open: null, editable: false };
+    case "finish-sync": // "Prepare buying plan": the plan uses the captured stock
+      return { ...base, syncSkipped: false, syncDone: true, open: null, editable: false };
+    case "restart-sync": // a new stock check: Stock is open until the user continues again
+      return { ...base, syncSkipped: false, syncDone: false, open: null, editable: false };
     case "walk-done":
-      return { ...base, walkDoneFor: String(action.walkKey || ""), open: null };
+      return { ...base, walkDoneFor: String(action.walkKey || ""), open: null, editable: false };
     case "reset": // a new or cleared cart starts the flow again
       return { ...INITIAL_FLOW };
     default:
@@ -221,6 +283,7 @@ export function stepSummary(stepId, state) {
     case "sync": {
       const count = captureCount(state);
       if (!count) return state?.panelFlow?.syncSkipped ? "Seller stock · skipped" : "Seller stock · none loaded";
+      if (isCartOnly(state?.panelFlow)) return "Seller stock · not used";
       const offers = Number(state?.candidateStats?.received);
       return `Seller stock · ${plural(count, "seller")}${Number.isFinite(offers) && offers > 0 ? ` · ${plural(offers, "offer")}` : ""}`;
     }
@@ -228,7 +291,7 @@ export function stepSummary(stepId, state) {
       const result = state?.optimizationResult;
       if (!result || state.optimizationStale) return "Plan · not optimized yet";
       const parts = [euro(result.selectedTotal), plural(result.usedSellers?.length || 0, "seller")];
-      if (Number(result.savings) > 0.004) parts.push(`saves ${euro(result.savings)}`);
+      if (Number(result.savings) > 0.004) parts.push(`saves ${euro(result.savings)}${result.estimated ? " (estimate)" : ""}`);
       if (isPlanCurrent(state)) parts.push("confirmed");
       return `Plan · ${parts.join(" · ")}`;
     }
@@ -313,8 +376,8 @@ export function primaryAction(stepId, state, pageType) {
       return { label: "Continue to seller stock", action: "accept-lists", disabled: !hasCart(state) };
     case "sync":
       return captureCount(state)
-        ? { label: "Continue to the plan", action: "skip-sync", disabled: false }
-        : { label: "Skip seller stock", action: "skip-sync", disabled: false };
+        ? { label: "Prepare buying plan →", action: "finish-sync", disabled: false }
+        : { label: "Skip, plan with the cart only", action: "skip-sync", disabled: false };
     case "plan":
       if (!state?.optimizationResult || state.optimizationStale) {
         return { label: state?.optimizationResult ? "Re-optimize your cart" : "Optimize your cart", action: "optimize", disabled: false };

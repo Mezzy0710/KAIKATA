@@ -3,6 +3,27 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 2.9.0
+
+Side panel redesign, part 1: theme, shell, stepper, Home
+
+Side panel redesign, part 2: Cart and Lists steps, and a Watchlist where you search cards by name (refresh daily prices once to load the names)
+
+Side panel redesign, part 3: Stock step
+
+- Stock stays open until you choose "Prepare buying plan" or "Skip, plan with the cart only". Before, a single saved seller was enough to jump to the plan.
+- One row per seller of your cart or Wizard result: waiting, reading page x of y, checked, partly read, failed or skipped, with the reason. Stock from other sellers is listed separately and not counted.
+- Each checked seller shows its offers for your list, what they do to your total, and why an offer is or is not used. After stopping, only the remaining sellers are read.
+- "Plan with the cart only" now ignores saved seller stock.
+- The "Wants stock" card in the plan is readable in dark mode.
+
+Seller stock now counts for a Shopping Wizard result
+
+- Offers are matched by card name plus the wants row's own rules. Without an applied wants list, only the same printing and finish counts. Several versions of one card (Swamp V.1, V.2, V.3) each get their own printing, in a cart too.
+- The plan can use cheaper stock for a Wizard result. The Wizard reports no trustee fees and priced its own shipments, so these savings and costs are marked "(estimate)". Adding or swapping cards never lowers a seller's shipping below the Wizard's price; only removing cards keeps that price; without a matching shipping rate it stays unknown.
+- Only stock of the applied wants list counts for a Wizard result.
+- A partly read seller shows the real reason, for example "The page lists 5 offers, KAIKATA could read 4." The page budget is named only when it was the cause.
+
 ## 2.8.0 — 2026-12-21
 
 - **Step 8 seller stock sync**: one panel action builds seller-specific `Articles on My Wants List` URLs from the selected Wants list and the current cart or Wizard sellers. It runs only in an already-open Cardmarket tab's content script, sequentially, with 2–4 second spacing and a shared 40-page ceiling. The panel previews sellers, page budget and estimated spacing time, reports progress, and can cancel the run.

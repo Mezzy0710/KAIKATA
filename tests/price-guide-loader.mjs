@@ -51,7 +51,8 @@ assert.equal(cache.priceGuideCreatedAt, "2026-12-21T02:46:53+0100");
 assert.equal(cache.savedAt, NOW);
 assert.equal(cache.rows.length, 3, "9999 has no product entry; 9040, 9041 and 5 remain");
 assert.ok(!JSON.stringify(cache).includes("avg30"), "unused price fields are dropped");
-assert.ok(!JSON.stringify(cache).includes("Ancient Tomb"), "names are dropped");
+assert.deepEqual(cache.names, { 172: "Ancient Tomb", 90410: "Other", 55: "No price" }, "one name per card, for the watchlist search");
+assert.ok(!JSON.stringify(cache.rows).includes("Ancient Tomb"), "rows stay compact: names are not repeated per printing");
 const lookup = createPriceGuideLookup(cache);
 assert.equal(lookup.productFor(9040).idMetacard, 172);
 assert.equal(lookup.lowFor({ idProduct: 9040 }), 90);
@@ -154,12 +155,13 @@ assert.equal(describePriceGuide(cache, NOW + 3 * 86400000).stale, true);
   const priceGuides = []; const products = [];
   for (let i = 1; i <= 125000; i += 1) {
     priceGuides.push({ idProduct: i, idCategory: 1, avg: 1.23, low: 0.5, trend: 1.17, avg1: 1, avg7: 1, avg30: 1, "avg-foil": 2.5, "low-foil": 1.99, "trend-foil": 2.35, "avg1-foil": 1, "avg7-foil": 1, "avg30-foil": 1 });
-    products.push({ idProduct: i, name: `Card ${i}`, idCategory: 1, categoryName: "Magic Single", idExpansion: 1 + (i % 400), idMetacard: 100000 + (i % 80000), dateAdded: "2007-01-01 00:00:00" });
+    products.push({ idProduct: i, name: `Realistic Card Name ${i % 80000}`, idCategory: 1, categoryName: "Magic Single", idExpansion: 1 + (i % 400), idMetacard: 100000 + (i % 80000), dateAdded: "2007-01-01 00:00:00" });
   }
   const big = compactPriceGuide({ priceGuide: { createdAt: priceGuideFile.createdAt, priceGuides }, productList: { createdAt: productListFile.createdAt, products }, savedAt: NOW });
   const bytes = JSON.stringify(big).length;
+  console.log(`compact guide, 125k printings: ${(bytes / 1048576).toFixed(1)} MB`);
   assert.equal(big.rows.length, 125000);
-  assert.ok(bytes < 7 * 1024 * 1024, `compact guide is ${bytes} bytes`);
+  assert.ok(bytes < 8 * 1024 * 1024, `compact guide is ${bytes} bytes`);
 }
 
 console.log("✓ price guide loader: validate, compact, store, failure keeps storage untouched, resolves pending Any-expansion form, alerts/signals read compact rows");

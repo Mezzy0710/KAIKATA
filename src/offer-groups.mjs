@@ -17,8 +17,12 @@ export function getComparableDisplayName(cardName) {
 //    different versions of it (Swamp (V.1), (V.2), (V.3) at the same seller): those are
 //    different products bought together, not alternatives. Each version keeps its "(V.n)"
 //    name, so its desired quantity and offers are its own.
-// The wants-page candidate key (normalizeOfferKey) always strips the suffix, so candidates
-// only join merged demands.
+//
+// Each group also says which seller-stock offers it accepts (candidates.mjs):
+//  - `cardKey` is the plain card key; the group's `cardName` may add a version, product or finish.
+//  - `printingRule` { productIds, foil } limits it to its own printing: always for a Wizard demand
+//    (exact product and foil state), and for a split cart version whose product IDs are known.
+//    null = any printing. An applied wants row replaces it with the user's own rules.
 const VERSION_SUFFIX = /\s+\(V\.\d+\)\s*$/i;
 
 function versionOf(cardName) {
@@ -105,6 +109,8 @@ export function buildOfferGroups(sellers) {
       if (!groups.has(cardKey)) {
         groups.set(cardKey, {
           cardName,
+          cardKey: baseKey,
+          split: Boolean(version),
           variantMaxQty: new Map(),
           lowestUnitPrice: Number.POSITIVE_INFINITY,
           highestUnitPrice: 0,
@@ -178,6 +184,8 @@ export function buildOfferGroups(sellers) {
       const requiredQuantity = [...group.variantMaxQty.values()].reduce((a, b) => a + b, 0);
       return {
         cardName: group.cardName,
+        cardKey: group.cardKey,
+        printingRule: printingRuleFor(group, wizardSelection),
         requiredQuantity,
         variantCount: group.variantMaxQty.size,
         sellerCount: new Set(group.offers.map((o) => o.sellerName)).size,
@@ -190,6 +198,13 @@ export function buildOfferGroups(sellers) {
       };
     })
     .sort((a, b) => a.cardName.localeCompare(b.cardName));
+}
+
+function printingRuleFor(group, wizardSelection) {
+  const productIds = [...new Set(group.offers.map((offer) => String(offer.productId || "")))];
+  // One Wizard group holds one product and one foil state (see cardKey above); null = unknown.
+  if (wizardSelection) return { productIds, foil: group.offers[0].foil };
+  return group.split && !productIds.includes("") ? { productIds } : null;
 }
 
 export function unresolvedOfferRows(sellers) {

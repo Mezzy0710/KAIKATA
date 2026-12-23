@@ -7,7 +7,7 @@ import {
   PANEL_STATE_KEY,
   STORE_VERSION,
   PANEL_STATE_FIELDS
-} from "../src/store.mjs";
+} from "../src/store.mjs?v=20261223a";
 import {
   INCOMING_CART_KEY,
   CANDIDATES_KEY,
@@ -96,6 +96,7 @@ for (const schemaVersion of [1, 2]) {
   assert.equal(await store.loadPanelState(), null, "nothing saved yet");
   await store.savePanelState({
     cartText: "CARTFORGE_CART={}",
+    cartReadAt: 1797854400000,
     desiredQuantityByCard: { swamp: 2 },
     variantPreferences: { swamp: { foil: true } },
     inputSource: "extension",
@@ -106,8 +107,10 @@ for (const schemaVersion of [1, 2]) {
     openStep: "plan",
     listsAccepted: true,
     syncSkipped: false,
+    syncDone: true,
     walkDoneFor: "s1",
     flowCartKey: "c1x-10",
+    wantsApplied: { listId: "7", overrides: { 1: ["offer language is unknown"] } },
     optimizationResult: { huge: "derived data must not be stored" },
     priceReferences: { a: 1 }
   });
@@ -116,10 +119,11 @@ for (const schemaVersion of [1, 2]) {
   assert.deepEqual(Object.keys(stored.state).sort(), [...PANEL_STATE_FIELDS].sort());
   const loaded = await store.loadPanelState();
   assert.equal(loaded.state.cartText, "CARTFORGE_CART={}");
+  assert.equal(loaded.state.cartReadAt, 1797854400000);
   assert.deepEqual(loaded.state.desiredQuantityByCard, { swamp: 2 });
   assert.equal(loaded.state.wasOptimized, true);
   assert.equal(loaded.state.optimizationResult, undefined);
-  assert.deepEqual([loaded.state.openStep, loaded.state.listsAccepted, loaded.state.syncSkipped, loaded.state.flowCartKey], ["plan", true, false, "c1x-10"], "step flow fields round-trip");
+  assert.deepEqual([loaded.state.openStep, loaded.state.listsAccepted, loaded.state.syncSkipped, loaded.state.syncDone, loaded.state.flowCartKey], ["plan", true, false, true, "c1x-10"], "step flow fields round-trip");
   await store.savePanelState({ cartText: "CARTFORGE_CART={}", wasOptimized: false });
   const older = await store.loadPanelState();
   assert.equal(older.state.openStep, undefined, "a save from before the step flow still loads");
