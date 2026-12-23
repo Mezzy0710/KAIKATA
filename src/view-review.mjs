@@ -2,16 +2,16 @@
 import { state } from "./app-context.mjs?v=20261218a";
 import { formatMoney } from "./parser.mjs?v=20260924c";
 import { escapeAttribute, escapeHtml } from "./utils.mjs";
-import { hasAnyPreference, makeVariantKey } from "./offer-groups.mjs?v=20261221a";
+import { hasAnyPreference, makeVariantKey } from "./offer-groups.mjs?v=20261223b";
 import { tooltipChip } from "./view-helpers.mjs?v=20261218a";
 import {
   getReferenceData,
   formatReferenceMoney,
   referenceErrorLabel,
   referenceDeltaTitle
-} from "./reference-prices.mjs?v=20261218a";
+} from "./reference-prices.mjs?v=20261223b";
 import { calculatePriceDelta, getDeltaColor, formatDeltaDisplay } from "./price-verdict.mjs?v=20260509m";
-import { captureNotes, describeCandidateImpact } from "./candidate-impact.mjs?v=20261221a";
+import { captureNotes, describeCandidateImpact } from "./candidate-impact.mjs?v=20261223b";
 
 export function desiredCardsTableTemplate(offerGroups) {
   const cardCount = offerGroups.length;
@@ -216,7 +216,7 @@ export function candidateStatusTemplate() {
     let lead = `Wants stock loaded: ${checked}`;
     let rest = ` (${stats.beforeFilter} for cards in your cart). Optimize to see whether it beats your cart.`;
     if (impact?.state === "improved") {
-      lead = `Wants stock: ${checked} — ${impact.savings === null ? "better plan" : `saves ${formatMoney(impact.savings)}`}`;
+      lead = `Wants stock: ${checked} — ${impact.savings === null ? "better plan" : `saves ${formatMoney(impact.savings)}${impact.estimate ? " (estimate)" : ""}`}`;
       rest = ".";
     } else if (impact?.state === "nothing-better") {
       lead = `Wants stock: ${checked} — nothing beats your cart`;

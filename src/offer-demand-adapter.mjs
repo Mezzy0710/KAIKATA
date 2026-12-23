@@ -1,6 +1,6 @@
 // Explicit boundary between 6B page captures and the existing cart offer groups.
 // Every unresolved field remains a blocking ambiguity until the user records an override.
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261221a';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261223b';
 
 // Worst to best. Wants lists carry the code, offers the full name.
 const CONDITION_RANKS = new Map([['po', 'poor'], ['pl', 'played'], ['lp', 'light played'], ['gd', 'good'], ['ex', 'excellent'], ['nm', 'near mint'], ['mt', 'mint'], ['m', 'mint']]
@@ -97,7 +97,7 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }
     if (blocking.length) ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: blocking });
     const eligible = checked.filter(item => item.check.eligible || (item.check.reasons.length > 0 && item.check.reasons.every(reason => allowed.has(reason)))).map(item => item.offer);
     const demandKey = `want:${key}:${base.cardName}`;
-    groups.push({ ...base, cardName: demandKey, displayCardName: base.cardName, offers: eligible, requiredQuantity: want.quantity, variantCount: new Set(eligible.map(o => `${o.productId}|${o.setName}|${o.language}|${o.condition}|${o.foil}`)).size || 1, wantRow: want.row, wantId: key, exactPrinting: want.productPath === "product", selectedWant: { ...want }, allowedUnknownWantReasons: [...allowed] });
+    groups.push({ ...base, cardName: demandKey, displayCardName: base.cardName, cardKey: normalizeOfferKey(want.cardName), printingRule: null, offers: eligible, requiredQuantity: want.quantity, variantCount: new Set(eligible.map(o => `${o.productId}|${o.setName}|${o.language}|${o.condition}|${o.foil}`)).size || 1, wantRow: want.row, wantId: key, exactPrinting: want.productPath === "product", selectedWant: { ...want }, allowedUnknownWantReasons: [...allowed] });
     desiredQuantityByCard[demandKey] = want.quantity;
   }
   return { groups, desiredQuantityByCard, ambiguities, warnings };

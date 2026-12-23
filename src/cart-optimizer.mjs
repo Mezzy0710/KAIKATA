@@ -2,15 +2,15 @@
 import { buildShippingIndex } from "./parser.mjs?v=20260924c";
 import { state } from "./app-context.mjs?v=20261218a";
 import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261221a";
-import { makeVariantKey } from "./offer-groups.mjs?v=20261221a";
+import { makeVariantKey } from "./offer-groups.mjs?v=20261223b";
 import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261218a";
 import {
   buildInitialAssignment,
   optimizeBySellerMoves,
   assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
-} from "./optimizer-search.mjs?v=20261221a";
-import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261221b";
+} from "./optimizer-search.mjs?v=20261223b";
+import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261223b";
 
 export function optimizeCart(sellers, offerGroups) {
   const shippingRecords = buildShippingIndex(state.shippingData);
@@ -70,6 +70,10 @@ export function optimizeCart(sellers, offerGroups) {
   const unresolvedSellers = usedSellers.filter(({ sellerIndex }) => costBySellerIndex.get(sellerIndex)?.source === "unresolved");
   const unknownTrusteeSellers = usedSellers.filter(({ seller }) => seller.trusteeUnknown === true);
   const changedWizardShipping = usedSellers.filter(({ sellerIndex }) => costBySellerIndex.get(sellerIndex)?.shippingUnknown === true);
+  const estimatedWizardShipping = usedSellers.filter(({ sellerIndex }) => costBySellerIndex.get(sellerIndex)?.shippingEstimated === true);
+  const estimatedTrustee = usedSellers.some(({ seller }) => seller.trusteeEstimated === true);
+  // Wizard costs that Cardmarket did not report for this plan (a cart's own fee estimate is not one).
+  const estimated = estimatedWizardShipping.length > 0 || estimatedTrustee;
   const shippingIncomplete = unresolvedShippingCosts.length > 0;
   const trusteeIncomplete = unknownTrusteeSellers.length > 0;
   const comparisonIncomplete = insufficientGroups.length > 0 || shippingIncomplete || trusteeIncomplete || !Number.isFinite(currentTotal);
@@ -108,6 +112,12 @@ export function optimizeCart(sellers, offerGroups) {
     costNotes.push(`Shipping for ${changedWizardShipping.length} changed Wizard shipment(s) is unknown; the Wizard-observed charge is shown as a reference only.`);
     warnings.push("At least one Wizard shipment changed; its observed shipping price may not apply and savings are not calculated.");
   }
+  if (estimatedWizardShipping.length) {
+    costNotes.push(`Shipping for ${estimatedWizardShipping.length} changed Wizard shipment(s) is an estimate: at least the Wizard's price, more if the shipping table says so.`);
+  }
+  if (estimatedTrustee) {
+    costNotes.push("The Wizard result does not report trustee fees; they are an estimate.");
+  }
   if (unresolvedShippingCosts.length && !changedWizardShipping.length) {
     costNotes.push(`Shipping is unknown for ${unresolvedShippingCosts.length} selected seller(s); unknown shipping is excluded from the known-cost subtotal.`);
   }
@@ -120,7 +130,7 @@ export function optimizeCart(sellers, offerGroups) {
   const partialPlan = insufficientGroups.length > 0;
   const statusLabel = partialPlan
     ? "Action required"
-    : unresolvedShippingCosts.length || countryWarnings.length || unknownTrusteeSellers.length || changedWizardShipping.length || !Number.isFinite(currentTotal)
+    : unresolvedShippingCosts.length || countryWarnings.length || unknownTrusteeSellers.length || changedWizardShipping.length || estimated || !Number.isFinite(currentTotal)
       ? "Needs review"
       : "Best plan ready";
 
@@ -144,6 +154,7 @@ export function optimizeCart(sellers, offerGroups) {
     shippingIncomplete,
     trusteeIncomplete,
     comparisonIncomplete,
+    estimated,
     partialPlan,
     unknownTrustee: unknownTrusteeSellers.length > 0,
     usedSellers,

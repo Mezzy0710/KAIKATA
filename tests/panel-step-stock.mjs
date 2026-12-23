@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { __testing } from '../src/app.mjs';
-import { mergeCandidateOffers } from '../src/candidates.mjs?v=20260926b';
-import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261223a';
+import { mergeCandidateOffers } from '../src/candidates.mjs?v=20261223b';
+import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261223b';
 import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261221a';
-import { wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261222a';
-import { createStockComparer, createStockStep, drawStockStep, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261223a';
+import { wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261223b';
+import { createStockComparer, createStockStep, drawStockStep, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261223b';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const LIST = '90000001', NOW = Date.parse('2026-12-23T12:00:00Z');
@@ -203,16 +203,30 @@ const labels = row => row.offers.map(item => item.label);
   assert.equal(rowOf(estimate.view(), 'Seller02').estimate, true);
 }
 {
-  // Wizard demands are named per product, so stock offers never match them today. Say so instead of
-  // claiming the offers do not help or the card is not in the result.
+  // A Wizard result is compared like a cart: only the same printing and finish count, fees are estimated.
   const raw = parseExtractedCartPayload(read('fixtures/real-cart-2026-12.txt'), state.shippingData).parsed;
   const payload = wizardCaptureToCartPayload({ data: { sellers: raw.sellers.map(seller => ({ sellerName: seller.sellerName, country: seller.sellerCountry, articleValue: 1, shipping: 1, total: 2, articles: seller.items.map(item => ({ idArticle: item.articleId, idProduct: item.productId || '7', cardName: item.cardName, quantity: item.quantity, unitPrice: item.price, foil: false, extras: [] })) })) } });
   const parsed = parseExtractedCartPayload(JSON.stringify(payload), state.shippingData).parsed;
-  view = compare(parsed, [capture('Seller04', { offers: [offer(1, 'Hardened Scales', 0.01), offer(2, 'Elsewhere', 1)] })]).view();
+  const productId = raw.sellers.flatMap(seller => seller.items).find(item => item.cardName === 'Hardened Scales').productId;
+  view = compare(parsed, [capture('Seller04', { offers: [
+    offer(1, 'Hardened Scales', 0.01, { productId }), offer(2, 'Elsewhere', 1), offer(3, 'Hardened Scales', 0.01, { productId: '1' }), offer(4, 'Hardened Scales', 0.01, { productId, foil: true })
+  ] })]).view();
   const row = rowOf(view, 'Seller04');
-  assert.deepEqual(labels(row), ['Not compared', 'Not in your cart']);
-  assert.equal(row.outcome, 'KAIKATA could not compare these offers with your Wizard result');
-  assert.ok(!view.alerts.some(alert => /does not lower/.test(`${alert.strong} ${alert.text}`)));
+  assert.deepEqual(labels(row), ['Used in the plan', 'Not in your cart', 'No exact printing match', 'No exact printing match']);
+  assert.equal(row.estimate, true);
+  const alert = view.alerts.find(item => /save/i.test(item.strong));
+  assert.deepEqual([alert.tone, /\(estimate\)/.test(alert.strong), /trustee fees of this result/.test(alert.text)], ['success', true, false]);
+}
+{
+  // Stock of a list that is not applied is not in the plan, for a cart and for a Wizard result.
+  const names = new Set(['shop02']);
+  for (const parsed of [wizard, { ...wizard, source: 'extension' }]) {
+    assert.equal(model({ parsed, captures: [capture('Shop01')], planNames: names }).rows[0].outcome, 'Not used: read for another wants list');
+  }
+  // A page whose offers could not all be read says so.
+  const reason = 'The page lists 5 offers, KAIKATA could read 4.';
+  const partial = model({ captures: [capture('Shop01', { complete: false, hits: 5, stoppedReason: reason })] }).rows[0];
+  assert.deepEqual([partial.status, partial.detail], ['partial', reason]);
 }
 
 {

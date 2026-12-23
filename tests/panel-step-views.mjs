@@ -4,14 +4,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261221a';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261221a';
-import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261221a';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261223b';
+import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261223b';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
 import { panelMoney } from '../src/panel-view.mjs?v=20261222a';
 import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261222a';
-import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261222a';
-import { WATCH_FORM_DEFAULTS, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261223a';
+import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261223b';
+import { WATCH_FORM_DEFAULTS, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261223b';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const shipping = JSON.parse(read('../shipping_data.json'));
@@ -19,6 +19,8 @@ const parsed = parseExtractedCartPayload(read('fixtures/real-cart-2026-12.txt'),
 const CART = 'https://www.cardmarket.com/de/Magic/ShoppingCart', LIST = 'https://www.cardmarket.com/en/Magic/Wants/90000001';
 const page = (type, url = '') => ({ type, url });
 const NOW = Date.parse('2026-12-22T12:00:00Z');
+// Drawn views read the clock themselves (a price hit lasts 24 hours), so the clock stands still here.
+Date.now = () => NOW;
 
 // ── money, country ─────────────────────────────────────────────────────────────────────────
 assert.equal(panelMoney(324.13), '€324.13');

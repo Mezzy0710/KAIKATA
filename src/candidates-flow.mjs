@@ -1,12 +1,12 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
 import { state, ui } from "./app-context.mjs?v=20261218a";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261221a";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20260926b";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261221a";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261221a";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261223b";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261223b";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261223b";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261223b";
 import { host } from "./host.mjs?v=20261221b";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
-import { adaptSelectedWants, candidateOfferEligible } from "./offer-demand-adapter.mjs?v=20261222a";
+import { adaptSelectedWants, candidateOfferEligible } from "./offer-demand-adapter.mjs?v=20261223b";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Always false on the website and in the app tab. Returns whether it changed.
@@ -17,6 +17,10 @@ export function setPlanCartOnly(value) {
   return changed;
 }
 const planCaptures = () => cartOnly ? [] : state.candidateSellers;
+
+// The wants list applied to the current cart or Wizard result; a new import has none.
+let applied = { parsed: null, listId: "" };
+const appliedListId = () => applied.parsed === state.parsed && state.activeDemandGroups ? applied.listId : "";
 
 // The one merge of captures into the cart's offers, with the user's demand and preferences.
 export function mergeStock(sellers, offerGroups, captures) {
@@ -74,6 +78,8 @@ export function runPlanOptimization() {
 }
 
 export function applyWantsCapture(capture, overrides = {}) {
+  const listId = String((capture?.data || capture)?.id || "");
+  const listChanged = appliedListId() !== listId;
   const base = buildOfferGroups(state.parsed.sellers || []);
   const adapted = adaptSelectedWants({ capture, offerGroups: base, overrides });
   state.activeDemandGroups = adapted.groups;
@@ -83,32 +89,43 @@ export function applyWantsCapture(capture, overrides = {}) {
   state.optimizationResult = null;
   state.optimizationStale = true;
   state.candidateImpact = null;
+  applied = { parsed: state.parsed, listId };
   ui.render();
+  // A Wizard result has no wants list of its own: which stock counts depends on the applied one.
+  if (listChanged && isWizard()) void loadCandidatesFromExtension();
   return adapted;
 }
 
-// Asks the extension for wants-page captures: after every cart import, and again when
-// captures change (extension page) or the user comes back to this tab (website).
+const isWizard = () => state.parsed?.source === "wizard-capture";
 
+// Asks the extension for wants-page captures: after every cart import, and again when
+// captures change (extension page), the user comes back to this tab (website), or a wants list
+// is applied to a Wizard result. A Wizard result names no wants list, so only stock of its
+// applied list counts; before one is applied, of the list selected in the panel.
 export async function loadCandidatesFromExtension({ onReturn = false } = {}) {
   if (!state.parsed.sellers?.length) return;
   const parsedAtRequest = state.parsed;
+  const listId = isWizard() ? appliedListId() : "";
   // The extension only sends captures < 24 h old from the cart's wants list(s).
-  const response = await host.getCandidates({ wantsListIds: state.parsed.wantsListIds || [] });
-  if (state.parsed !== parsedAtRequest) return;
-  const received = response.ok ? response.sellers || [] : [];
+  const response = await host.getCandidates({ wantsListIds: listId ? [listId] : state.parsed.wantsListIds || [] });
+  if (state.parsed !== parsedAtRequest || (isWizard() && appliedListId() !== listId)) return;
+  const sent = response.ok ? response.sellers || [] : [];
+  // The host also sends stock of the selected list, or of every list when it knows none.
+  const received = !isWizard() ? sent
+    : listId ? sent.filter((capture) => String(capture.wantsListId || "") === listId)
+    : response.fallback ? [] : sent;
   // Extension 1.1.x flags stale captures instead of filtering them.
   const staleFlagged = received.filter((capture) => capture.stale).length;
   const sellers = received.filter((capture) => !capture.stale);
   const excluded = {
     stale: (Number(response.excluded?.stale) || 0) + staleFlagged,
-    otherWantsList: Number(response.excluded?.otherWantsList) || 0
+    otherWantsList: (Number(response.excluded?.otherWantsList) || 0) + sent.length - received.length
   };
   const signature = `${sellers.map((capture) => `${capture.sellerName}|${capture.capturedAt}|${capture.offers?.length}`).join(";")}#${excluded.stale}/${excluded.otherWantsList}`;
   if (onReturn && (!response.ok || signature === state.candidateSignature)) return;
   state.candidateSignature = signature;
   state.candidateExcluded = excluded;
-  state.candidateFallback = Boolean(response.ok && (response.fallback ?? !(state.parsed.wantsListIds || []).length));
+  state.candidateFallback = Boolean(response.ok && !isWizard() && (response.fallback ?? !(state.parsed.wantsListIds || []).length));
   if (onReturn && state.optimizationResult && !cartOnly) {
     state.optimizationStale = true;
     updateWorkflowStatus("Needs review", "warning", "Captured offers changed. Re-optimize to use them.");

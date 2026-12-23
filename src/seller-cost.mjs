@@ -23,31 +23,20 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
   const quantity = offers.reduce((sum, offer) => sum + Number(offer.requiredQuantity || offer.quantity || 1), 0);
 
   const hasOverride = seller.shippingCostOverride !== null && seller.shippingCostOverride !== undefined && Number.isFinite(seller.shippingCostOverride);
-  const wizardShipmentChanged = seller.shippingCostObserved === true && !isEquivalentObservedShipment(seller, offers);
-  const shippingResult = wizardShipmentChanged
-    ? {
-        ok: false,
-        cost: null,
-        method: "Wizard-observed shipping (reference only)",
-        tracked: seller.trackingStatus === "tracked",
-        isRegistered: false,
-        country: seller.sellerCountry || "",
-        cardCount: quantity,
-        estimatedWeight: null,
-        trackedRequired: false,
-        eligibleCount: 0,
-        candidateCount: 0,
-        reason: "Wizard shipment contents changed; observed shipping cannot be applied to this basket"
-      }
+  const shipmentChange = seller.shippingCostObserved === true ? observedShipmentChange(seller, offers) : "same";
+  const wizardShipmentChanged = shipmentChange !== "same";
+  const tableShipping = () => calculateShippingCost({
+    // A Map holds calibrated per-seller rows (see shipping-calibration.mjs).
+    shippingRecords: shippingRecords instanceof Map ? shippingRecords.get(sellerIndex) || [] : shippingRecords,
+    country: seller.sellerCountry,
+    cardCount: quantity,
+    orderValue: articleValue
+  });
+  const shippingResult = shipmentChange === "changed"
+    ? changedWizardShipping(seller, quantity, tableShipping())
     : hasOverride
     ? applyShippingOverride(seller, offers)
-    : calculateShippingCost({
-        // A Map holds calibrated per-seller rows (see shipping-calibration.mjs).
-        shippingRecords: shippingRecords instanceof Map ? shippingRecords.get(sellerIndex) || [] : shippingRecords,
-        country: seller.sellerCountry,
-        cardCount: quantity,
-        orderValue: articleValue
-      });
+    : tableShipping();
 
   const trusteeMethod = shippingResult.ok ? shippingResult.method : seller.shippingMethod;
   const trusteeTracked = shippingResult.ok ? shippingResult.tracked : seller.trackingStatus === "tracked";
@@ -84,6 +73,7 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
       trusteeSourceLabel,
       shippingValue: wizardShipmentChanged ? null : Number.POSITIVE_INFINITY,
       shippingUnknown: wizardShipmentChanged,
+      shippingEstimated: false,
       shippingReferenceValue: wizardShipmentChanged && Number.isFinite(seller.shippingValue) ? seller.shippingValue : null,
       totalCost: Number.POSITIVE_INFINITY,
       shippingDebug: shippingResult,
@@ -96,7 +86,7 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
   return {
     sellerIndex,
     source: hasOverride ? "manual_override" : "recalculated",
-    sourceLabel: hasOverride ? "Manual shipping cost override" : "Dynamic shipping from table",
+    sourceLabel: wizardShipmentChanged ? "Estimated: the contents of this Wizard shipment changed" : hasOverride ? "Manual shipping cost override" : "Dynamic shipping from table",
     articleValue,
     quantity,
     estimatedWeight: shippingResult.estimatedWeight,
@@ -112,11 +102,48 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
     trusteeSourceLabel,
     shippingValue,
     shippingUnknown: false,
-    shippingReferenceValue: null,
+    shippingEstimated: wizardShipmentChanged,
+    shippingReferenceValue: wizardShipmentChanged && Number.isFinite(seller.shippingValue) ? seller.shippingValue : null,
     totalCost: roundMoney(shippingValue + trusteeFeeValue),
     shippingDebug: shippingResult,
     trusteeDebug: trusteeResult
   };
+}
+
+// The Wizard priced one exact shipment. With cards added or swapped the price can only be
+// estimated: the table's price for the new contents, but never less than the Wizard saw.
+// Without a valid table row it stays unknown. (Only removing cards keeps the observed price.)
+function changedWizardShipping(seller, quantity, table) {
+  if (table.ok) {
+    const observed = Number.isFinite(seller.shippingCostOverride) ? seller.shippingCostOverride : Number(seller.shippingValue || 0);
+    return { ...table, cost: Math.max(observed, table.cost), reason: "Estimated for changed Wizard shipment contents" };
+  }
+  return {
+    ok: false,
+    cost: null,
+    method: "Wizard-observed shipping (reference only)",
+    tracked: seller.trackingStatus === "tracked",
+    isRegistered: false,
+    country: seller.sellerCountry || "",
+    cardCount: quantity,
+    estimatedWeight: null,
+    trackedRequired: false,
+    eligibleCount: 0,
+    candidateCount: 0,
+    reason: "Wizard shipment contents changed; observed shipping cannot be applied to this basket"
+  };
+}
+
+// Wizard results do not report the trustee fee. For a plan comparison it is estimated with the
+// trustee rule (owner's decision, 22 Dec 2026). Shallow copies: the imported sellers stay as read.
+export function withEstimatedTrustee(sellers) {
+  return sellers.map((seller) => (seller?.trusteeUnknown === true ? { ...seller, trusteeUnknown: false, trusteeEstimated: true } : seller));
+}
+
+// What the seller's reported total leaves out, so both sides of a comparison carry the fee.
+function missingTrusteeFee(seller) {
+  if (seller.trusteeEstimated !== true) return 0;
+  return calculateTrusteeFee({ articleValue: seller.articleValue, shippingMethod: seller.shippingMethod, tracked: seller.trackingStatus === "tracked" }).fee;
 }
 
 export function estimateCurrentTotal(sellers) {
@@ -128,25 +155,30 @@ export function estimateCurrentTotal(sellers) {
   if (!cartSellers.length || cartSellers.some((seller) => seller.total === null || seller.total === undefined || seller.total === "" || !Number.isFinite(Number(seller.total)))) {
     return null;
   }
-  return cartSellers.reduce((sum, seller) => sum + Number(seller.total), 0);
+  return cartSellers.reduce((sum, seller) => sum + Number(seller.total) + missingTrusteeFee(seller), 0);
 }
 
 export function isEquivalentObservedShipment(seller, offers) {
+  return observedShipmentChange(seller, offers) === "same";
+}
+
+// "same": exactly the observed articles and copies. "removed": only fewer of them.
+// "changed": anything else (added, swapped, or not provably the same articles).
+function observedShipmentChange(seller, offers) {
   const items = Array.isArray(seller?.items) ? seller.items : [];
-  if (!items.length || !Array.isArray(offers) || !offers.length) return false;
+  if (!items.length || !Array.isArray(offers) || !offers.length) return "changed";
   const byIndex = new Map();
   for (const offer of offers) {
     const itemIndex = Number(offer.itemIndex);
-    if (!Number.isInteger(itemIndex) || itemIndex < 0) return false;
+    if (!Number.isInteger(itemIndex) || itemIndex < 0 || itemIndex >= items.length) return "changed";
     if (!byIndex.has(itemIndex)) byIndex.set(itemIndex, []);
     byIndex.get(itemIndex).push(offer);
   }
-  if (byIndex.size !== items.length) return false;
-  return items.every((item, itemIndex) => {
-    const groupedOffers = byIndex.get(itemIndex);
-    if (!groupedOffers?.length) return false;
+  let removed = byIndex.size < items.length;
+  for (const [itemIndex, groupedOffers] of byIndex) {
+    const item = items[itemIndex];
     const offer = groupedOffers[0];
-    if (groupedOffers.some((other) => !sameOfferIdentity(offer, other))) return false;
+    if (groupedOffers.some((other) => !sameOfferIdentity(offer, other))) return "changed";
     const originalQuantity = Number(item.quantity || 1);
     const selectedQuantity = groupedOffers.reduce((sum, selected) => {
       const quantity = Number(selected.requiredQuantity ?? selected.quantity ?? 1);
@@ -154,7 +186,7 @@ export function isEquivalentObservedShipment(seller, offers) {
     }, 0);
     const originalPrice = Number(item.price);
     const selectedPrice = Number(offer.unitPrice);
-    return selectedQuantity === originalQuantity
+    const sameArticle = selectedQuantity > 0 && selectedQuantity <= originalQuantity
       && Number.isFinite(originalPrice)
       && Number.isFinite(selectedPrice)
       && Math.abs(originalPrice - selectedPrice) < 0.005
@@ -168,7 +200,10 @@ export function isEquivalentObservedShipment(seller, offers) {
       && sameKnownFlag(item.foil, offer.foil)
       && sameKnownFlag(item.signed, offer.signed)
       && sameKnownFlag(item.altered, offer.altered);
-  });
+    if (!sameArticle) return "changed";
+    if (selectedQuantity < originalQuantity) removed = true;
+  }
+  return removed ? "removed" : "same";
 }
 
 function sameOfferIdentity(left, right) {

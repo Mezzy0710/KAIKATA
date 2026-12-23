@@ -1,7 +1,7 @@
 import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
 import { PRICE_GUIDE_STORAGE_KEY } from './price-guide.mjs';
-import { deriveStep, STEP_IDS, STEP_COPY } from './panel-steps.mjs?v=20261223a';
+import { deriveStep, STEP_IDS, STEP_COPY } from './panel-steps.mjs?v=20261223b';
 import { PAGE_TYPES, isCardmarketUrl } from './page-type.mjs?v=20261218a';
 
 export function suggestedTile(page) {
@@ -23,7 +23,7 @@ export function homeTileStatus(state = {}, watchSummary = {}, guideMeta = null) 
   const step = deriveStep(state, state.activePage);
   const saved = state.optimizationResult?.savings;
   const optimizer = state.planDone === true
-    ? `Plan done${Number.isFinite(saved) && saved > 0 ? ` · €${saved.toFixed(2)} saved` : ''}`
+    ? `Plan done${Number.isFinite(saved) && saved > 0 ? ` · €${saved.toFixed(2)} saved${state.optimizationResult.estimated ? ' (estimate)' : ''}` : ''}`
     : state.parsed?.sellers?.length ? `Step ${STEP_IDS.indexOf(step) + 1} of 6 · ${STEP_COPY[step].title}` : 'No cart yet';
   const hits = Math.max(0, Number(watchSummary.hits) || 0), watches = Math.max(0, Number(watchSummary.watches) || 0);
   return {

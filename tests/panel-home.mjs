@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { homeTileStatus, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261223a';
-import { STEP_COPY } from '../src/panel-steps.mjs?v=20261223a';
+import { homeTileStatus, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261223b';
+import { STEP_COPY } from '../src/panel-steps.mjs?v=20261223b';
 const cart = { parsed: { sellers: [{}] }, activePage: 'cart' };
 const pastLists = { ...cart, panelFlow: { listsAccepted: true } };
 const pastStock = { ...cart, candidateSellers: [{}], panelFlow: { listsAccepted: true, syncDone: true } };
@@ -15,6 +15,7 @@ for (const [index, [id, state]] of cases.entries()) {
   assert.equal(homeTileStatus(state).optimizer, index === 0 ? 'No cart yet' : `Step ${index + 1} of 6 · ${STEP_COPY[id].title}`);
 }
 assert.equal(homeTileStatus({ ...plan, planDone: true, optimizationResult: { savings: 12.4 } }).optimizer, 'Plan done · €12.40 saved');
+assert.equal(homeTileStatus({ ...plan, planDone: true, optimizationResult: { savings: 12.4, estimated: true } }).optimizer, 'Plan done · €12.40 saved (estimate)');
 for (const savings of [null, undefined, NaN, -2, 0]) {
   assert.equal(homeTileStatus({ ...plan, planDone: true, optimizationResult: { savings } }).optimizer, 'Plan done');
 }

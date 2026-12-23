@@ -1,7 +1,8 @@
 // Per-capture counterfactuals, not an allocation of the combined plan's saving.
 // mergeFor must use the existing mergeCandidateOffers path with the same demand /
 // preference context as optimize. Neither callback may mutate the cart or captures.
-import { optimizeWithCandidates, SAVINGS_EPSILON } from "./candidate-impact.mjs?v=20261221a";
+import { optimizeWithCandidates, SAVINGS_EPSILON } from "./candidate-impact.mjs?v=20261223b";
+import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261223b";
 
 const money = value => `€${Number(value).toFixed(2)}`;
 const round = value => Math.round(value * 100) / 100;
@@ -10,12 +11,9 @@ const nameKey = name => String(name || "").trim().toLowerCase();
 const cardKey = offer => offer.demandId ?? offer.comparableCardName ?? offer.cardName;
 const total = result => Number.isFinite(result?.resolvedTotal) ? result.resolvedTotal : result?.selectedTotal;
 
-// Wizard imports carry trusteeUnknown, which marks every total incomplete. Kevin's
-// decision (22 Dec 2026): estimate the fee with the existing trustee rule and label the
-// result as an estimate. Shallow copies only; a cached cartResult was scored without the
-// fee, so it is not reused then. Missing copies and unknown shipping stay unknown.
-const withEstimatedTrustee = sellers => sellers.map(seller => seller?.trusteeUnknown === true ? { ...seller, trusteeUnknown: false } : seller);
-
+// Wizard imports carry trusteeUnknown, which marks every total incomplete: the fee is estimated
+// and the result labelled. A cached cartResult was scored without the fee, so it is not reused
+// then. Missing copies and unknown shipping stay unknown.
 export function computeSellerSavings({ cart, captures = [], mergeFor, optimize: runOptimizer, cartResult = null }) {
   const estimate = (cart.sellers || []).some(seller => seller?.trusteeUnknown === true);
   const optimize = estimate ? (sellers, groups) => runOptimizer(withEstimatedTrustee(sellers), groups) : runOptimizer;
@@ -70,7 +68,7 @@ export function computeSellerSavings({ cart, captures = [], mergeFor, optimize: 
   // result on that call so the entire operation costs at most N + 2 real runs.
   let first = true;
   const full = optimizeWithCandidates({
-    cart, captures, merged: captures.length ? mergeFor(captures) : null,
+    cart: estimate ? { ...cart, sellers: withEstimatedTrustee(cart.sellers) } : cart, captures, merged: captures.length ? mergeFor(captures) : null,
     optimize: (sellers, groups) => {
       if (first) { first = false; return baseline; }
       return optimize(sellers, groups);

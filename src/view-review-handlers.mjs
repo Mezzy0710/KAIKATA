@@ -7,11 +7,11 @@ import {
   desiredCardsTableTemplate,
   cardVariantHint,
   variantBodyTemplate
-} from "./view-review.mjs?v=20261221a";
-import { runOptimizationPlaceholder, updateOptimizationPreview } from "./optimize-run.mjs?v=20261223a";
+} from "./view-review.mjs?v=20261223b";
+import { runOptimizationPlaceholder, updateOptimizationPreview } from "./optimize-run.mjs?v=20261223b";
 import { moneyInputValue, coerceItemField, coerceSellerField } from "./format.mjs?v=20261221a";
-import { buildOfferGroups } from "./offer-groups.mjs?v=20261221a";
-import { offerContext } from "./candidates-flow.mjs?v=20261223a";
+import { buildOfferGroups } from "./offer-groups.mjs?v=20261223b";
+import { offerContext } from "./candidates-flow.mjs?v=20261223b";
 
 export function renderDesiredCards(offerGroups) {
   elements.desiredCardsReview.innerHTML = "";

@@ -17,6 +17,13 @@ Side panel redesign, part 3: Stock step
 - "Plan with the cart only" now ignores saved seller stock.
 - The "Wants stock" card in the plan is readable in dark mode.
 
+Seller stock now counts for a Shopping Wizard result
+
+- Offers are matched by card name plus the wants row's own rules. Without an applied wants list, only the same printing and finish counts. Several versions of one card (Swamp V.1, V.2, V.3) each get their own printing, in a cart too.
+- The plan can use cheaper stock for a Wizard result. The Wizard reports no trustee fees and priced its own shipments, so these savings and costs are marked "(estimate)". Adding or swapping cards never lowers a seller's shipping below the Wizard's price; only removing cards keeps that price; without a matching shipping rate it stays unknown.
+- Only stock of the applied wants list counts for a Wizard result.
+- A partly read seller shows the real reason, for example "The page lists 5 offers, KAIKATA could read 4." The page budget is named only when it was the cause.
+
 ## 2.8.0 — 2026-12-21
 
 - **Step 8 seller stock sync**: one panel action builds seller-specific `Articles on My Wants List` URLs from the selected Wants list and the current cart or Wizard sellers. It runs only in an already-open Cardmarket tab's content script, sequentially, with 2–4 second spacing and a shared 40-page ceiling. The panel previews sellers, page budget and estimated spacing time, reports progress, and can cancel the run.
