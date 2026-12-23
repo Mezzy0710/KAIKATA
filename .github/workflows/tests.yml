@@ -48,7 +48,7 @@ jobs:
           npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.66.1
           npx playwright install --with-deps chromium
 
-      - name: Configure Chromium and failure screenshots
+      - name: Configure Chromium and screenshots
         run: |
           mkdir -p browser-artifacts
           node <<'NODE'
@@ -78,11 +78,12 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/watchlist-entry-e2e.cjs
 
-      - name: Upload browser screenshots on failure
-        if: failure()
+      # Home and the six steps at 360 and 420 px, light and dark (anonymized fixtures only).
+      - name: Upload panel screenshots
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: browser-failure-screenshots
+          name: panel-screenshots
           path: browser-artifacts/
           if-no-files-found: warn
           retention-days: 7
