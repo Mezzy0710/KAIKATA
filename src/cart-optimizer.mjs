@@ -1,17 +1,17 @@
 // One optimization run: sellers + offer groups -> result object. Reads state.shippingData, desiredQuantityByCard and variantPreferences (an explicit context is roadmap step 5).
-import { buildShippingIndex } from "./parser.mjs?v=20260924c";
-import { state } from "./app-context.mjs?v=20261223d";
-import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261223d";
-import { splitCartAdditions } from "./candidates.mjs?v=20261223d";
-import { makeVariantKey } from "./offer-groups.mjs?v=20261223d";
-import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261218a";
+import { buildShippingIndex } from "./parser.mjs?v=20261224a";
+import { state } from "./app-context.mjs?v=20261224a";
+import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261224a";
+import { splitCartAdditions } from "./candidates.mjs?v=20261224a";
+import { makeVariantKey } from "./offer-groups.mjs?v=20261224a";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261224a";
 import {
   buildInitialAssignment,
   optimizeBySellerMoves,
   assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
-} from "./optimizer-search.mjs?v=20261223d";
-import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261223d";
+} from "./optimizer-search.mjs?v=20261224a";
+import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261224a";
 
 export function optimizeCart(sellers, offerGroups) {
   const shippingRecords = buildShippingIndex(state.shippingData);
@@ -54,9 +54,11 @@ export function optimizeCart(sellers, offerGroups) {
   const selectedListings = mergeUnitSlots(optimization.selectedOffers);
   assertListingCapacity(selectedListings);
   const selectedOffers = splitCartAdditions(selectedListings);
-  const priceChanges = cartPriceChanges(offerGroups);
+  const priceChanges = cartPriceChanges(offerGroups, sellers);
   const score = optimization.score;
-  const currentTotal = currentTotalToday(estimateCurrentTotal(sellers), sellers, priceChanges, sellerShippingRecords);
+  const currentTotal = estimateCurrentTotal(sellers);
+  // What the saving compares with: the cart at today's prices, for every copy it holds.
+  const comparisonTotal = currentTotalToday(currentTotal, sellers, priceChanges, sellerShippingRecords);
   const usedSellerIndexes = new Set(selectedOffers.map((offer) => offer.sellerIndex));
   const usedSellers = sellers
     .map((seller, sellerIndex) => ({ seller, sellerIndex }))
@@ -125,7 +127,7 @@ export function optimizeCart(sellers, offerGroups) {
     costNotes.push(`Shipping is unknown for ${unresolvedShippingCosts.length} selected seller(s); unknown shipping is excluded from the known-cost subtotal.`);
   }
   if (priceChanges.length) {
-    costNotes.push(`${priceChanges.length} ${priceChanges.length === 1 ? "article has" : "articles have"} a new price in the seller stock. The plan and your current total use the new price.`);
+    costNotes.push(`${priceChanges.length} ${priceChanges.length === 1 ? "article has" : "articles have"} a new price in the seller stock. The plan uses the new price; the saving compares with your cart at the new prices.`);
   }
   if (!Number.isFinite(currentTotal)) {
     costNotes.push("Original cart total is missing or incomplete; comparison savings are not calculated.");
@@ -143,6 +145,7 @@ export function optimizeCart(sellers, offerGroups) {
   return {
     statusLabel,
     currentTotal,
+    comparisonTotal,
     // Unknown fixed costs remain unresolved for ranking; this is only the
     // sum of known components, so the displayed subtotal never includes an
     // old Wizard charge or an invented zero shipping cost.
@@ -155,7 +158,7 @@ export function optimizeCart(sellers, offerGroups) {
     trusteeTotal: score.trusteeTotal,
     shippingTotal: score.shippingTotal,
     sellerCosts: score.sellerCosts,
-    savings: comparisonIncomplete ? null : currentTotal - score.resolvedTotal,
+    savings: comparisonIncomplete ? null : comparisonTotal - score.resolvedTotal,
     totalIncomplete: insufficientGroups.length > 0 || shippingIncomplete || trusteeIncomplete,
     shippingIncomplete,
     trusteeIncomplete,
@@ -179,10 +182,12 @@ export function optimizeCart(sellers, offerGroups) {
 }
 
 // Cart rows whose price differs in the seller stock (candidates.mjs), once per row.
-function cartPriceChanges(offerGroups) {
+function cartPriceChanges(offerGroups, sellers) {
   const changes = new Map();
   for (const { offers = [] } of offerGroups) for (const { sellerIndex, itemIndex, cartUnitPrice, unitPrice } of offers) {
-    if (cartUnitPrice !== undefined) changes.set(`${sellerIndex}:${itemIndex}`, { sellerIndex, itemIndex, cartUnitPrice, unitPrice });
+    if (cartUnitPrice !== undefined) changes.set(`${sellerIndex}:${itemIndex}`, {
+      sellerIndex, itemIndex, cartUnitPrice, unitPrice, cartQuantity: Number(sellers[sellerIndex]?.items?.[itemIndex]?.quantity) || 1
+    });
   }
   return [...changes.values()];
 }

@@ -1,78 +1,87 @@
 // Is a freshly read cart exactly the confirmed plan's observed additions to the original cart?
 // Seller totals/shipping can change when cards are added, so compare article rows instead.
 //
-// Cardmarket can give copies another article ID once they are in the cart. A row that no planned
-// ID explains is therefore compared by seller, card (with its version), condition and price.
-import { conditionRank } from "./offer-check.mjs?v=20261223d";
+// An article is recognized by its ID. Cardmarket can give copies a new ID once they are in the
+// cart; such a row is compared by seller, card, version, condition and price instead.
+import { conditionRank } from "./offer-check.mjs?v=20261224a";
 
-const text = (value) => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 const cents = (value) => Math.round(Number(value) * 100);
-const differs = (left, right) => left !== "" && right !== "" && left !== right;
+const text = (value) => String(value ?? "").trim().toLowerCase();
+const isPositiveInt = (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0;
+const isPrice = (value) => value !== null && value !== undefined && value !== "" && Number.isFinite(Number(value)) && Number(value) >= 0;
+const condition = (value) => { const rank = conditionRank(value); return rank < 0 ? text(value) : String(rank); };
+const sameArticle = (left, right) => left.seller === right.seller && left.id === right.id;
 
-function sameCondition(left, right) {
-  const rank = conditionRank(left);
-  return rank >= 0 ? rank === conditionRank(right) : text(left) !== "" && text(left) === text(right);
+// The same card in the same version and condition at one seller. Unknown on one side is no difference.
+function sameDetails(left, right) {
+  const differs = (a, b) => a !== "" && b !== "" && a !== b;
+  return left.seller === right.seller && left.name !== "" && left.name === right.name
+    && ["productId", "condition", "language", "foil"].every((field) => !differs(left[field], right[field]));
 }
 
-function sameCopy(item, plan) {
-  return text(item.name) !== "" && text(item.name) === text(plan.name) && sameCondition(item.condition, plan.condition)
-    && cents(item.price) === plan.priceCents && !differs(text(item.language), text(plan.language))
-    && !(typeof item.foil === "boolean" && typeof plan.foil === "boolean" && item.foil !== plan.foil);
+const describe = (row, seller) => ({
+  seller: String(seller || "").toLowerCase(), id: String(row.articleId || ""), name: text(row.cardName), productId: text(row.productId),
+  condition: condition(row.condition), language: text(row.language), foil: typeof row.foil === "boolean" ? String(row.foil) : ""
+});
+
+function cartRows(cart) {
+  const rows = [];
+  for (const seller of cart.sellers) for (const item of seller.items || []) {
+    const row = { ...describe(item, seller.sellerName), quantity: Number(item.quantity), cents: cents(item.price) };
+    if (!row.id || !isPositiveInt(item.quantity) || !isPrice(item.price) || rows.some((other) => sameArticle(other, row))) return null;
+    rows.push(row);
+  }
+  return rows;
 }
 
 export function onlyExpectedAdditions(original, next, addRows, progress) {
   if (!original?.sellers?.length || !next?.sellers?.length || !addRows?.length || !progress?.quantities) return false;
-  const isPositiveInt = (value) => Number.isSafeInteger(Number(value)) && Number(value) > 0;
-  const rows = (cart) => {
-    const result = new Map();
-    for (const seller of cart.sellers) for (const item of seller.items || []) {
-      const id = String(item.articleId || "");
-      if (!id) return null;
-      const key = `${String(seller.sellerName || "").toLowerCase()}|${id}`;
-      if (result.has(key)) return null;
-      const quantity = Number(item.quantity);
-      const price = Number(item.price);
-      if (!isPositiveInt(quantity) || item.price === null || item.price === undefined || item.price === ""
-        || !Number.isFinite(price) || price < 0) return null;
-      result.set(key, { quantity, name: item.cardName, price, condition: item.condition, language: item.language, foil: item.foil, seller: text(seller.sellerName) });
-    }
-    return result;
-  };
-  const before = rows(original);
-  const after = rows(next);
+  const before = cartRows(original);
+  const after = cartRows(next);
   if (!before || !after) return false;
-  const permitted = new Map();
-  for (const row of addRows) {
-    const key = `${String(row.sellerName || "").toLowerCase()}|${String(row.articleId || "")}`;
-    const observed = progress.quantities[String(row.articleId)] === undefined ? 0 : Number(progress.quantities[String(row.articleId)]);
-    if (!row.sellerName || !row.articleId || !isPositiveInt(row.quantity)
-      || row.unitPrice === null || row.unitPrice === undefined || row.unitPrice === ""
-      || !Number.isFinite(Number(row.unitPrice)) || Number(row.unitPrice) < 0
-      || !Number.isSafeInteger(observed) || observed < 0 || observed > Number(row.quantity)
-      || permitted.has(key)) return false;
-    permitted.set(key, {
-      quantity: observed, priceCents: cents(row.unitPrice), seller: text(row.sellerName),
-      name: row.cardName, condition: row.condition, language: row.language, foil: row.foil
-    });
-  }
-  const lookAlikes = (current) => [...permitted.values()].filter((plan) => plan.seller === current.seller && sameCopy(current, plan));
-  const added = []; // rows with more copies than before, or new ones
-  for (const [key, old] of before) {
-    const current = after.get(key);
-    if (!current || old.name !== current.name || old.condition !== current.condition) return false;
-    // More copies of a cart article can arrive at the price the plan read in the seller stock.
-    if (old.price !== current.price && cents(current.price) !== permitted.get(key)?.priceCents && !lookAlikes(current).length) return false;
-    const delta = current.quantity - old.quantity;
-    if (delta < 0) return false;
-    if (delta) added.push({ key, current, quantity: delta });
-  }
-  for (const [key, current] of after) if (!before.has(key)) added.push({ key, current, quantity: current.quantity });
 
-  const take = (plan, quantity) => { if (!plan || quantity > plan.quantity) return false; plan.quantity -= quantity; return true; };
-  // The article ID decides first; what is left is compared by its details.
-  for (const { key, current, quantity } of added.filter((row) => permitted.has(row.key))) {
-    if (cents(current.price) !== permitted.get(key).priceCents || !take(permitted.get(key), quantity)) return false;
+  const planned = [];
+  for (const row of addRows) {
+    const observed = Number(progress.quantities[String(row.articleId)] ?? 0);
+    const plan = { ...describe(row, row.sellerName), cents: cents(row.unitPrice), left: observed };
+    if (!row.sellerName || !row.articleId || !isPositiveInt(row.quantity) || !isPrice(row.unitPrice)
+      || !Number.isSafeInteger(observed) || observed < 0 || observed > Number(row.quantity)
+      || planned.some((other) => sameArticle(other, plan))) return false;
+    planned.push(plan);
   }
-  return added.length > 0 && added.filter((row) => !permitted.has(row.key))
-    .every(({ current, quantity }) => take(lookAlikes(current).find((plan) => plan.quantity >= quantity), quantity));
+  // The planned additions a cart row can stand for, the one with its own article ID first.
+  const plansFor = (row) => [...planned.filter((plan) => sameArticle(plan, row)), ...planned.filter((plan) => !sameArticle(plan, row) && sameDetails(plan, row))]
+    .filter((plan) => plan.cents === row.cents);
+  let additions = 0;
+  const add = (row, count) => {
+    let left = count;
+    for (const plan of plansFor(row)) {
+      const used = Math.min(left, plan.left);
+      plan.left -= used;
+      left -= used;
+    }
+    additions += count;
+    return left === 0;
+  };
+  // More copies of a cart article can arrive at the price the plan read in the seller stock.
+  const samePrice = (old, row) => old.cents === row.cents || plansFor(row).length > 0;
+
+  const open = new Set(after);
+  const pairs = before.map((old) => {
+    const row = after.find((one) => sameArticle(one, old));
+    if (row) open.delete(row);
+    return { old, row };
+  });
+  for (const pair of pairs) {
+    if (pair.row) continue;
+    pair.row = [...open].find((row) => sameDetails(pair.old, row) && samePrice(pair.old, row) && row.quantity >= pair.old.quantity);
+    if (!pair.row) return false;
+    open.delete(pair.row);
+  }
+  for (const { old, row } of pairs) {
+    if (old.name !== row.name || old.condition !== row.condition || !samePrice(old, row) || row.quantity < old.quantity) return false;
+    if (row.quantity > old.quantity && !add(row, row.quantity - old.quantity)) return false;
+  }
+  for (const row of open) if (!add(row, row.quantity)) return false;
+  return additions > 0;
 }

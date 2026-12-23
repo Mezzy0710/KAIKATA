@@ -1,12 +1,12 @@
 // Confirmed plan building and sending, plan text.
-import { state } from "./app-context.mjs?v=20261223d";
-import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261223d";
-import { host } from "./host.mjs?v=20261223d";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261223d";
-import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261223d";
-import { formatMoney } from "./parser.mjs?v=20260924c";
-import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261218a";
-import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261223d";
+import { state } from "./app-context.mjs?v=20261224a";
+import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261224a";
+import { host } from "./host.mjs?v=20261224a";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261224a";
+import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261224a";
+import { formatMoney } from "./parser.mjs?v=20261224a";
+import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261224a";
+import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261224a";
 
 export async function buildCurrentConfirmedPlan() {
   const unresolved = unresolvedOfferRows(state.parsed.sellers || []);

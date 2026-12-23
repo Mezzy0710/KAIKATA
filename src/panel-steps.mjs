@@ -344,6 +344,7 @@ export function summarizeConfirmedPlan(envelope, { now = Date.now(), progress = 
       unitPrice: Number(row.unitPrice) || 0,
       foil: Boolean(row.foil),
       articleId: String(row.articleId || ""),
+      productId: String(row.productId || ""),
       addedQuantity: progress?.sessionId === plan.optimizationSessionId
         ? Math.min(Number(row.addQuantity || row.selectedQuantity) || 1, Number(progress.quantities?.[String(row.articleId)]) || 0)
         : 0,

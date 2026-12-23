@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
-import { panelCartSummary, isEditableReopen } from "../src/panel-shell.mjs?v=20261223d";
+import { panelCartSummary, isEditableReopen } from "../src/panel-shell.mjs?v=20261224a";
 import { buildOfferGroups } from "../src/offer-groups.mjs";
 import {
   STEP_IDS, STEP_COPY, STEP_LABELS,
@@ -27,7 +27,7 @@ import {
   sellerFromOffersUrl,
   restoreFlow,
   isCartOnly
-} from "../src/panel-steps.mjs?v=20261223d";
+} from "../src/panel-steps.mjs?v=20261224a";
 
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
 const styles = await readFile(new URL("../styles.css", import.meta.url), "utf8");
@@ -397,7 +397,7 @@ assert.match(styles, /body\.surface-panel \.tile\[aria-disabled="true"\] \.chev\
   assert.equal(summary.cartFingerprint, "sha256:abc");
   assert.equal(summary.selectedTotal, 211.69);
   assert.equal(summary.removeCount, 1);
-  assert.deepEqual(summary.addRows, [{ sellerName: "Seller02", cardName: "Sol Ring", quantity: 2, condition: "NM", language: "", unitPrice: 1.5, foil: false, articleId: "123", addedQuantity: 0, wantsListId: "9" }]);
+  assert.deepEqual(summary.addRows, [{ sellerName: "Seller02", cardName: "Sol Ring", quantity: 2, condition: "NM", language: "", unitPrice: 1.5, foil: false, articleId: "123", productId: "", addedQuantity: 0, wantsListId: "9" }]);
   assert.equal(summarizeConfirmedPlan(envelope, { now, progress: { sessionId: "sess-1", quantities: { "123": 1 } } }).addRows[0].addedQuantity, 1);
   assert.equal(summarizeConfirmedPlan(envelope, { now, progress: { sessionId: "other", quantities: { "123": 2 } } }).addRows[0].addedQuantity, 0);
   assert.equal(summarizeConfirmedPlan(envelope, { now: Date.parse("2026-12-21T00:00:00.000Z") }), null, "expired plan");

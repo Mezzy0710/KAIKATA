@@ -170,7 +170,7 @@ function addRows(cartSellers, optimizationResult) {
         sellerDisplayName: seller.sellerName || offer.sellerName || "",
         itemIndex: null,
         articleId: offer.articleId || "",
-        productId: "",
+        productId: offer.productId || "",
         productUrl: offer.productUrl || "",
         cardName: offer.cardName || "",
         normalizedCardName: normalizePlanKey(offer.cardName),
@@ -259,7 +259,8 @@ export function normalizePlanKey(value) {
 
 function buildTotals(result) {
   return {
-    originalTotal: finiteNumberOrNull(result?.currentTotal),
+    // The cart at today's prices, so that original − selected is the saving.
+    originalTotal: finiteNumberOrNull(result?.comparisonTotal ?? result?.currentTotal),
     selectedTotal: finiteNumberOrNull(result?.selectedTotal),
     cardTotal: finiteNumberOrNull(result?.cardTotal),
     shippingTotal: finiteNumberOrNull(result?.shippingTotal),

@@ -85,6 +85,7 @@ TEST_FILES=(
   "tests/shipping-weight.mjs"
   "tests/store.mjs"
   "tests/stock-capture.mjs"
+  "tests/stock-after-merge.mjs"
   "tests/stock-listings.mjs"
   "tests/stock-rules.mjs"
   "tests/stock-estimate-labels.mjs"

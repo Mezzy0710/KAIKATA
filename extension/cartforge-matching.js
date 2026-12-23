@@ -67,33 +67,35 @@
     return dom.price === null || !prices.length || prices.some((price) => Math.abs(dom.price - price) <= PRICE_EPSILON);
   }
 
-  // Known on both sides and different = another copy. (rowMatches compared the rest with the page.)
-  function sameCopy(left, right) {
-    return fieldMatches(String(left.language || "").toLowerCase(), String(right.language || "").toLowerCase())
-      && !(typeof left.foil === "boolean" && typeof right.foil === "boolean" && left.foil !== right.foil);
-  }
-
   // domRows: items read from one seller section (extractItem output), in document order.
   // planRows: confirmed-plan rows for that seller.
   // Returns one { status, keepQty, cartQty, planRow } per DOM row. Each plan row is
   // consumed once; among equal rows the same article id wins, then plan order.
-  // Extra copies of a cart article are a second plan row ("add") with the same article id. Once
-  // they are in the cart, both stand for one cart row: keepQty is their sum, `planRow` is the
-  // selected row and `addRow` the add row that this cart row covers too. Copies can get another
-  // article id in the cart, so an add row without a cart row of its own may also fit by its details.
+  // Extra copies of a cart article are a second plan row ("add"). Once they are in the cart, both
+  // can stand for one cart row: keepQty is their sum, and `addRow` names the add row that this
+  // cart row covers too. The two belong together by article id, or, because Cardmarket can give
+  // copies another id in the cart, as the same card, version, condition and price.
   function matchRowsToPlan(domRows, planRows, options = {}) {
     const sellerDropped = options.sellerDecision === "drop";
     const candidates = (planRows || []).map((row) => ({
       row,
       used: false,
       articleId: String(row.articleId || ""),
-      quantity: Number(row.addQuantity || row.selectedQuantity || row.quantity || 1),
       name: row.normalizedCardName || normalizeCardName(row.cardName),
       collector: normalizeCollector(row.collectorNumber),
+      productId: String(row.productId || ""),
+      language: String(row.language || "").trim().toLowerCase(),
+      foil: typeof row.foil === "boolean" ? String(row.foil) : "",
       condition: normalizeCondition(row.condition),
       price: parsePrice(row.unitPrice),
       currentPrice: parsePrice(row.currentUnitPrice)
     }));
+    const pricesOf = (entry) => [entry.price, entry.currentPrice].filter((price) => price !== null);
+    const sameDetails = (left, right) => left.name === right.name
+      && ["collector", "productId", "language", "foil", "condition"].every((field) => fieldMatches(left[field], right[field]))
+      && pricesOf(left).some((price) => pricesOf(right).some((other) => Math.abs(price - other) <= PRICE_EPSILON));
+    const plannedQty = (row) => Number((row.decision === "add" && row.addQuantity) || row.selectedQuantity || row.quantity || 1);
+
     const rows = (domRows || []).map((domRow) => ({
       cartQty: Math.max(1, Number.parseInt(domRow.quantity, 10) || 1),
       articleId: String(domRow.articleId || ""),
@@ -113,18 +115,19 @@
     // Wizard article can get another id once it is in the cart.
     rows.forEach((dom) => { if (dom.articleId) take(dom, (entry) => entry.articleId === dom.articleId); });
     rows.forEach((dom) => { if (!found.has(dom)) take(dom, () => true); });
-    // More copies than its plan row: does the row cover the other part (kept or added) as well?
-    const partners = new Map();
-    const pair = (fits) => found.forEach((own, dom) => {
-      const other = { selected: "add", add: "selected" }[own.row.decision];
-      if (sellerDropped || !other || partners.has(dom) || dom.cartQty <= own.quantity) return;
-      const partner = candidates.find((entry) => !entry.used && entry.row.decision === other && fits(own, entry, dom));
-      if (!partner) return;
-      partner.used = true;
-      partners.set(dom, partner);
+    // The other half of a cart row that holds more copies than its plan row: "selected" and "add".
+    // Every pair with the same article id is made first, then by details.
+    const halves = new Map();
+    const pair = (fits) => found.forEach((entry, dom) => {
+      const wanted = { selected: "add", add: "selected" }[entry.row.decision];
+      if (sellerDropped || !wanted || halves.has(dom) || dom.cartQty <= plannedQty(entry.row)) return;
+      const half = candidates.find((other) => !other.used && other.row.decision === wanted && fits(entry, other));
+      if (!half) return;
+      half.used = true;
+      halves.set(dom, half);
     });
-    pair((own, entry) => own.articleId && own.articleId === entry.articleId);
-    pair((own, entry, dom) => rowMatches(dom, entry) && sameCopy(own.row, entry.row));
+    pair((entry, other) => entry.articleId && other.articleId === entry.articleId);
+    pair(sameDetails);
 
     return rows.map((dom) => {
       const { cartQty } = dom;
@@ -142,11 +145,11 @@
       }
       // "add" rows (schema v2) are wants-page articles the plan buys: once in the cart they are kept.
       if (planRow.decision === "selected" || planRow.decision === "add") {
-        const partner = partners.get(dom);
-        const [kept, extra] = planRow.decision === "add" && partner ? [partner, candidate] : [candidate, partner];
-        const keepQty = kept.quantity + (extra ? extra.quantity : 0);
+        const half = halves.get(dom);
+        const [ownRow, addRow] = half && planRow.decision === "add" ? [half.row, planRow] : [planRow, half?.row];
+        const keepQty = plannedQty(ownRow) + (addRow ? plannedQty(addRow) : 0);
         // Compared with the live cart quantity, so a row the user already reduced reads as done.
-        return { status: cartQty > keepQty ? "reduce" : "keep", keepQty, cartQty, planRow: kept.row, ...(extra ? { addRow: extra.row } : {}) };
+        return { status: cartQty > keepQty ? "reduce" : "keep", keepQty, cartQty, planRow: ownRow, ...(addRow ? { addRow } : {}) };
       }
       return { status: "remove", keepQty: 0, cartQty, planRow };
     });
@@ -223,6 +226,7 @@
   // cartforgeCheckProgressV1, read by src/plan-progress.mjs): which plan row each cart row is.
   //   page.health    result of the cart page's health check; not ok → "unreadable", without rows
   //   page.sellers   [{ name, items }] as read from the page
+  // A cart row that covers a kept and an added part is written once for each, with its copies.
   // rows[].row is the index in plan.rows, null for a row the plan does not know.
   function buildCheckProgress(plan, { health = null, sellers = [] } = {}) {
     const progress = { schemaVersion: 1, sessionId: String(plan?.optimizationSessionId || ""), status: "ok", message: "", rows: [] };
@@ -243,17 +247,17 @@
       const own = planSeller ? planRows.filter((row) => row.sellerIndex === planSeller.sellerIndex) : [];
       const items = mergeRowCopies(group.items);
       matchRowsToPlan(items, own, { sellerDecision: planSeller?.decision }).forEach((match, index) => {
-        const about = {
+        const added = match.addRow ? Math.min(Number(match.addRow.addQuantity || match.addRow.selectedQuantity || 1), match.cartQty - Number(match.planRow.selectedQuantity || match.planRow.quantity || 1)) : 0;
+        const record = (planRow, quantity) => progress.rows.push({
+          row: planRow ? planRows.indexOf(planRow) : null,
+          quantity,
           sellerName: group.name,
           cardName: String(items[index].cardName || ""),
           condition: String(items[index].condition || ""),
           unitPrice: parsePrice(items[index].price)
-        };
-        // One cart row can cover a kept part and added copies of the same article.
-        const addQuantity = match.addRow ? Number(match.addRow.addQuantity || match.addRow.selectedQuantity || 1) : 0;
-        const added = Math.min(addQuantity, match.cartQty - (match.keepQty - addQuantity));
-        progress.rows.push({ row: match.planRow ? planRows.indexOf(match.planRow) : null, quantity: match.cartQty - (match.addRow ? added : 0), ...about });
-        if (match.addRow) progress.rows.push({ row: planRows.indexOf(match.addRow), quantity: added, ...about });
+        });
+        record(match.planRow, match.cartQty - added);
+        if (added) record(match.addRow, added);
       });
     }
     return progress;
