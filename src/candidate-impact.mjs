@@ -5,6 +5,10 @@
 //   2. cart + wants stock    → the candidate plan (€B)
 // The candidate plan is shown only when it is strictly better; otherwise the cart-only
 // plan is shown unchanged, so "nothing better" really means "your plan uses only cart items".
+//
+// A Wizard result has no trustee fees, so its totals are incomplete and could never be compared.
+// Both runs then use the estimated fee, and the impact (and an improved plan) says "estimate".
+import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261223b";
 
 export const SAVINGS_EPSILON = 0.005;
 export const SLOW_CANDIDATE_RUN_MS = 1000;
@@ -23,17 +27,20 @@ export function optimizeWithCandidates({
   fallback = false,
   clock = defaultClock
 }) {
+  const compares = Boolean(merged && captures.length);
+  const estimate = compares && cart.sellers.some((seller) => seller?.trusteeUnknown === true);
+  const comparable = (sellers) => (estimate ? withEstimatedTrustee(sellers) : sellers);
   const cartStart = clock();
-  const cartResult = optimize(cart.sellers, cart.offerGroups);
+  const cartResult = optimize(comparable(cart.sellers), cart.offerGroups);
   const timings = { cartMs: clock() - cartStart, candidateMs: null };
 
   let candidateResult = null;
-  if (merged && captures.length) {
+  if (compares) {
     // No offer survived the merge (all for other cards / already in the cart): the
     // second run would only repeat the first.
     if ((merged.stats?.afterFilter ?? 1) > 0) {
       const candidateStart = clock();
-      candidateResult = optimize(merged.sellers, merged.offerGroups);
+      candidateResult = optimize(comparable(merged.sellers), merged.offerGroups);
       timings.candidateMs = clock() - candidateStart;
     } else {
       candidateResult = cartResult;
@@ -51,8 +58,10 @@ export function optimizeWithCandidates({
     fallback,
     timings
   });
+  if (estimate) impact.estimate = true;
   return {
-    result: impact.state === "improved" ? candidateResult : cartResult,
+    // Without a better plan the Wizard result stays as it is without stock: its fees are unknown.
+    result: impact.state === "improved" ? candidateResult : estimate ? optimize(cart.sellers, cart.offerGroups) : cartResult,
     cartResult,
     candidateResult,
     impact
@@ -86,6 +95,7 @@ export function buildCandidateImpact({
     alreadyInCart: stats?.alreadyInCart ?? 0
   };
   if (Number(stats?.excludedByDemand) > 0) breakdown.excludedByDemand = Number(stats.excludedByDemand);
+  if (Number(stats?.otherPrinting) > 0) breakdown.otherPrinting = Number(stats.otherPrinting);
   const before = scoreOf(cartResult);
   const after = scoreOf(candidateResult);
   const sameResolution = after.unresolvedCount === before.unresolvedCount
@@ -146,7 +156,7 @@ export function describeCandidateImpact(impact, formatMoney = (value) => `€${N
   }
 
   const checked = `Checked ${plural(impact.offersChecked, "offer")} from ${plural(impact.sellersChecked, "seller")}`;
-  lines.detail = `Of ${plural(impact.offersChecked, "offer")}: ${impact.breakdown.inCart} for cards in your cart, ${impact.breakdown.otherCards} for other wants-list cards (ignored), ${impact.breakdown.alreadyInCart} already in your cart${impact.breakdown.excludedByDemand ? `, ${impact.breakdown.excludedByDemand} failed the selected wants rules` : ""}.`;
+  lines.detail = `Of ${plural(impact.offersChecked, "offer")}: ${impact.breakdown.inCart} for cards in your cart, ${impact.breakdown.otherCards} for other wants-list cards (ignored), ${impact.breakdown.alreadyInCart} already in your cart${impact.breakdown.excludedByDemand ? `, ${impact.breakdown.excludedByDemand} failed the selected wants rules` : ""}${impact.breakdown.otherPrinting ? `, ${impact.breakdown.otherPrinting} without an exact printing match` : ""}.`;
 
   if (impact.state === "nothing-better") {
     lines.headline = { lead: `${checked} — `, strong: "nothing beats your cart", tail: ". Your plan uses only cart items." };
@@ -157,7 +167,7 @@ export function describeCandidateImpact(impact, formatMoney = (value) => `€${N
   const actions = ` Add ${plural(adds.articles, "article")} from ${plural(adds.sellers, "seller")} (${plural(adds.newSellers, "new seller")}), remove ${impact.removals}.`;
   lines.headline = impact.savings === null
     ? { lead: `${checked} → `, strong: impact.demandCompletenessImproved ? "a more complete plan" : "a plan with fewer sellers needing shipping review", tail: `.${actions}` }
-    : { lead: `${checked} → `, strong: `saves ${formatMoney(impact.savings)}`, tail: ` (${formatMoney(impact.before)} → ${formatMoney(impact.after)}).${actions}` };
+    : { lead: `${checked} → `, strong: `saves ${formatMoney(impact.savings)}${impact.estimate ? " (estimate)" : ""}`, tail: ` (${formatMoney(impact.before)} → ${formatMoney(impact.after)}).${actions}` };
   return lines;
 }
 

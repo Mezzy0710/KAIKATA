@@ -2,11 +2,11 @@
 // has on the selected wants list and what that does to the total. Pure model + DOM + run control.
 // Requests stay in the content script (extension/stock-sync-content.js); captures never move the
 // flow, only the user's own click does (panel-steps.mjs).
-import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261222b';
-import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261221a';
-import { normalizeSellerName } from './candidates.mjs?v=20260926b';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261221a';
-import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261221c';
+import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261223b';
+import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261223b';
+import { normalizeSellerName } from './candidates.mjs?v=20261223b';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261223b';
+import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261223b';
 import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261221b';
 import { CAPTURES_KEY } from './page-captures.mjs?v=20261220a';
 import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261222a';
@@ -71,8 +71,7 @@ function finishRun(run, result) {
 const captureSignature = capture => [nameKey(capture.sellerName), capture.capturedAt, capture.wantsListId, capture.offers?.length, capture.sellerCountry, capture.shippingCostOverride].join('|');
 const offerId = (sellerName, idArticle) => `${nameKey(sellerName)}|${idArticle}`;
 const candidateIds = result => new Set((result?.selectedOffers || []).filter(offer => offer.source === 'candidate').map(offer => offerId(offer.sellerName, offer.articleId)));
-// Wizard cards may carry their product after the name; that is not part of the card's name.
-const cardKey = name => normalizeOfferKey(String(name || '').replace(/\s*\[product [^\]]*\]\s*$/i, ''));
+const cardKey = name => normalizeOfferKey(String(name || ''));
 
 // Compares one capture per tick, so drawing never waits, and keeps every result until the cart,
 // the demand or the capture changes. read() → { parsed, key, offerGroups(), unresolved }; merge and
@@ -109,6 +108,7 @@ export function createStockComparer({ read, merge, optimize, defer = work => set
       const { stats } = merge(ctx.parsed.sellers, cartOf(ctx).offerGroups, [{ ...capture, offers: [offer] }]);
       if (stats.notInCart) return inCart.has(cardKey(offer.cardName)) ? 'not-compared' : 'not-in-cart';
       if (stats.alreadyInCart) return 'in-cart';
+      if (stats.otherPrinting) return 'other-printing';
       return stats.excludedByDemand || stats.excludedByPreference ? 'settings' : 'compared';
     });
     const { rows: [row], fullResult } = savings(ctx, [capture]);
@@ -157,6 +157,7 @@ export function createStockComparer({ read, merge, optimize, defer = work => set
 const LABELS = {
   used: ['Used in the plan', 'success'], 'in-cart': ['Already in your cart', 'info'], none: ["Doesn't lower your total", 'muted'],
   settings: ["Doesn't match your list settings", 'warning'], 'not-in-cart': ['Not in your cart', 'muted'],
+  'other-printing': ['No exact printing match', 'muted'],
   'not-compared': ['Not compared', 'warning'], 'not-needed': ['Not needed in the plan', 'muted'], pending: ['Comparing…', 'muted']
 };
 
@@ -184,7 +185,7 @@ function describeStock(capture, { comparison, planNames, wizard }) {
   const cards = new Set(offers.map(offer => cardKey(offer.cardName))).size;
   const stock = { summary: offers.length ? `${count(offers.length, 'offer')} for ${count(cards, 'card')} on your list` : 'Nothing from your list', outcome: '', amount: '', estimate: false, offers: shown };
   if (!offers.length) return stock;
-  if (!usable) return { ...stock, outcome: 'Not used: your cart was built from another wants list' };
+  if (!usable) return { ...stock, outcome: 'Not used: read for another wants list' };
   if (comparison?.blocked) return { ...stock, outcome: 'Not compared yet: some card details are missing' };
   if (!entry) return { ...stock, outcome: comparison ? 'Comparing with your cart…' : '' };
   const saves = entry.row?.saving > SAVINGS_EPSILON;
@@ -302,9 +303,7 @@ function savingAlert(full, rows, remaining) {
   if (!text) return null;
   if (full.planSaving > SAVINGS_EPSILON) {
     const [, strong, rest] = text.match(/^(.*?\d\.\d\d(?: \(estimate\))?\.)\s*(.*)$/) || [null, '', text];
-    // The plan only moves cards for a saving it can confirm; without trustee fees it cannot.
-    const unused = full.estimate && !full.used.size;
-    return { tone: unused ? 'warning' : 'success', strong, text: unused ? `${rest} The plan keeps your cards where they are, because the trustee fees of this result are unknown.` : rest };
+    return { tone: 'success', strong, text: rest };
   }
   if (rows.some(row => row.offers.some(offer => offer.label === LABELS['not-compared'][0]))) return null;
   return { tone: 'info', strong: '', text: remaining ? 'The stock checked so far does not lower your total.' : text };

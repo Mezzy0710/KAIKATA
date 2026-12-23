@@ -291,7 +291,7 @@ export function stepSummary(stepId, state) {
       const result = state?.optimizationResult;
       if (!result || state.optimizationStale) return "Plan · not optimized yet";
       const parts = [euro(result.selectedTotal), plural(result.usedSellers?.length || 0, "seller")];
-      if (Number(result.savings) > 0.004) parts.push(`saves ${euro(result.savings)}`);
+      if (Number(result.savings) > 0.004) parts.push(`saves ${euro(result.savings)}${result.estimated ? " (estimate)" : ""}`);
       if (isPlanCurrent(state)) parts.push("confirmed");
       return `Plan · ${parts.join(" · ")}`;
     }

@@ -116,6 +116,7 @@
     let previousSellerFetched = false;
     const savedSellers = [];
     const partialSellers = [];
+    let budgetLimited = 0;
 
     onProgress({ phase: "started", sellerCount: allTargets.length, cachedSellers: cached.length, pagesFetched, pageBudget, offersSaved });
     for (let index = 0; index < pending.length; index += 1) {
@@ -190,7 +191,9 @@
         const entry = await capture.storeResult({ meta: result.meta, result: saveResult, storage, now });
         offersSaved += validation.offers.length;
         savedSellers.push({ sellerName: entry.sellerName, offerCount: validation.offers.length, complete: entry.complete, pagesFetched: entry.pagesFetched });
-        if (!entry.complete) partialSellers.push({ sellerName: entry.sellerName, stoppedReason: entry.stoppedReason || "Some listed pages were beyond this seller's page allowance." });
+        // Only a seller with more pages than its share was cut short by the budget.
+        if (result.pagesFetched >= allowance && result.totalPages > allowance) budgetLimited += 1;
+        if (!entry.complete) partialSellers.push({ sellerName: entry.sellerName, stoppedReason: entry.stoppedReason || "Some of its pages were not read." });
         completedSellers += 1;
       }
 
@@ -215,8 +218,8 @@
 
     if (!stoppedReason && pagesFetched >= pageBudget && completedSellers < pending.length) {
       stoppedReason = `Stopped at the ${pageBudget}-page run budget; some sellers were skipped.`;
-    } else if (!stoppedReason && partialSellers.length) {
-      stoppedReason = `The ${pageBudget}-page budget left partial captures for ${partialSellers.length} seller(s).`;
+    } else if (!stoppedReason && budgetLimited) {
+      stoppedReason = `The ${pageBudget}-page budget left partial captures for ${budgetLimited} seller(s).`;
     }
     const response = {
       ok: savedSellers.length > 0 || cached.length > 0 || (allTargets.length === 0 && rejectedTargets.length === 0),

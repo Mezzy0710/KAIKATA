@@ -2,11 +2,11 @@
 import { state } from "./app-context.mjs?v=20261218a";
 import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261221a";
 import { host } from "./host.mjs?v=20261221b";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261221a";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261223b";
 import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261221a";
 import { formatMoney } from "./parser.mjs?v=20260924c";
 import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261218a";
-import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261221a";
+import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261223b";
 
 export async function buildCurrentConfirmedPlan() {
   const unresolved = unresolvedOfferRows(state.parsed.sellers || []);
@@ -102,9 +102,9 @@ export function buildBuyingPlanText(result) {
     lines.push(`Cards: ${formatMoney(cardTotal)}`);
     const shippingLabel = sellerCost.shippingUnknown
       ? `Unknown${Number.isFinite(sellerCost.shippingReferenceValue) ? ` (Wizard reference ${formatMoney(sellerCost.shippingReferenceValue)})` : ""}`
-      : Number.isFinite(shippingTotal) ? formatMoney(shippingTotal) : "Unknown";
+      : Number.isFinite(shippingTotal) ? `${formatMoney(shippingTotal)}${sellerCost.shippingEstimated ? " (estimate)" : ""}` : "Unknown";
     lines.push(`Shipping: ${shippingLabel}`);
-    lines.push(`Trustee: ${sellerCost.trusteeUnknown ? "Unknown (excluded from known-cost subtotal)" : formatMoney(trusteeTotal)}`);
+    lines.push(`Trustee: ${sellerCost.trusteeUnknown ? "Unknown (excluded from known-cost subtotal)" : `${formatMoney(trusteeTotal)}${seller?.trusteeEstimated ? " (estimate)" : ""}`}`);
     if (!SHIPPING_DATA_INCLUDES_CARDMARKET_FEE) {
       lines.push(`Fees: ${formatMoney(feeTotal)}`);
     }
