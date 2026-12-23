@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { resolveTheme, initPanelTheme } from '../src/panel-theme.mjs?v=20261224a';
-import { createStore, THEME_KEY } from '../src/store.mjs?v=20261224a';
+import { resolveTheme, initPanelTheme } from '../src/panel-theme.mjs?v=20261224b';
+import { createStore, THEME_KEY } from '../src/store.mjs?v=20261224b';
 
 for (const systemPrefersDark of [false, true]) {
   for (const mode of ['light', 'dark', 'system']) {

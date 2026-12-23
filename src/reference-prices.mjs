@@ -1,8 +1,8 @@
 // Scryfall reference price lookups and formatting.
-import { state } from "./app-context.mjs?v=20261224a";
-import { getComparableDisplayName } from "./offer-groups.mjs?v=20261224a";
-import { formatMoney } from "./parser.mjs?v=20261224a";
-import { enrichCardWithReference } from "./price-verdict.mjs?v=20261224a";
+import { state } from "./app-context.mjs?v=20261224b";
+import { getComparableDisplayName } from "./offer-groups.mjs?v=20261224b";
+import { formatMoney } from "./parser.mjs?v=20261224b";
+import { enrichCardWithReference } from "./price-verdict.mjs?v=20261224b";
 
 export function getReferenceData(cardName) {
   return state.priceReferences[normalizeReferenceKey(cardName)] || null;

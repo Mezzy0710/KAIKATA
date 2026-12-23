@@ -1,16 +1,16 @@
 // Controller of the six step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { state, elements } from './app-context.mjs?v=20261224a';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261224a';
-import { drawListsStep, listsStepModel } from './panel-step-lists.mjs?v=20261224a';
-import { drawStockStep } from './panel-step-stock.mjs?v=20261224a';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261224a';
-import { addStepModel, drawAddStep, groupAdds } from './panel-step-add.mjs?v=20261224a';
-import { checkStepModel, drawCheckStep } from './panel-step-check.mjs?v=20261224a';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261224a';
-import { normalizeSellerName } from './candidates.mjs?v=20261224a';
-import { stockOutcomes } from './candidates-flow.mjs?v=20261224a';
-import { el } from './panel-view.mjs?v=20261224a';
+import { state, elements } from './app-context.mjs?v=20261224b';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261224b';
+import { drawListsStep, listsStepModel } from './panel-step-lists.mjs?v=20261224b';
+import { drawStockStep } from './panel-step-stock.mjs?v=20261224b';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261224b';
+import { addStepModel, drawAddStep, groupAdds } from './panel-step-add.mjs?v=20261224b';
+import { checkStepModel, drawCheckStep } from './panel-step-check.mjs?v=20261224b';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261224b';
+import { normalizeSellerName } from './candidates.mjs?v=20261224b';
+import { stockOutcomes } from './candidates-flow.mjs?v=20261224b';
+import { el } from './panel-view.mjs?v=20261224b';
 
 const q = selector => document.querySelector(selector);
 
