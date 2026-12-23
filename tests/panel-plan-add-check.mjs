@@ -238,4 +238,11 @@ const click = (root, text) => root.querySelectorAll("button").find((node) => nod
   root = drawn(drawCheckStep, check(seen([0, 1], [1, 1])));
   assert.match(root.text, /Your cart matches the plan.*€324\.13 from 1 seller.*Check out on Cardmarket as usual\. KAIKATA never places the order\./);
 }
+{
+  const { Node } = fakeDocument(), root = new Node("div");
+  const base = planOf(cart, plan(cart));
+  const seller = { key: "0", name: "Seller06", country: "Italy", code: "IT", dropped: false, added: 0, removed: 18, total: "€10.09", rows: [] };
+  drawPlanStep(root, { ...base, changes: [seller] }, () => {});
+  assert.match(root.text, /Seller06−18/, "no stray 0 for a seller without additions");
+}
 console.log("✓ panel-plan-add-check: plan, add and check models and DOM");

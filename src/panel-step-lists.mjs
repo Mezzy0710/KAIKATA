@@ -238,7 +238,8 @@ export function drawListsStep(root, model, run) {
       : model.short ? alertBox('warning', `${count(model.short, 'want is', 'wants are')} not covered by your cart.`, 'See the rows below.')
         : alertBox('success', `All ${count(model.rows.length, 'want is', 'wants are')} clear.`, ''),
     model.rule && el('p', 'p-text', 'Your usual rule: ', el('strong', '', model.rule), '. Other rules are shown on the card.'),
-    disclosure('lists-rows', model.review + model.short > 0, [el('span', '', 'Wanted cards'), el('span', 'p-hint', model.review ? `${model.review} to review` : `${model.rows.length - model.short} ready`)], model.rows.map(row => rowNode(row, model, run))),
+    // Rows that need a look open again, also when the user had closed the finished list.
+    disclosure(model.review ? 'lists-review' : 'lists-rows', model.review + model.short > 0, [el('span', '', 'Wanted cards'), el('span', 'p-hint', model.review ? `${model.review} to review` : `${model.rows.length - model.short} ready`)], model.rows.map(row => rowNode(row, model, run))),
     model.absent.length > 0 && disclosure('lists-absent', false, [el('span', 'p-min', model.absentTitle), ''], [
       el('p', 'p-note-row', 'They are not part of the plan.'),
       ...model.absent.map(row => el('div', 'item', el('span', 'qty', `${row.qty}×`), el('span', 'p-min', el('span', 'title', row.name), detailLine(row.details), row.why && el('span', 'meta p-block', row.why)), ''))]),

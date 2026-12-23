@@ -143,7 +143,7 @@ function sellerNode(seller) {
   const code = el('span', 'cc', seller.code);
   code.title = seller.country;
   const tags = seller.dropped ? [badge('danger', '', '✕ Dropped')] : [
-    seller.added && el('span', 'delta-add', `+${seller.added}`), seller.removed && el('span', 'delta-rem', `−${seller.removed}`)];
+    seller.added > 0 && el('span', 'delta-add', `+${seller.added}`), seller.removed > 0 && el('span', 'delta-rem', `−${seller.removed}`)];
   return disclosure(`plan-seller-${seller.key}`, false, [el('span', 'p-row p-min', code, el('strong', 'p-min', seller.name), ...tags), el('span', 'p-num', seller.total)], seller.rows.map(cardRow));
 }
 

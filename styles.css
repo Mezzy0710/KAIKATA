@@ -4483,7 +4483,7 @@ body.surface-panel #panelReset{flex:none}
 /* Plan, Add and Check steps (panel-step-plan.mjs, -add.mjs, -check.mjs). */
 body.surface-panel .p-num{font-variant-numeric:tabular-nums}
 body.surface-panel .p-hero{display:grid;gap:6px}
-body.surface-panel .p-total{font-size:28px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+body.surface-panel #panelPlanView .p-total{font-size:28px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
 body.surface-panel .p-save, body.surface-panel .delta-add{color:color-mix(in srgb,var(--success) 85%,var(--foreground));font-weight:600}
 body.surface-panel .delta-rem{color:color-mix(in srgb,var(--destructive) 85%,var(--foreground));font-weight:600}
 body.surface-panel .delta-keep{color:var(--muted-foreground)}
@@ -4504,3 +4504,5 @@ body.surface-panel .unresolved-fix-form{display:grid;grid-template-columns:minma
 /* Lists rows: long set names wrap, the full text is the row's title. */
 body.surface-panel #panelListsView .item .p-min{min-width:0;overflow-wrap:anywhere}
 body.surface-panel #panelListsView .meta .chip{height:auto;min-height:20px;white-space:normal}
+body.surface-panel .badge .icon{font-size:12px;line-height:12px}
+body.surface-panel .badge .icon:empty{display:none}

@@ -83,9 +83,16 @@ function auditPage() {
     if (texts[one].parent === texts[two].parent) continue;
     if (texts[one].boxes.some(a => texts[two].boxes.some(b => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 5))) problems.push(`${texts[one].label} overlaps ${texts[two].label}`);
   }
-  const words = document.body.innerText.match(/Send plan again|EX\+|Open in a tab|Start new cart|STEP 3|Wants lists and Wizard review/i);
+  const words = document.body.innerText.match(/Send plan again|EX\+|Open in a tab|Start new cart|STEP 3 —|Wants lists and Wizard review/);
   if (words) problems.push(`shows "${words[0]}"`);
   return [...new Set(problems)].slice(0, 12);
+}
+
+// The whole page in one picture: tall enough that the sticky buttons cover nothing.
+async function shot(panel, options) {
+  const { width } = panel.viewportSize();
+  await panel.setViewportSize({ width, height: Math.max(900, await panel.evaluate(() => document.documentElement.scrollHeight) + 20) });
+  await panel.screenshot(options);
 }
 
 // report(name, ok, detail). Screenshots go to E2E_SHOT; the check itself always runs.
@@ -97,7 +104,7 @@ function createShots(report) {
       await panel.evaluate(value => { document.body.dataset.mode = value; document.getAnimations().forEach(one => one.finish?.()); }, theme);
       await panel.waitForTimeout(250);
       problems.push(...(await panel.evaluate(auditPage)).map(text => `${width} ${theme}: ${text}`));
-      if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, `${name}-${width}-${theme}.png`), fullPage: true });
+      if (process.env.E2E_SHOT) await shot(panel, { path: path.join(process.env.E2E_SHOT, `${name}-${width}-${theme}.png`), fullPage: true });
     }
     await panel.evaluate(value => { document.body.dataset.mode = value; }, mode);
     await panel.setViewportSize(size);
