@@ -27,6 +27,9 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     await page.getByRole("button", { name: /Watch Hardened Scales with KAIKATA/ }).first().click();
     const app = await newTab;
     const field = app.locator('#watchlistForm [name=productId]');
+    // While the new tab loads, the empty form can count as visible because the stylesheet that hides
+    // it is not there yet. The draft has arrived once the app has filled in the product ID.
+    await app.waitForFunction(() => document.querySelector("#watchlistForm [name=productId]")?.value);
     await field.waitFor();
     assert.equal(await field.inputValue(), "877388");
     await app.locator("#watchlistCancelButton").click();
