@@ -1,8 +1,8 @@
 // One optimization run: sellers + offer groups -> result object. Reads state.shippingData, desiredQuantityByCard and variantPreferences (an explicit context is roadmap step 5).
 import { buildShippingIndex } from "./parser.mjs?v=20260924c";
-import { state } from "./app-context.mjs?v=20261218a";
+import { state } from "./app-context.mjs?v=20261223c";
 import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261221a";
-import { makeVariantKey } from "./offer-groups.mjs?v=20261223b";
+import { makeVariantKey } from "./offer-groups.mjs?v=20261223c";
 import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261218a";
 import {
   buildInitialAssignment,

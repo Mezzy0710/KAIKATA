@@ -2,8 +2,8 @@
 import { createCaptureStore, captureAge, listLabel, validCapture } from './page-captures.mjs?v=20261220a';
 import { importCartPayload } from './input-flow.mjs?v=20261223c';
 import { applyWantsCapture, loadCandidatesFromExtension } from './candidates-flow.mjs?v=20261223c';
-import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261223b';
-import { state, ui } from './app-context.mjs?v=20261218a';
+import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261223c';
+import { state, ui } from './app-context.mjs?v=20261223c';
 
 const el = (tag, text, className = '') => {
   const node = document.createElement(tag);

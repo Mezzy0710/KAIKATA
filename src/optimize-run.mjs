@@ -1,5 +1,5 @@
 // The Optimize action, preview refresh, result views, unresolved-seller handlers.
-import { state, elements, ui } from "./app-context.mjs?v=20261218a";
+import { state, elements, ui } from "./app-context.mjs?v=20261223c";
 import { candidateImpactTemplate } from "./view-review.mjs?v=20261223c";
 import {
   optimizationSummaryTemplate,
@@ -14,8 +14,8 @@ import {
   runPlanOptimization,
   candidateCaptureForSeller
 } from "./candidates-flow.mjs?v=20261223c";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261223b";
+import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261223c";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261223c";
 import { renderSummary } from "./view-input.mjs?v=20261223c";
 
 export function renderOptimizationViews() {

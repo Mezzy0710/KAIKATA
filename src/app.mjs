@@ -1,6 +1,6 @@
 import { initScryallCache } from "./scryfall.mjs?v=20260509m";
 import { host } from "./host.mjs?v=20261223c";
-import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261218a";
+import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261223c";
 import { initWatchlistUi } from "./watchlist-ui.mjs?v=20261222c";
 import {
   buildOfferGroups,
@@ -8,15 +8,15 @@ import {
   buildDefaultDesiredQuantities,
   getTotalCopies,
   normalizeOfferKey
-} from "./offer-groups.mjs?v=20261223b";
-import { normalizeReferenceKey } from "./reference-prices.mjs?v=20261223b";
+} from "./offer-groups.mjs?v=20261223c";
+import { normalizeReferenceKey } from "./reference-prices.mjs?v=20261223c";
 import {
   buildInitialAssignment,
   scoreSelection,
   isBetterScore,
   groupSelectedOffersBySeller
 } from "./optimizer-search.mjs?v=20261223b";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261223b";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261223c";
 import { sellerPlanTemplate, recommendationOfferRowTemplate } from "./view-seller-plan.mjs?v=20261223c";
 import {
   optimizationSummaryTemplate,

@@ -8,7 +8,7 @@ import { __testing } from "../src/app.mjs";
 import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261223c";
 import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261221a";
 import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261221a";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261223b";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261223c";
 import { planProgress } from "../src/plan-progress.mjs?v=20261223c";
 import { classifyCartRead } from "../src/panel-step-cart.mjs?v=20261223c";
 import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261223c";

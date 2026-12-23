@@ -5,15 +5,15 @@ import { wantsPageUrl } from "./candidates.mjs?v=20261223c";
 import { sellerCartCuts } from "./plan-cuts.mjs?v=20260926a";
 import { offerSubtotal, roundMoney, countryFlag, formatEstimatedMoney } from "./format.mjs?v=20261221a";
 import { estimateShipmentWeight, SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261218a";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261223b";
-import { tooltipChip } from "./view-helpers.mjs?v=20261218a";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261223c";
+import { tooltipChip } from "./view-helpers.mjs?v=20261223c";
 import {
   enrichOfferWithReference,
   referenceDeltaTitle,
   getReferenceData,
   formatReferenceMoney
-} from "./reference-prices.mjs?v=20261223b";
-import { state } from "./app-context.mjs?v=20261218a";
+} from "./reference-prices.mjs?v=20261223c";
+import { state } from "./app-context.mjs?v=20261223c";
 
 // Chosen wants-page offers for this seller: what to add to the Cardmarket cart.
 export function sellerAddTemplate(seller, offers) {

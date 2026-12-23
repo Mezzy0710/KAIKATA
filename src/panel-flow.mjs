@@ -1,17 +1,17 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
-import { state, elements, ui } from "./app-context.mjs?v=20261218a";
+import { state, elements, ui } from "./app-context.mjs?v=20261223c";
 import { host, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261223c";
 import { initPanelCaptures } from "./panel-captures.mjs?v=20261223c";
 import { createStore } from "./store.mjs?v=20261223c";
 import { detectPageType } from "./page-type.mjs?v=20261218a";
-import { setMessage } from "./view-helpers.mjs?v=20261218a";
+import { setMessage } from "./view-helpers.mjs?v=20261223c";
 import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261223c";
 import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261223c";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261223b";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261223c";
 import { mergeStock, setPlanCartOnly } from "./candidates-flow.mjs?v=20261223c";
 import { captureNotes } from "./candidate-impact.mjs?v=20261223c";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261223b";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261223c";
 import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261223c";
 import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261221a";
 import {
@@ -189,7 +189,6 @@ export async function initPanel() {
   elements.panelBar?.classList.remove("hidden");
   document.body.classList.add("surface-panel");
   elements.panelReadCartButton?.addEventListener("click", readCartFromActivePage);
-  elements.panelOpenTabButton?.addEventListener("click", () => host.openInTab());
   host.onActivePageChanged(refreshActivePage);
   // Quantity and variant edits change state without a full render.
   for (const type of ["change", "click"]) {
@@ -202,7 +201,7 @@ export async function initPanel() {
   q('#panelHeader').classList.remove('hidden');
   await initPanelTheme({ store, button: q('#panelThemeButton'), onError: toast });
   initPanelTooltip();
-  for (const id of ['#panelHomeButton', '#panelStepHome']) q(id).addEventListener('click', () => showPanelView('home'));
+  for (const id of ['#panelHomeButton', '#panelGoHome', '#panelStepHome']) q(id).addEventListener('click', () => showPanelView('home'));
   q('#panelReset').addEventListener('click', () => clearPanelPlan());
   q('#panelReturn').addEventListener('click', () => dispatchFlow({ type: 'close-reopened' }));
   q('#panelBack').addEventListener('click', () => {
@@ -231,16 +230,16 @@ export async function initPanel() {
   });
   globalThis.window?.addEventListener?.("kaikata-seller-stock-context-changed", () => { void stock.refresh(); });
 
-  const restored = await restorePanelState();
-  homeVisible = !restored;
+  await restorePanelState();
+  homeVisible = true;
   persistEnabled = true;
   stepsActive = Boolean(document.querySelector("#stepFlow"));
+  showPanelView('home');
   await refreshActivePage();
   refreshConfirmedPlan();
   watchlist = initPanelWatchlist({ host, view: q('#watchlistView'), onHome: () => showPanelView('home'), toast, captures: () => stepViews.captures?.view, refresh: refreshHomeData });
   await initPanelCaptures(host, elements.panelBar, { saved: savedWants, onChange: api => { stepViews.captures = api; renderPanelSteps(); schedulePanelPersist(); } });
   await refreshHomeData();
-  if (homeVisible) showPanelView('home');
   await stock.refresh();
   q("#panelHeader").setAttribute("aria-busy", "false");
   return true;
@@ -395,9 +394,13 @@ function syncCartIdentity() {
     lastCartKey = key;
     if (key) {
       if (!restoringCart) cartReadAt = Date.now();
-      restoringCart = false; homeVisible = false;
-      q('#panelHome').classList.add('hidden'); q('#watchlistView').classList.add('hidden');
-      q('#optimizerView').classList.remove('hidden');
+      // A cart that was just read opens the optimizer; a saved one waits behind "Resume" on Home.
+      if (!restoringCart) {
+        homeVisible = false;
+        q('#panelHome').classList.add('hidden'); q('#watchlistView').classList.add('hidden');
+        q('#optimizerView').classList.remove('hidden');
+      }
+      restoringCart = false;
     }
     flow = flowForCart(flow, key);
     // Flags restored from a save without a cart key belong to this cart.
@@ -572,7 +575,7 @@ async function restorePanelState() {
   }
   if (!saved) return false;
   const data = saved.state;
-  cartReadAt = data.cartReadAt || null; restoringCart = true;
+  cartReadAt = data.cartReadAt || null;
   flow = restoreFlow(data);
   syncCartOnly();
   savedWants = data.wantsApplied && { ...data.wantsApplied, quantities: { ...data.desiredQuantityByCard } };
@@ -588,6 +591,7 @@ async function restorePanelState() {
   }
   if (typeof data.showManualFallback === "boolean") state.showManualFallback = data.showManualFallback;
   lastSavedSignature = JSON.stringify(buildPanelSnapshot());
+  restoringCart = Boolean(state.parsed?.sellers?.length);
   // The Plan step prepares the plan again once the wants list and the seller stock are back.
   state.optimizationStale = true;
   return true;

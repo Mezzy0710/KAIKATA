@@ -1,12 +1,12 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261218a";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261223b";
+import { state, ui } from "./app-context.mjs?v=20261223c";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261223c";
 import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261223c";
 import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261223c";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261223b";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261223c";
 import { host } from "./host.mjs?v=20261223c";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
-import { adaptSelectedWants, candidateOfferEligible } from "./offer-demand-adapter.mjs?v=20261223b";
+import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261223c";
+import { adaptSelectedWants, candidateOfferEligible } from "./offer-demand-adapter.mjs?v=20261223c";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Always false on the website and in the app tab. Returns whether it changed.

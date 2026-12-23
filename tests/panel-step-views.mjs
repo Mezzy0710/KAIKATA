@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261221a';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261223b';
-import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261223b';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261223c';
+import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261223c';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
 import { panelMoney } from '../src/panel-view.mjs?v=20261222a';
 import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261223c';
-import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261223b';
+import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261223c';
 import { fakeDocument } from './helpers/fake-dom.mjs';
 import { WATCH_FORM_DEFAULTS, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261223c';
 
@@ -261,7 +261,7 @@ const pairs = [
   [v('primary-foreground'), v('primary')], [v('primary-foreground'), v('destructive')],
   [v('success'), v('card')], [toned('success'), v('card')],
   ...['success', 'warning', 'info', 'destructive'].map(tone => [toned(tone), v(`${tone}-soft`)]), // badges, unknown chips, alert glyphs
-  [v('primary-hover'), v('brand-soft')], // ADD
+  [v('primary-hover'), v('brand-soft')], [v('primary-hover'), v('card')], // ADD, Resume
   [v('popover-foreground'), v('popover')]
 ];
 for (const [mode, tokens] of [['light', light], ['dark', dark]]) {

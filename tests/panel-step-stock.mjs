@@ -7,7 +7,7 @@ import { __testing } from '../src/app.mjs';
 import { mergeCandidateOffers } from '../src/candidates.mjs?v=20261223c';
 import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261223c';
 import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261221a';
-import { wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261223b';
+import { wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261223c';
 import { createStockComparer, createStockStep, drawStockStep, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261223c';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');

@@ -5,7 +5,7 @@
 import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261223c';
 import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261223c';
 import { normalizeSellerName } from './candidates.mjs?v=20261223c';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261223b';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261223c';
 import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261223c';
 import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261223c';
 import { CAPTURES_KEY } from './page-captures.mjs?v=20261220a';
