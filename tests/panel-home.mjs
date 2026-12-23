@@ -48,6 +48,9 @@ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), cs
 assert.match(html, /<button id="panelGoHome"[^>]*>.*Home<\/button>/, 'a Home button with an icon and the word');
 assert.match(html, /<button id="panelReset" class="btn btn-sm btn-outline"[^>]*>Start over<\/button>/);
 assert.doesNotMatch(html, /Open in a tab|Start new cart/);
+for (const file of ['captures', 'shell', 'flow', 'home', 'step-cart', 'step-lists', 'step-check', 'step-plan', 'step-add', 'step-stock', 'step-views', 'watchlist']) {
+  assert.doesNotMatch(readFileSync(new URL(`../src/panel-${file}.mjs`, import.meta.url), 'utf8'), /Send plan again|EX\+|Open in a tab|Start new cart|STEP 3|Wants lists and Wizard review/, file);
+}
 assert.match(css, /surface-panel \.tiles\{[^}]*grid-auto-rows:1fr/, 'all tiles are as high as the highest');
 for (const hits of [0, 1, 4]) assert.equal(homeTileStatus({}, { hits, watches: 5 }).watchlist, `${hits} price ${hits === 1 ? 'hit' : 'hits'} · 5 watches`);
 const now = Date.parse('2026-12-21T12:00Z');

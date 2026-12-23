@@ -68,6 +68,7 @@ TEST_FILES=(
   "tests/panel-step-stock.mjs"
   "tests/panel-theme.mjs"
   "tests/panel-home.mjs"
+  "tests/panel-captures.mjs"
   "tests/panel-host.mjs"
   "tests/parser-smoke.mjs"
   "tests/price-verdict.mjs"

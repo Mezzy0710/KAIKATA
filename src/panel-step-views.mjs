@@ -154,8 +154,6 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
     q('#panelPrimary').classList.toggle('btn-primary', !outline); q('#panelPrimary').classList.toggle('btn-outline', outline);
     if (views.primary) { q('#panelPrimary').textContent = views.primary.label; q('#panelPrimary').disabled = views.primary.disabled; }
     drawNote(views.primary?.note || '', views.primary?.noteAbove === true);
-    // The capture review's controls are the views above in these steps.
-    if (model && q('#panelCaptures')) q('#panelCaptures').hidden = true;
   }
 
   function drawNote(text, above) {

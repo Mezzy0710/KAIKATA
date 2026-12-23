@@ -75,7 +75,8 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
   const recognized = captures?.recognized || null, wizard = parsed?.source === 'wizard-capture', choosing = captures?.choosing === true && editable;
   const targetId = (choosing && (openId || captures.selectedId)) || applied?.capture.data.id || cartIds[0] || (recognized?.kind === 'old' && !openId ? recognized.ids[0] : '') || openId || captures?.selectedId || '';
   const entry = lists.find(list => list.id === targetId);
-  const errors = [captures?.saveError && { text: captures.saveError, retry: true }, captures?.error && { text: captures.error, retry: false }].filter(Boolean);
+  const errors = [captures?.saveError && { text: captures.saveError, retry: true }, captures?.error && { text: captures.error, retry: false },
+    ...(captures?.readErrors || []).map(text => ({ text, retry: false }))].filter(Boolean);
   const base = {
     errors, editable, busy, openId, targetId,
     name: applied?.capture.data.name || entry?.name || (targetId ? `List ${targetId}` : ''),
@@ -132,7 +133,7 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
   const review = rows.filter(row => row.review).length;
   const newer = entry?.capture && Date.parse(entry.capture.capturedAt) > Date.parse(applied.capture.capturedAt);
   return {
-    ...base, mode: 'read', rows, review, rule: ruleText(rule), absent, absentTitle: `${count(absent.length, 'card')} on your list ${absent.length === 1 ? 'is' : 'are'} not in ${place}`,
+    ...base, mode: 'read', notes: data.warnings || [], rows, review, rule: ruleText(rule), absent, absentTitle: `${count(absent.length, 'card')} on your list ${absent.length === 1 ? 'is' : 'are'} not in ${place}`,
     found: recognized?.kind === 'one' && recognized.ids[0] === data.id ? `Using ${data.name}, it matches your Wizard result.` : '', canChange: wizard && editable, age: age.text, stale: age.stale, newer: Boolean(newer),
     meta: `${count(all.length, 'want')} · ${data.wants.reduce((sum, want) => sum + (Number(want.quantity) || 0), 0)} copies · ${age.text.replace(/^Read/, 'read')}`,
     short: rows.filter(row => !row.review && row.why).length,
@@ -232,6 +233,7 @@ export function drawListsStep(root, model, run) {
     model.newer && model.editable && button('btn btn-outline', 'Use the newer read of this list', () => run('use-stored', { id: model.targetId }), 'lists-newer'),
     model.found && alertBox('success', '', model.found),
     model.canChange && button('btn btn-sm btn-outline p-start', 'Change list', () => run('change-list'), 'lists-change'),
+    ...model.notes.map(text => alertBox('warning', 'Read with a gap.', text)),
     model.review ? alertBox('warning', `${count(model.review, 'card needs', 'cards need')} a look.`, 'KAIKATA could not check every detail. Accept a row to allow any value there, or fix it on Cardmarket and read again.')
       : model.short ? alertBox('warning', `${count(model.short, 'want is', 'wants are')} not covered by your cart.`, 'See the rows below.')
         : alertBox('success', `All ${count(model.rows.length, 'want is', 'wants are')} clear.`, ''),

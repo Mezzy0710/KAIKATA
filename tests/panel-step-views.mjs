@@ -145,6 +145,9 @@ assert.deepEqual([absent.rows.length, absent.absent.map(row => row.name), absent
 assert.equal(absent.absentTitle, '2 cards on your list are not in this cart');
 assert.equal(absent.primary.disabled, false);
 assert.equal(applyWith({}, absentData).demandGroups.length, 1);
+assert.deepEqual(lists({ captures: view({ saveError: 'Not saved.', readErrors: ['An open wants list could not be read.'] }) }).errors,
+  [{ text: 'Not saved.', retry: true }, { text: 'An open wants list could not be read.', retry: false }]);
+assert.deepEqual(lists(applyWith({}, { ...listData, warnings: ['Row count differs.'] })).notes, ['Row count differs.']);
 // Quantities: editable while the step is current or reopened for editing, read-only when finished.
 assert.ok(list.rows.filter(row => row.qtyKey).every(row => row.editQty));
 assert.ok(lists({ ...applyWith({}), editable: false }).rows.every(row => !row.editQty));

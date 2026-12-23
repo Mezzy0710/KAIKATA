@@ -73,8 +73,6 @@ export function drawActions(steps, view, activePage) {
   q('#panelBack').hidden = open.id === 'cart';
   q('#panelPrimary').textContent = reviewing ? `Back to ${STEP_COPY[current.id].title}` : action.label;
   q('#panelPrimary').disabled = !reviewing && action.disabled;
-  const captures = q('#panelCaptures');
-  if (captures) { captures.hidden = reviewing; captures.inert = reviewing; }
 }
 
 let pendingClear = false;
