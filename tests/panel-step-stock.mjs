@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { __testing } from '../src/app.mjs';
-import { mergeCandidateOffers } from '../src/candidates.mjs?v=20261223b';
+import { mergeCandidateOffers } from '../src/candidates.mjs?v=20261223c';
 import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261223c';
 import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261221a';
 import { wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261223b';

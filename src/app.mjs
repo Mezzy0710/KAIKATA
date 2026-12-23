@@ -17,7 +17,7 @@ import {
   groupSelectedOffersBySeller
 } from "./optimizer-search.mjs?v=20261223b";
 import { optimizeCart } from "./cart-optimizer.mjs?v=20261223b";
-import { sellerPlanTemplate, recommendationOfferRowTemplate } from "./view-seller-plan.mjs?v=20261223b";
+import { sellerPlanTemplate, recommendationOfferRowTemplate } from "./view-seller-plan.mjs?v=20261223c";
 import {
   optimizationSummaryTemplate,
   resultSummaryTemplate,
@@ -25,7 +25,7 @@ import {
   buildResultWarnings,
   droppedSellersTemplate,
   advancedDetailsTemplate
-} from "./view-results.mjs?v=20261223b";
+} from "./view-results.mjs?v=20261223c";
 import {
   buildCurrentConfirmedPlan,
   sendCurrentConfirmedPlanToExtension,

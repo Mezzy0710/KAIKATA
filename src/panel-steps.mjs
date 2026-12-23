@@ -137,6 +137,12 @@ export function isWalkDone(state) {
     || (plan.addRows?.length && plan.addRows.every((row) => row.addedQuantity >= row.quantity))));
 }
 
+// "Done" in Check, for this very plan. Never inferred from the confirmation.
+export function isPlanDone(state) {
+  const done = state?.panelFlow?.planDoneFor;
+  return Boolean(done && isPlanCurrent(state) && done === walkKeyOf(state.confirmedPlan));
+}
+
 // Which confirmed plan a "walk done" belongs to: a new confirmation starts the walk again.
 export function walkKeyOf(plan) {
   return String(plan?.sessionId || plan?.confirmedAt || "plan");
@@ -186,7 +192,7 @@ export function describeSteps(state, pageType, override = null) {
 
 // cartKey: which cart the two "moved past" flags were given for (see cartKeyOf); a different
 // cart starts the flow again.
-export const INITIAL_FLOW = Object.freeze({ listsAccepted: false, syncSkipped: false, syncDone: false, walkDoneFor: "", cartKey: "", open: null, editable: false });
+export const INITIAL_FLOW = Object.freeze({ listsAccepted: false, syncSkipped: false, syncDone: false, walkDoneFor: "", planDoneFor: "", cartKey: "", open: null, editable: false });
 
 // A short stable key of a canonical cart string (djb2): equal carts, equal keys.
 export function cartKeyOf(text) {
@@ -218,6 +224,7 @@ export function restoreFlow(data = {}) {
     syncSkipped,
     syncDone: data.syncDone === undefined ? syncSkipped || planned : data.syncDone === true,
     walkDoneFor: typeof data.walkDoneFor === "string" ? data.walkDoneFor : "",
+    planDoneFor: typeof data.planDoneFor === "string" ? data.planDoneFor : "",
     cartKey: typeof data.flowCartKey === "string" ? data.flowCartKey : "",
     open: STEP_IDS.includes(data.openStep) ? data.openStep : null,
     editable: data.openStep === "cart" && data.listsAccepted !== true
@@ -242,6 +249,8 @@ export function reduceFlow(flow, action) {
       return { ...base, syncSkipped: false, syncDone: false, open: null, editable: false };
     case "walk-done":
       return { ...base, walkDoneFor: String(action.walkKey || ""), open: null, editable: false };
+    case "plan-done": // the cart matched the plan and the user said so
+      return { ...base, planDoneFor: String(action.walkKey || ""), open: null, editable: false };
     case "reset": // a new or cleared cart starts the flow again
       return { ...INITIAL_FLOW };
     default:

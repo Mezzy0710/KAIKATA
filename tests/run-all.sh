@@ -62,6 +62,7 @@ TEST_FILES=(
   "tests/page-capture-content.mjs"
   "tests/page-type.mjs"
   "tests/plan-progress.mjs"
+  "tests/panel-plan-add-check.mjs"
   "tests/panel-steps.mjs"
   "tests/panel-step-views.mjs"
   "tests/panel-step-stock.mjs"

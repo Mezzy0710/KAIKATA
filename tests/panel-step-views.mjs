@@ -11,6 +11,7 @@ import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
 import { panelMoney } from '../src/panel-view.mjs?v=20261222a';
 import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261223c';
 import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261223b';
+import { fakeDocument } from './helpers/fake-dom.mjs';
 import { WATCH_FORM_DEFAULTS, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261223c';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -188,24 +189,7 @@ assert.equal(watchlistModel({ formOpen: true, now: NOW }).primary.label, 'Save w
 assert.equal(watchlistModel({ now: NOW }).guide.loaded, false);
 
 // ── DOM smoke run (no browser): every state draws, text stays text ──────────────────────────
-class Node {
-  constructor(tag) { Object.assign(this, { tagName: tag.toUpperCase(), children: [], dataset: {}, attributes: {}, listeners: {}, className: '', value: '' }); }
-  append(...nodes) { for (const node of nodes) { if (node?.parent) node.parent.children = node.parent.children.filter(child => child !== node); if (node instanceof Node) node.parent = this; this.children.push(node); } }
-  replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
-  setAttribute(name, value) { this.attributes[name] = value; }
-  addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
-  async fire(type) { for (const listener of this.listeners[type] || []) await listener({ preventDefault() {}, target: this }); }
-  matches(selector) { return selector.split(',').some(one => { const [, tag, data] = one.match(/^([a-z]*)(?:\[data-([a-z-]+)\])?$/); return (!tag || this.tagName === tag.toUpperCase()) && (!data || data.replace(/-(.)/g, (_, c) => c.toUpperCase()) in this.dataset); }); }
-  all() { return this.children.filter(child => child instanceof Node).flatMap(child => [child, ...child.all()]); }
-  querySelectorAll(selector) { return this.all().filter(node => node.matches(selector)); }
-  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
-  contains(node) { return this === node || this.all().includes(node); }
-  focus() { document.activeElement = this; }
-  requestSubmit() { this.submitted = this.fire('submit'); }
-  get text() { return this.children.map(child => child instanceof Node ? child.text : String(child)).join(''); }
-  set textContent(value) { this.children = [String(value)]; }
-}
-globalThis.document = { createElement: tag => new Node(tag), activeElement: null };
+const { Node } = fakeDocument();
 const calls = [], run = (action, detail) => calls.push([action, detail]);
 const byText = (root, tag, text) => root.querySelectorAll(tag).find(node => node.text === text);
 const drawnText = (draw, model) => { const root = new Node('div'); draw(root, model, run); return root; };
@@ -277,6 +261,7 @@ const pairs = [
   [v('primary-foreground'), v('primary')], [v('primary-foreground'), v('destructive')],
   [v('success'), v('card')], [toned('success'), v('card')],
   ...['success', 'warning', 'info', 'destructive'].map(tone => [toned(tone), v(`${tone}-soft`)]), // badges, unknown chips, alert glyphs
+  [v('primary-hover'), v('brand-soft')], // ADD
   [v('popover-foreground'), v('popover')]
 ];
 for (const [mode, tokens] of [['light', light], ['dark', dark]]) {

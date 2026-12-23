@@ -13,9 +13,9 @@ import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20
 import { estimateSellerCost } from "../src/seller-cost.mjs?v=20261223b";
 import { buildShippingIndex } from "../src/parser.mjs?v=20260924c";
 import { buildBuyingPlanText } from "../src/plan-confirm.mjs?v=20261223c";
-import { optimizationSummaryTemplate, resultSummaryTemplate } from "../src/view-results.mjs?v=20261223b";
+import { optimizationSummaryTemplate, resultSummaryTemplate } from "../src/view-results.mjs?v=20261223c";
 import { candidateStatusTemplate } from "../src/view-review.mjs?v=20261223c";
-import { sellerPlanTemplate } from "../src/view-seller-plan.mjs?v=20261223b";
+import { sellerPlanTemplate } from "../src/view-seller-plan.mjs?v=20261223c";
 import { stepSummary } from "../src/panel-steps.mjs?v=20261223c";
 
 const { state, buildOfferGroups, optimizeCart } = __testing;

@@ -13,6 +13,7 @@ import {
   resolveOpenStep,
   isStepSkipped,
   isPlanCurrent,
+  isPlanDone,
   reduceFlow,
   flowForCart,
   cartKeyOf,
@@ -125,6 +126,16 @@ for (const page of ["other", "wizard", "seller-offers", "cart"]) {
   assert.equal(deriveStep(confirmed({ ...planWithAdds, wizard: true }), page), "walk", `Wizard plan with adds, ${page}`);
   assert.equal(deriveStep(walked({ ...planWithAdds, wizard: true }), page), "verify", `Wizard plan, adds done, ${page}`);
 }
+// "Done" counts for the plan it was given for, and survives a reload.
+{
+  const finished = reduceFlow(accepted, { type: "plan-done", walkKey: walkKeyOf(planWithoutAdds) });
+  assert.equal(isPlanDone(confirmed(planWithoutAdds, { panelFlow: finished })), true);
+  assert.equal(isPlanDone(confirmed(planWithAdds, { panelFlow: finished })), false, "another confirmed plan");
+  assert.equal(isPlanDone(confirmed(planWithoutAdds, { panelFlow: finished, optimizationStale: true })), false);
+  assert.equal(isPlanDone(confirmed(planWithoutAdds)), false, "a confirmed plan alone is not done");
+  assert.equal(restoreFlow({ planDoneFor: finished.planDoneFor }).planDoneFor, finished.planDoneFor);
+  assert.equal(restoreFlow({}).planDoneFor, "", "an older save");
+}
 assert.equal(summarizeConfirmedPlan({ plan: { source: "wizard-capture", rows: [] } }).wizard, true);
 assert.equal(summarizeConfirmedPlan({ plan: { source: "", rows: [] } }).wizard, false);
 assert.equal(isStepSkipped("walk", confirmed(planWithAdds)), false);
@@ -229,10 +240,10 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
 
   // Going forward again keeps the flags and the plan; only the open choice is released.
   const accepted2 = reduceFlow({ listsAccepted: true, syncSkipped: false, cartKey: "k1", open: "lists" }, { type: "accept-lists" });
-  assert.deepEqual(accepted2, { listsAccepted: true, syncSkipped: false, syncDone: false, walkDoneFor: "", cartKey: "k1", open: null, editable: false });
+  assert.deepEqual(accepted2, { listsAccepted: true, syncSkipped: false, syncDone: false, walkDoneFor: "", planDoneFor: "", cartKey: "k1", open: null, editable: false });
   assert.equal(reduceFlow(INITIAL_FLOW, { type: "accept-lists", cartKey: "k2" }).cartKey, "k2");
   const skipped = reduceFlow({ listsAccepted: true, syncSkipped: false, cartKey: "k1", open: "sync" }, { type: "skip-sync" });
-  assert.deepEqual(skipped, { listsAccepted: true, syncSkipped: true, syncDone: false, walkDoneFor: "", cartKey: "k1", open: null, editable: false });
+  assert.deepEqual(skipped, { listsAccepted: true, syncSkipped: true, syncDone: false, walkDoneFor: "", planDoneFor: "", cartKey: "k1", open: null, editable: false });
   assert.deepEqual(reduceFlow(skipped, { type: "close-reopened" }), skipped);
   assert.deepEqual(reduceFlow(skipped, { type: "reset" }), INITIAL_FLOW);
   // "Prepare buying plan" uses the stock, "Skip" plans with the cart only, a new check reopens Stock.
@@ -251,7 +262,7 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
 
 // ── a different cart starts the flow again ────────────────────────────────────────────────
 {
-  const flow = { listsAccepted: true, syncSkipped: true, syncDone: false, walkDoneFor: "", cartKey: "k1", open: "lists", editable: false };
+  const flow = { listsAccepted: true, syncSkipped: true, syncDone: false, walkDoneFor: "", planDoneFor: "", cartKey: "k1", open: "lists", editable: false };
   assert.deepEqual(flowForCart(flow, "k1"), flow, "same cart: untouched");
   assert.deepEqual(flowForCart(flow, "k2"), INITIAL_FLOW, "another cart");
   assert.deepEqual(flowForCart(flow, ""), INITIAL_FLOW, "cart cleared");

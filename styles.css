@@ -4462,8 +4462,8 @@ body.surface-panel .stock-offer:first-child{border-top:0}
 body.surface-panel .stock-offer > .badge{justify-self:start}
 body.surface-panel .stock-price{text-align:right;font-variant-numeric:tabular-nums}
 body.surface-panel .stock-actions .btn{width:100%}
-body.surface-panel #panelStockView .b-info{color:color-mix(in srgb,var(--info) 85%,var(--foreground))}
-body.surface-panel #panelStockView .b-danger{color:color-mix(in srgb,var(--destructive) 85%,var(--foreground))}
+body.surface-panel .b-info{color:color-mix(in srgb,var(--info) 85%,var(--foreground))}
+body.surface-panel .b-danger{color:color-mix(in srgb,var(--destructive) 85%,var(--foreground))}
 body.surface-panel #panelPrimaryNote[data-above=true]{order:-1;color:var(--foreground)}
 
 /* "Wants stock" card in the Plan step: panel surface instead of the website's white box. */
@@ -4471,3 +4471,24 @@ body.surface-panel .candidate-impact{border-color:var(--border);background:var(-
 body.surface-panel .candidate-impact :is(p,span):not(.candidate-impact-headline){color:var(--muted-foreground)}
 body.surface-panel .candidate-impact--improved{border-left-color:var(--success)}
 body.surface-panel .candidate-impact--improved .candidate-impact-headline strong{color:color-mix(in srgb,var(--success) 85%,var(--foreground))}
+
+/* Plan, Add and Check steps (panel-step-plan.mjs, -add.mjs, -check.mjs). */
+body.surface-panel .p-num{font-variant-numeric:tabular-nums}
+body.surface-panel .p-hero{display:grid;gap:6px}
+body.surface-panel .p-total{font-size:28px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums}
+body.surface-panel .p-save, body.surface-panel .delta-add{color:color-mix(in srgb,var(--success) 85%,var(--foreground));font-weight:600}
+body.surface-panel .delta-rem{color:color-mix(in srgb,var(--destructive) 85%,var(--foreground));font-weight:600}
+body.surface-panel .delta-keep{color:var(--muted-foreground)}
+body.surface-panel .p-same{border:1px dashed var(--border);border-radius:var(--radius-lg);background:var(--card);color:var(--muted-foreground)}
+body.surface-panel :is(#panelPlanView,#panelAddView,#panelCheckView) .item{overflow-wrap:anywhere}
+body.surface-panel :is(#panelAddView,#panelCheckView) .badge{white-space:nowrap}
+body.surface-panel .p-bar-good > span{background:var(--success)}
+body.surface-panel .p-gone .p-min > span:first-child{text-decoration:line-through;color:var(--muted-foreground)}
+body.surface-panel .p-done{display:grid;justify-items:center;gap:6px;text-align:center}
+/* Only the shipping form of the website's result view is used in the panel. */
+body.surface-panel #optimizationOutput > :not(.unresolved-sellers-panel){display:none}
+body.surface-panel #recommendationSection > :not(#optimizationOutput){display:none}
+body.surface-panel .unresolved-sellers-panel, body.surface-panel .unresolved-seller-row{padding:12px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--card);color:var(--foreground);box-shadow:none}
+body.surface-panel .unresolved-sellers-panel :is(h2,strong,span,p,label){color:var(--foreground);font-size:13px}
+body.surface-panel .unresolved-sellers-panel :is(.fix-below-link,.panel-description){display:none}
+body.surface-panel .unresolved-fix-form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}

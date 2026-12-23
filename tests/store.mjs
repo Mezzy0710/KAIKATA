@@ -109,6 +109,7 @@ for (const schemaVersion of [1, 2]) {
     syncSkipped: false,
     syncDone: true,
     walkDoneFor: "s1",
+    planDoneFor: "s1",
     flowCartKey: "c1x-10",
     wantsApplied: { listId: "7", overrides: { 1: ["offer language is unknown"] } },
     optimizationResult: { huge: "derived data must not be stored" },
