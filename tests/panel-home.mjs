@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
-import { homeTileStatus, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261222c';
-import { STEP_COPY } from '../src/panel-steps.mjs?v=20261222b';
+import { homeTileStatus, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261223a';
+import { STEP_COPY } from '../src/panel-steps.mjs?v=20261223a';
 const cart = { parsed: { sellers: [{}] }, activePage: 'cart' };
 const pastLists = { ...cart, panelFlow: { listsAccepted: true } };
-const pastStock = { ...pastLists, candidateSellers: [{}] };
+const pastStock = { ...cart, candidateSellers: [{}], panelFlow: { listsAccepted: true, syncDone: true } };
 const plan = { ...pastStock, optimizationResult: { selectedTotal: 10 }, confirmedPlan: { selectedTotal: 10, addRows: [{ quantity: 1 }] } };
 const cases = [
   ['cart', {}], ['lists', cart], ['sync', pastLists], ['plan', pastStock], ['walk', plan],
   ['verify', { ...plan, confirmedPlan: { selectedTotal: 10, addRows: [] } }]
 ];
+assert.equal(homeTileStatus({ ...pastLists, candidateSellers: [{}] }).optimizer, 'Step 3 of 6 · Seller stock', 'saved stock alone does not finish the step');
 assert.equal(homeTileStatus().optimizer, 'No cart yet');
 for (const [index, [id, state]] of cases.entries()) {
   assert.equal(homeTileStatus(state).optimizer, index === 0 ? 'No cart yet' : `Step ${index + 1} of 6 · ${STEP_COPY[id].title}`);

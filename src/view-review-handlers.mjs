@@ -8,10 +8,10 @@ import {
   cardVariantHint,
   variantBodyTemplate
 } from "./view-review.mjs?v=20261221a";
-import { runOptimizationPlaceholder, updateOptimizationPreview } from "./optimize-run.mjs?v=20261221a";
+import { runOptimizationPlaceholder, updateOptimizationPreview } from "./optimize-run.mjs?v=20261223a";
 import { moneyInputValue, coerceItemField, coerceSellerField } from "./format.mjs?v=20261221a";
 import { buildOfferGroups } from "./offer-groups.mjs?v=20261221a";
-import { offerContext } from "./candidates-flow.mjs?v=20261218a";
+import { offerContext } from "./candidates-flow.mjs?v=20261223a";
 
 export function renderDesiredCards(offerGroups) {
   elements.desiredCardsReview.innerHTML = "";

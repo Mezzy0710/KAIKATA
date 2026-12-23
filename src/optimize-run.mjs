@@ -13,10 +13,10 @@ import {
   offerContext,
   runPlanOptimization,
   candidateCaptureForSeller
-} from "./candidates-flow.mjs?v=20261218a";
+} from "./candidates-flow.mjs?v=20261223a";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
 import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261221a";
-import { renderSummary } from "./view-input.mjs?v=20261218a";
+import { renderSummary } from "./view-input.mjs?v=20261223a";
 
 export function renderOptimizationViews() {
   if (!state.optimizationResult) {

@@ -1,16 +1,18 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
 import { state, elements, ui } from "./app-context.mjs?v=20261218a";
-import { host, CONFIRMED_PLAN_KEY, SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from "./host.mjs?v=20261221b";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261222c";
-import { CAPTURES_KEY } from "./page-captures.mjs?v=20261220a";
-import { adoptedSellerStockRun, buildSellerStockPlan, deriveSellerStockSource } from "./seller-stock-sync.mjs?v=20261221c";
-import { createStore } from "./store.mjs?v=20261222c";
+import { host, CONFIRMED_PLAN_KEY } from "./host.mjs?v=20261221b";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261223a";
+import { createStore } from "./store.mjs?v=20261223a";
 import { detectPageType } from "./page-type.mjs?v=20261218a";
 import { setMessage } from "./view-helpers.mjs?v=20261218a";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261218a";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261221a";
-import { buildOfferGroups } from "./offer-groups.mjs?v=20261221a";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261223a";
+import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261223a";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261221a";
+import { mergeStock, setPlanCartOnly } from "./candidates-flow.mjs?v=20261223a";
+import { captureNotes } from "./candidate-impact.mjs?v=20261221a";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261221a";
+import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261223a";
 import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261221a";
 import {
   STEP_IDS,
@@ -19,22 +21,24 @@ import {
   describeSteps,
   flowForCart,
   primaryAction,
+  isCartOnly,
   isPlanCurrent,
   reduceFlow,
+  restoreFlow,
   sellerFromOffersUrl,
   pageTypeOf,
   summarizeConfirmedPlan,
   walkKeyOf,
   walkRowsToShow
-} from "./panel-steps.mjs?v=20261222b";
+} from "./panel-steps.mjs?v=20261223a";
 import { initPanelTheme } from "./panel-theme.mjs?v=20261222a";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261222a";
-import { createStepViews } from "./panel-step-views.mjs?v=20261222a";
+import { createStepViews } from "./panel-step-views.mjs?v=20261223a";
 import { classifyCartRead } from "./panel-step-cart.mjs?v=20261222a";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261222a";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261222c";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261223a";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261223a";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261222c";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261223a";
 
 let homeVisible = true, watchSummary = {}, guideMeta = null, cartReadAt = null, restoringCart = false;
 let toastTimer;
@@ -63,9 +67,29 @@ async function refreshHomeData() {
   renderPanelSteps();
 }
 let savedWants, watchlist = null;
+const stock = createStockStep({
+  host, dispatchFlow: action => dispatchFlow(action), redraw: () => renderPanelSteps(),
+  read: () => ({
+    parsed: state.parsed, captures: state.candidateSellers, activePage,
+    storageError: stepViews.captures?.view.saveError || "", excludedNote: captureNotes({ excluded: state.candidateExcluded }).excludedLine
+  }),
+  comparer: createStockComparer({ read: stockContext, merge: mergeStock, optimize: optimizeCart, onChange: () => renderPanelSteps() })
+});
+// Everything the savings depend on besides the captures. The review edits these objects in place.
+let demandGroups = null, demandRevision = 0;
+function stockContext() {
+  const sellers = state.parsed?.sellers || [];
+  if (demandGroups !== state.activeDemandGroups) { demandGroups = state.activeDemandGroups; demandRevision += 1; }
+  return {
+    parsed: state.parsed,
+    key: JSON.stringify([demandRevision, state.desiredQuantityByCard, state.variantPreferences, sellers.map(seller => [seller.sellerCountry, seller.shippingCostOverride])]),
+    offerGroups: () => state.activeDemandGroups || buildOfferGroups(sellers),
+    unresolved: unresolvedOfferRows(sellers).length > 0
+  };
+}
 const stepViews = createStepViews({
   context: () => ({ activePage, offerGroups: lastOfferGroups, accepted: flow.listsAccepted }),
-  dispatchFlow: action => dispatchFlow(action), redraw: () => renderPanelSteps(), toast
+  dispatchFlow: action => dispatchFlow(action), redraw: () => renderPanelSteps(), toast, stock
 });
 let clearingPlan = false;
 async function clearPanelPlan(step = null) {
@@ -109,23 +133,11 @@ let activePage = { type: "other", seller: "", url: "" };
 let activePageKnown = false;
 let confirmedPlan = null; // summarizeConfirmedPlan() of the stored plan, if it fits the cart
 let cartChangeWarning = false;
-let stockCaptureBusy = false;
-let stockCaptureMessage = "";
-let stockSyncBusy = false;
-let stockSyncMessage = "";
-let stockSyncPlan = null;
-let stockSyncLock = null;
-let stockSyncRunId = "";
-let stockSyncTabId = null;
-let stockSyncReached = false;
-let stockSyncSavedSellerCount = 0;
-let stockSyncPreviewPromise = null;
 let confirmToken = 0;
 let lastParsed = null;
 let lastCartKey = "";
 let lastOfferGroups = [];
 let verifyBuiltFor = null;
-let syncHolder = null;
 let walkHolder = null;
 let verifyHolder = null;
 
@@ -179,19 +191,14 @@ export async function initPanel() {
   new MutationObserver(() => {
     if (!q('#watchlistView').classList.contains('hidden')) { homeVisible = false; q('#panelHome').classList.add('hidden'); }
   }).observe(q('#watchlistView'), { attributes: true, attributeFilter: ['class'] });
-  // Read the active run before subscribing, so a reopened panel can match its progress events.
-  adoptSellerStockSyncLock(await host.getSellerStockSyncLock?.() || null);
+  await stock.init();
   // The plan is confirmed by a button in the plan card, but the cart tab and other panels
   // write it too: follow the stored plan.
   globalThis.chrome?.storage?.onChanged?.addListener?.((changes, areaName) => {
     if (areaName === 'local' && HOME_STORAGE_KEYS.some(key => changes[key])) refreshHomeData();
     if (areaName === "local" && (changes?.[CONFIRMED_PLAN_KEY] || changes?.[ADD_PROGRESS_KEY])) refreshConfirmedPlan();
   });
-  globalThis.chrome?.runtime?.onMessage?.addListener?.(onSellerStockSyncProgress);
-  host.onSellerStockSyncLockChanged?.(() => {
-    void host.getSellerStockSyncLock().then((lock) => { adoptSellerStockSyncLock(lock); routeSyncStatus(); });
-  });
-  globalThis.window?.addEventListener?.("kaikata-seller-stock-context-changed", () => { void refreshSellerStockPreview(); });
+  globalThis.window?.addEventListener?.("kaikata-seller-stock-context-changed", () => { void stock.refresh(); });
 
   const restored = await restorePanelState();
   homeVisible = !restored;
@@ -203,16 +210,9 @@ export async function initPanel() {
   await initPanelCaptures(host, elements.panelBar, { saved: savedWants, onChange: api => { stepViews.captures = api; renderPanelSteps(); schedulePanelPersist(); } });
   await refreshHomeData();
   if (homeVisible) showPanelView('home');
-  await refreshSellerStockPreview();
+  await stock.refresh();
   q("#panelHeader").setAttribute("aria-busy", "false");
   return true;
-}
-
-function adoptSellerStockSyncLock(lock) {
-  stockSyncLock = lock;
-  ({ runId: stockSyncRunId, tabId: stockSyncTabId } = adoptedSellerStockRun({
-    lock, busy: stockSyncBusy, runId: stockSyncRunId, tabId: stockSyncTabId
-  }));
 }
 
 export async function refreshActivePage() {
@@ -224,7 +224,7 @@ export async function refreshActivePage() {
   if (page.url !== activePage.url) stepViews.notice = null;
   activePageKnown = true;
   activePage = { type: info.type, seller: info.type === "seller-offers" ? sellerFromOffersUrl(page.url) : "", url: page.url };
-  stockCaptureMessage = "";
+  stock.pageChanged();
   if (elements.panelPageType) {
     elements.panelPageType.textContent = info.label;
     elements.panelPageType.closest('.page-chip')?.classList.toggle('off', info.type === 'other');
@@ -293,10 +293,8 @@ function buildStepFlow() {
   for (const selector of [".forge-intro-panel", "#desiredCardsSection"]) if (q(selector)) q(selector).hidden = true;
   for (const selector of ["#summarySection", "#notesPanel", "#recommendationSection", "#advancedSection"]) move(selector, "plan");
 
-  syncHolder = el("div", "step-sync");
   walkHolder = el("div", "step-walk");
   verifyHolder = el("div", "step-verify");
-  body("sync")?.appendChild(syncHolder);
   body("walk")?.appendChild(walkHolder);
   body("verify")?.appendChild(verifyHolder);
 
@@ -310,7 +308,13 @@ function buildStepFlow() {
 
 function dispatchFlow(action) {
   flow = reduceFlow(flow, action);
+  syncCartOnly();
   ui.render();
+}
+
+// A plan made with the seller stock is not a cart-only plan, and the other way round.
+function syncCartOnly() {
+  if (setPlanCartOnly(isCartOnly(flow)) && state.optimizationResult) state.optimizationStale = true;
 }
 
 // What deriveStep and stepSummary read: the app's state plus the panel's own UI flags.
@@ -334,7 +338,6 @@ function stepView() {
 function syncCartIdentity() {
   if (state.parsed === lastParsed) return;
   lastParsed = state.parsed;
-  void refreshSellerStockPreview();
   const sellers = state.parsed?.sellers || [];
   lastOfferGroups = sellers.length ? buildOfferGroups(sellers) : [];
   const key = sellers.length ? cartKeyOf(stableStringify(buildCanonicalCartSnapshot(state.parsed))) : "";
@@ -348,7 +351,8 @@ function syncCartIdentity() {
     }
     flow = flowForCart(flow, key);
     // Flags restored from a save without a cart key belong to this cart.
-    if (key && !flow.cartKey && (flow.listsAccepted || flow.syncSkipped)) flow = { ...flow, cartKey: key };
+    if (key && !flow.cartKey && (flow.listsAccepted || flow.syncSkipped || flow.syncDone)) flow = { ...flow, cartKey: key };
+    syncCartOnly();
     refreshConfirmedPlan();
   }
 }
@@ -395,7 +399,6 @@ export function renderPanelSteps() {
   for (const step of steps) drawCard(step, view);
   stepViews.draw(open, open !== steps.find((step) => step.status === "current").id && !isEditableReopen(view));
   if (elements.panelMessage) elements.panelMessage.hidden = open === "cart" || !cartChangeWarning;
-  routeSyncStatus();
   routeVerifyList();
   drawWalk(view);
 }
@@ -426,7 +429,8 @@ function performPrimary(stepId) {
       dispatchFlow({ type: "accept-lists", cartKey: lastCartKey });
       return;
     case "skip-sync":
-      dispatchFlow({ type: "skip-sync" });
+    case "finish-sync":
+      dispatchFlow({ type: action });
       return;
     case "walk-done":
       dispatchFlow({ type: "walk-done", walkKey: walkKeyOf(confirmedPlan) });
@@ -449,199 +453,6 @@ function performPrimary(stepId) {
     default:
       ui.render();
   }
-}
-
-// Sync card: the wants-stock status the review area renders moves here. Keeps the last one if
-// the review area was not re-rendered since.
-function routeSyncStatus() {
-  if (!syncHolder) return;
-  const fresh = [...(elements.desiredCardsReview?.querySelectorAll(".candidate-status") || [])];
-  const status = fresh.length ? fresh : [...syncHolder.querySelectorAll(".candidate-status")];
-  const nodes = status.length ? status : [el("p", "step-hint", "Use one bounded stock check from any open Cardmarket tab, or continue without new captures.")];
-  if (stockSyncPlan) {
-    const preview = stockSyncPreviewText(stockSyncPlan);
-    if (preview) nodes.push(el("p", "step-hint", preview));
-  }
-  if (stockSyncPlan) {
-    if (!stockSyncLock && !stockSyncBusy) nodes.push(el("p", "step-hint", "Keep this Cardmarket tab open; use another tab meanwhile."));
-    const running = Boolean(stockSyncLock || stockSyncBusy);
-    const check = el("button", "btn btn-outline-primary", running ? "Stop" : "Check seller stock");
-    check.type = "button";
-    check.disabled = running ? !(stockSyncLock?.tabId != null || stockSyncTabId != null) : (!stockSyncPlan?.canRun || !isCardmarketUrl(activePage.url));
-    check.addEventListener("click", () => running ? cancelSellerStockSync() : runSellerStockSync());
-    if (running) nodes.push(el("p", "step-hint", "Stock check running"));
-    nodes.push(check);
-  }
-  if (activePage.type === "seller-offers" && /[?&]idWantslist=\d+/i.test(activePage.url)) {
-    for (const [mode, label] of [["full", "Load this seller's stock"], ["page", "Capture this page only"]]) {
-      const button = el("button", "btn btn-outline-primary", label);
-      button.type = "button";
-      button.disabled = stockCaptureBusy;
-      button.addEventListener("click", () => captureStock(mode));
-      nodes.push(button);
-    }
-  }
-  if (stockSyncMessage) nodes.push(el("p", "step-hint", stockSyncMessage));
-  if (stockCaptureMessage) nodes.push(el("p", "step-hint", stockCaptureMessage));
-  syncHolder.replaceChildren(...nodes);
-}
-
-let stockSyncSourceContext = null;
-let stockSyncPreviewAgain = false;
-
-async function refreshSellerStockPreview() {
-  if (!isPanel() || !host.storage) return null;
-  if (stockSyncPreviewPromise) {
-    stockSyncPreviewAgain = true;
-    return stockSyncPreviewPromise;
-  }
-  stockSyncPreviewPromise = (async () => {
-    let stored = {};
-    try { stored = await host.storage.get(CAPTURES_KEY); } catch { /* The review area reports storage errors. */ }
-    adoptSellerStockSyncLock(await host.getSellerStockSyncLock?.() || null);
-    const captureState = stored?.[CAPTURES_KEY] || {};
-    const wantsListId = String(captureState.selectedListId || "");
-    const derived = deriveSellerStockSource({
-      parsedSellers: state.parsed?.sellers || [],
-      parsedSource: state.parsed?.source || "",
-      wizardCapture: captureState.wizard || null
-    });
-    let cached = [];
-    if (wantsListId) {
-      try {
-        const response = await host.getCandidates({ wantsListIds: [wantsListId] });
-        if (response?.ok) cached = response.sellers || [];
-      } catch { /* New captures can still run; the content script rechecks its cache. */ }
-    }
-    stockSyncSourceContext = derived;
-    stockSyncPlan = buildSellerStockPlan({
-      sellers: derived.sellers,
-      source: derived.source,
-      wantsListId,
-      captures: cached,
-      missingSellerCount: derived.missingSellerCount
-    });
-    routeSyncStatus();
-    return stockSyncPlan;
-  })();
-  try { return await stockSyncPreviewPromise; }
-  finally {
-    stockSyncPreviewPromise = null;
-    if (stockSyncPreviewAgain) {
-      stockSyncPreviewAgain = false;
-      void refreshSellerStockPreview();
-    }
-  }
-}
-
-function stockSyncPreviewText(plan) {
-  const missing = plan.missingSellerNames
-    ? ` · ${plan.missingSellerNames} seller name${plan.missingSellerNames === 1 ? "" : "s"} unavailable, skipped`
-    : "";
-  if (!plan.wantsListId) return "Select a Wants list above before checking seller stock.";
-  if (!plan.sellerCount && stockSyncSourceContext?.staleWizard) return "The saved Wizard result is older than 24 hours. Re-read it before checking its sellers.";
-  if (!plan.sellerCount) return `Read a cart or Wizard result with seller names before checking stock.${missing}`;
-  if (!plan.targets.length) return `${plan.sellerCount} sellers from ${plan.source || "the current input"}; all have fresh captures, which will be reused by the optimizer.${missing}`;
-  return `${plan.sellerCount} sellers from ${plan.source || "the current input"} · ${plan.cachedCount} fresh captures reused · up to ${plan.pageBudget} page requests (${plan.minPages} minimum) · ${plan.estimatedDuration}, plus page load time.${missing}`;
-}
-
-function isCardmarketUrl(value) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && /(^|\.)cardmarket\.com$/i.test(url.hostname);
-  } catch { return false; }
-}
-
-let stockSyncSequence = 0;
-async function runSellerStockSync() {
-  if (stockSyncBusy) return;
-  const plan = await refreshSellerStockPreview();
-  if (!plan?.canRun) {
-    stockSyncMessage = plan?.sellerCount
-      ? "All seller stock for this Wants list is fresh and will be reused."
-      : "Choose a Wants list and read a cart or Wizard result with seller names first.";
-    routeSyncStatus();
-    return;
-  }
-  const page = await host.getActivePage();
-  if (!isCardmarketUrl(page.url)) {
-    stockSyncMessage = "Open any Cardmarket tab, then check seller stock.";
-    routeSyncStatus();
-    return;
-  }
-  stockSyncBusy = true;
-  stockSyncReached = false;
-  stockSyncSavedSellerCount = 0;
-  stockSyncRunId = `stock-${Date.now()}-${++stockSyncSequence}`;
-  stockSyncTabId = page.tabId;
-  stockSyncMessage = `Starting a stock check for ${plan.targets.length} seller(s)…`;
-  routeSyncStatus();
-  const runId = stockSyncRunId;
-  try {
-    const result = await host.runSellerStockSync({ page, runId, targets: plan.targets, maxPages: plan.pageBudget });
-    if (!result?.ok) {
-      stockSyncMessage = result?.code === "no-script"
-        ? sellerStockChannelError({ reached: stockSyncReached, savedSellerCount: stockSyncSavedSellerCount })
-        : (result?.error || "Could not check seller stock.");
-    } else {
-      const saved = `${result.offersSaved || 0} validated offer(s) from ${result.completedSellers || 0} seller(s)`;
-      const reused = result.cachedSellers ? ` · reused ${result.cachedSellers} fresh capture(s)` : "";
-      const pages = ` · ${result.pagesFetched || 0}/${result.pageBudget || plan.pageBudget} pages`;
-      stockSyncMessage = result.stoppedReason
-        ? `${result.cancelled ? "Stopped" : "Partial results kept"}: ${result.stoppedReason} ${saved}${reused}${pages}.`
-        : `Stock check finished: ${saved}${reused}${pages}.`;
-    }
-  } catch (error) {
-    stockSyncMessage = stockSyncReached
-      ? sellerStockChannelError({ reached: true, savedSellerCount: stockSyncSavedSellerCount })
-      : (error?.message || "Seller stock check failed.");
-  } finally {
-    stockSyncBusy = false;
-    stockSyncRunId = "";
-    stockSyncTabId = null;
-    stockSyncReached = false;
-    stockSyncSavedSellerCount = 0;
-    routeSyncStatus();
-    await refreshSellerStockPreview();
-  }
-}
-
-async function cancelSellerStockSync() {
-  const runId = stockSyncLock?.runId || stockSyncRunId;
-  const tabId = stockSyncLock?.tabId ?? stockSyncTabId;
-  if (!runId || tabId == null) return;
-  stockSyncMessage = "Stopping the run and keeping any offers already captured…";
-  routeSyncStatus();
-  await host.cancelSellerStockSync({ tabId, runId });
-}
-
-function onSellerStockSyncProgress(message) {
-  if (message?.type !== SELLER_STOCK_SYNC_PROGRESS_MESSAGE || message.runId !== stockSyncRunId) return false;
-  const progress = message.progress || {};
-  if (progress.phase === "started") stockSyncReached = true;
-  if (Number.isFinite(progress.savedSellerCount)) stockSyncSavedSellerCount = progress.savedSellerCount;
-  if (progress.phase === "waiting" || progress.phase === "waiting-page") {
-    stockSyncMessage = `Waiting ${Math.ceil((progress.waitingMs || 0) / 1000)} s before ${progress.sellerName || "the next page"}…`;
-  } else if (progress.phase === "page") {
-    stockSyncMessage = `Checking ${progress.sellerName} · page ${progress.page || 1}${progress.sellerPages ? ` of ${progress.sellerPages}` : ""} · ${progress.pagesFetched || 0}/${progress.pageBudget || 40} pages · ${progress.offersSaved || 0} offers found.`;
-  } else if (progress.phase === "seller-complete") {
-    stockSyncMessage = `${progress.sellerName}: ${progress.offersSaved || 0} offers retained · ${progress.pagesFetched || 0}/${progress.pageBudget || 40} pages used.`;
-  }
-  routeSyncStatus();
-  return false;
-}
-
-async function captureStock(mode) {
-  if (stockCaptureBusy) return;
-  stockCaptureBusy = true;
-  stockCaptureMessage = mode === "full" ? "Loading seller stock…" : "Reading this page…";
-  routeSyncStatus();
-  const result = await host.captureActiveSellerStock(mode);
-  stockCaptureBusy = false;
-  stockCaptureMessage = result?.ok
-    ? `Loaded ${result.offerCount} offers from ${result.sellerName}${result.stoppedReason ? ` · Stopped: ${result.stoppedReason}` : ""}.`
-    : result?.error || "Could not read seller stock.";
-  routeSyncStatus();
 }
 
 // Verify card: the cut lists the plan view renders ("Remove from this seller:", dropped
@@ -722,6 +533,7 @@ export function buildPanelSnapshot() {
     openStep: flow.open || "",
     listsAccepted: flow.listsAccepted,
     syncSkipped: flow.syncSkipped,
+    syncDone: flow.syncDone,
     walkDoneFor: flow.walkDoneFor,
     flowCartKey: flow.cartKey,
     wantsApplied: wantsApplied()
@@ -760,17 +572,8 @@ async function restorePanelState() {
   if (!saved) return false;
   const data = saved.state;
   cartReadAt = data.cartReadAt || null; restoringCart = true;
-  // A save from before the step flow that had reached a plan is past lists and seller stock.
-  const legacyPast = data.listsAccepted === undefined && data.wasOptimized === true;
-  flow = {
-    ...INITIAL_FLOW,
-    listsAccepted: data.listsAccepted === true || legacyPast,
-    syncSkipped: data.syncSkipped === true || legacyPast,
-    walkDoneFor: typeof data.walkDoneFor === "string" ? data.walkDoneFor : "",
-    cartKey: typeof data.flowCartKey === "string" ? data.flowCartKey : "",
-    open: STEP_IDS.includes(data.openStep) ? data.openStep : null,
-    editable: data.openStep === "cart" && data.listsAccepted !== true
-  };
+  flow = restoreFlow(data);
+  syncCartOnly();
   savedWants = data.wantsApplied && { ...data.wantsApplied, quantities: { ...data.desiredQuantityByCard } };
   elements.cartInput.value = data.cartText;
   if (typeof data.cardmarketCartUrl === "string") state.cardmarketCartUrl = data.cardmarketCartUrl;

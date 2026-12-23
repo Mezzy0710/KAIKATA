@@ -4,7 +4,7 @@ import { getTotalCopies } from "./offer-groups.mjs?v=20261221a";
 import { formatExtractedAtClock } from "./format.mjs?v=20261221a";
 import { escapeHtml } from "./utils.mjs";
 import { formatMoney } from "./parser.mjs?v=20260924c";
-import { clearInput } from "./input-flow.mjs?v=20261218a";
+import { clearInput } from "./input-flow.mjs?v=20261223a";
 import { summaryCard } from "./view-helpers.mjs?v=20261218a";
 
 export function renderInputCopy() {

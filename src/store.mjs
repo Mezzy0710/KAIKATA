@@ -50,6 +50,7 @@ export const PANEL_STATE_FIELDS = [
   "openStep",
   "listsAccepted",
   "syncSkipped",
+  "syncDone",
   "walkDoneFor",
   "flowCartKey",
   // The wants list in use and its accepted rows: { listId, overrides }, null without one.

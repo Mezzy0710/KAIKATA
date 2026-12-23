@@ -1,6 +1,6 @@
 // Panel shell rendering only. Flow data and navigation are supplied by the controller.
-import { STEP_IDS, STEP_COPY, stepSummary, primaryAction, isPlanCurrent } from './panel-steps.mjs?v=20261222b';
-import { dataAge } from './panel-home.mjs?v=20261222c';
+import { STEP_IDS, STEP_COPY, stepSummary, primaryAction, isPlanCurrent } from './panel-steps.mjs?v=20261223a';
+import { dataAge } from './panel-home.mjs?v=20261223a';
 const q = selector => document.querySelector(selector);
 function el(tag, className = '', text) {
   const node = document.createElement(tag); node.className = className;

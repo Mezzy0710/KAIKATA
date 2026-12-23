@@ -41,7 +41,17 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
     const extId = new URL(worker.url()).host;
     const html = fs.readFileSync(path.join(ROOT, "tests/fixtures/pages-2026-12/cart.html"), "utf8").replace("</head>", `<style>${BOOTSTRAP}</style></head>`);
     let health = process.env.E2E_BROKEN ? html.replace(/<section id="seller/g, '<section id="vendor') : html;
-    await context.route("https://www.cardmarket.com/**", (route) => route.fulfill({ status: 200, contentType: "text/html", body: health }));
+    // Seller stock pages: two offers for cards outside the cart. Everything else is the cart page.
+    const stockRequests = [];
+    const stockPage = (seller) => `<html><body><h1>${seller}'s Articles on My Wants List</h1><span>2 Hits</span><span>Page 1 of 1</span>${[1, 2].map((n) => {
+      const id = Number(seller.replace(/\D/g, "")) * 10 + n;
+      return `<div class="article-row" id="stockRow${id}"><div class="col-sellerProductInfo"><a href="/en/Magic/Products/Singles/Test/Stock-Card-${n}">Stock Card ${n}</a></div><div class="col-offer"><span class="color-primary">1,00 €</span><span class="item-count">1</span></div></div>`;
+    }).join("")}</body></html>`;
+    await context.route("https://www.cardmarket.com/**", (route) => {
+      const seller = decodeURIComponent(new URL(route.request().url()).pathname.match(/\/Users\/([^/]+)\/Offers\/Singles$/)?.[1] || "");
+      if (seller) stockRequests.push(seller);
+      return route.fulfill({ status: 200, contentType: "text/html", body: seller ? stockPage(seller) : health });
+    });
 
     const cart = await context.newPage();
     await cart.goto(CART_URL);
@@ -151,10 +161,61 @@ const check = (name, ok, detail = "") => { results.push(ok); console.log(`${ok ?
         && await panel.locator("#panelPrimaryNote").innerText() === "Open the wants list first");
       await panel.getByRole("button", { name: "Continue without a wants list" }).click();
       await waitOpen("sync");
+
+      // Seller stock: only the user's click leaves the step, whatever has been captured.
+      const stockView = panel.locator("#panelStockView");
+      const stockTitle = (text) => panel.waitForFunction((expected) => document.querySelector("#panelStockView .stock-progress .p-title")?.textContent === expected, text, { timeout: 20000 });
+      const stockStates = () => panel.locator("#panelStockView .stock-list .stock-row").evaluateAll((rows) => rows.map((row) => row.dataset.state));
+      await panel.evaluate(async () => {
+        const capturedAt = new Date().toISOString();
+        await chrome.storage.local.set({
+          kaikataPageCapturesV1: { ...(await chrome.storage.local.get("kaikataPageCapturesV1")).kaikataPageCapturesV1, selectedListId: "90000001" },
+          cartforgeCandidatesV1: { elsewhere: { sellerName: "Elsewhere", sellerCountry: "Germany", wantsListId: "90000001", capturedAt, complete: true, hits: 1,
+            offers: [{ idArticle: "1", sellerName: "Elsewhere", cardName: "Stock Card 1", price: 1, available: 1, wantsListId: "90000001", capturedAt }] } }
+        });
+        window.dispatchEvent(new Event("kaikata-seller-stock-context-changed"));
+      });
+      await stockView.getByText("Other saved stock").waitFor();
+      check("an old capture from another seller: Stock stays open, 0 of 10 checked", await stockView.locator(".stock-progress .p-title").innerText() === "0 of 10 sellers checked"
+        && JSON.stringify(await openSteps()) === '["sync"]', await stockView.innerText());
+      await panel.waitForFunction(() => document.querySelector("#panelPrimary").textContent === "Check seller stock" && !document.querySelector("#panelPrimary").disabled);
+      await panel.click("#panelPrimary");
+      await stockTitle("1 of 10 sellers checked");
+      check("first finished seller: Stock stays open and the run goes on", JSON.stringify(await openSteps()) === '["sync"]' && await panel.locator("#panelPrimary").innerText() === "Stop", JSON.stringify(await openSteps()));
+      await stockTitle("2 of 10 sellers checked");
+      await panel.click("#panelPrimary");
+      await panel.waitForFunction(() => document.querySelector("#panelPrimary").textContent === "Prepare buying plan →", null, { timeout: 15000 });
+      const stopped = await stockStates();
+      check("cancelling keeps the results and marks the rest", stopped.filter((value) => value === "checked").length === 2 && stopped.filter((value) => value === "skipped").length === 8, JSON.stringify(stopped));
+      check("unchecked sellers are named above the primary button", await panel.locator("#panelPrimaryNote").innerText() === "8 sellers not checked");
+      check("the remaining sellers can be checked", await stockView.getByRole("button", { name: "Check the remaining 8 sellers" }).count() === 1);
+      const readBefore = [...stockRequests];
+      await stockView.getByRole("button", { name: "Check the remaining 8 sellers" }).click();
+      await stockTitle("3 of 10 sellers checked");
+      check("checked sellers are not read again", stockRequests.slice(readBefore.length).every((seller) => !readBefore.includes(seller)), JSON.stringify(stockRequests));
+      await panel.click("#panelPrimary");
+      await panel.waitForFunction(() => document.querySelector("#panelPrimary").textContent === "Prepare buying plan →", null, { timeout: 15000 });
+      check("Stock is still open after the run", JSON.stringify(await openSteps()) === '["sync"]', JSON.stringify(await openSteps()));
+      for (const width of [360, 420]) {
+        const size = panel.viewportSize();
+        await panel.setViewportSize({ width, height: 900 });
+        check(`stock view fits ${width} px`, await panel.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
+        await panel.setViewportSize(size);
+      }
+      if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "panel-2b-stock.png") });
       await panel.click(primary("sync"));
       await waitOpen("plan");
-      // Load stock after continuing: captures automatically derive Plan, so injecting earlier
-      // would make the next footer click optimize instead of continuing from Stock.
+      check("Prepare buying plan opens Plan", JSON.stringify(await openSteps()) === '["plan"]', JSON.stringify(await openSteps()));
+      await panel.click("#panelBack"); await waitOpen("sync");
+      await panel.evaluate(async (spec) => {
+        await chrome.storage.local.remove(["cartforgeCandidatesV1", "kaikataPageCapturesV1"]);
+        const { state, ui } = await import(spec);
+        state.candidateSellers = []; ui.render();
+        window.dispatchEvent(new Event("kaikata-seller-stock-context-changed"));
+      }, APP_CONTEXT_SPEC);
+      await stockView.getByRole("button", { name: "Skip, plan with the cart only" }).click();
+      await waitOpen("plan");
+      // Stock that arrives later is there to look at, but does not move the flow.
       await panel.evaluate(async spec => {
         const { state, ui } = await import(spec);
         state.candidateSellers = [{ sellerName: 'Seller06', offers: [], capturedAt: new Date().toISOString() }]; ui.render();

@@ -1,8 +1,9 @@
-// Controller of the Cart and Lists views: feeds their models from the app's state and sends each
+// Controller of the Cart, Lists and Stock views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
 import { state, elements } from './app-context.mjs?v=20261218a';
 import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261222a';
 import { drawListsStep, listsStepModel } from './panel-step-lists.mjs?v=20261222a';
+import { drawStockStep } from './panel-step-stock.mjs?v=20261223a';
 import { el } from './panel-view.mjs?v=20261222a';
 
 const q = selector => document.querySelector(selector);
@@ -18,7 +19,7 @@ function changeReview(cardName, selector, value) {
   input.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-export function createStepViews({ context, dispatchFlow, redraw, toast }) {
+export function createStepViews({ context, dispatchFlow, redraw, toast, stock }) {
   let busy = false;
   const views = { captures: null, notice: null, primary: null, run, draw, mount, whileReading, openReadCart };
 
@@ -46,7 +47,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast }) {
     quantity: ({ cardName, value }) => changeReview(cardName, '[data-card-qty]', value),
     preference: ({ cardName, variantKey, value }) => changeReview(cardName, `[data-variant-pref][data-variant-key="${CSS.escape(variantKey)}"]`, value)
   };
-  function run(action, detail = {}) { return actions[action]?.(detail); }
+  function run(action, detail = {}) { return actions[action] ? actions[action](detail) : stock.run(action); }
 
   // One read at a time. Resolves to null when one is already running.
   async function whileReading(read) {
@@ -65,7 +66,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast }) {
   }
 
   function mount(body) {
-    for (const [step, id] of [['cart', 'panelCartView'], ['lists', 'panelListsView']]) {
+    for (const [step, id] of [['cart', 'panelCartView'], ['lists', 'panelListsView'], ['sync', 'panelStockView']]) {
       const node = el('div', 'p-stack');
       node.id = id;
       body(step)?.append(node);
@@ -83,22 +84,25 @@ export function createStepViews({ context, dispatchFlow, redraw, toast }) {
       model = listsStepModel({ ...common, accepted, offerGroups, captures: views.captures?.view, demandGroups: state.activeDemandGroups,
         desired: state.desiredQuantityByCard, preferences: state.variantPreferences });
       drawListsStep(q('#panelListsView'), model, run);
+    } else if (open === 'sync') {
+      model = stock.model(!reviewing);
+      drawStockStep(q('#panelStockView'), model, run);
     }
     views.primary = model && !reviewing ? model.primary : null;
     if (views.primary) { q('#panelPrimary').textContent = views.primary.label; q('#panelPrimary').disabled = views.primary.disabled; }
-    drawNote(views.primary?.note || '');
-    // The capture review's controls are the views above in these two steps.
+    drawNote(views.primary?.note || '', views.primary?.noteAbove === true);
+    // The capture review's controls are the views above in these steps.
     if (model && q('#panelCaptures')) q('#panelCaptures').hidden = true;
   }
 
-  function drawNote(text) {
+  function drawNote(text, above) {
     let note = q('#panelPrimaryNote');
     if (!note) {
       note = el('p', 'p-note'); note.id = 'panelPrimaryNote';
       q('#panelActions').append(note);
       q('#panelPrimary').setAttribute('aria-describedby', note.id);
     }
-    note.textContent = text; note.hidden = !text;
+    note.textContent = text; note.hidden = !text; note.dataset.above = String(above);
   }
   return views;
 }

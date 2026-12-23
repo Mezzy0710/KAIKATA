@@ -11,7 +11,7 @@ import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
 import { panelMoney } from '../src/panel-view.mjs?v=20261222a';
 import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261222a';
 import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261222a';
-import { WATCH_FORM_DEFAULTS, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261222a';
+import { WATCH_FORM_DEFAULTS, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261223a';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const shipping = JSON.parse(read('../shipping_data.json'));
@@ -273,7 +273,7 @@ const pairs = [
   ...['background', 'card', 'muted', 'accent', 'success-soft', 'warning-soft', 'info-soft', 'destructive-soft'].map(back => [v('foreground'), v(back)]), // text, chips, neutral badges, alerts, buttons
   [v('muted-foreground'), v('card')], [v('muted-foreground'), v('background')], // hints, meta, notes, placeholders
   [v('primary-foreground'), v('primary')], [v('primary-foreground'), v('destructive')],
-  [v('success'), v('card')],
+  [v('success'), v('card')], [toned('success'), v('card')],
   ...['success', 'warning', 'info', 'destructive'].map(tone => [toned(tone), v(`${tone}-soft`)]), // badges, unknown chips, alert glyphs
   [v('popover-foreground'), v('popover')]
 ];
@@ -283,4 +283,9 @@ for (const [mode, tokens] of [['light', light], ['dark', dark]]) {
     assert.ok(ratio >= 4.5, `${mode}: ${text} on ${back} is ${ratio.toFixed(2)}:1`);
   }
 }
+// The plan step's wants-stock card sits on the panel's own surface in both modes.
+const impactRule = selector => css.match(new RegExp(`\\nbody\\.surface-panel ${selector}\\{([^}]*)\\}`))?.[1] || '';
+assert.match(impactRule('\\.candidate-impact'), /background:var\(--card\);color:var\(--foreground\)/);
+assert.match(impactRule('\\.candidate-impact--improved \\.candidate-impact-headline strong'), /color:color-mix\(in srgb,var\(--success\) 85%,var\(--foreground\)\)/);
+assert.match(impactRule('\\.candidate-impact :is\\(p,span\\):not\\(\\.candidate-impact-headline\\)'), /color:var\(--muted-foreground\)/);
 console.log(`✓ panel-step-views: cart, lists, watchlist models and DOM; ${pairs.length} colour pairs ≥ 4.5:1 in both modes`);

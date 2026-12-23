@@ -9,6 +9,14 @@ Side panel redesign, part 1: theme, shell, stepper, Home
 
 Side panel redesign, part 2: Cart and Lists steps, and a Watchlist where you search cards by name (refresh daily prices once to load the names)
 
+Side panel redesign, part 3: Stock step
+
+- Stock stays open until you choose "Prepare buying plan" or "Skip, plan with the cart only". Before, a single saved seller was enough to jump to the plan.
+- One row per seller of your cart or Wizard result: waiting, reading page x of y, checked, partly read, failed or skipped, with the reason. Stock from other sellers is listed separately and not counted.
+- Each checked seller shows its offers for your list, what they do to your total, and why an offer is or is not used. After stopping, only the remaining sellers are read.
+- "Plan with the cart only" now ignores saved seller stock.
+- The "Wants stock" card in the plan is readable in dark mode.
+
 ## 2.8.0 — 2026-12-21
 
 - **Step 8 seller stock sync**: one panel action builds seller-specific `Articles on My Wants List` URLs from the selected Wants list and the current cart or Wizard sellers. It runs only in an already-open Cardmarket tab's content script, sequentially, with 2–4 second spacing and a shared 40-page ceiling. The panel previews sellers, page budget and estimated spacing time, reports progress, and can cancel the run.

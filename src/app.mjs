@@ -31,30 +31,30 @@ import {
   sendCurrentConfirmedPlanToExtension,
   buildBuyingPlanText
 } from "./plan-confirm.mjs?v=20261221a";
-import { offerContext, loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261218a";
+import { offerContext, loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261223a";
 import {
   loadIncomingCart,
   loadShippingData,
   loadSampleCart,
   parseCurrentInput,
   clearInput
-} from "./input-flow.mjs?v=20261218a";
+} from "./input-flow.mjs?v=20261223a";
 import {
   renderInputCopy,
   renderStepper,
   renderInputState,
   renderSummary
-} from "./view-input.mjs?v=20261218a";
+} from "./view-input.mjs?v=20261223a";
 import { desiredCardsTableTemplate } from "./view-review.mjs?v=20261221a";
-import { renderOptimizationViews } from "./optimize-run.mjs?v=20261221a";
-import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261222c";
+import { renderOptimizationViews } from "./optimize-run.mjs?v=20261223a";
+import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261223a";
 import {
   renderDesiredCards,
   handleReviewChange,
   handleReviewClick,
   handleDesiredQuantityChange,
   handleDesiredQuantityClick
-} from "./view-review-handlers.mjs?v=20261218a";
+} from "./view-review-handlers.mjs?v=20261223a";
 
 ui.render = render;
 

@@ -4439,3 +4439,35 @@ body.surface-panel .alert-success > .icon{color:color-mix(in srgb,var(--success)
 body.surface-panel .alert-warning > .icon{color:color-mix(in srgb,var(--warning) 85%,var(--foreground))}
 body.surface-panel .alert-info > .icon{color:color-mix(in srgb,var(--info) 85%,var(--foreground))}
 body.surface-panel .alert-danger > .icon{color:color-mix(in srgb,var(--destructive) 85%,var(--foreground))}
+
+/* Stock step (panel-step-stock.mjs). The list only scrolls by itself while a check is running. */
+body.surface-panel .stock-progress{display:grid;gap:8px}
+body.surface-panel .stock-progress .p-title{font-variant-numeric:tabular-nums}
+body.surface-panel .stock-list{position:relative}
+body.surface-panel .stock-list[data-running=true]{max-height:min(52vh,440px);overflow-y:auto}
+body.surface-panel #panelStockView .p-stack:empty{display:none}
+body.surface-panel .stock-row{padding:10px 12px;border-top:1px solid var(--border);background:var(--card);color:var(--foreground)}
+body.surface-panel .stock-row:first-child{border-top:0}
+body.surface-panel .stock-row[data-state=reading]{box-shadow:inset 3px 0 0 var(--primary)}
+body.surface-panel .stock-row > details.disc{margin:-10px -12px;border:0;border-radius:0;background:transparent}
+body.surface-panel .stock-row > details.disc > summary{align-items:start}
+body.surface-panel .stock-text{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;font-size:13px}
+body.surface-panel .stock-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+body.surface-panel .stock-name{min-width:0;overflow-wrap:anywhere;font-weight:600}
+body.surface-panel .stock-head .badge{flex:none}
+body.surface-panel .stock-outcome{line-height:1.45;overflow-wrap:anywhere}
+body.surface-panel .stock-amount{font-weight:600;font-variant-numeric:tabular-nums}
+body.surface-panel .stock-offer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:8px 12px;border-top:1px solid var(--border);font-size:13px}
+body.surface-panel .stock-offer:first-child{border-top:0}
+body.surface-panel .stock-offer > .badge{justify-self:start}
+body.surface-panel .stock-price{text-align:right;font-variant-numeric:tabular-nums}
+body.surface-panel .stock-actions .btn{width:100%}
+body.surface-panel #panelStockView .b-info{color:color-mix(in srgb,var(--info) 85%,var(--foreground))}
+body.surface-panel #panelStockView .b-danger{color:color-mix(in srgb,var(--destructive) 85%,var(--foreground))}
+body.surface-panel #panelPrimaryNote[data-above=true]{order:-1;color:var(--foreground)}
+
+/* "Wants stock" card in the Plan step: panel surface instead of the website's white box. */
+body.surface-panel .candidate-impact{border-color:var(--border);background:var(--card);color:var(--foreground)}
+body.surface-panel .candidate-impact :is(p,span):not(.candidate-impact-headline){color:var(--muted-foreground)}
+body.surface-panel .candidate-impact--improved{border-left-color:var(--success)}
+body.surface-panel .candidate-impact--improved .candidate-impact-headline strong{color:color-mix(in srgb,var(--success) 85%,var(--foreground))}

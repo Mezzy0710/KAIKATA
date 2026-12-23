@@ -1,7 +1,7 @@
 // Panel-only review. Captures feed the existing optimizer only through explicit 6C adapters.
 import { createCaptureStore, captureAge, listLabel, validCapture } from './page-captures.mjs?v=20261220a';
-import { importCartPayload } from './input-flow.mjs?v=20261218a';
-import { applyWantsCapture, loadCandidatesFromExtension } from './candidates-flow.mjs?v=20261218a';
+import { importCartPayload } from './input-flow.mjs?v=20261223a';
+import { applyWantsCapture, loadCandidatesFromExtension } from './candidates-flow.mjs?v=20261223a';
 import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261222a';
 import { state, ui } from './app-context.mjs?v=20261218a';
 

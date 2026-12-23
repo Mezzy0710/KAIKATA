@@ -10,7 +10,7 @@ import {
   getTotalCopies,
   unresolvedOfferRows
 } from "./offer-groups.mjs?v=20261221a";
-import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261218a";
+import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261223a";
 import { enrichCardsWithReferencePrices } from "./scryfall.mjs?v=20260509m";
 import { updateReferenceTooltips } from "./reference-prices.mjs?v=20261218a";
 

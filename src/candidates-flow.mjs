@@ -8,17 +8,22 @@ import { host } from "./host.mjs?v=20261221b";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261218a";
 import { adaptSelectedWants, candidateOfferEligible } from "./offer-demand-adapter.mjs?v=20261222a";
 
-// Cart offers plus wants-page candidates captured by the extension (if any).
-export function offerContext() {
-  const sellers = state.parsed.sellers || [];
-  const offerGroups = state.activeDemandGroups || buildOfferGroups(sellers);
-  if (!state.candidateSellers.length) {
-    return { sellers, offerGroups, stats: null };
-  }
-  const context = mergeCandidateOffers({
+// "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
+// Always false on the website and in the app tab. Returns whether it changed.
+let cartOnly = false;
+export function setPlanCartOnly(value) {
+  const changed = cartOnly !== Boolean(value);
+  cartOnly = Boolean(value);
+  return changed;
+}
+const planCaptures = () => cartOnly ? [] : state.candidateSellers;
+
+// The one merge of captures into the cart's offers, with the user's demand and preferences.
+export function mergeStock(sellers, offerGroups, captures) {
+  return mergeCandidateOffers({
     cartSellers: sellers,
     offerGroups,
-    candidateSellers: state.candidateSellers,
+    candidateSellers: captures,
     cardKey: (name) => normalizeOfferKey(name),
     variantKey: makeVariantKey,
     variantPreferences: state.variantPreferences,
@@ -28,6 +33,17 @@ export function offerContext() {
       allowedUnknownReasons: group.allowedUnknownWantReasons || []
     })
   });
+}
+
+// Cart offers plus wants-page candidates captured by the extension (if any).
+export function offerContext() {
+  const sellers = state.parsed.sellers || [];
+  const offerGroups = state.activeDemandGroups || buildOfferGroups(sellers);
+  const captures = planCaptures();
+  if (!captures.length) {
+    return { sellers, offerGroups, stats: null };
+  }
+  const context = mergeStock(sellers, offerGroups, captures);
   state.candidateStats = context.stats;
   return context;
 }
@@ -37,12 +53,13 @@ export function offerContext() {
 export function runPlanOptimization() {
   const sellers = state.parsed.sellers || [];
   const cart = { sellers, offerGroups: state.activeDemandGroups || buildOfferGroups(sellers) };
-  const merged = state.candidateSellers.length ? offerContext() : null;
+  const captures = planCaptures();
+  const merged = captures.length ? offerContext() : null;
   const { result, impact } = optimizeWithCandidates({
     cart,
     merged,
     optimize: optimizeCart,
-    captures: state.candidateSellers,
+    captures,
     excluded: state.candidateExcluded,
     fallback: state.candidateFallback
   });
@@ -92,7 +109,7 @@ export async function loadCandidatesFromExtension({ onReturn = false } = {}) {
   state.candidateSignature = signature;
   state.candidateExcluded = excluded;
   state.candidateFallback = Boolean(response.ok && (response.fallback ?? !(state.parsed.wantsListIds || []).length));
-  if (onReturn && state.optimizationResult) {
+  if (onReturn && state.optimizationResult && !cartOnly) {
     state.optimizationStale = true;
     updateWorkflowStatus("Needs review", "warning", "Captured offers changed. Re-optimize to use them.");
   }
@@ -107,7 +124,7 @@ export async function loadCandidatesFromExtension({ onReturn = false } = {}) {
   state.candidateSellers = sellers;
   const { stats } = offerContext();
   console.info("[KAIKATA] wants-page candidates", stats);
-  state.optimizationStale = true;
+  if (!cartOnly) state.optimizationStale = true;
   ui.render();
 }
 
