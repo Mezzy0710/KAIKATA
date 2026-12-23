@@ -149,9 +149,12 @@ function repricedShipping(offers, tableShipping, seller) {
 }
 
 // Wizard results do not report the trustee fee. For a plan comparison it is estimated with the
-// trustee rule (owner's decision, 22 Dec 2026). Shallow copies: the imported sellers stay as read.
+// trustee rule (owner's decision, 22 Dec 2026). Every seller of such a plan is marked, also new ones
+// from the seller stock: a plan without any seller of the Wizard result is still an estimate.
+// Shallow copies: the imported sellers stay as read.
 export function withEstimatedTrustee(sellers) {
-  return sellers.map((seller) => (seller?.trusteeUnknown === true ? { ...seller, trusteeUnknown: false, trusteeEstimated: true } : seller));
+  if (!sellers.some((seller) => seller?.trusteeUnknown === true)) return sellers;
+  return sellers.map((seller) => ({ ...seller, trusteeUnknown: false, trusteeEstimated: true }));
 }
 
 // What the seller's reported total leaves out, so both sides of a comparison carry the fee.

@@ -1,8 +1,8 @@
 // Cart step of the side panel: what it shows (pure model) and its DOM. Reading and importing stay
 // with the app's own controls; see STEP_ACTIONS in panel-flow.mjs.
 import { parseExtractedCartPayload } from './importer.mjs?v=20261221a';
-import { onlyExpectedAdditions } from './cart-change.mjs?v=20261220b';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261221a';
+import { onlyExpectedAdditions } from './cart-change.mjs?v=20261223c';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261223c';
 import { alertBox, badge, button, cardmarketUrl, count, disclosure, el, mountView, pageLink, panelMoney } from './panel-view.mjs?v=20261222a';
 
 let countryCodes = null;

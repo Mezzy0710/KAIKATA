@@ -1,7 +1,7 @@
 // Lists step of the side panel. The model reads the applied wants capture and the app's own
 // quantities; every action goes back to an existing control (see panel-flow.mjs).
 import { captureAge } from './page-captures.mjs?v=20261220a';
-import { makeVariantKey } from './offer-groups.mjs?v=20261223b';
+import { makeVariantKey } from './offer-groups.mjs?v=20261223c';
 import { alertBox, badge, button, cardmarketUrl, count, disclosure, el, icon, mountView, pageLink, panelMoney, select } from './panel-view.mjs?v=20261222a';
 
 const PREFERENCES = [['any', 'Any'], ['prefer', 'Prefer'], ['require', 'Require'], ['exclude', 'Exclude']];

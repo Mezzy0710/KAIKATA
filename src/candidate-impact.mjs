@@ -6,12 +6,12 @@
 // The candidate plan is shown only when it is strictly better; otherwise the cart-only
 // plan is shown unchanged, so "nothing better" really means "your plan uses only cart items".
 //
-// A Wizard result has no trustee fees, so its totals are incomplete and could never be compared.
 // Both runs use today's prices for the cart's own articles where the stock was read
 // (merged.cartOfferGroups), so a price that rose is not hidden behind the cart's old one.
 //
+// A Wizard result has no trustee fees, so its totals are incomplete and could never be compared.
 // Both runs then use the estimated fee, and the impact (and an improved plan) says "estimate".
-import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261223b";
+import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261223c";
 
 export const SAVINGS_EPSILON = 0.005;
 export const SLOW_CANDIDATE_RUN_MS = 1000;

@@ -2,16 +2,16 @@
 import { state } from "./app-context.mjs?v=20261218a";
 import { formatMoney } from "./parser.mjs?v=20260924c";
 import { escapeAttribute, escapeHtml } from "./utils.mjs";
-import { hasAnyPreference, makeVariantKey } from "./offer-groups.mjs?v=20261223b";
+import { hasAnyPreference, makeVariantKey } from "./offer-groups.mjs?v=20261223c";
 import { tooltipChip } from "./view-helpers.mjs?v=20261218a";
 import {
   getReferenceData,
   formatReferenceMoney,
   referenceErrorLabel,
   referenceDeltaTitle
-} from "./reference-prices.mjs?v=20261223b";
+} from "./reference-prices.mjs?v=20261223c";
 import { calculatePriceDelta, getDeltaColor, formatDeltaDisplay } from "./price-verdict.mjs?v=20260509m";
-import { captureNotes, describeCandidateImpact } from "./candidate-impact.mjs?v=20261223b";
+import { captureNotes, describeCandidateImpact } from "./candidate-impact.mjs?v=20261223c";
 
 export function desiredCardsTableTemplate(offerGroups) {
   const cardCount = offerGroups.length;

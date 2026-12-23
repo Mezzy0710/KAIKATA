@@ -2,18 +2,18 @@
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
 import { state, elements, ui } from "./app-context.mjs?v=20261218a";
 import { host, CONFIRMED_PLAN_KEY } from "./host.mjs?v=20261221b";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261223b";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261223c";
 import { createStore } from "./store.mjs?v=20261223a";
 import { detectPageType } from "./page-type.mjs?v=20261218a";
 import { setMessage } from "./view-helpers.mjs?v=20261218a";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261223b";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261223b";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261223b";
-import { mergeStock, setPlanCartOnly, stockCaptures } from "./candidates-flow.mjs?v=20261223b";
-import { captureNotes } from "./candidate-impact.mjs?v=20261223b";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261223b";
-import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261223b";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261221a";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261223c";
+import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261223c";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261223c";
+import { mergeStock, setPlanCartOnly, stockCaptures } from "./candidates-flow.mjs?v=20261223c";
+import { captureNotes } from "./candidate-impact.mjs?v=20261223c";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261223c";
+import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261223c";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261223c";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -30,15 +30,15 @@ import {
   summarizeConfirmedPlan,
   walkKeyOf,
   walkRowsToShow
-} from "./panel-steps.mjs?v=20261223b";
+} from "./panel-steps.mjs?v=20261223c";
 import { initPanelTheme } from "./panel-theme.mjs?v=20261222a";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261222a";
-import { createStepViews } from "./panel-step-views.mjs?v=20261223b";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261222a";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261223b";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261223b";
+import { createStepViews } from "./panel-step-views.mjs?v=20261223c";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261223c";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261223c";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261223c";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261223b";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261223c";
 
 let homeVisible = true, watchSummary = {}, guideMeta = null, cartReadAt = null, restoringCart = false;
 let toastTimer;

@@ -9,10 +9,10 @@ import {
   buildDefaultDesiredQuantities,
   getTotalCopies,
   unresolvedOfferRows
-} from "./offer-groups.mjs?v=20261223b";
-import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261223b";
+} from "./offer-groups.mjs?v=20261223c";
+import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261223c";
 import { enrichCardsWithReferencePrices } from "./scryfall.mjs?v=20260509m";
-import { updateReferenceTooltips } from "./reference-prices.mjs?v=20261223b";
+import { updateReferenceTooltips } from "./reference-prices.mjs?v=20261223c";
 
 // Cart sent by the extension: chrome.storage on the extension page, URL hash on the website.
 export async function loadIncomingCart() {

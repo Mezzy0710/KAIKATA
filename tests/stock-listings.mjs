@@ -2,12 +2,12 @@
 // a page read replaces what it covers, and a small cheap lot never hides a bigger one.
 import assert from "node:assert/strict";
 import { onlyExpectedAdditions } from "../src/cart-change.mjs";
-import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261223b";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261221a";
-import { computeSellerSavings } from "../src/seller-savings.mjs?v=20261223b";
-import { describeCandidateImpact } from "../src/candidate-impact.mjs?v=20261223b";
-import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261223b";
-import { applyWantsCapture, mergeStock } from "../src/candidates-flow.mjs?v=20261223b";
+import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261223c";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261223c";
+import { computeSellerSavings } from "../src/seller-savings.mjs?v=20261223c";
+import { describeCandidateImpact } from "../src/candidate-impact.mjs?v=20261223c";
+import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261223c";
+import { applyWantsCapture, mergeStock } from "../src/candidates-flow.mjs?v=20261223c";
 import {
   LIST, SOURCES, addsOf, capture, cartResult, copiesOf, extension, findItem, fullStock, groupsNow, itemsOf, listData, merge, optimizeCart,
   plain, round, state, stockRow, suite, wizardResult, withStock
@@ -157,7 +157,7 @@ for (const [source, prepare] of SOURCES) {
 
 // The real lists on both sides use different words for the same copy ("NM", "Near Mint").
 await test("a new price does not change a Wizard shipment, unless the value needs a dearer method", async () => {
-  const { estimateSellerCost } = await import("../src/seller-cost.mjs?v=20261223b");
+  const { estimateSellerCost } = await import("../src/seller-cost.mjs?v=20261223c");
   const { buildShippingIndex } = await import("../src/parser.mjs?v=20260924c");
   const rows = buildShippingIndex(state.shippingData);
   wizardResult();
@@ -276,7 +276,7 @@ await test("a page read again also replaces that page of an unfinished walk", as
 });
 
 await test("the check in the app and in the extension accept the same offers", async () => {
-  const { isReadableOffer } = await import("../src/offer-check.mjs");
+  const { isReadableOffer } = await import("../src/offer-check.mjs?v=20261223c");
   const base = { idArticle: "1", cardName: "Card", price: 1, available: 1 };
   const values = { idArticle: ["1", 1, "", null, "0", "x1", undefined], cardName: ["Card", "", " ", null], price: [0, 1, -1, null, "1", Number.NaN, Infinity, undefined], available: [1, 30, 0, -1, 1.5, null, "2", undefined], stockUnknown: [true, false, undefined] };
   for (const [field, options] of Object.entries(values)) for (const value of options) {

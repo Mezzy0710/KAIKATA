@@ -1,9 +1,9 @@
 // Controller of the Cart, Lists and Stock views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
 import { state, elements } from './app-context.mjs?v=20261218a';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261222a';
-import { drawListsStep, listsStepModel } from './panel-step-lists.mjs?v=20261223b';
-import { drawStockStep } from './panel-step-stock.mjs?v=20261223b';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261223c';
+import { drawListsStep, listsStepModel } from './panel-step-lists.mjs?v=20261223c';
+import { drawStockStep } from './panel-step-stock.mjs?v=20261223c';
 import { el } from './panel-view.mjs?v=20261222a';
 
 const q = selector => document.querySelector(selector);
