@@ -27,6 +27,11 @@ Side panel redesign, part 4: Plan, Add and Check steps, Home
 - Lists states your usual rule once, in words, and marks only what differs. Wants that are not in the cart are listed apart.
 - The panel always opens on Home, with "Resume" for a saved cart. New Home button; "Start over" replaces "Start new cart". The box "Wants lists and Wizard review" and "Open in a tab" are gone from the panel.
 
+Price shock emails for your Watchlist
+
+- New section "Price shock emails" in the panel's Watchlist. It sends your watches, and any wants list you tick, to your own price archive on GitHub, which emails you when one of those cards suddenly jumps or drops.
+- KAIKATA only opens GitHub with the list filled in; you press Create there. It needs no GitHub sign-in or token and no new permission.
+
 The plan is cheaper more often, mainly for orders with cards above a few euros
 
 - KAIKATA now also finds savings where several cards, or a whole seller, must change together. It never picks a dearer plan than before.

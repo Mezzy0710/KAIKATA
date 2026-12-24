@@ -34,6 +34,8 @@ Known limits: an offer with fewer copies than wanted gets no figure (`too-few-co
 
 **Second search pass (24 Dec 2026):** `src/optimizer-refine.mjs` runs after `improveSelection`. The first pass only takes steps that lower the total at once and stopped too early where 25 € per parcel changes shipping and fee. The second takes the best step even if the total rises for a moment (tabu search from three starts), then tries leaving out or bringing in whole sellers. The first pass's result is one of the starts, so a plan is never dearer than before. Against brute force on 140 random carts (7–12 sellers, 8–12 cards, up to 24 €) the cheapest plan was missed in 1 (0.44 €) instead of 37 (up to 3.89 €); on 269 fresh carts in 1 instead of 54. Both saved carts are unchanged. A trial budget (`MAX_TRIALS`) limits very large orders. Tests: `optimizer-refine.mjs`.
 
+**Price shock emails (24 Dec 2026):** the panel's Watchlist has a section that hands the watched cards to the user's own private price archive, which checks them daily and emails through GitHub. Pure `src/shock-email-list.mjs` builds the list (active watches plus ticked, already read wants lists; no target price needed) and the address of a prefilled GitHub issue; `src/panel-shock-emails.mjs` is the section, drawn by `panel-watchlist.mjs`. KAIKATA makes no request and holds no token: the user presses Create. Settings: `kaikataShockEmailsV1` = `{ schemaVersion, repo, listIds, sent: { text, at } }`; `sent` is the list last opened on GitHub, not proof that it arrived. List format v1 (`product <idProduct> <finish> <name>`, `card <idMetacard> …`, `name <finish> <name>` when daily prices are not loaded; finish `nonfoil|foil|any`) is read by `src/watchlist.mjs` in the archive: change both together. The repository's name is typed by the user and never belongs in this public repo. Tests: `shock-emails.mjs`, `scripts/watchlist-entry-e2e.cjs`.
+
 ### What's Working Well
 ✅ **Core functionality**: Parser, optimizer, and shipping logic are solid and well-tested
 ✅ **Mobile support**: Mobile cart parsing with seller names and country aliases working
@@ -223,6 +225,8 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── panel-step-lists.mjs        # Lists step: model + DOM (unread / read / without a list)
 │   ├── panel-step-stock.mjs        # Stock step: run state, coverage and offer model, savings comparer, DOM, run control
 │   ├── panel-step-views.mjs        # Feeds the Cart, Lists and Stock views, routes actions to existing controls
+│   ├── shock-email-list.mjs        # Cards for price shock emails: list text and prefilled GitHub issue (pure)
+│   ├── panel-shock-emails.mjs      # "Price shock emails" section of the panel Watchlist
 │   ├── panel-watchlist.mjs         # Panel Watchlist: daily prices, watches, name-search form
 │   ├── panel-flow.mjs              # Side panel: page chip, Read cart, step cards/bar, restore/persist panel state (DOM + state)
 │   ├── app.mjs                     # Entry point: boot, render, ui.render wiring, __testing (imports the modules below)
@@ -340,6 +344,7 @@ node tests/watchlist.mjs
 node tests/watchlist-offers.mjs
 node tests/watchlist-signals.mjs
 node tests/watchlist-alerts.mjs
+node tests/shock-emails.mjs
 node tests/import-versions.mjs
 node tests/page-type.mjs
 node tests/store.mjs

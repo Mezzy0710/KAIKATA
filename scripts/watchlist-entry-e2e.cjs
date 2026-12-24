@@ -66,6 +66,30 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     await view.locator("[data-panel-watch]").waitFor();
     assert.match(await view.innerText(), /Below €28[.]00 · Excellent or better · English · Any printing/);
     console.log("✓ Panel watchlist: card search, any printing, saved without a product ID");
+    // Price shock emails: the wants list open in the first tab was read; the link holds the whole list.
+    await page.goto(wants);
+    await panel.reload();
+    await panel.waitForSelector("#panelHeader[aria-busy=false]");
+    await panel.getByRole("button", { name: /Watchlist.*Get told/ }).click();
+    const shocks = view.locator('details[data-key="shock-emails"]');
+    await shocks.locator("summary").click();
+    await shocks.getByLabel("Your price archive on GitHub").fill("me/archive");
+    await shocks.getByLabel("Your price archive on GitHub").press("Tab");
+    await shocks.getByRole("checkbox").first().check();
+    const link = shocks.getByRole("link", { name: /Send 13 cards to GitHub/ });
+    const issue = new URL(await link.getAttribute("href"));
+    assert.equal(issue.origin + issue.pathname, "https://github.com/me/archive/issues/new");
+    assert.match(issue.searchParams.get("body"), /KAIKATA watchlist v1, 13 lines\ncard 500 nonfoil Fixture Cavern\n/);
+    assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    if (process.env.E2E_SHOT) {
+      await shocks.scrollIntoViewIfNeeded();
+      await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "shock-emails.png"), fullPage: true });
+    }
+    const opened = context.waitForEvent("page");
+    await link.click();
+    await opened;
+    await shocks.getByText("Up to date").waitFor();
+    console.log("✓ Price shock emails: wants list and watch in one prefilled GitHub issue");
     console.log("✓ Wants opens a draft and product reuses the existing app tab");
   } finally { await context.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
