@@ -36,11 +36,16 @@ function observations(entries, guide, captures, now) {
   return events;
 }
 
+// What a price is compared with. A crossing seen before the watch was edited says nothing about it now.
+const settingsOf = rule => JSON.stringify([rule.printing.productId, rule.printing.metacardId, rule.finish, rule.quantity,
+  rule.targetCents, rule.targetBasis, Object.entries(rule.filters || {}).sort()]);
+
 export function updateAlerts(state, entries, guide, captures, now) {
   const rules = new Map(entries.map(rule => [rule.id, rule]));
   const crossings = {};
   for (const [key, previous] of Object.entries(state.crossings)) {
-    if (rules.has(previous.ruleId)) crossings[key] = previous;
+    const rule = rules.get(previous.ruleId);
+    if (rule && (!previous.settings || previous.settings === settingsOf(rule))) crossings[key] = previous;
   }
   const muted = state.muted.filter(id => rules.has(id));
   const added = [];
@@ -51,7 +56,7 @@ export function updateAlerts(state, entries, guide, captures, now) {
     if (!Number.isFinite(event.observedAt) || event.observedAt > now ||
         now - event.observedAt >= DAY || prior?.observedAt >= event.observedAt) continue;
     const below = event.unitCents <= rule.targetCents;
-    crossings[key] = { ruleId: rule.id, observedAt: event.observedAt, below };
+    crossings[key] = { ruleId: rule.id, observedAt: event.observedAt, below, settings: settingsOf(rule) };
     if (!below || prior?.below || muted.includes(rule.id)) continue;
     added.push({ ...event, cardName: rule.cardName, finish: rule.finish, targetCents: rule.targetCents,
       id: crypto.randomUUID(), createdAt: now, acknowledged: false });

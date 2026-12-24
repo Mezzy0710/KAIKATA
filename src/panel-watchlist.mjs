@@ -2,11 +2,11 @@
 // watchlist, alert and price-guide modules; this file only shows them.
 import { createWatchlistStore } from './watchlist.mjs';
 import { alertText } from './watchlist-alerts.mjs';
-import { parseCents } from './watchlist-ui.mjs?v=20261224f';
+import { parseCents } from './watchlist-ui.mjs?v=20261224g';
 import { createPriceGuideLookup } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
-import { dataAge, hitRuleIds } from './panel-home.mjs?v=20261224f';
-import { alertBox, badge, button, disclosure, el, mountView, panelMoney, select, conditionText } from './panel-view.mjs?v=20261224f';
+import { dataAge, hitRuleIds } from './panel-home.mjs?v=20261224g';
+import { alertBox, badge, button, disclosure, el, mountView, panelMoney, select, conditionText } from './panel-view.mjs?v=20261224g';
 import { initShockEmails } from './panel-shock-emails.mjs';
 
 const CONDITIONS = [['M', 'Mint'], ['NM', 'Near Mint'], ['EX', 'Excellent'], ['GD', 'Good'], ['LP', 'Light Played'], ['PL', 'Played'], ['PO', 'Poor']];
@@ -77,6 +77,31 @@ export function watchFromForm(form) {
   };
 }
 
+// The form for a saved watch. The card itself stays; everything the form shows can change.
+export function formFromWatch(entry, guide = null) {
+  const { productId = '', metacardId } = entry.printing;
+  const card = metacardId || (productId && lookupFor(guide)?.productFor(productId)?.idMetacard);
+  return {
+    query: entry.cardName, metacardId: card ? String(card) : '', name: entry.cardName, printing: productId ? 'one' : 'any', productId,
+    condition: entry.filters.condition || '', language: entry.filters.language || '', finish: entry.finish, price: (entry.targetCents / 100).toFixed(2)
+  };
+}
+
+// What to store for an edited watch. Settings this form does not show (copies, delivered total,
+// seller country and rating, paused) stay as they were.
+export function watchEdits(entry, form) {
+  const targetCents = parseCents(form.price);
+  if (!targetCents) throw new Error('Enter a price above €0, for example 28.00.');
+  if (form.printing === 'one' ? !form.productId : !form.metacardId) throw new Error('Choose a printing.');
+  const { condition, language, ...others } = entry.filters;
+  return {
+    printing: form.printing === 'any' ? { metacardId: form.metacardId, name: entry.cardName }
+      : form.productId === entry.printing.productId ? entry.printing : { productId: form.productId },
+    finish: form.finish, targetCents,
+    filters: { ...others, ...(form.condition ? { condition: form.condition } : {}), ...(form.language ? { language: form.language } : {}) }
+  };
+}
+
 export function formHint(guide, form, alerts) {
   const prices = form.metacardId && (form.printing === 'any' || form.productId)
     ? guidePrices(guide, form.printing === 'one' ? { productId: form.productId } : { metacardId: form.metacardId }, form.finish === 'foil') : null;
@@ -85,14 +110,14 @@ export function formHint(guide, form, alerts) {
   return `${now}Price hits show here${alerts?.enabled ? ' and as a Chrome notification.' : '. Chrome notifications are off.'}`;
 }
 
-export function watchlistModel({ guide = null, entries = [], alerts = null, loading = false, error = '', deleting = '', formOpen = false, now = Date.now() } = {}) {
+export function watchlistModel({ guide = null, entries = [], alerts = null, loading = false, error = '', deleting = '', formOpen = false, editing = '', now = Date.now() } = {}) {
   const info = describePriceGuide(guide, now);
   const hits = hitRuleIds(entries, alerts, now);
   const order = { hit: 0, watching: 1, paused: 2 };
   const watches = entries.map(entry => {
     const { low, trend } = guidePrices(guide, entry.printing, entry.finish === 'foil');
     const state = entry.paused ? 'paused' : hits.has(entry.id) ? 'hit' : 'watching';
-    const latest = state === 'hit' && (alerts?.history || []).filter(item => item.ruleId === entry.id).sort((a, b) => b.observedAt - a.observedAt)[0];
+    const latest = state === 'hit' && (alerts?.history || []).filter(item => item.ruleId === entry.id).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || b.observedAt - a.observedAt)[0];
     const target = entry.targetCents / 100, any = !entry.printing.productId;
     return {
       id: entry.id, name: entry.cardName, state,
@@ -109,7 +134,7 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
       text: info.loaded ? `Cardmarket price guide · loaded ${dataAge(guide.savedAt, now)}` : 'Cardmarket price guide · not loaded'
     },
     error, watches, formOpen,
-    primary: formOpen ? { label: 'Save watch', action: 'save' } : { label: '+ New watch', action: 'open' }
+    primary: formOpen ? { label: editing ? 'Save changes' : 'Save watch', action: 'save' } : { label: '+ New watch', action: 'open' }
   };
 }
 
@@ -120,7 +145,8 @@ function watchNode(watch, act) {
   const actions = watch.deleting
     ? [el('span', 'p-grow', 'Delete this watch?'), button('btn btn-sm btn-destructive', 'Delete', () => act('delete', watch.id), `confirm-${watch.id}`),
       button('btn btn-sm btn-outline', 'Keep', () => act('ask-delete', ''), `keep-${watch.id}`)]
-    : [button('btn btn-sm btn-outline', watch.state === 'paused' ? 'Resume' : 'Pause', () => act('toggle', watch.id), `toggle-${watch.id}`),
+    : [button('btn btn-sm btn-outline', 'Edit', () => act('edit', watch.id), `edit-${watch.id}`),
+      button('btn btn-sm btn-outline', watch.state === 'paused' ? 'Resume' : 'Pause', () => act('toggle', watch.id), `toggle-${watch.id}`),
       button('btn btn-sm btn-ghost', 'Delete', () => act('ask-delete', watch.id), `delete-${watch.id}`)];
   const node = disclosure(`watch-${watch.id}`, watch.state === 'hit',
     [el('span', 'p-min', el('span', 'title p-block', watch.name), el('span', 'p-hint', watch.sub)), badge(...STATES[watch.state])],
@@ -134,7 +160,7 @@ function watchNode(watch, act) {
 
 export function initPanelWatchlist({ host, view, onHome, toast, captures = () => null, refresh = async () => {} }) {
   const store = createWatchlistStore({ storage: host.storage });
-  const data = { guide: null, entries: [], alerts: null, loading: false, error: '', deleting: '', formOpen: false };
+  const data = { guide: null, entries: [], alerts: null, loading: false, error: '', deleting: '', formOpen: false, editing: '' };
   let form = { ...WATCH_FORM_DEFAULTS };
 
   const back = button('back', '⌂ Home · Watchlist', onHome);
@@ -156,19 +182,25 @@ export function initPanelWatchlist({ host, view, onHome, toast, captures = () =>
         const result = await downloadPriceGuide({ storage: createRawStorageAdapter(host.storage) });
         data.loading = false;
         if (result.ok) { data.guide = result.cache; toast('Daily prices updated'); } else data.error = result.error;
-      } else if (action === 'open') { form = { ...WATCH_FORM_DEFAULTS }; data.formOpen = true; buildForm(); }
-      else if (action === 'close') { data.formOpen = false; formBox.replaceChildren(); }
+      } else if (action === 'open') { form = { ...WATCH_FORM_DEFAULTS }; data.formOpen = true; data.editing = ''; buildForm(); }
+      else if (action === 'edit') {
+        const entry = data.entries.find(item => item.id === id);
+        form = formFromWatch(entry, data.guide); data.formOpen = true; data.editing = id; data.deleting = ''; buildForm(entry);
+      }
+      else if (action === 'close') closeForm();
       else if (action === 'save') { formBox.querySelector('form').requestSubmit(); return; }
       else if (action === 'ask-delete') data.deleting = id;
       else if (action === 'toggle') await store.setPaused(id, !data.entries.find(entry => entry.id === id).paused);
-      else if (action === 'delete') { await store.remove(id); data.deleting = ''; toast('Watch deleted'); }
+      else if (action === 'delete') { await store.remove(id); data.deleting = ''; if (data.editing === id) closeForm(); toast('Watch deleted'); }
       if (action === 'toggle' || action === 'delete') await refresh();
     } catch (error) { data.error = error.message || 'Could not update the watchlist.'; }
     draw();
   }
 
+  function closeForm() { data.formOpen = false; data.editing = ''; formBox.replaceChildren(); }
+
   let refreshForm = () => {};
-  function buildForm() {
+  function buildForm(entry = null) {
     const field = (id, label, ...nodes) => {
       const caption = el('label', 'p-label', label);
       caption.htmlFor = id;
@@ -188,7 +220,7 @@ export function initPanelWatchlist({ host, view, onHome, toast, captures = () =>
       seg.append(choice);
     }
     const price = el('input', 'p-input');
-    price.inputMode = 'decimal'; price.placeholder = '28.00';
+    price.inputMode = 'decimal'; price.placeholder = '28.00'; price.value = form.price;
     price.addEventListener('input', () => { form.price = price.value; });
     query.addEventListener('input', () => {
       form.query = query.value;
@@ -201,9 +233,10 @@ export function initPanelWatchlist({ host, view, onHome, toast, captures = () =>
       refreshForm();
     }
     refreshForm = () => {
-      const names = hasCardNames(data.guide), found = form.metacardId ? [] : searchCards(data.guide, form.query);
+      if (entry && !form.metacardId) form.metacardId = formFromWatch(entry, data.guide).metacardId;
+      const names = entry ? Boolean(data.guide) : hasCardNames(data.guide), found = entry || form.metacardId ? [] : searchCards(data.guide, form.query);
       query.disabled = !names;
-      load.replaceChildren(...(names ? [] : [alertBox('info', '', 'Load daily prices to search cards by name.'),
+      load.replaceChildren(...(names ? [] : [alertBox('info', '', entry ? 'Load daily prices to choose another printing.' : 'Load daily prices to search cards by name.'),
         Object.assign(button('btn btn-outline', data.loading ? 'Loading…' : 'Load daily prices', () => act('load-guide')), { disabled: data.loading })]));
       load.className = names ? '' : 'p-stack';
       results.hidden = !found.length;
@@ -213,24 +246,34 @@ export function initPanelWatchlist({ host, view, onHome, toast, captures = () =>
         return node;
       }));
       cardHint.textContent = names && form.query.trim().length > 1 && !form.metacardId && !found.length ? 'No card with this name.' : 'Search by name. No product ID needed.';
-      for (const choice of seg.children) choice.setAttribute('aria-pressed', String(choice.dataset.printing === form.printing));
+      for (const choice of seg.children) {
+        choice.setAttribute('aria-pressed', String(choice.dataset.printing === form.printing));
+        // Without the daily prices, a watch on one printing does not know the card's other printings.
+        choice.disabled = Boolean(entry) && choice.dataset.printing === 'any' && !form.metacardId;
+      }
       if (form.printing === 'any') printing.replaceChildren(el('span', 'p-hint', 'Compares all printings with the same condition, language and foil.'));
       else {
         const options = printingOptions(data.guide, form.metacardId, form.finish === 'foil', captures());
+        const own = entry?.printing.productId;
+        if (own && !options.some(([id]) => id === own)) options.unshift([own, entry.printing.expansion || 'Saved printing']);
         if (!options.some(([id]) => id === form.productId)) form.productId = options[0]?.[0] || '';
         printing.replaceChildren(options.length ? select(options, form.productId, value => { form.productId = value; refreshForm(); }, { label: 'Printing' })
-          : el('span', 'p-hint', 'Choose a card first.'));
+          : el('span', 'p-hint', entry ? 'No printings found in the daily prices.' : 'Choose a card first.'));
       }
       hint.textContent = formHint(data.guide, form, data.alerts);
     };
+    const conditions = entry && !entry.filters.condition ? [['', 'Any'], ...CONDITIONS] : CONDITIONS;
+    const languages = [['', 'Any'], ...LANGUAGES.map(name => [name, name])];
+    if (form.language && !LANGUAGES.includes(form.language)) languages.push([form.language, form.language]);
+    const priceLabel = entry?.targetBasis === 'delivered' ? `Delivered total for ${entry.quantity}, below` : 'Price per card, below';
     const node = el('form', 'card p-pad p-stack',
-      el('div', 'p-between', el('h3', 'p-title', 'New watch'), button('link-btn', 'Cancel', () => act('close'))),
-      load, field('panelWatchCard', 'Card', query, results, cardHint),
+      el('div', 'p-between', el('h3', 'p-title', entry ? `Edit ${entry.cardName}` : 'New watch'), button('link-btn', 'Cancel', () => act('close'))),
+      load, !entry && field('panelWatchCard', 'Card', query, results, cardHint),
       el('div', 'p-field', el('span', 'p-label', 'Printing'), seg, printing),
-      el('div', 'p-grid2', field('panelWatchCondition', 'Condition, at least', select(CONDITIONS, form.condition, set('condition'))),
-        field('panelWatchLanguage', 'Language', select([['', 'Any'], ...LANGUAGES.map(name => [name, name])], form.language, set('language')))),
+      el('div', 'p-grid2', field('panelWatchCondition', 'Condition, at least', select(conditions, form.condition, set('condition'))),
+        field('panelWatchLanguage', 'Language', select(languages, form.language, set('language')))),
       el('div', 'p-grid2', field('panelWatchFoil', 'Foil', select([['nonfoil', 'Non-foil'], ['foil', 'Foil']], form.finish, set('finish', () => refreshForm()))),
-        field('panelWatchPrice', 'Price per card, below', price)),
+        field('panelWatchPrice', priceLabel, price)),
       hint, problem);
     node.id = 'panelWatchForm'; node.noValidate = true;
     let saving = false;
@@ -239,9 +282,12 @@ export function initPanelWatchlist({ host, view, onHome, toast, captures = () =>
       if (saving) return;
       saving = true;
       try {
-        const result = await store.add(watchFromForm(form));
-        if (!result.added) throw new Error('You already watch this card with this printing and foil choice.');
-        toast('Watch saved');
+        const taken = 'You already watch this card with this printing and foil choice.';
+        if (entry) {
+          try { await store.update(entry.id, watchEdits(entry, form)); }
+          catch (error) { throw error.field === 'printing' ? new Error(taken) : error; }
+        } else if (!(await store.add(watchFromForm(form))).added) throw new Error(taken);
+        toast(entry ? 'Changes saved' : 'Watch saved');
         await act('close');
         await refresh();
       } catch (error) { problem.replaceChildren(alertBox('danger', '', error.message || 'Could not save this watch.')); }
@@ -249,7 +295,7 @@ export function initPanelWatchlist({ host, view, onHome, toast, captures = () =>
     });
     formBox.replaceChildren(node);
     refreshForm();
-    (query.disabled ? primary : query).focus();
+    (entry ? price : query.disabled ? primary : query).focus();
   }
 
   function draw() {

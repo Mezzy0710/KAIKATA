@@ -1,7 +1,7 @@
 // Check step of the side panel: what is left to remove from the Cardmarket cart, from
 // src/plan-progress.mjs. Pure model + DOM; the cart page's content script keeps it live.
-import { planProgress } from './plan-progress.mjs?v=20261224f';
-import { alertBox, badge, button, cardmarketUrl, count, el, icon, mountView, pageLink, panelMoney } from './panel-view.mjs?v=20261224f';
+import { planProgress } from './plan-progress.mjs?v=20261224g';
+import { alertBox, badge, button, cardmarketUrl, count, el, icon, mountView, pageLink, panelMoney } from './panel-view.mjs?v=20261224g';
 
 // The plan's own list, before the cart was compared with it for the first time.
 const untouched = plan => planProgress(plan, {

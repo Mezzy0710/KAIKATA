@@ -27,6 +27,11 @@ Side panel redesign, part 4: Plan, Add and Check steps, Home
 - Lists states your usual rule once, in words, and marks only what differs. Wants that are not in the cart are listed apart.
 - The panel always opens on Home, with "Resume" for a saved cart. New Home button; "Start over" replaces "Start new cart". The box "Wants lists and Wizard review" and "Open in a tab" are gone from the panel.
 
+Edit a watch
+
+- Every watch in the panel's Watchlist has an "Edit" button for the price, printing, condition, language and foil. Before, you had to delete the watch and add it again.
+- After an edit, KAIKATA compares the prices it already has with the new settings, so an old "Price hit" no longer stays.
+
 Price shock emails for your Watchlist
 
 - New section "Price shock emails" in the panel's Watchlist. It sends your watches, and any wants list you tick, to your own price archive on GitHub, which emails you when one of those cards suddenly jumps or drops.

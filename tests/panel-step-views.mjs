@@ -3,16 +3,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261224f';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261224f';
-import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261224f';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261224g';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261224g';
+import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261224g';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
-import { panelMoney } from '../src/panel-view.mjs?v=20261224f';
-import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261224f';
-import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261224f';
+import { panelMoney } from '../src/panel-view.mjs?v=20261224g';
+import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261224g';
+import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261224g';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261224f';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261224g';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const shipping = JSON.parse(read('../shipping_data.json'));
@@ -276,6 +276,34 @@ assert.deepEqual([(await store.load()).at(-1).printing.metacardId, toasts.at(-1)
 await byText(holder, 'button', 'Delete').fire('click');
 assert.match(holder.text, /Delete this watch\?/);
 assert.equal((await store.load()).length, 4, 'delete asks first');
+
+// Editing a saved watch: every setting opens filled in, only what the user changes is changed.
+assert.deepEqual(formFromWatch(one, guide), { query: 'Cavern of Souls', metacardId: '500', name: 'Cavern of Souls', printing: 'one', productId: '1', condition: 'EX', language: 'English', finish: 'nonfoil', price: '30.00' });
+const special = { ...one, quantity: 4, targetBasis: 'delivered', printing: { productId: '1', expansion: 'Known Set' }, filters: { condition: 'NM', sellerCountry: 'DE', reputationMin: 98 } };
+const same = watchEdits(special, formFromWatch(special, guide));
+assert.deepEqual([same.printing, same.targetCents, same.filters], [special.printing, 3000, special.filters], 'settings without a field survive');
+assert.equal('quantity' in same || 'targetBasis' in same || 'paused' in same, false);
+assert.deepEqual(watchEdits(special, { ...formFromWatch(special, guide), printing: 'any' }).printing, { metacardId: '500', name: 'Cavern of Souls' });
+assert.throws(() => watchEdits(special, { ...formFromWatch(special), printing: 'any' }), /Choose a printing/, 'no guess without the daily prices');
+
+await byText(holder, 'button', 'Keep').fire('click');
+const watchBox = id => holder.querySelectorAll('details').find(node => node.dataset.panelWatch === id);
+const saveForm = async () => { const open = holder.querySelector('form'); await byText(holder, 'button', 'Save changes').fire('click'); await open.submitted; return open; };
+await byText(watchBox(one.id), 'button', 'Edit').fire('click');
+let edit = holder.querySelector('form');
+assert.match(edit.text, /Edit Cavern of Souls/);
+assert.equal(edit.querySelectorAll('input').length, 1, 'the card stays, only the price is typed');
+edit.querySelectorAll('input')[0].value = '25'; await edit.querySelectorAll('input')[0].fire('input');
+await saveForm();
+const edited = (await store.load()).find(entry => entry.id === one.id);
+assert.deepEqual([edited.targetCents, edited.printing, edited.createdAt, toasts.at(-1), holder.querySelector('form')], [2500, one.printing, one.createdAt, 'Changes saved', null]);
+assert.equal((await store.load()).length, 4, 'an edit adds no watch');
+await byText(watchBox(one.id), 'button', 'Edit').fire('click');
+await holder.querySelector('form').querySelectorAll('button').find(node => node.dataset.printing === 'any').fire('click');
+edit = await saveForm();
+assert.match(edit.text, /already watch this card/, 'two watches cannot become the same');
+await byText(holder, 'button', 'Cancel').fire('click');
+assert.ok(byText(holder, 'button', '+ New watch'));
 
 // ── contrast ≥ 4.5:1 for every text/background pair of the three views, light and dark ──────
 const css = read('../styles.css');

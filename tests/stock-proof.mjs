@@ -2,11 +2,11 @@
 // extension's own capture to the plan (second review of PR 115, 24 Dec 2026).
 import assert from "node:assert/strict";
 import { LIST, extension, listData, plain, read, round, start, state, suite, wizardData } from "./helpers/december.mjs";
-import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261224f";
-import { createExtensionHost, host } from "../src/host.mjs?v=20261224f";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224f";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224f";
-import { reusableCapture } from "../src/seller-stock-sync.mjs?v=20261224f";
+import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261224g";
+import { createExtensionHost, host } from "../src/host.mjs?v=20261224g";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224g";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224g";
+import { reusableCapture } from "../src/seller-stock-sync.mjs?v=20261224g";
 
 host.surface = "panel";
 console.info = () => {};
