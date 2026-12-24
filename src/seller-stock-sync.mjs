@@ -113,7 +113,7 @@ export function reusableCapture(capture, wantsListId, now = Date.now()) {
     && age <= SELLER_STOCK_CAPTURE_TTL_MS
     && String(capture.wantsListId || "") === String(wantsListId || "")
     && Array.isArray(capture.offers)
-    && (capture.complete === true || capture.hits === 0));
+    && (capture.complete === true || (capture.hits === 0 && capture.filtered !== true)));
 }
 
 function uniqueSellerRows(sellers) {

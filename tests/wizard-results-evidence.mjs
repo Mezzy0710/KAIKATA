@@ -28,7 +28,7 @@ const result = (minutes, ...sellers) => ({
   schemaVersion: 1, kind: "wizard", capturedAt: at(minutes), sourceUrl: `https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard/Results/${minutes}`, data: { warnings: [], sellers }
 });
 const stock = (sellerName, minutes, articles, changes = {}) => ({
-  sellerName, sellerCountry: "Germany", wantsListId: LIST, capturedAt: at(minutes), complete: true,
+  sellerName, sellerCountry: "Germany", wantsListId: LIST, capturedAt: at(minutes), complete: true, filtered: false, cartEmpty: true,
   offers: articles.map(([idArticle, cardName, price, available = 1]) => ({
     idArticle: String(idArticle), productId: String(PRODUCT[cardName]), sellerName, cardName, expansion: "Set", condition: "Near Mint", language: "English",
     foil: false, extras: [], signed: false, altered: false, price, available, wantsListId: LIST
@@ -44,11 +44,11 @@ const list = (wants) => ({
   }
 });
 // Reads the results in the order given, like the panel: the last one is the newest.
-function plan(results, { stocks = [], wants = null } = {}) {
+function plan(results, { stocks = [], wants = null, stored = { Alpha: 1, Beta: 1, Gamma: 1 } } = {}) {
   const lists = wants ? [{ id: LIST, name: "Test", capture: list(wants) }] : [];
   const base = baseResult(results.at(-1), results, lists, now);
   start(parseExtractedCartPayload(JSON.stringify(wizardCaptureToCartPayload(base)), state.shippingData).parsed);
-  Object.assign(state, { wizardResults: [...results].reverse(), candidateSellers: stocks });
+  Object.assign(state, { wizardResults: [...results].reverse(), candidateSellers: stocks, wantsLists: { [LIST]: { capture: list(stored) } } });
   if (wants) applyWantsCapture(lists[0].capture, {});
   const plan = runPlanOptimization();
   return { ...plan, total: round(plan.selectedTotal), saving: plan.savings === null ? null : round(plan.savings), from: plan.usedSellers.map((entry) => entry.seller.sellerName).sort().join("+") };
@@ -129,9 +129,11 @@ await test("sold: only a complete newer page that could show the card proves it"
   assert.equal(gone.saving, null);
   assert.equal(plan(only, { stocks: [stock("Shop", 5, [], { complete: false })] }).total, 6.5);
   assert.equal(plan(only, { stocks: [stock("Shop", 25, [])] }).total, 6.5, "read before the result");
-  state.wantsLists = { [LIST]: { capture: list({ Beta: 1 }) } };
-  assert.equal(plan(only, { stocks: [stock("Shop", 5, [])] }).total, 6.5, "a list without this card");
-  state.wantsLists = {};
+  assert.equal(plan(only, { stocks: [stock("Shop", 5, [])], stored: { Beta: 1 } }).total, 6.5, "a list without this card");
+  assert.equal(plan(only, { stocks: [stock("Shop", 5, [], { wantsListId: "5" })] }).total, 6.5, "a list that was never read");
+  for (const unknown of [{ cartEmpty: false }, { cartEmpty: null }, { filtered: true }, { filtered: null }]) {
+    assert.equal(plan(only, { stocks: [stock("Shop", 5, [], unknown)] }).total, 6.5, JSON.stringify(unknown));
+  }
   assert.equal(plan(only, { stocks: [stock("Shop", 5, [])], wants: { Alpha: 1 } }).partialPlan, true);
 });
 

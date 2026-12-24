@@ -19,7 +19,9 @@ assert.deepEqual({ ...page.meta }, {
   sellerCountry: "Germany",
   hits: 222,
   page: 1,
-  pages: 12
+  pages: 12,
+  filtered: null,
+  cartEmpty: null
 });
 assert.equal(page.isChallenge, false);
 assert.equal(page.offers.length, 3, "The script's fake row is not parsed.");

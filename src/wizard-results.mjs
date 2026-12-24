@@ -138,6 +138,11 @@ const contentsOf = (articles) => articles.map((article) => `${article.articleId}
 // of known articles whose price or quantity could not be read (only counted) }.
 // covers(offer, stockCapture): could that stock page have shown the article at all? Only then does its
 // absence mean that it is gone (the page lists the cards of one wants list).
+// Copies in the user's own cart are missing from the seller's page as well. So a stock page only proves
+// that copies are gone if its header showed an empty cart, and that an article is gone if it also showed
+// the whole stock without a filter. Captures that do not say so prove neither.
+const provesFewer = (capture) => capture.cartEmpty === true;
+const provesGone = (capture) => provesFewer(capture) && capture.complete === true && capture.filtered === false;
 function replay(results, stock, covers = () => true) {
   const sellers = new Map();
   const readings = [
@@ -167,9 +172,12 @@ function replay(results, stock, covers = () => true) {
       }
     } else if (offer) {
       const id = String(offer.idArticle ?? "");
-      if (isReadableOffer(offer) || (id && !entry.articles.has(id))) entry.articles.set(id, { gone: false, offer });
+      const known = entry.articles.get(id);
+      const kept = known && !known.gone && !provesFewer(capture) && isReadableOffer(known.offer) ? known.offer.available : 0;
+      if (isReadableOffer(offer)) entry.articles.set(id, { gone: false, offer: kept > offer.available ? { ...offer, available: kept } : offer });
+      else if (id && !known) entry.articles.set(id, { gone: false, offer });
       else entry.unread.push(offer);
-    } else if (capture.complete === true) {
+    } else if (provesGone(capture)) {
       const seen = new Set((capture.offers || []).map((other) => String(other.idArticle)));
       for (const [id, known] of entry.articles) if (!seen.has(id) && covers(known.offer, capture)) entry.articles.set(id, { ...known, gone: true });
     }

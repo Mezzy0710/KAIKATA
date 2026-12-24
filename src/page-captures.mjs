@@ -31,8 +31,9 @@ export function mergeCapture(state, capture) {
   if (!validCapture(capture)) throw new Error('The page returned invalid capture data. Reload it and retry.');
   const next = { ...state, lists: { ...state.lists } };
   if (capture.kind === 'wizard') {
-    if (!next.wizard || Date.parse(capture.capturedAt) >= Date.parse(next.wizard.capturedAt)) next.wizard = capture;
-    // Every result of the last 24 hours (wizard-results.mjs); `wizard` stays the latest.
+    // Every result of the last 24 hours (wizard-results.mjs); `wizard` stays the one read last.
+    const read = firstReading(next.wizards || [], capture);
+    if (!next.wizard || Date.parse(capture.capturedAt) >= Date.parse(next.wizard.capturedAt)) next.wizard = read;
     next.wizards = rememberResult(next.wizards || [], capture);
     return next;
   }
@@ -100,8 +101,17 @@ export function resultKey(sellers = []) {
 
 export const resultPage = capture => String(capture?.sourceUrl || '').match(/\/ShoppingWizard\/Results\/([^/?#]+)/i)?.[1] || '';
 
+// The same results page with the same content was calculated once: it keeps the time of its first reading
+// (for 24 hours), so opening it again does not bring back a card that was sold in between.
+export function firstReading(results, capture) {
+  const page = resultPage(capture), content = JSON.stringify(capture.data.sellers);
+  const age = other => Date.parse(capture.capturedAt) - Date.parse(other.capturedAt);
+  return (page && results.find(other => resultPage(other) === page && age(other) >= 0 && age(other) <= CAPTURE_TTL_MS && JSON.stringify(other.data.sellers) === content)) || capture;
+}
+
 // Adds a Wizard result to those already read; reading the same one again replaces it. Newest first.
-export function rememberResult(results, capture, now = Date.now()) {
+export function rememberResult(results, read, now = Date.now()) {
+  const capture = firstReading(results, read);
   const timeOf = other => Date.parse(other.capturedAt);
   const same = other => resultKey(other.data.sellers) === resultKey(capture.data.sellers)
     || (resultPage(capture) !== '' && resultPage(other) === resultPage(capture));

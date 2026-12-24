@@ -1,6 +1,6 @@
 // Reads, stores and applies wants lists and Wizard results for the panel. It has no screen of its
 // own: the step views show its `view` (lists, the list in use, every failure) and call its actions.
-import { createCaptureStore, validCapture } from './page-captures.mjs?v=20261224f';
+import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261224f';
 import { importCartPayload } from './input-flow.mjs?v=20261224f';
 import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261224f';
 import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261224f';
@@ -38,6 +38,12 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
     applied = { parsed: state.parsed, capture, entries, quantities: { ...state.desiredQuantityByCard } };
     choosing = false;
     keepQuantities(quantities);
+  }
+  // Importing resets what the user chose per card; put it back for the cards that are still wanted.
+  function keepPreferences(previous) {
+    const kept = Object.entries(previous).filter(([key]) => state.desiredQuantityByCard[key] !== undefined);
+    state.variantPreferences = { ...state.variantPreferences, ...Object.fromEntries(kept) };
+    if (kept.length) ui.render();
   }
   // Applying resets the quantities to the list's; keep the ones the user changed.
   function keepQuantities(previous) {
@@ -97,7 +103,7 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
     if (!result?.ok) throw new Error(result?.error || 'The page could not be read. Try again.');
     if (!validCapture(result.capture, kind)) throw new Error('The page could not be read completely. Reload it and try again.');
     await persist(() => store.capture(result.capture));
-    return result.capture;
+    return kind === 'wizard' ? firstReading(store.state.wizards, result.capture) : result.capture;
   }
   // The page in the active tab, on the user's click. Resolves to null when it could not be read.
   async function readActivePage(kind) {
@@ -168,15 +174,20 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
       if (!capture) return false;
       // Several results of one order: the best one is imported, the others add their offers to the plan.
       const base = baseResult(capture, store.state.wizards, Object.values(store.state.lists), Date.now(), { stock: state.candidateSellers, covers: stockCovers });
-      const before = { list: applied?.parsed === state.parsed ? applied : null, sellers: state.parsed?.sellers || [], quantities: userQuantities() };
+      const before = { list: applied?.parsed === state.parsed ? applied : null, sellers: state.parsed?.sellers || [], quantities: userQuantities(), preferences: state.variantPreferences || {} };
       try { importCart(wizardCaptureToCartPayload(base)); }
       catch (error) { manualError = error.message; changed(); return false; }
       await recognizeList();
       // Another result for the list in use keeps that list, as it was read last, and always the quantities
-      // the user changed. Without a list they stay if the result holds the same cards and copies.
+      // the user changed and the versions they excluded or preferred. Without a list they stay if the result holds the same cards and copies.
       const listId = before.list?.capture.data.id;
-      if (listId && recognized?.ids.includes(listId)) applyCapture(store.state.lists[listId].capture, before.quantities);
-      else if (!before.list && !(applied?.parsed === state.parsed) && sameWishes(before.sellers, state.parsed.sellers)) keepQuantities(before.quantities);
+      if (listId && recognized?.ids.includes(listId)) {
+        applyCapture(store.state.lists[listId].capture, before.quantities);
+        keepPreferences(before.preferences);
+      } else if (!before.list && !(applied?.parsed === state.parsed) && sameWishes(before.sellers, state.parsed.sellers)) {
+        keepQuantities(before.quantities);
+        keepPreferences(before.preferences);
+      }
       changed();
       return true;
     },

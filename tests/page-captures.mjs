@@ -38,6 +38,21 @@ assert.match(listLabel(state.lists[unread.id]), /0 cards/, 'empty is distinct fr
 assert.deepEqual(original.wizard, state.wizard);
 assert.throws(() => mergeCapture(state, {}), /invalid/);
 
+// The same results page read again was calculated once: it keeps its first time, for 24 hours.
+const run = (page, minutes, price = 5) => ({ ...wizard, capturedAt: new Date(Date.now() - minutes * 60000).toISOString(), sourceUrl: `https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard/Results/${page}`,
+  data: { ...wizard.data, sellers: wizard.data.sellers.slice(0, page).map(seller => ({ ...seller, shipping: price })) } });
+const readAll = (...captures) => captures.reduce(mergeCapture, emptyCaptures());
+const times = found => found.wizards.map(entry => entry.capturedAt);
+const [first, other, again] = [run(1, 60), run(2, 40), run(1, 20)];
+assert.deepEqual(times(readAll(first, other, again)), [other.capturedAt, first.capturedAt]);
+assert.deepEqual(readAll(first, other, again).wizard, first, 'the page read last is the current one');
+const changed = run(1, 20, 6);
+assert.deepEqual(times(readAll(first, changed)), [changed.capturedAt], 'other content is a new reading');
+const today = run(1, 0);
+assert.deepEqual(times(readAll(run(1, 25 * 60), today)), [today.capturedAt], 'after 24 hours it counts as new');
+const nameless = { ...again, sourceUrl: 'https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard' };
+assert.deepEqual(times(readAll({ ...first, sourceUrl: nameless.sourceUrl }, nameless)), [nameless.capturedAt], 'without its address nobody knows');
+
 const disk = { cartforgeConfirmedPlanV3: { untouched: true }, kaikataPanelStateV1: { walkDoneFor: 'session' } };
 let fail = false;
 const storage = { get: async key => ({ [key]: disk[key] }), set: async obj => { if (fail) throw new Error('quota'); Object.assign(disk, structuredClone(obj)); } };

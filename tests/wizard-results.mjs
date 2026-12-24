@@ -121,7 +121,7 @@ await test("an article in a result and in seller stock counts once", () => {
   assert.deepEqual(newer.offers.map((offer) => [offer.price, offer.available]), rows.map((row) => [7, row.available]));
   const older = withResultOffers([capture("NewSeller", rows, { capturedAt: at(60) })], [second], LIST).find((entry) => entry.sellerName === "NewSeller");
   assert.deepEqual(older.offers.map((offer) => [offer.price, offer.available]), seller.items.map((item, index) => [item.price, rows[index].available]));
-  const gone = withResultOffers([capture("NewSeller", [], { capturedAt: at(1), complete: true })], [second], LIST).find((entry) => entry.sellerName === "NewSeller");
+  const gone = withResultOffers([capture("NewSeller", [], { capturedAt: at(1), complete: true, filtered: false, cartEmpty: true })], [second], LIST).find((entry) => entry.sellerName === "NewSeller");
   assert.equal(gone.offers.length, 0, "sold since");
   const unread = withResultOffers([capture("NewSeller", rows.map((row) => ({ ...row, price: null })), { capturedAt: at(1) })], [second], LIST).find((entry) => entry.sellerName === "NewSeller");
   assert.ok(unread.offers.every((offer) => offer.price > 0));

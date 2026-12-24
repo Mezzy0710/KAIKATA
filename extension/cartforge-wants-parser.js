@@ -206,6 +206,40 @@
     return "";
   }
 
+  // Does the page show only a part of the seller's articles? true: a filter is set in the address or in
+  // the page's filter form. false: the form was read and is empty. null: no form found.
+  const VIEW_FIELDS = new Set(["idWantslist", "sortBy", "site"]); // which list, order and page: no filters
+  const isSet = (value) => (Array.isArray(value) ? value.some(isSet) : !["", "0", "null", "undefined"].includes(String(value).trim()));
+  function readFiltered(root, pageUrl) {
+    try {
+      const url = new URL(pageUrl, "https://www.cardmarket.com");
+      if ([...url.searchParams].some(([name, value]) => !VIEW_FIELDS.has(name) && isSet(value))) return true;
+    } catch {
+      return null;
+    }
+    let filtered = null;
+    for (const form of findAll(root, (node) => /FilterComponent$/.test(node.attrs["data-component-name"] || ""))) {
+      try {
+        const fields = JSON.parse(form.attrs["data-props"]).inputs.filter((field) => !VIEW_FIELDS.has(field.name));
+        if (fields.some((field) => isSet(field.value))) return true;
+        if (fields.length) filtered = false;
+      } catch { /* An unreadable form says nothing. */ }
+    }
+    return filtered;
+  }
+
+  // Is the user's own cart empty, by the page header? Copies in a cart are missing from their seller's
+  // page, so only then does a missing article mean that it was sold. null: the header could not be read.
+  function readCartEmpty(root) {
+    const cart = find(root, (node) => node.attrs.id === "cart");
+    if (!cart) return null;
+    const badge = find(cart, hasClass("main-nav-badge"));
+    const count = badge ? clean(textOf(badge)) : "0";
+    const amount = clean(textOf(cart)).match(/([\d.,]+)\s*€/);
+    if (!/^\d+$/.test(count) || !amount) return null;
+    return Number(count) === 0 && parseEuro(amount[1]) === 0;
+  }
+
   function parseRow(row, context) {
     const idArticle = String(row.attrs.id || "").replace(/^stockRow/, "");
     const info = find(row, hasClass("col-sellerProductInfo")) || row;
@@ -271,7 +305,9 @@
       sellerCountry: readCountry(root),
       hits: hitsMatch ? Number.parseInt(hitsMatch[1].replace(/[.,]/g, ""), 10) : null,
       page: pagesMatch ? Number(pagesMatch[1]) : urlInfo.page,
-      pages: pagesMatch ? Number(pagesMatch[2]) : 1
+      pages: pagesMatch ? Number(pagesMatch[2]) : 1,
+      filtered: readFiltered(root, pageUrl),
+      cartEmpty: readCartEmpty(root)
     };
     const rows = findAll(root, (node) => hasClass("article-row")(node) && /^stockRow\d+$/.test(node.attrs.id || ""));
     const offers = rows.map((row) => parseRow(row, { ...meta, capturedAt }));
@@ -350,6 +386,10 @@
       if (!meta) {
         meta = parsed.meta;
         totalPages = Math.max(1, parsed.meta.pages || 1);
+      } else {
+        // The capture is as good as its weakest page.
+        meta.filtered = meta.filtered === true || parsed.meta.filtered === true ? true : meta.filtered === null ? null : parsed.meta.filtered;
+        meta.cartEmpty = meta.cartEmpty === true ? parsed.meta.cartEmpty : meta.cartEmpty;
       }
       // The page number lets a later read of one page replace what this page held.
       parsed.offers.forEach((offer) => offersById.set(offer.idArticle, { ...offer, page }));

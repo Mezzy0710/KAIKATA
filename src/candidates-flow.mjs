@@ -35,11 +35,11 @@ export function stockCaptures() {
 // new article ID, and the result's copy of the same card would then count as a second one.
 const wizardOffers = () => (isWizard() ? otherResults(state.wizardResults, state.parsed.sellers) : []);
 // A stock page shows the articles of one wants list: only one that fits a row of it can be missing there.
-// The stored lists come from the panel; stock of an unknown list is taken as complete.
+// The stored lists come from the panel; stock of a list that was never read proves nothing.
 export const stockCovers = (offer, capture) => {
   const listId = String(capture.wantsListId || "");
   const wants = listId && listId === appliedListId() ? applied.wants : state.wantsLists?.[listId]?.capture?.data.wants;
-  return !wants || wants.some((want) => normalizeOfferKey(want.cardName) === normalizeOfferKey(offer.cardName) && candidateOfferEligible({ want, offer }));
+  return Boolean(wants) && wants.some((want) => normalizeOfferKey(want.cardName) === normalizeOfferKey(offer.cardName) && candidateOfferEligible({ want, offer }));
 };
 export const withOtherResults = (captures) => (isWizard()
   ? withResultOffers(captures, wizardOffers(), { wantsListId: appliedListId(), imported: importedResult(state.parsed), covers: stockCovers }) : captures);

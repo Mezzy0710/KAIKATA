@@ -71,9 +71,11 @@ function wizard(cards, market, minutes) {
   });
   return { schemaVersion: 1, kind: "wizard", capturedAt: at(minutes), sourceUrl: `https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard/Results/${minutes}`, data: { warnings: [], sellers } };
 }
-const stockOf = (seller, minutes) => ({
-  sellerName: seller.name, sellerCountry: seller.country, wantsListId: LIST, capturedAt: at(minutes), complete: true,
-  offers: seller.offers.filter((offer) => offer.quantity > 0).map((offer) => ({
+// The user's own cart may hold copies: they are missing from the page, which then proves nothing about them.
+const wantsList = (cards) => ({ [LIST]: { capture: { data: { wants: cards.map((card) => ({ cardName: card.name, quantity: card.want, productPath: "any", idProduct: null, languages: ["English"], minCondition: "EX", foil: "any", signed: "any", altered: "any", warnings: [] })) } } } });
+const stockOf = (seller, minutes, inCart = next() < 0.3 ? 0.5 : 0) => ({
+  sellerName: seller.name, sellerCountry: seller.country, wantsListId: LIST, capturedAt: at(minutes), complete: true, filtered: false, cartEmpty: !inCart,
+  offers: seller.offers.map((offer) => ({ ...offer, quantity: inCart && next() < inCart ? whole(offer.quantity + 1) : offer.quantity })).filter((offer) => offer.quantity > 0).map((offer) => ({
     idArticle: offer.id, productId: String(offer.card.id), sellerName: seller.name, cardName: offer.card.name, expansion: "", condition: "Near Mint", language: "English",
     foil: false, extras: [], signed: false, altered: false, price: offer.price, available: offer.quantity, wantsListId: LIST
   }))
@@ -83,7 +85,7 @@ const stockOf = (seller, minutes) => ({
 function newest(results, stocks) {
   const known = new Map();
   const readings = [...results.map((capture) => ({ capture, rows: capture.data.sellers.flatMap((seller) => seller.articles.map((article) => ({ id: article.idArticle, price: article.unitPrice, copies: article.quantity, seller: seller.sellerName }))) })),
-    ...stocks.map((capture) => ({ capture, page: capture.sellerName, rows: capture.offers.map((offer) => ({ id: offer.idArticle, price: offer.price, copies: offer.available, seller: capture.sellerName })) }))]
+    ...stocks.map((capture) => ({ capture, page: capture.cartEmpty && capture.sellerName, rows: capture.offers.map((offer) => ({ id: offer.idArticle, price: offer.price, copies: offer.available, seller: capture.sellerName })) }))]
     .sort((a, b) => Date.parse(a.capture.capturedAt) - Date.parse(b.capture.capturedAt));
   for (const { page, rows } of readings) {
     if (page) for (const [id, entry] of known) if (entry.seller === page) known.delete(id);
@@ -111,7 +113,7 @@ for (let run = 0; run < RUNS;) {
   const captures = [...stocks.values()];
   const base = baseResult(results.at(-1), results, [], now, { stock: captures });
   start(parseExtractedCartPayload(JSON.stringify(wizardCaptureToCartPayload(base)), state.shippingData).parsed);
-  Object.assign(state, { wizardResults: [...results].reverse(), candidateSellers: captures });
+  Object.assign(state, { wizardResults: [...results].reverse(), candidateSellers: captures, wantsLists: wantsList(cards) });
   const plan = runPlanOptimization();
   const label = `order ${run} (seed ${process.env.ORDER_SEED || 115})`;
 

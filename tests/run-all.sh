@@ -103,6 +103,7 @@ TEST_FILES=(
   "tests/wizard-results.mjs"
   "tests/wizard-results-market.mjs"
   "tests/wizard-results-evidence.mjs"
+  "tests/stock-proof.mjs"
   "tests/wizard-results-random.mjs"
   "tests/wizard-parser.mjs"
   "tests/wizard-import-regressions.mjs"

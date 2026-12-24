@@ -102,6 +102,8 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
       stale: false,
       hits: Number.isFinite(entry.hits) ? entry.hits : null,
       complete: entry.complete === true,
+      filtered: entry.filtered ?? null,
+      cartEmpty: entry.cartEmpty ?? null,
       stoppedReason: entry.stoppedReason || null,
       offers: entry.offers
     }));

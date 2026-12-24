@@ -13,6 +13,7 @@ ui.render = () => {};
 const importCart = (payload) => {
   state.parsed = parseExtractedCartPayload(JSON.stringify(payload), state.shippingData).parsed;
   state.activeDemandGroups = null;
+  state.variantPreferences = {}; // like the real import
 };
 
 const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
@@ -122,6 +123,32 @@ assert.ok(!state.parsed.sellers.some((seller) => seller.sellerName === "Other"))
 assert.equal(panel.api.view.applied?.capture.data.id, "90000001");
 assert.equal(state.desiredQuantityByCard[changedCard], 1);
 assert.equal(panel.data[CAPTURES_KEY].wizards.length, 2, "both are stored");
+
+// A version the user excluded stays excluded after another result was read, with and without a list.
+for (const lists of [{ 90000001: two.lists["90000001"] }, {}]) {
+  panel = await start({ stored: { ...two, lists }, answers: { 9: { ok: true, capture: wizardCapture } } });
+  await panel.api.readWizard();
+  const [card] = Object.keys(state.desiredQuantityByCard);
+  state.variantPreferences = { [card]: { "some version": "exclude" }, "Not in this order": { any: "exclude" } };
+  panel.answers[9] = { ok: true, capture: second };
+  await panel.api.readWizard();
+  assert.deepEqual(state.variantPreferences, { [card]: { "some version": "exclude" } });
+  // Another order starts without them.
+  const other = plain(second);
+  other.sourceUrl += "3"; other.data.sellers = other.data.sellers.slice(0, 1);
+  panel.answers[9] = { ok: true, capture: other };
+  await panel.api.readWizard();
+  if (!Object.keys(lists).length) assert.deepEqual(state.variantPreferences, {});
+}
+
+// The same results page opened again was not calculated again: its first time counts, also for the import.
+panel = await start({ answers: { 9: { ok: true, capture: second } } });
+const early = { ...second, capturedAt: new Date(Date.now() - 3600000).toISOString() };
+panel.answers[9] = { ok: true, capture: early };
+await panel.api.readWizard();
+panel.answers[9] = { ok: true, capture: { ...plain(second), capturedAt: new Date().toISOString() } };
+await panel.api.readWizard();
+assert.deepEqual([state.parsed.extractedAt, state.wizardResults.map((entry) => entry.capturedAt)], [early.capturedAt, [early.capturedAt]]);
 
 // Sellers of the list's seller table, without those of the imported result; dear parcels last.
 const [inOrder] = state.parsed.sellers;
