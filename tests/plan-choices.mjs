@@ -74,14 +74,14 @@ await test("fewer parcels keep every wanted copy and never use more than a listi
   }
 });
 
-await test("copies the plan buys from one listing are not split, so fewer parcels never look cheaper than the plan", () => {
-  // Two half listings at A would cost less than the plan's single listing at B.
+await test("copies may be split in the plan too, so fewer parcels never look cheaper than the plan", () => {
+  // Two half listings at A cost less than a single listing at B.
   const { plan, choices } = choicesFor([
     seller("A", [["Alpha", 5], ["Mountain", 0.1, 2, { condition: "NM" }], ["Mountain", 0.1, 2, { condition: "EX" }]]),
     seller("B", [["Mountain", 0.1, 4]])
   ], { Mountain: 4 });
   const { plans, cheaperThanPlan } = choices.parcelPlans();
-  assert.deepEqual([plans.map(entry => entry.parcels), cheaperThanPlan], [[2], 0]);
+  assert.deepEqual([plans.map(entry => entry.parcels), cheaperThanPlan], [[1], 0]);
   near(plans[0].total, plan.selectedTotal, "the plan stays first");
 });
 

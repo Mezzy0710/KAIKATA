@@ -148,21 +148,21 @@ assert.deepEqual(
 );
 assertFeasible(exhOracle.selectedOffers);
 
-// EXH-02 stays separate: one full-size listing is still preferred over splitting a
-// demand across two cheaper listings. This records the documented model limitation.
-const splitLimitSellers = [
+// EXH-02: copies of one card are split across two cheaper listings instead of one full-size listing.
+const splitSellers = [
   seller("A", [{ cardName: "Island", quantity: 2, price: 10 }]),
   seller("B", [{ cardName: "Island", quantity: 1, price: 1 }]),
   seller("C", [{ cardName: "Island", quantity: 1, price: 1 }])
 ];
-const islandCandidates = oracleGroups(splitLimitSellers)[0].candidates;
-const splitLimitOracle = enumerateFeasible([
+const islandCandidates = oracleGroups(splitSellers)[0].candidates;
+const splitOracle = enumerateFeasible([
   { cardName: "Island copy 1", requiredQuantity: 1, candidates: islandCandidates },
   { cardName: "Island copy 2", requiredQuantity: 1, candidates: islandCandidates }
-], splitLimitSellers);
-const splitLimitActual = optimize(splitLimitSellers, { Island: 2 });
-assert.equal(splitLimitOracle.score.total, 2);
-assert.equal(splitLimitActual.selectedTotal, 20, "EXH-02 remains a documented split-offer limitation");
+], splitSellers);
+const splitActual = optimize(splitSellers, { Island: 2 });
+assert.equal(splitOracle.score.total, 2);
+assert.equal(splitActual.selectedTotal, 2, "EXH-02: two single copies, €2 instead of €20");
+assert.deepEqual(splitActual.selectedOffers.map((offer) => offer.requiredQuantity), [1, 1]);
 
 // Shared stock and exclusions: two demands refer to one physical listing. The cheapest
 // candidate cannot fill both, and an excluded fallback must stay out of the assignment.
@@ -317,7 +317,7 @@ for (let trial = 0; trial < TRIAL_COUNT; trial += 1) {
 }
 const benchmarkMs = performance.now() - benchmarkStart;
 console.log(`EXH-01 after bounded search: €${exhActual.selectedTotal.toFixed(2)}; exhaustive €${exhOracle.score.total.toFixed(2)}; gap €${(exhActual.selectedTotal - exhOracle.score.total).toFixed(2)}.`);
-console.log(`EXH-02 split-offer limitation: current €${splitLimitActual.selectedTotal.toFixed(2)}; split enumeration €${splitLimitOracle.score.total.toFixed(2)}.`);
+console.log(`EXH-02 split copies: current €${splitActual.selectedTotal.toFixed(2)}; split enumeration €${splitOracle.score.total.toFixed(2)}.`);
 console.log(`Seeded exhaustive benchmark (LCG seed 20261220): ${exactCases}/${completedCases} exact across ${TRIAL_COUNT} trials; ${missedCases} misses; mean gap €${(totalGap / completedCases).toFixed(3)}; ${totalAssignments} feasible assignments; ${(benchmarkMs / 1000).toFixed(2)}s; first miss ${JSON.stringify(firstMiss)}.`);
 assert.equal(exactCases + missedCases, completedCases, "seeded benchmark completed");
 assert.equal(firstMiss, null, "every seeded small cart within the bound matches exhaustive scoring");

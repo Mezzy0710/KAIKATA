@@ -8,6 +8,7 @@ import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=2026122
 import {
   buildInitialAssignment,
   optimizeBySellerMoves,
+  splitWhereCheaper,
   assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
 } from "./optimizer-search.mjs?v=20261224f";
@@ -15,15 +16,15 @@ import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=202
 
 // allows(offer, demandIndex): only for the choices beside the plan (plan-choices.mjs), which leave offers
 // out; quick ranks many such trials, costs is their shared cost cache. The cart's prices and the comparison total still come from all offers.
-export function optimizeCart(sellers, offerGroups, { allows = null, splitDemands = null, quick = false, costs } = {}) {
+export function optimizeCart(sellers, offerGroups, { allows = null, quick = false, costs } = {}) {
   const shippingRecords = buildShippingIndex(state.shippingData);
-  const { groups, demands, eligibleByDemand } = buildDemandGroups(offerGroups, {
+  const demandOptions = {
     allows,
-    splitDemands,
     desiredQuantityByCard: state.desiredQuantityByCard,
     variantPreferences: state.variantPreferences,
     makeVariantKey
-  });
+  };
+  const { groups, demands, eligibleByDemand } = buildDemandGroups(offerGroups, demandOptions);
   const warnings = [];
   const costNotes = [];
   // Official table calibrated with the shipping options seen in the cart; one row list per seller.
@@ -34,7 +35,12 @@ export function optimizeCart(sellers, offerGroups, { allows = null, splitDemands
   });
   const sellerShippingRecords = shippingCalibration.recordsBySellerIndex;
   const initialOffers = buildInitialAssignment(groups, sellers, sellerShippingRecords);
-  const optimization = optimizeBySellerMoves(initialOffers, groups, sellers, sellerShippingRecords, { quick, costs });
+  let optimization = optimizeBySellerMoves(initialOffers, groups, sellers, sellerShippingRecords, { quick, costs });
+  // Copies of one card from several listings, where the whole total gets lower.
+  if (!quick && demands.some(({ mode, desiredQuantity, group }) => mode === "single" && desiredQuantity > 1 && eligibleByDemand.get(group.demandId).length > 1)) {
+    const slots = buildDemandGroups(offerGroups, { ...demandOptions, splitCopies: true }).groups;
+    optimization = splitWhereCheaper(optimization, slots, sellers, sellerShippingRecords, { costs });
+  }
   const allocatedByDemand = new Map();
   optimization.selectedOffers.forEach((offer) => {
     if (!offer.demandId) return;

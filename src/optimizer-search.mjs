@@ -463,6 +463,48 @@ export function optimizeBySellerMoves(initialSelection, groups, sellers, shippin
   return { selectedOffers: refined.filter(Boolean), score: refinedScore, iterations: first.iterations };
 }
 
+// A finished plan searched again with every wanted copy on its own (`slots`: groups of one copy each).
+// Returns the same plan unless splitting copies across listings makes it cheaper.
+export function splitWhereCheaper(plan, slots, sellers, shippingRecords, { costs } = {}) {
+  const estimateCost = createSellerCostCache((sellerIndex, offers) => estimateSellerCost(sellers[sellerIndex], sellerIndex, offers, shippingRecords), costs);
+  const score = (selection) => scoreSelection(selection, sellers, shippingRecords, estimateCost);
+  const bought = new Map(); // demand → listing of each copy
+  for (const offer of plan.selectedOffers) {
+    if (!bought.has(offer.demandId)) bought.set(offer.demandId, []);
+    for (let copy = 0; copy < offer.requiredQuantity; copy += 1) bought.get(offer.demandId).push(offerKey(offer));
+  }
+  const start = slots.map((group) => {
+    const listing = bought.get(group.demandId)?.shift();
+    return listing && group.candidates.find((offer) => offerKey(offer) === listing);
+  });
+  const copies = allocatedQuantity(start, slots);
+  let selection = refineSelection({
+    starts: [start, ...extremeSelections(slots).filter((other) => allocatedQuantity(other, slots) === copies)],
+    groups: slots,
+    sellerCost: (sellerIndex, offers) => estimateCost(sellerIndex, offers).totalCost
+  });
+  let best = score(selection);
+  if (!isBetterScore(best, plan.score)) return plan;
+  // Put copies back together where being apart saves nothing.
+  for (const demandId of new Set(slots.map((group) => group.demandId))) {
+    const own = slots.flatMap((group, index) => (group.demandId === demandId && selection[index] ? [index] : []));
+    const listings = [...new Map(own.map((index) => [offerKey(selection[index]), selection[index]])).values()];
+    if (listings.length < 2) continue;
+    for (const offer of listings.sort((a, b) => a.unitPrice - b.unitPrice)) {
+      const others = selection.filter((used, index) => used && !own.includes(index) && offerKey(used) === offerKey(offer)).length;
+      if (others + own.length > Number(offer.quantity || 1)) continue;
+      const together = selection.map((used, index) => (own.includes(index) ? offer : used));
+      const total = score(together);
+      if (total.unresolvedCount > best.unresolvedCount || total.resolvedTotal > best.resolvedTotal + 0.001) continue;
+      selection = together;
+      best = total;
+      break;
+    }
+  }
+  assertListingCapacity(selection, slots);
+  return { selectedOffers: selection.filter(Boolean), score: best, iterations: plan.iterations };
+}
+
 export function scoreSelection(selection, sellers, shippingRecords, estimateCost) {
   const validSelection = selection.filter(Boolean);
   const sellerCosts = estimateSelectedSellerCosts(validSelection, sellers, shippingRecords, estimateCost);

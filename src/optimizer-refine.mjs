@@ -130,7 +130,12 @@ function createModel(groups, sellerCost) {
     }
     return candidates.filter((offer) => !alone(offer) || cheapest.get(offer.sellerIndex) === offer);
   };
+  // Copies of one demand share their candidates; all other groups are on their own (-1).
+  const slotsOf = new Map();
+  for (const { candidates } of groups) slotsOf.set(candidates, (slotsOf.get(candidates) || 0) + 1);
+  const shared = [...slotsOf.keys()].filter((candidates) => candidates && slotsOf.get(candidates) > 1);
   return {
+    twins: groups.map(({ candidates }) => shared.indexOf(candidates)),
     sellers: [...new Set(groups.flatMap((group) => (group.candidates || []).map((offer) => offer.sellerIndex)))],
     options: groups.map((group) => worthTrying(group).map((offer) => describe(group, offer))),
     describe,
@@ -183,9 +188,15 @@ function searchFrom(model, start, { patience, budget, allowed = null }) {
   const tenure = Math.min(12, 3 + Math.floor(Math.sqrt(current.length)));
   for (let step = 1, last = 0; step - last <= patience && budget.trials > 0; step += 1) {
     let move = null;
+    const tried = new Set(); // copies of one card at the same listing: one of them is enough
     for (let index = 0; index < current.length; index += 1) {
       const from = current[index];
       if (!from) continue;
+      if (model.twins[index] !== -1) {
+        const key = (model.twins[index] * used.length + from.listing) * 2 + (blockedUntil[index] >= step ? 1 : 0);
+        if (tried.has(key)) continue;
+        tried.add(key);
+      }
       const source = parcelOf(from.seller);
       const leftHigh = (source.high - from.high) >>> 0, leftLow = (source.low - from.low) >>> 0;
       const leaving = priced(from.seller, leftHigh, leftLow, source.members.size - 1, index, null) - source.cost - from.price;

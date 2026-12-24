@@ -171,7 +171,7 @@ for (const [source, prepare] of SOURCES) {
     const kept = context.offerGroups.flatMap(group => group.offers.filter(offer => offer.source === "candidate"));
     assert.deepEqual(kept.map(offer => offer.articleId).sort(), ["7301", "7302"]);
     const { result, impact } = withStock([capture("Seller08", lots)]);
-    assert.deepEqual(addsOf(result).map(offer => [offer.articleId, offer.requiredQuantity]), [["7302", 7]]);
+    assert.deepEqual(addsOf(result).map(offer => [offer.articleId, offer.requiredQuantity]), [["7301", 2], ["7302", 5]], "the cheap ones first, the rest from the lot");
     assert.equal(impact.state, "improved");
     assert.ok(impact.savings > 2.5, `saves ${impact.savings}`);
   });
