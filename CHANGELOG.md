@@ -27,6 +27,11 @@ Side panel redesign, part 4: Plan, Add and Check steps, Home
 - Lists states your usual rule once, in words, and marks only what differs. Wants that are not in the cart are listed apart.
 - The panel always opens on Home, with "Resume" for a saved cart. New Home button; "Start over" replaces "Start new cart". The box "Wants lists and Wizard review" and "Open in a tab" are gone from the panel.
 
+Price shock emails for your Watchlist
+
+- New section "Price shock emails" in the panel's Watchlist. It sends your watches, and any wants list you tick, to your own price archive on GitHub, which emails you when one of those cards suddenly jumps or drops.
+- KAIKATA only opens GitHub with the list filled in; you press Create there. It needs no GitHub sign-in or token and no new permission.
+
 The plan is cheaper more often, mainly for orders with cards above a few euros
 
 - KAIKATA now also finds savings where several cards, or a whole seller, must change together. It never picks a dearer plan than before.
@@ -34,7 +39,7 @@ The plan is cheaper more often, mainly for orders with cards above a few euros
 More sellers for one order
 
 - Read several Shopping Wizard results, for example "Reduce Price" and "Reduce Shipments". The plan can use the offers of all of them. The best single result sets how many copies you want and is what the plan is compared with, so two results never double the order. A result of another list only offers its copies of the cards you want, and only if they fit your list. Results older than 24 hours are not used.
-- The newest reading always counts: when a card was sold, or its price or shipping changed since an older Wizard result, the plan and the saving use the new state. A card counts as sold only if the seller's whole stock was read without a filter and with an empty Cardmarket cart; cards in your own cart are missing from the seller's page too. Shipping for a parcel no Wizard result showed is marked "(estimate)" and never set below what the seller charged for a similar one.
+- The newest reading always counts: when a card was sold, or its price or shipping changed since an older Wizard result, the plan and the saving use the new state. A card counts as sold only if the seller's whole stock was read without a filter and with an empty Cardmarket cart; cards in your own cart are missing from the seller's page too. In every other case the plan keeps the card and warns: it names each card that the seller's newest page does not show, so you can check it before you order. Shipping for a parcel no Wizard result showed is marked "(estimate)" and never set below what the seller charged for a similar one.
 - Quantities you changed stay when you read another Wizard result.
 - Copies of one card can come from several sellers when that lowers the whole total, shipping included.
 - KAIKATA reads the table "Sellers with the Most Cards" on your wants list, once you have loaded it there. The panel does not show it yet.

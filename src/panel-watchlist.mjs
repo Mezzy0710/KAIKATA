@@ -7,6 +7,7 @@ import { createPriceGuideLookup } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { dataAge, hitRuleIds } from './panel-home.mjs?v=20261224f';
 import { alertBox, badge, button, disclosure, el, mountView, panelMoney, select, conditionText } from './panel-view.mjs?v=20261224f';
+import { initShockEmails } from './panel-shock-emails.mjs';
 
 const CONDITIONS = [['M', 'Mint'], ['NM', 'Near Mint'], ['EX', 'Excellent'], ['GD', 'Good'], ['LP', 'Light Played'], ['PL', 'Played'], ['PO', 'Poor']];
 const LANGUAGES = ['English', 'French', 'German', 'Spanish', 'Italian', 'Simplified Chinese', 'Japanese', 'Portuguese', 'Russian', 'Korean', 'Traditional Chinese'];
@@ -138,9 +139,10 @@ export function initPanelWatchlist({ host, view, onHome, toast, captures = () =>
 
   const back = button('back', '⌂ Home · Watchlist', onHome);
   const guideBox = el('div', 'p-stack'), formBox = el('div'), listBox = el('div', 'p-stack');
+  const shocks = initShockEmails({ storage: host.storage, toast, captures });
   const primary = button('btn btn-primary btn-block', '', () => act(watchlistModel(data).primary.action));
   primary.id = 'panelWatchPrimary';
-  const root = el('section', 'p-watch', el('div', 'p-pad', el('div', 'crumb', back)), el('div', 'p-pad p-stack p-grow', guideBox, formBox, listBox), el('footer', 'panel-actions', primary));
+  const root = el('section', 'p-watch', el('div', 'p-pad', el('div', 'crumb', back)), el('div', 'p-pad p-stack p-grow', guideBox, formBox, listBox, shocks.root), el('footer', 'panel-actions', primary));
   root.id = 'panelWatchlist';
   root.setAttribute('aria-label', 'Watchlist');
   view.append(root);
@@ -265,11 +267,13 @@ export function initPanelWatchlist({ host, view, onHome, toast, captures = () =>
     mountView(listBox, model.watches, watches => [el('p', 'p-label', 'Your watches'),
       ...(watches.length ? watches.map(watch => watchNode(watch, act)) : [el('p', 'p-hint', 'No watches yet. Add a card and the price you want to pay.')]),
       el('p', 'p-hint', 'Tip: the Watch button on a Cardmarket product or wants-list page fills in the card for you, in the KAIKATA tab.')]);
+    shocks.draw(data);
     primary.textContent = model.primary.label;
     if (data.formOpen) refreshForm();
   }
   draw();
   return {
+    redraw: draw,
     // Called with fresh storage data; an open form keeps what the user typed.
     update({ guide = null, entries, alerts = null, error = '' }) {
       Object.assign(data, { guide, alerts, ...(entries ? { entries } : {}), ...(error ? { error } : {}) });

@@ -238,7 +238,7 @@ export async function initPanel() {
   await refreshActivePage();
   refreshConfirmedPlan();
   watchlist = initPanelWatchlist({ host, view: q('#watchlistView'), onHome: () => showPanelView('home'), toast, captures: () => stepViews.captures?.view, refresh: refreshHomeData });
-  await initPanelCaptures(host, { saved: savedWants, mayUseList: () => !flow.listsAccepted, onChange: api => { stepViews.captures = api; renderPanelSteps(); schedulePanelPersist(); } });
+  await initPanelCaptures(host, { saved: savedWants, mayUseList: () => !flow.listsAccepted, onChange: api => { stepViews.captures = api; watchlist?.redraw(); renderPanelSteps(); schedulePanelPersist(); } });
   await refreshHomeData();
   await stock.refresh();
   q("#panelHeader").setAttribute("aria-busy", "false");
