@@ -43,10 +43,19 @@ export function mergeCapture(state, capture) {
   const id = capture.data.id;
   const previous = next.lists[id];
   if (!previous?.capture || Date.parse(capture.capturedAt) >= Date.parse(previous.capture.capturedAt)) {
-    next.lists[id] = { id, name: capture.data.name || previous?.name || `List ${id}`, capture };
+    next.lists[id] = { id, name: capture.data.name || previous?.name || `List ${id}`, capture: keepTopSellers(capture, previous?.capture) };
   }
   if (!next.selectedListId) next.selectedListId = id;
   return next;
+}
+
+// The page only shows its seller table after a click, so a reload loses it: the last one read stays
+// for 24 hours, with the time it was read.
+function keepTopSellers(capture, previous) {
+  const { topSellers } = capture.data, known = previous?.data.topSellers;
+  const kept = topSellers?.loaded ? { ...topSellers, readAt: capture.capturedAt }
+    : known?.loaded && Date.parse(capture.capturedAt) - Date.parse(known.readAt) <= CAPTURE_TTL_MS ? known : topSellers;
+  return kept ? { ...capture, data: { ...capture.data, topSellers: kept } } : capture;
 }
 
 export function captureAge(capture, now = Date.now()) {
@@ -81,7 +90,6 @@ export function createCaptureStore(storage) {
 }
 
 const nameKey = name => String(name || '').trim().toLowerCase();
-const FRESH_MS = 24 * 60 * 60 * 1000;
 export const MAX_WIZARD_RESULTS = 10; // Cardmarket allows ten runs a day
 
 // The same sellers with the same articles and copies. Takes a capture's sellers or a parsed cart's.
@@ -99,6 +107,6 @@ export function rememberResult(results, capture, now = Date.now()) {
     || (resultPage(capture) !== '' && resultPage(other) === resultPage(capture));
   const known = results.find(same);
   if (known && timeOf(known) > timeOf(capture)) return results;
-  return [capture, ...results.filter(other => !same(other) && now - timeOf(other) <= FRESH_MS)]
+  return [capture, ...results.filter(other => !same(other) && now - timeOf(other) <= CAPTURE_TTL_MS)]
     .sort((a, b) => timeOf(b) - timeOf(a)).slice(0, MAX_WIZARD_RESULTS);
 }

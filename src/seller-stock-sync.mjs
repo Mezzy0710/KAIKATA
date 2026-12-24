@@ -77,6 +77,25 @@ export function buildSellerStockPlan({ sellers = [], source = "cart", wantsListI
   };
 }
 
+// Which sellers of the wants list's "Sellers with the Most Cards" table (topSellers of a wants-list
+// capture) to check next: those the order does not have yet and whose stock for this list is not
+// already loaded. The table has no prices, so this is an order to look in, not a promise to save: most
+// copies first, then the cheapest parcel. shippingFrom(country) → € or null.
+// The result goes into buildSellerStockPlan as `sellers`; only the user's click starts that check.
+export function suggestSellers({ topSellers = null, sellers = [], captures = [], wantsListId = "", shippingFrom = () => null, now = Date.now(), limit = 5 } = {}) {
+  const age = now - Date.parse(topSellers?.readAt || "");
+  if (!topSellers?.loaded || !(age >= 0 && age <= SELLER_STOCK_CAPTURE_TTL_MS)) return [];
+  const known = new Set([
+    ...sellers.map(({ sellerName }) => normalizeSellerName(sellerName)),
+    ...captures.filter((capture) => reusableCapture(capture, wantsListId, now)).map(({ sellerName }) => normalizeSellerName(sellerName))
+  ]);
+  return topSellers.sellers
+    .filter(({ sellerName }) => usableSellerName(sellerName) && !known.has(normalizeSellerName(sellerName)))
+    .map((seller) => ({ ...seller, shipping: shippingFrom(seller.country) ?? null }))
+    .sort((a, b) => b.copies - a.copies || (a.shipping ?? Infinity) - (b.shipping ?? Infinity) || a.sellerName.localeCompare(b.sellerName))
+    .slice(0, limit);
+}
+
 // Which run the panel follows after reading the cross-tab lock. A live lock wins. Without one,
 // the panel keeps its own run while it is still waiting for the tab's answer: the content script
 // writes the lock only after it receives the start message, so a missing lock then is normal.

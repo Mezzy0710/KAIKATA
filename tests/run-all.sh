@@ -99,6 +99,7 @@ TEST_FILES=(
   "tests/wants-parser.mjs"
   "tests/wantslist-parser.mjs"
   "tests/wizard-list-match.mjs"
+  "tests/top-sellers.mjs"
   "tests/wizard-results.mjs"
   "tests/wizard-parser.mjs"
   "tests/wizard-import-regressions.mjs"

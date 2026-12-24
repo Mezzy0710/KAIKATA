@@ -101,6 +101,15 @@ assert.equal(panel.api.view.applied?.capture.data.id, "90000001");
 assert.equal(state.desiredQuantityByCard[changedCard], 1);
 assert.equal(panel.data[CAPTURES_KEY].wizards.length, 2, "both are stored");
 
+// Sellers of the list's seller table, without those of the imported result; dear parcels last.
+const [inOrder] = state.parsed.sellers;
+const seller = (sellerName, country, copies) => ({ sellerName, country, sellerType: "Professional", copies, percent: 90 });
+const topSellers = { loaded: true, unreadRows: 0, sellers: [seller(inOrder.sellerName, "Germany", 30), seller("Far", "Spain", 29), seller("Near", "Germany", 29), seller("Few", "Germany", 20)] };
+const withTable = listCapture();
+panel.answers[9] = { ok: true, capture: { ...withTable, data: { ...withTable.data, topSellers } } };
+await panel.api.readList();
+assert.deepEqual(panel.api.suggestedSellers(3).map(({ sellerName }) => sellerName), ["Near", "Far", "Few"]);
+
 // Failures reach the views: a page that could not be read by itself, a full storage, a lost store.
 panel = await start({ pages: [{ tabId: 3, url: "https://www.cardmarket.com/en/Magic/Wants/7" }], answers: { 3: { ok: false, error: "Cardmarket page changed: no rows." } } });
 assert.match(panel.api.view.readErrors[0], /Cardmarket page changed: no rows\./);

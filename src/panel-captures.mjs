@@ -4,6 +4,9 @@ import { createCaptureStore, validCapture } from './page-captures.mjs?v=20261224
 import { importCartPayload } from './input-flow.mjs?v=20261224f';
 import { applyWantsCapture, loadCandidatesFromExtension } from './candidates-flow.mjs?v=20261224f';
 import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261224f';
+import { buildShippingIndex } from './parser.mjs?v=20261224f';
+import { calculateShippingCost } from './shipping.mjs?v=20261224f';
+import { suggestSellers } from './seller-stock-sync.mjs?v=20261224f';
 import { baseResult } from './wizard-results.mjs?v=20261224f';
 import { recognizeWantsList } from './wizard-list-match.mjs?v=20261224f';
 import { state, ui } from './app-context.mjs?v=20261224f';
@@ -135,6 +138,16 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
         lists: Object.values(store.state.lists), wizard: store.state.wizard, applied: current(applied), recognized: current(recognized),
         choosing: choosing && Boolean(current(applied))
       };
+    },
+    // Sellers of the list's "Sellers with the Most Cards" table that are worth checking next. No screen
+    // shows them yet; see suggestSellers.
+    suggestedSellers(limit) {
+      const list = (applied?.parsed === state.parsed && applied.capture) || store.state.lists[store.state.selectedListId]?.capture;
+      const records = buildShippingIndex(state.shippingData);
+      return suggestSellers({
+        topSellers: list?.data.topSellers, sellers: state.parsed?.sellers, captures: state.candidateSellers, wantsListId: list?.data.id, limit,
+        shippingFrom: country => calculateShippingCost({ shippingRecords: records, country, cardCount: 1, orderValue: 1 }).cost
+      });
     },
     async readList() {
       const capture = await readActivePage('wants-list');
