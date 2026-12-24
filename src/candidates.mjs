@@ -15,7 +15,7 @@
 // row keeps `cartQuantity` and, after a price change, `cartUnitPrice`; copies above cartQuantity
 // become an "add" of their own after the optimization (splitCartAdditions). A cart article that is
 // missing from the stock is left alone: a page does not prove that it was sold.
-import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261224c";
+import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261224d";
 
 const PRICE_EPSILON = 0.005;
 export const MAX_CANDIDATES_PER_CARD_SELLER = 3;
@@ -35,6 +35,7 @@ export function isCandidateStale(capturedAt, now = Date.now()) {
 // cardKey(name) → grouping key (the app's normalizeOfferKey); variantKey(offer) → variant key.
 // desiredQuantityByCard: wanted copies per group name (as in demand-fill.mjs), group.requiredQuantity without it.
 // cartReadAt: when the cart was read; an older capture does not change its prices.
+// everyOffer: keep all offers the rules allow, not only those worth comparing (plan-choices.mjs lists them).
 // Returns the offers with stock (offerGroups) and the cart alone at today's prices (cartOfferGroups:
 // the very same groups when the stock says nothing new about the cart's articles).
 export function mergeCandidateOffers({
@@ -47,7 +48,8 @@ export function mergeCandidateOffers({
   candidateEligible = () => true,
   maxPerCardSeller = MAX_CANDIDATES_PER_CARD_SELLER,
   desiredQuantityByCard = null,
-  cartReadAt = ""
+  cartReadAt = "",
+  everyOffer = false
 }) {
   const stats = { received: 0, unreadable: 0, notInCart: 0, alreadyInCart: 0, moreInCart: 0, excludedByDemand: 0, otherCopy: 0, otherPrinting: 0, excludedByPreference: 0, beforeFilter: 0, afterFilter: 0, newSellers: 0, staleSellers: 0 };
   const groupsByKey = new Map();
@@ -151,7 +153,7 @@ export function mergeCandidateOffers({
         other !== group && sellersOf.get(sellerIndex)?.some((offer) => ids.has(listingKey(offer))) ? sum + wantedCopies(other) : sum), wantedCopies(group));
       kept.push(...prefilter(offers, {
         prefs: variantPreferences[group.cardName] || variantPreferences[group.displayCardName] || {},
-        variantKey, maxVersions: maxPerCardSeller, wanted: wantedCopies(group), together, refused: refusedOffers
+        variantKey, maxVersions: maxPerCardSeller, wanted: wantedCopies(group), together, refused: refusedOffers, everyOffer
       }));
     });
     kept.forEach((offer) => keptOffers.add(listingKey(offer)));
@@ -311,7 +313,7 @@ function demandsForPrinting(groups, captured) {
 // Per (card, seller): apply the user's variant preferences, then keep for each of the cheapest
 // `maxVersions` versions the cheapest listings that together hold the wanted copies, and the
 // cheapest listing that holds them alone (demand-fill.mjs buys from one listing where it can).
-function prefilter(offers, { prefs, variantKey, maxVersions, wanted, together, refused }) {
+function prefilter(offers, { prefs, variantKey, maxVersions, wanted, together, refused, everyOffer }) {
   const hasRequire = Object.values(prefs).some((pref) => pref === "require");
   const versions = new Map();
   offers.forEach((offer) => {
@@ -325,6 +327,7 @@ function prefilter(offers, { prefs, variantKey, maxVersions, wanted, together, r
     versions.get(key).push(offer);
   });
   const byPrice = (a, b) => a.unitPrice - b.unitPrice;
+  if (everyOffer) return [...versions.values()].flat().sort(byPrice);
   return [...versions.values()]
     .map((listings) => listings.sort(byPrice))
     .sort((a, b) => byPrice(a[0], b[0]))

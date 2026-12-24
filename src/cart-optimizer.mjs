@@ -1,21 +1,23 @@
 // One optimization run: sellers + offer groups -> result object. Reads state.shippingData, desiredQuantityByCard and variantPreferences (an explicit context is roadmap step 5).
-import { buildShippingIndex } from "./parser.mjs?v=20261224c";
-import { state } from "./app-context.mjs?v=20261224c";
-import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261224c";
-import { splitCartAdditions, topUpCartCopies } from "./candidates.mjs?v=20261224c";
-import { makeVariantKey } from "./offer-groups.mjs?v=20261224c";
-import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261224c";
+import { buildShippingIndex } from "./parser.mjs?v=20261224d";
+import { state } from "./app-context.mjs?v=20261224d";
+import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261224d";
+import { splitCartAdditions, topUpCartCopies } from "./candidates.mjs?v=20261224d";
+import { makeVariantKey } from "./offer-groups.mjs?v=20261224d";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261224d";
 import {
   buildInitialAssignment,
   optimizeBySellerMoves,
   assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
-} from "./optimizer-search.mjs?v=20261224c";
-import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261224c";
+} from "./optimizer-search.mjs?v=20261224d";
+import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261224d";
 
-export function optimizeCart(sellers, offerGroups) {
+// allows(offer, demandIndex): only for the choices beside the plan (plan-choices.mjs), which leave offers
+// out. The cart's prices and the comparison total still come from all offers.
+export function optimizeCart(sellers, offerGroups, { allows = null } = {}) {
   const shippingRecords = buildShippingIndex(state.shippingData);
-  const { groups, demands, eligibleByDemand } = buildDemandGroups(offerGroups, {
+  const { groups, demands, eligibleByDemand } = buildDemandGroups(allows ? offerGroups.map((group, demandIndex) => ({ ...group, offers: group.offers.filter((offer) => allows(offer, demandIndex)) })) : offerGroups, {
     desiredQuantityByCard: state.desiredQuantityByCard,
     variantPreferences: state.variantPreferences,
     makeVariantKey
@@ -51,7 +53,8 @@ export function optimizeCart(sellers, offerGroups) {
       desiredQuantity: demand.desiredQuantity,
       availableQuantity: demand.availableQuantity
     }));
-  const selectedListings = mergeUnitSlots(topUpCartCopies(optimization.selectedOffers, eligibleByDemand));
+  const demandOffers = topUpCartCopies(optimization.selectedOffers, eligibleByDemand);
+  const selectedListings = mergeUnitSlots(demandOffers);
   assertListingCapacity(selectedListings);
   const selectedOffers = splitCartAdditions(selectedListings);
   const priceChanges = cartPriceChanges(offerGroups, sellers);
@@ -169,6 +172,7 @@ export function optimizeCart(sellers, offerGroups) {
     usedSellers,
     droppedSellers,
     selectedOffers,
+    allocations: allocationsOf(demandOffers, demands),
     priceChanges,
     warnings,
     costNotes,
@@ -179,6 +183,18 @@ export function optimizeCart(sellers, offerGroups) {
     shippingCorrections: shippingCalibration.corrections,
     ignoredShippingObservations: shippingCalibration.ignored
   };
+}
+
+// Which listing serves which demand (index into offerGroups). selectedOffers merges demands that share one.
+function allocationsOf(demandOffers, demands) {
+  const indexById = new Map(demands.map(({ demandId }, demandIndex) => [demandId, demandIndex]));
+  const entries = new Map();
+  for (const { demandId, sellerIndex, itemIndex, requiredQuantity } of demandOffers) {
+    const key = `${demandId}|${sellerIndex}:${itemIndex}`;
+    if (!entries.has(key)) entries.set(key, { demandIndex: indexById.get(demandId), sellerIndex, itemIndex, quantity: 0 });
+    entries.get(key).quantity += Number(requiredQuantity);
+  }
+  return [...entries.values()];
 }
 
 // Cart rows whose price differs in the seller stock (candidates.mjs), once per row.

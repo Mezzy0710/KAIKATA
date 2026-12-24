@@ -15,13 +15,7 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
   const owners = new Map();
   const prepared = offerGroups.map(sourceGroup => {
     const preferences = variantPreferences[sourceGroup.cardName] || {};
-    const hasRequiredVariant = Object.values(preferences).some((preference) => preference === "require");
-    const eligibleOffers = (sourceGroup.offers || []).filter((offer) => {
-      const preference = preferences[makeVariantKey(offer)] || "any";
-      if (preference === "exclude") return false;
-      if (hasRequiredVariant) return preference === "require";
-      return true;
-    });
+    const eligibleOffers = (sourceGroup.offers || []).filter(preferenceFilter(preferences, makeVariantKey));
     const row = { preferences, eligibleOffers, sharesStock: false };
     if (desiredQuantityByCard[sourceGroup.cardName] !== 0) {
       for (const offer of eligibleOffers) {
@@ -129,6 +123,16 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
   }
 
   return { groups, demands, eligibleByDemand };
+}
+
+// The user's variant preferences of one card as a filter for its offers.
+export function preferenceFilter(preferences = {}, makeVariantKey) {
+  const hasRequiredVariant = Object.values(preferences).some((preference) => preference === "require");
+  return (offer) => {
+    const preference = preferences[makeVariantKey(offer)] || "any";
+    if (preference === "exclude") return false;
+    return !hasRequiredVariant || preference === "require";
+  };
 }
 
 function listingQuantity(offer) {

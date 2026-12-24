@@ -13,7 +13,7 @@
 // Both runs then use the estimated fee, and the impact (and an improved plan) says "estimate".
 // The side panel always plans with the estimate (estimateTrustee), so a Wizard plan has a total
 // and a saving with and without stock.
-import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261224c";
+import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261224d";
 
 export const SAVINGS_EPSILON = 0.005;
 export const SLOW_CANDIDATE_RUN_MS = 1000;
@@ -66,7 +66,10 @@ export function optimizeWithCandidates({
     timings
   });
   if (estimate && compares) impact.estimate = true;
+  const context = merged && compares ? merged : { ...cart, offerGroups: cartGroups };
   return {
+    // Every offer the shown plan was chosen from, with the same fee estimate.
+    inputs: { sellers: comparable(context.sellers), offerGroups: context.offerGroups },
     // Outside the panel, a Wizard result without a better plan stays as it is without stock: its fees are unknown.
     result: impact.state === "improved" ? candidateResult : estimate && !estimateTrustee ? optimize(cart.sellers, cartGroups) : cartResult,
     cartResult,

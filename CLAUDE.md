@@ -29,6 +29,9 @@ Known limits: Cardmarket gives copies a new article ID when only part of a listi
 **2.9.0 seller stock and the panel screens (24 Dec 2026):** `matchRowsToPlan` matches copies, not rows, and returns `parts` (`[{ planRow, quantity }]`) per cart row; the marks and `buildCheckProgress` both use it. Order: copies whose article ID the plan buys; then copies unknown by ID (exact price before an older or newer one); then copies whose own article the plan drops, only if the plan keeps some of that article or the row holds more copies than the plan knows. Cart and plan rows that agree in every known detail (version, condition, language, foil, signed, altered, price) are interchangeable; an article the plan drops completely stays REMOVE. Confirmed cart rows carry `foil`/`signed`/`altered` when read (additive). `topUpCartCopies` (`candidates.mjs`, called in `optimizeCart` before slots are merged) keeps cart copies and adds only the difference when a chosen listing equals them at today's price; only offers the demand allows (`eligibleByDemand`). `onlyExpectedAdditions` falls back to the same details when an ID changed. `result.comparisonTotal` is the cart at today's prices (`currentTotalToday` in `seller-cost.mjs`: `currentTotal` plus the price changes and what they do to those sellers' trustee fee and shipping) and the base of `result.savings`. Offer outcomes add `unreadable` and `otherCopy`. Tests: `stock-after-merge.mjs`, `stock-check-marks.mjs` (random plans; `CHECK_RUNS=1500` for a longer run).
 Known limit: a cart card that the applied list names only in another printing leaves the plan without a question, and its price counts as a saving.
 
+**Price against parcels, calculation only (24 Dec 2026, no screen uses it yet):** pure `src/plan-choices.mjs`, fed by `currentPlanChoices()` in `candidates-flow.mjs` (null once the cart, wants, preferences or stock differ from the last run). `parcelPlans()` returns the cheapest plan found per lower number of parcels (`{ parcels, total, extra, estimated, result }`; `result` is a full `optimizeCart` result and can be confirmed); `parcelSearch().next()` runs the same search in slices of a few ms for the UI. `cards()` lists per card the offers used and every other loaded offer the rules allow, `switchCard()` the change of the whole total and of the parcel count when only that card moves. `locks` keep a chosen offer and plan the rest again. A plan with missing copies or unknown shipping is never offered. `optimizeCart` takes `{ allows }` (offers left out, prices and comparison total still from all) and returns `allocations` (listing per demand); `mergeCandidateOffers` takes `everyOffer`. The search is a heuristic (`proven: false`): it ranks sets of sellers with a rough cost and lets the optimizer price the best ones. Against brute force on 140 random carts with prices up to 24 €, 138 of 146 lower counts were exact; every miss came from `optimizeCart` itself on the right sellers.
+Known limits: an offer with fewer copies than wanted gets no figure (`too-few-copies`, no splitting). On the same 140 carts the main plan itself was not the cheapest in 37 (at most 3.89 € too dear): the "~99%" below was measured on 2–4 sellers and 3–6 cards up to 3 €. `cheaperThanPlan` is above 0 when the parcel search happens to find a better one.
+
 ### What's Working Well
 ✅ **Core functionality**: Parser, optimizer, and shipping logic are solid and well-tested
 ✅ **Mobile support**: Mobile cart parsing with seller names and country aliases working
@@ -206,6 +209,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── panel-theme.mjs             # Pure theme resolution + injected store/system controller
 │   ├── panel-tooltip.mjs           # Shared hover/focus tooltip, Esc dismissal, safe text content
 │   ├── panel-home.mjs              # Home status helpers, local watch/guide adapter, feature tiles
+│   ├── plan-choices.mjs            # Cheapest plan per lower parcel count, and what switching one card costs (pure, optimizer injected)
 │   ├── plan-progress.mjs           # Confirmed plan vs what the cart page holds: removals left, missing, unknown, done (pure)
 │   ├── panel-step-plan.mjs         # Plan step: total, badge, changes by seller, unused offers (pure model + DOM)
 │   ├── panel-step-add.mjs          # Add step: one seller at a time (pure model + DOM)
@@ -339,6 +343,7 @@ node tests/store.mjs
 node tests/page-health.mjs
 node tests/panel-host.mjs
 node tests/panel-steps.mjs
+node tests/plan-choices.mjs
 node tests/plan-progress.mjs
 node tests/panel-plan-add-check.mjs
 node tests/panel-captures.mjs
