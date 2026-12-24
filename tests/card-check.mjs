@@ -65,6 +65,16 @@ await test("the list decides which versions count", () => {
   assert.deepEqual(ids(check([rowOf([bought(100, 6)])], { guide, groups: [{ printingRule: null }] })), [101], "a cart without a list: any version");
 });
 
+await test("a list that asks for exactly one version: other versions only from 5 €, and never as a replacement", () => {
+  const cheaper = (price, copies = 1, want = {}) => check([rowOf([bought(100, 9, copies)])], {
+    guide: guideOf([[100, 1, 8, 9], [101, 2, 1, price, 0.5, 1], [102, 1297, 1, 1]]), groups: [{ selectedWant: { ...anyVersion, productPath: "product", idProduct: "100", ...want } }]
+  }).cheaper;
+  assert.deepEqual([cheaper(4).state, cheaper(4).reason, cheaper(4).versions.map((version) => [version.idProduct, version.foil, version.saving])], ["outside-list", "one-version-on-list", [[101, false, 5]]]);
+  assert.deepEqual([cheaper(4.01).state, cheaper(4.01).reason, cheaper(4.01).versions], ["not-checked", "one-version-on-list", []], "4.99 €");
+  assert.equal(cheaper(7, 3).state, "outside-list", "6 € for three copies");
+  assert.deepEqual(cheaper(4, 1, { foil: "any" }).versions.map((version) => version.foil), [true, false], "the list's other rules still hold");
+});
+
 await test("foil only where the list or the plan wants it", () => {
   const guide = guideOf([[100, 1, 5, 6, 8, 9], [101, 2, 2, 3, 1, 1.5]]);
   const versions = (foil, copy = bought(100, 6)) => check([rowOf([copy])], { guide, groups: [{ selectedWant: { ...anyVersion, foil } }] }).cheaper.versions.map((version) => [version.idProduct, version.foil]);
@@ -153,6 +163,9 @@ for (const [name, source] of SOURCES) {
     assert.equal(cards.length, 12);
     const states = Object.groupBy(cards, (card) => card.cheaper.reason || card.cheaper.state);
     assert.deepEqual(states["one-version-on-list"].map((card) => card.cardName).sort(), ["Hardened Scales", "Swamp (V.1)", "Swamp (V.2)", "Swamp (V.3)", "Trouble in Pairs"]);
+    const outside = cards.filter((card) => card.cheaper.state === "outside-list");
+    assert.deepEqual(outside.map((card) => card.cardName), ["Hardened Scales"], "a Secret Lair copy, chosen on the list");
+    assert.ok(outside[0].cheaper.versions[0].saving > 10);
     assert.equal(states.none.length, 7, "World Championship copies of Ancient Tomb at half the price are no answer");
   });
 }

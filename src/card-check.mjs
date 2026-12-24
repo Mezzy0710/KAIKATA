@@ -1,6 +1,8 @@
 // "Before you buy": two facts per card of a plan. Pure; no advice, no prediction.
 //
 //  1. cheaper:  another version of the card that the user's list allows and that usually costs less.
+//               "outside-list": the list asks for exactly the planned version, and others cost at least 5 € less.
+//               That is a price comparison for a setting made by accident, not a replacement for the card.
 //  2. upcoming: a new version that is announced, or the planned copy's own set is not out yet.
 //
 // Prices come from Cardmarket's daily price guide. It has one price per version for ALL conditions and
@@ -18,6 +20,7 @@ import { editionName, isPlayableVersion } from "./edition-names.mjs";
 export const MIN_SAVING = 1; // € for all copies of the card together
 export const MIN_SAVING_SHARE = 0.1;
 export const MIN_PRICE_FOR_UPCOMING = 2; // € per copy; the effect of a new version was only measured from here up
+export const MIN_SAVING_OUTSIDE_LIST = 5; // € when the list asks for exactly the planned version
 const MAX_VERSIONS = 3;
 const LANGUAGE = { en: "English", fr: "French", de: "German", es: "Spanish", it: "Italian", ja: "Japanese", pt: "Portuguese", ru: "Russian", ko: "Korean", zhs: "Simplified Chinese", zht: "Traditional Chinese" };
 
@@ -71,7 +74,8 @@ function finishesFor(want, current) {
 
 function cheaperVersions({ current, others, wanted }, blocked, want, prices) {
   const none = (state, reason = null) => ({ state, reason, versions: [] });
-  if (blocked) return none("not-checked", blocked);
+  const outsideList = blocked === "one-version-on-list";
+  if (blocked && !outsideList) return none("not-checked", blocked);
   if (!prices) return none("not-checked", "no-prices");
   const finishes = finishesFor(want, current);
   if (!finishes) return none("not-checked", "finish-unknown");
@@ -101,13 +105,14 @@ function cheaperVersions({ current, others, wanted }, blocked, want, prices) {
     const price = usual(product, foil);
     if (planned.has(key) || price === null || (loaded.get(key) ?? Infinity) <= price) return [];
     const saving = roundMoney(base - price * wanted);
-    if (saving < MIN_SAVING || saving < base * MIN_SAVING_SHARE) return [];
+    if (saving < (outsideList ? MIN_SAVING_OUTSIDE_LIST : MIN_SAVING) || saving < base * MIN_SAVING_SHARE) return [];
     return [{
       idProduct: Number(product.idProduct), idExpansion: product.idExpansion ?? null, setName: editionName(product.idExpansion), foil,
       usualPrice: price, saving, url: `https://www.cardmarket.com/en/Magic/Products?idProduct=${Number(product.idProduct)}`
     }];
   })).sort((a, b) => b.saving - a.saving || a.idProduct - b.idProduct);
-  return versions.length ? { state: "found", reason: null, versions: versions.slice(0, MAX_VERSIONS) } : none("none");
+  if (!versions.length) return outsideList ? none("not-checked", blocked) : none("none");
+  return { state: outsideList ? "outside-list" : "found", reason: blocked, versions: versions.slice(0, MAX_VERSIONS) };
 }
 
 function upcomingVersions({ cardName, current, wanted }, want, news) {
