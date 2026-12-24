@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { wizardCaptureToCartPayload, adaptSelectedWants } from "../src/offer-demand-adapter.mjs?v=20261224d";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224d";
-import { buildOfferGroups, unresolvedOfferRows } from "../src/offer-groups.mjs?v=20261224d";
-import { coerceItemField } from "../src/format.mjs?v=20261224d";
-import { state } from "../src/app-context.mjs?v=20261224d";
-import { buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20261224d";
-import { __testing } from "../src/app.mjs?v=20261224d";
-import { desiredCardTemplate, variantBodyTemplate } from "../src/view-review.mjs?v=20261224d";
+import { wizardCaptureToCartPayload, adaptSelectedWants } from "../src/offer-demand-adapter.mjs?v=20261224e";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224e";
+import { buildOfferGroups, unresolvedOfferRows } from "../src/offer-groups.mjs?v=20261224e";
+import { coerceItemField } from "../src/format.mjs?v=20261224e";
+import { state } from "../src/app-context.mjs?v=20261224e";
+import { buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20261224e";
+import { __testing } from "../src/app.mjs?v=20261224e";
+import { desiredCardTemplate, variantBodyTemplate } from "../src/view-review.mjs?v=20261224e";
 
 await import("../extension/cartforge-wants-parser.js");
 await import("../extension/cartforge-wizard-parser.js");

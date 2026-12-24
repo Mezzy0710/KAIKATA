@@ -10,12 +10,16 @@
 // every wanted copy and all its costs are known or estimated: a missing card or an unknown shipping
 // price must never look like a saving.
 //
+// Copies the plan buys from one listing stay together in every other plan too. Otherwise fewer parcels
+// could look cheaper than the plan only because they split a card the plan keeps whole.
+//
 // The parcel search is a heuristic (proven: false). For each count it ranks sets of sellers with a
 // rough cost, lets the optimizer price the best ones, corrects the rough costs with those results
 // and repeats. A cheaper plan can exist; say "found", not "the cheapest possible".
 const EPSILON = 0.005;
-const PRICED_PER_ROUND = 12;
+const PRICED_PER_ROUND = 20;
 const MAX_ROUNDS = 5;
+const SETTLED_SETS = 3; // per count, the best sets get the full search
 const START_SETS = 4;
 const MAX_ALL_SETS = 3000; // up to this many sets of one size are all ranked
 const UNUSABLE = 1e6; // rough cost of a missing copy or of a seller with unknown shipping
@@ -33,26 +37,29 @@ function problemOf(result) {
 
 // sellers, offerGroups: what `plan` was optimized with. everyOffer(): the same groups with every
 // loaded offer the rules allow, also those the optimizer did not compare.
-// optimize(sellers, offerGroups, { allows }) → optimizeCart result; allows(offer, demandIndex).
+// optimize(sellers, offerGroups, { allows, splitDemands, quick, costs }) → optimizeCart result; allows(offer, demandIndex);
+// quick: a faster, rougher search; costs: a cache for the runs to share.
 // accepts(offer, demandIndex): the user's variant preferences.
 export function createPlanChoices({ sellers, offerGroups, everyOffer = () => offerGroups, plan, optimize, accepts = () => true }) {
   let every = null;
+  const costs = new Map(); // seller costs, shared by all runs below: same sellers, same shipping data
+  const splitDemands = splitsOf(plan);
   const allGroups = () => (every ??= everyOffer());
 
   function parcelSearch({ locks = [], known = [] } = {}) {
     const groups = locks.length ? withLockedOffers(offerGroups, locks) : offerGroups;
     const lockedKeys = new Map(locks.map(({ card, other }) => [card.demandIndex, keyOf(other.offer)]));
     const allows = (offer, demandIndex) => !lockedKeys.has(demandIndex) || lockedKeys.get(demandIndex) === keyOf(offer);
-    const base = locks.length ? optimize(sellers, groups, { allows }) : plan;
+    const base = locks.length ? optimize(sellers, groups, { allows, costs, splitDemands }) : plan;
     const problem = problemOf(base);
     const found = new Map(); // parcels → cheapest result
     let runs = locks.length ? 1 : 0;
     const steps = problem ? [][Symbol.iterator]() : searchSteps({
       base, known, found, sellerCount: sellers.length,
       demands: demandsOf(base, groups, (offer, demandIndex) => allows(offer, demandIndex) && accepts(offer, demandIndex)),
-      price: (set) => {
+      price: (set, quick) => {
         runs += 1;
-        return optimize(sellers, groups, { allows: (offer, demandIndex) => set.has(offer.sellerIndex) && allows(offer, demandIndex) });
+        return optimize(sellers, groups, { quick, costs, splitDemands, allows: (offer, demandIndex) => set.has(offer.sellerIndex) && allows(offer, demandIndex) });
       }
     });
     return {
@@ -104,6 +111,8 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
       const kept = new Set(from.allocations.map((entry) => `${entry.demandIndex}|${keyOf(entry)}`));
       const chosen = keyOf(other.offer);
       const result = optimize(sellers, allGroups(), {
+        costs,
+        splitDemands,
         allows: (offer, demandIndex) => (demandIndex === card.demandIndex ? keyOf(offer) === chosen : kept.has(`${demandIndex}|${keyOf(offer)}`))
       });
       const problem = problemOf(result) || problemOf(from);
@@ -125,6 +134,13 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
       };
     }
   };
+}
+
+// Demands the plan fills from more than one listing.
+function splitsOf({ allocations }) {
+  const seen = new Set(), split = new Set();
+  for (const { demandIndex } of allocations) (seen.has(demandIndex) ? split : seen).add(demandIndex);
+  return split;
 }
 
 // A chosen offer may be one that the optimizer did not compare.
@@ -167,6 +183,7 @@ function demandsOf(base, groups, usable) {
 function* searchSteps({ base, known, found, sellerCount, demands, price }) {
   const rough = createRoughCost(demands, sellerCount);
   const priced = new Set();
+  const quick = new Map(); // used sellers → quickly priced plan
   const setKey = (set) => [...set].sort((a, b) => a - b).join(",");
   const record = (result) => {
     rough.learn(result);
@@ -177,25 +194,47 @@ function* searchSteps({ base, known, found, sellerCount, demands, price }) {
   [base, ...known].forEach(record);
 
   const offering = [...new Set(demands.flatMap(({ offers }) => offers.map(({ sellerIndex }) => sellerIndex)))];
+  const cover = greedyCover(demands);
   let starts = [new Set(sellersOf(base))];
   for (let parcels = base.usedSellers.length - 1; parcels >= 1; parcels -= 1) {
     for (let round = 0; round < MAX_ROUNDS; round += 1) {
       const before = found.get(parcels)?.selectedTotal ?? Infinity;
       const own = found.has(parcels) ? [new Set(sellersOf(found.get(parcels)))] : [];
-      const ranked = rankSets([...own, ...starts], parcels, offering, rough.cost, setKey);
+      const ranked = rankSets([...own, ...starts, cover], parcels, offering, rough.cost, setKey);
       yield;
       const next = ranked.filter(({ key, cost }) => cost < UNUSABLE && !priced.has(key)).slice(0, PRICED_PER_ROUND);
       for (const { key, set } of next) {
         priced.add(key);
-        record(price(set));
+        const result = price(set, true);
+        record(result);
+        if (!problemOf(result)) quick.set(sellersOf(result).join(","), { set: new Set(sellersOf(result)), result });
         yield;
       }
       starts = [...own, ...ranked.slice(0, START_SETS).map(({ set }) => set)];
       if (!next.length || (round > 0 && !((found.get(parcels)?.selectedTotal ?? Infinity) < before - EPSILON))) break;
     }
+    // The quick ranking runs chose the sellers; the full search settles the cards among them.
+    const best = [...quick.values()].filter(({ result }) => result.usedSellers.length === parcels)
+      .sort((a, b) => a.result.selectedTotal - b.result.selectedTotal).slice(0, SETTLED_SETS);
+    for (const { set } of best) {
+      record(price(set, false));
+      yield;
+    }
     // Fewer sellers cannot hold what this many could not.
     if (![...found.keys()].some((count) => count <= parcels)) return;
   }
+}
+
+// Few sellers that hold every card: always the one with the most cards still missing.
+function greedyCover(demands) {
+  const holders = demands.map(({ copies, offers }) => new Set(offers.filter(({ quantity }) => quantity >= copies).map(({ sellerIndex }) => sellerIndex)));
+  const cover = new Set();
+  for (let open = holders.filter((entry) => entry.size); open.length; open = open.filter((entry) => ![...cover].some((sellerIndex) => entry.has(sellerIndex)))) {
+    const count = new Map();
+    for (const entry of open) for (const sellerIndex of entry) count.set(sellerIndex, (count.get(sellerIndex) || 0) + 1);
+    cover.add([...count].reduce((most, entry) => (entry[1] > most[1] ? entry : most))[0]);
+  }
+  return cover;
 }
 
 // Sets of `size` sellers, best rough cost first. All of them if there are few. Otherwise those seen on

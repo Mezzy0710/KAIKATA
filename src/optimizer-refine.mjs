@@ -1,0 +1,236 @@
+// Second pass of the plan search. The first pass (improveSelection) only takes steps that lower the
+// total at once, so it stops where two or more cards must move together, for example to bring a
+// parcel under 25 € (cheaper shipping, no trustee fee) or to close a seller step by step.
+//
+// Here the best step is taken even if the total rises for a moment (tabu search): a moved card stays
+// put for a few steps, and the cheapest selection seen on the way is kept. After that, one seller at
+// a time is left out or brought in, and the other cards settle around it. The first start is the
+// first pass's result, so the outcome is never dearer. No randomness: the same cart, the same plan.
+//
+// Only cards that have an offer move; which copies are missing never changes here. Pure: the cost of
+// one seller's parcel is injected.
+const EPSILON = 0.005;
+const UNRESOLVED = 1e6; // unknown shipping: fewer such sellers always win, as in the ranking of the first pass
+const PATIENCE = 60; // steps without a new best
+const QUICK_PATIENCE = 20;
+const SELLER_PATIENCE = 12; // the same after leaving out or adding a whole seller
+const MAX_TRIALS = 600000; // evaluated moves in all, so a large order stays fast
+
+const listingKey = (offer) => `${offer.sellerIndex}:${offer.itemIndex}`;
+
+// sellerCost(sellerIndex, offers) → total of shipping and fee, not finite when unknown.
+// starts: selections aligned with groups; the first one is the result to beat.
+// quick: without the search over whole sellers.
+export function refineSelection({ starts, groups, sellerCost, quick = false }) {
+  const model = createModel(groups, sellerCost);
+  const budget = { trials: MAX_TRIALS };
+  let best = null;
+  for (const start of starts) {
+    const found = searchFrom(model, start.map((offer, index) => offer && model.describe(groups[index], offer)), { patience: quick ? QUICK_PATIENCE : PATIENCE, budget });
+    if (!best || found.total < best.total - EPSILON) best = found;
+  }
+  // Whole sellers: leave one out, or bring one in, and settle the other cards around that.
+  for (let improved = !quick; improved && budget.trials > 0;) {
+    improved = false;
+    const used = sellersOf(best.options);
+    for (const seller of [...used, ...model.sellers.filter((entry) => !used.has(entry))]) {
+      const now = sellersOf(best.options);
+      const trial = now.has(seller) ? withoutSeller(model, best.options, seller, now) : withSeller(model, best.options, seller);
+      if (!trial) continue;
+      const allowed = sellersOf(trial);
+      if (!now.has(seller)) for (const entry of now) allowed.add(entry);
+      const found = searchFrom(model, trial, { patience: SELLER_PATIENCE, budget, allowed });
+      if (found.total < best.total - EPSILON) {
+        best = found;
+        improved = true;
+      }
+    }
+  }
+  return best.options.map((option) => option && option.offer);
+}
+
+const sellersOf = (options) => new Set(options.filter(Boolean).map((option) => option.seller));
+
+function capacityOf(options) {
+  const used = new Map();
+  for (const option of options) if (option) used.set(option.listing, (used.get(option.listing) || 0) + option.copies);
+  return {
+    fits: (option) => (used.get(option.listing) || 0) + option.copies <= option.capacity,
+    move(from, to) {
+      used.set(from.listing, used.get(from.listing) - from.copies);
+      used.set(to.listing, (used.get(to.listing) || 0) + to.copies);
+    }
+  };
+}
+
+// The seller's cards go to the cheapest offer of the other used sellers, else of any seller.
+function withoutSeller(model, options, seller, used) {
+  const trial = [...options];
+  const stock = capacityOf(options);
+  for (let index = 0; index < trial.length; index += 1) {
+    if (trial[index]?.seller !== seller) continue;
+    let next = null;
+    for (const option of model.options[index]) {
+      if (option.seller === seller || !stock.fits(option)) continue;
+      const near = used.has(option.seller);
+      if (!next || (near && !next.near) || (near === next.near && option.price < next.option.price)) next = { option, near };
+    }
+    if (!next) return null;
+    stock.move(trial[index], next.option);
+    trial[index] = next.option;
+  }
+  return trial;
+}
+
+// Every card the seller offers moves there; the search then takes back what is better elsewhere.
+function withSeller(model, options, seller) {
+  const trial = [...options];
+  const stock = capacityOf(options);
+  let moved = false;
+  for (let index = 0; index < trial.length; index += 1) {
+    if (!trial[index]) continue;
+    const option = model.options[index].find((entry) => entry.seller === seller && stock.fits(entry));
+    if (!option) continue;
+    stock.move(trial[index], option);
+    trial[index] = option;
+    moved = true;
+  }
+  return moved ? trial : null;
+}
+
+// Offers as numbers: what a step costs is read thousands of times.
+function createModel(groups, sellerCost) {
+  const listings = new Map(); // listing → { id, capacity }
+  const signatures = new Map(); // listing and copies → hash
+  const costs = []; // per seller: signature of the parcel → cost
+  let nextHash = 1;
+  const hash = () => {
+    nextHash = Math.imul(nextHash ^ (nextHash >>> 15), 0x2c1b3c6d) + 0x9e3779b9 | 0;
+    return (nextHash ^ (nextHash >>> 13)) >>> 0;
+  };
+  const describe = (group, offer) => {
+    const copies = group.unitSlot ? 1 : Number(offer.requiredQuantity ?? group.requiredQuantity ?? 1);
+    const key = listingKey(offer);
+    if (!listings.has(key)) listings.set(key, { id: listings.size, capacity: Number(offer.quantity || 1) });
+    const listing = listings.get(key);
+    const signature = `${key}|${copies}`;
+    if (!signatures.has(signature)) signatures.set(signature, [hash(), hash()]);
+    const [high, low] = signatures.get(signature);
+    return { offer, copies, seller: offer.sellerIndex, listing: listing.id, capacity: listing.capacity, price: copies * Number(offer.unitPrice || 0), high, low };
+  };
+  const wantedBy = new Map(); // listing → number of groups that can use it
+  for (const group of groups) for (const offer of group.candidates || []) wantedBy.set(listingKey(offer), (wantedBy.get(listingKey(offer)) || 0) + 1);
+  // Of a seller's stock listings that only this group can use, the cheapest is enough.
+  const worthTrying = (group) => {
+    const cheapest = new Map();
+    const alone = (offer) => offer.source === "candidate" && wantedBy.get(listingKey(offer)) === 1;
+    const candidates = group.candidates || [];
+    for (const offer of candidates) {
+      if (alone(offer) && !(cheapest.get(offer.sellerIndex)?.unitPrice <= offer.unitPrice)) cheapest.set(offer.sellerIndex, offer);
+    }
+    return candidates.filter((offer) => !alone(offer) || cheapest.get(offer.sellerIndex) === offer);
+  };
+  return {
+    sellers: [...new Set(groups.flatMap((group) => (group.candidates || []).map((offer) => offer.sellerIndex)))],
+    options: groups.map((group) => worthTrying(group).map((offer) => describe(group, offer))),
+    describe,
+    listingCount: () => listings.size,
+    // A wrong hit is close to impossible, and harmless: the caller prices the outcome again.
+    cost(seller, high, low, offers) {
+      const known = (costs[seller] ??= new Map());
+      const key = high * 0x200000 + (low >>> 11);
+      let cost = known.get(key);
+      if (cost === undefined) {
+        cost = sellerCost(seller, offers());
+        if (!Number.isFinite(cost)) cost = UNRESOLVED;
+        known.set(key, cost);
+      }
+      return cost;
+    }
+  };
+}
+
+function searchFrom(model, start, { patience, budget, allowed = null }) {
+  const current = [...start];
+  const options = allowed ? model.options.map((entries) => entries.filter((option) => allowed.has(option.seller))) : model.options;
+  const used = new Float64Array(model.listingCount());
+  const parcels = new Map(); // seller → { members, high, low, cost }
+  const parcelOf = (seller) => parcels.get(seller) || { members: new Set(), high: 0, low: 0, cost: 0 };
+  const priced = (seller, high, low, members, without, added) => (members === 0 ? 0 : model.cost(seller, high, low, () => {
+    const offers = [...parcelOf(seller).members].filter((index) => index !== without).map((index) => current[index].offer);
+    if (added) offers.push(added.offer);
+    return offers;
+  }));
+  current.forEach((option, index) => {
+    if (!option) return;
+    used[option.listing] += option.copies;
+    if (!parcels.has(option.seller)) parcels.set(option.seller, parcelOf(option.seller));
+    const parcel = parcels.get(option.seller);
+    parcel.members.add(index);
+    parcel.high = (parcel.high + option.high) >>> 0;
+    parcel.low = (parcel.low + option.low) >>> 0;
+  });
+  let total = 0;
+  for (const [seller, parcel] of parcels) {
+    parcel.cost = priced(seller, parcel.high, parcel.low, parcel.members.size, -1, null);
+    total += parcel.cost;
+  }
+  for (const option of current) total += option?.price || 0;
+
+  let best = total;
+  let bestOptions = [...current];
+  const blockedUntil = new Int32Array(current.length);
+  const tenure = Math.min(12, 3 + Math.floor(Math.sqrt(current.length)));
+  for (let step = 1, last = 0; step - last <= patience && budget.trials > 0; step += 1) {
+    let move = null;
+    for (let index = 0; index < current.length; index += 1) {
+      const from = current[index];
+      if (!from) continue;
+      const source = parcelOf(from.seller);
+      const leftHigh = (source.high - from.high) >>> 0, leftLow = (source.low - from.low) >>> 0;
+      const leaving = priced(from.seller, leftHigh, leftLow, source.members.size - 1, index, null) - source.cost - from.price;
+      for (const option of options[index]) {
+        if (option.listing === from.listing || used[option.listing] + option.copies > option.capacity) continue;
+        budget.trials -= 1;
+        let change;
+        if (option.seller === from.seller) {
+          change = priced(option.seller, (leftHigh + option.high) >>> 0, (leftLow + option.low) >>> 0, source.members.size, index, option) - source.cost + option.price - from.price;
+        } else {
+          const target = parcelOf(option.seller);
+          change = leaving + option.price - target.cost + priced(option.seller, (target.high + option.high) >>> 0, (target.low + option.low) >>> 0, target.members.size + 1, -1, option);
+        }
+        if (blockedUntil[index] >= step && total + change >= best - EPSILON) continue;
+        if (!move || change < move.change - 1e-9) move = { index, option, change };
+      }
+    }
+    if (!move) break;
+    apply(move.index, move.option);
+    total += move.change;
+    blockedUntil[move.index] = step + tenure;
+    if (total < best - EPSILON) {
+      best = total;
+      bestOptions = [...current];
+      last = step;
+    }
+  }
+  return { total: best, options: bestOptions };
+
+  function apply(index, option) {
+    const from = current[index];
+    shift(from, -1);
+    current[index] = option;
+    shift(option, 1);
+    for (const seller of new Set([from.seller, option.seller])) {
+      const parcel = parcels.get(seller);
+      parcel.cost = priced(seller, parcel.high, parcel.low, parcel.members.size, -1, null);
+    }
+    function shift(moved, sign) {
+      used[moved.listing] += sign * moved.copies;
+      if (!parcels.has(moved.seller)) parcels.set(moved.seller, parcelOf(moved.seller));
+      const parcel = parcels.get(moved.seller);
+      if (sign > 0) parcel.members.add(index); else parcel.members.delete(index);
+      parcel.high = (parcel.high + sign * moved.high) >>> 0;
+      parcel.low = (parcel.low + sign * moved.low) >>> 0;
+    }
+  }
+}
