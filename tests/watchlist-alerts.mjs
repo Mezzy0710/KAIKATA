@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createAlertService, ALERTS_KEY, OFFERS_KEY } from "../src/watchlist-alerts.mjs";
+import { createAlertService, updateAlerts, ALERTS_KEY, OFFERS_KEY } from "../src/watchlist-alerts.mjs";
 import { requestDesktopAlerts, desktopAlert, registerAlertClicks } from "../src/watchlist-desktop.mjs";
 import { WATCHLIST_KEY } from "../src/watchlist.mjs";
 import { PRICE_GUIDE_STORAGE_KEY } from "../src/price-guide.mjs";
@@ -107,4 +107,21 @@ assert.equal(sent.length, 4);
 data[ALERTS_KEY].schemaVersion = 2;
 await assert.rejects(check(), /Unreadable/);
 assert.equal(data[ALERTS_KEY].schemaVersion, 2);
+// Editing a watch: the same observation is compared again with the new settings.
+{
+  const now = Date.parse("2026-12-24T12:00:00Z"), at = new Date(now - 1000).toISOString();
+  const cache = { schemaVersion: 1, savedAt: now, priceGuideCreatedAt: at, products: [{ idProduct: 123, low: 4.5, trend: 0 }] };
+  const watch = { ...rule, paused: false, targetCents: 500, filters: {}, createdAt: at, updatedAt: at };
+  const empty = { schemaVersion: 1, enabled: false, muted: [], history: [], crossings: {} };
+  const step = (state, entry) => updateAlerts(state, [entry], cache, {}, now);
+  const below = state => Object.values(state.crossings).some(item => item.below);
+  const hit = step(empty, watch);
+  assert.deepEqual([hit.added.length, below(hit.next)], [1, true]);
+  assert.equal(step(hit.next, watch).added.length, 0, "no repeat while nothing changed");
+  assert.equal(step(hit.next, { ...watch, paused: false, updatedAt: new Date(now).toISOString() }).added.length, 0, "pause and resume is no edit");
+  const lowered = step(hit.next, { ...watch, targetCents: 400 });
+  assert.deepEqual([lowered.added.length, below(lowered.next)], [0, false], "a lower price ends the old hit");
+  assert.equal(step(lowered.next, watch).added.length, 1, "a higher price finds the hit at once");
+  assert.deepEqual(step(hit.next, { ...watch, finish: "foil" }).next.crossings, {}, "another version has no hit yet");
+}
 console.log("✓ watchlist alerts: crossings, restart, permission, acknowledgement, mute, offers and retry");

@@ -66,6 +66,18 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     await view.locator("[data-panel-watch]").waitFor();
     assert.match(await view.innerText(), /Below €28[.]00 · Excellent or better · English · Any printing/);
     console.log("✓ Panel watchlist: card search, any printing, saved without a product ID");
+    // Edit a saved watch: filled in, saved in place.
+    if (!(await view.locator("[data-panel-watch]").evaluate(node => node.open))) await view.locator("[data-panel-watch] summary").click();
+    await view.getByRole("button", { name: "Edit", exact: true }).click();
+    assert.equal(await view.getByLabel("Price per card, below").inputValue(), "28.00");
+    await view.getByLabel("Price per card, below").fill("25.50");
+    await view.getByLabel("Condition, at least").selectOption("NM");
+    assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "edit-watch.png") });
+    await panel.getByRole("button", { name: "Save changes" }).click();
+    await view.getByText(/Below €25[.]50 · Near Mint/).waitFor();
+    assert.equal(await view.locator("[data-panel-watch]").count(), 1);
+    console.log("✓ Panel watchlist: a saved watch can be edited");
     // Price shock emails: the wants list open in the first tab was read; the link holds the whole list.
     await page.goto(wants);
     await panel.reload();
