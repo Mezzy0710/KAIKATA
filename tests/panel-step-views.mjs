@@ -13,7 +13,7 @@ import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from
 import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261224h';
 import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261224h';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261224h';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261224i';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const shipping = JSON.parse(read('../shipping_data.json'));
@@ -191,7 +191,9 @@ assert.deepEqual(guidePrices(guide, { metacardId: '500' }), { low: 29.5, trend: 
 assert.deepEqual(guidePrices(guide, { productId: '2' }, true), { low: 90, trend: 99 });
 assert.deepEqual(guidePrices(null, { productId: '2' }), { low: null, trend: null });
 const seenSets = { lists: [{ capture: { data: { wants: [{ idProduct: 3, expansion: 'Known Set' }] } } }] };
-assert.deepEqual(printingOptions(guide, '500', false, seenSets), [['1', 'Known Set · trend €31.20'], ['2', 'Set no. 11 · trend €45.00']]);
+assert.deepEqual(printingOptions(guide, '500', false, seenSets), [['2', 'Ice Age · trend €45.00'], ['1', 'Fourth Edition · trend €31.20']], 'sets are named, newest first');
+const newSet = compactPriceGuide({ savedAt: NOW, priceGuide: { createdAt: '2026-12-22T02:46:53+0100', priceGuides: [] }, productList: { createdAt: '2026-12-22T02:46:53+0100', products: [{ idProduct: 3, name: 'New Card', idExpansion: 999999, idMetacard: 600 }, { idProduct: 4, name: 'New Card', idExpansion: 999998, idMetacard: 600 }] } });
+assert.deepEqual(printingOptions(newSet, '600', false, seenSets), [['3', 'Known Set · trend Unknown'], ['4', 'Set unknown · trend Unknown']], 'a set newer than the list takes the name a read page gave it');
 
 assert.deepEqual({ ...WATCH_FORM_DEFAULTS }, { query: '', metacardId: '', name: '', printing: 'any', productId: '', condition: 'EX', language: 'English', finish: 'nonfoil', price: '' });
 const filled = { ...WATCH_FORM_DEFAULTS, metacardId: '500', name: 'Cavern of Souls', price: '28,00' };
@@ -217,7 +219,12 @@ assert.deepEqual(watch.watches.map(item => item.state), ['hit', 'watching', 'pau
 assert.deepEqual([watch.watches[0].low, watch.watches[0].trend, watch.watches[0].reached], ['€29.50', '€31.20', true]);
 assert.match(watch.watches[0].hit, /Seller06.*€29\.50/);
 assert.equal(watch.watches[1].sub, 'Below €28.00 · Excellent or better · English · Any printing');
-assert.deepEqual([watch.guide.text, watch.guide.stale, watch.primary.label], ['Cardmarket price guide · loaded yesterday', false, '+ New watch']);
+assert.deepEqual([watch.guide.text, watch.guide.stale, watch.primary.label, watch.title], ['Prices from yesterday', false, 'New watch', 'Watchlist']);
+assert.deepEqual(watch.watches.map(item => [item.status, item.limit, item.bar, item.good]), [
+  ['Below your price', 'your price €30.00', 65, true], ['', 'your price €28.00', 70, false], ['Paused', 'your price €28.00', 94, false]]);
+const bulk = watchlistModel({ guide, entries: [{ ...saved[0], targetBasis: 'delivered', quantity: 4 }], now: NOW }).watches[0];
+assert.deepEqual([bulk.bar, bulk.status, bulk.limit], [null, '', 'your price €28.00 delivered for 4'], 'one card is not compared with a delivered total');
+assert.equal(watchlistModel({ guide, entries: [{ ...saved[0], targetCents: 100 }], now: NOW }).watches[0].bar, 100, 'the bar stops at the end');
 assert.equal(watchlistModel({ guide, now: NOW + 2 * 86400000 }).guide.stale, true, 'Old after 2 days');
 assert.equal(watchlistModel({ formOpen: true, now: NOW }).primary.label, 'Save watch');
 assert.equal(watchlistModel({ now: NOW }).guide.loaded, false);
@@ -262,8 +269,10 @@ let watchView = null;
 const refresh = async () => watchView.update({ guide, entries: (await storage.get(WATCHLIST_KEY))[WATCHLIST_KEY].entries, alerts });
 watchView = initPanelWatchlist({ host: { storage }, view: holder, onHome() {}, toast: text => toasts.push(text), refresh });
 await refresh();
-assert.match(holder.text, /^Watchlist.*Daily prices.*Your watches.*Price hit.*Lowest offer.*Pause.*Watching.*Paused.*Resume/);
-await byText(holder, 'button', '+ New watch').fire('click');
+assert.match(holder.text, /^Watchlist.*Your watches.*Price hit.*Below your price.*Lowest offer.*Pause.*Watching.*Paused.*Resume.*Prices from.*Refresh/);
+await byText(holder, 'button', 'New watch').fire('click');
+const title = () => holder.querySelector('h2').text;
+assert.deepEqual([title(), holder.querySelector('h2').tagName], ['New watch', 'H2']);
 const form = holder.querySelector('form'), fields = form.querySelectorAll('input');
 assert.doesNotMatch(form.text, /product id(?! needed)/i);
 fields[0].value = 'soul cav'; await fields[0].fire('input');
@@ -271,7 +280,7 @@ await byText(form, 'button', 'Soul Cavern').fire('click');
 assert.match(form.text, /Trend now €2\.00 · lowest €1\.00/);
 await byText(holder, 'button', 'Save watch').fire('click'); await form.submitted;
 assert.match(form.text, /Enter a price above €0/);
-fields[1].value = '0.80'; await fields[1].fire('input');
+fields.at(-1).value = '0.80'; await fields.at(-1).fire('input');
 await byText(holder, 'button', 'Save watch').fire('click'); await form.submitted;
 assert.deepEqual([(await store.load()).at(-1).printing.metacardId, toasts.at(-1), holder.querySelector('form')], ['501', 'Watch saved', null]);
 await byText(holder, 'button', 'Delete').fire('click');
@@ -292,19 +301,23 @@ const watchBox = id => holder.querySelectorAll('details').find(node => node.data
 const saveForm = async () => { const open = holder.querySelector('form'); await byText(holder, 'button', 'Save changes').fire('click'); await open.submitted; return open; };
 await byText(watchBox(one.id), 'button', 'Edit').fire('click');
 let edit = holder.querySelector('form');
-assert.match(edit.text, /Edit Cavern of Souls/);
-assert.equal(edit.querySelectorAll('input').length, 1, 'the card stays, only the price is typed');
-edit.querySelectorAll('input')[0].value = '25'; await edit.querySelectorAll('input')[0].fire('input');
+assert.match(edit.text, /Cavern of Souls/);
+assert.equal(title(), 'Edit watch');
+const priceInput = edit.querySelectorAll('input').at(-1);
+assert.equal(edit.querySelectorAll('input').length, 2, 'the card stays: only foil and price are inputs');
+priceInput.value = '25'; await priceInput.fire('input');
 await saveForm();
 const edited = (await store.load()).find(entry => entry.id === one.id);
 assert.deepEqual([edited.targetCents, edited.printing, edited.createdAt, toasts.at(-1), holder.querySelector('form')], [2500, one.printing, one.createdAt, 'Changes saved', null]);
 assert.equal((await store.load()).length, 4, 'an edit adds no watch');
 await byText(watchBox(one.id), 'button', 'Edit').fire('click');
-await holder.querySelector('form').querySelectorAll('button').find(node => node.dataset.printing === 'any').fire('click');
+const kind = holder.querySelector('form').querySelectorAll('select')[0];
+kind.value = 'any'; await kind.fire('change');
 edit = await saveForm();
 assert.match(edit.text, /already watch this card/, 'two watches cannot become the same');
-await byText(holder, 'button', 'Cancel').fire('click');
-assert.ok(byText(holder, 'button', '+ New watch'));
+await byText(holder, 'button', 'Back').fire('click');
+assert.ok(byText(holder, 'button', 'New watch'));
+assert.equal(title(), 'Watchlist');
 
 // ── building blocks of the three-step design ───────────────────────────────────────────────
 for (const country of Object.keys(shipping).filter(key => !key.startsWith('_'))) {

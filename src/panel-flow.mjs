@@ -37,7 +37,7 @@ import { initPanelTheme } from "./panel-theme.mjs?v=20261224h";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261224h";
 import { createStepViews } from "./panel-step-views.mjs?v=20261224h";
 import { classifyCartRead } from "./panel-step-cart.mjs?v=20261224h";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261224h";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261224i";
 import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261224h";
 
 import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261224h";
