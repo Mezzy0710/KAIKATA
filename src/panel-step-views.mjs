@@ -1,15 +1,15 @@
-// Controller of the six step views: feeds their models from the app's state and sends each
+// Controller of the step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { state, elements } from './app-context.mjs?v=20261224j';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261224j';
-import { drawStockStep } from './panel-step-stock.mjs?v=20261224j';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261224j';
-import { addStepModel, drawAddStep, groupAdds } from './panel-step-add.mjs?v=20261224j';
-import { checkStepModel, drawCheckStep } from './panel-step-check.mjs?v=20261224j';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261224j';
-import { normalizeSellerName } from './candidates.mjs?v=20261224j';
-import { stockOutcomes } from './candidates-flow.mjs?v=20261224j';
-import { el } from './panel-view.mjs?v=20261224j';
+import { state, elements } from './app-context.mjs?v=20261224k';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261224k';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261224k';
+import { addStepModel, drawAddStep, groupAdds } from './panel-step-add.mjs?v=20261224k';
+import { checkStepModel, drawCheckStep } from './panel-step-check.mjs?v=20261224k';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261224k';
+import { normalizeSellerName } from './candidates.mjs?v=20261224k';
+import { stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261224k';
+import { svgIcon } from './panel-icons.mjs?v=20261224k';
+import { button, el } from './panel-view.mjs?v=20261224k';
 
 const q = selector => document.querySelector(selector);
 
@@ -64,11 +64,11 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
       try { sent = await sendCurrentConfirmedPlanToExtension(); }
       catch (error) { sent = { ok: false, error: error.message }; }
       confirming = false;
-      if (!sent.ok) planError = { result, text: `The plan could not be confirmed. ${sent.error || 'Try again.'}` };
+      if (sent.ok) return dispatchFlow({ type: 'close-reopened' });
+      planError = { result, text: `The plan could not be confirmed. ${sent.error || 'Try again.'}` };
       redraw();
     },
     adjust: () => controls.edit('cart', { listOpen: true }),
-    'open-stock': () => controls.edit('sync'),
     optimize: () => controls.preparePlan(true),
     'open-cart': () => controls.openCart(),
     'next-seller': () => { addSeller = views.primary?.next || addSeller; redraw(); },
@@ -97,8 +97,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
   }
 
   function mount(body) {
-    for (const [step, id] of [['cart', 'panelCartView'], ['sync', 'panelStockView'],
-      ['plan', 'panelPlanView'], ['walk', 'panelAddView'], ['verify', 'panelCheckView']]) {
+    for (const [step, id] of [['cart', 'panelCartView'], ['plan', 'panelPlanView'], ['walk', 'panelAddView'], ['verify', 'panelCheckView']]) {
       const node = el('div', 'p-stack');
       node.id = id;
       if (step === 'plan') body(step)?.prepend(node); else body(step)?.append(node);
@@ -129,17 +128,15 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
       drawCartStep(q('#panelCartView'), model, run);
       const list = q('#panelCartView [data-key="cart-list"]');
       if (listWanted && list) { list.open = true; listWanted = false; }
-    } else if (open === 'sync') {
-      model = stock.model(!reviewing);
-      drawStockStep(q('#panelStockView'), model, run);
     } else if (open === 'plan') {
-      const result = state.optimizationStale ? null : state.optimizationResult;
-      const checked = accepted && result && state.candidateSellers.length ? stock.model(false) : null;
-      model = planStepModel({ ...common, result, outcomes: stockOutcomes(), stock: checked && stockOutcomes().length ? checked : null, confirmed: planCurrent, busy: planBusy, confirming, blocked: planBlocked,
+      const check = stock.model(!reviewing && !planCurrent), waiting = planBusy || check.running || check.ending;
+      // While something is being worked out, the plan from before stays on screen.
+      const result = state.optimizationStale && !waiting ? null : state.optimizationResult;
+      model = planStepModel({ ...common, result, outcomes: stockOutcomes(), check, countries: stockCountries(), confirmed: planCurrent && check.phase !== 'before', busy: planBusy, confirming, blocked: planBlocked,
         error: planError.result === state.optimizationResult ? planError.text : '' });
       drawPlanStep(q('#panelPlanView'), model, run);
       // The form that fixes a missing country or shipping price is the app's own.
-      q('#recommendationSection').hidden = reviewing || !model.unresolved;
+      q('#recommendationSection').hidden = reviewing || !model.unresolved || model.primary.action === '';
     } else if (open === 'walk') {
       model = addModel(common, confirmedPlan);
       drawAddStep(q('#panelAddView'), model);
@@ -152,8 +149,42 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
     views.primary = model && !reviewing ? model.primary : null;
     const outline = views.primary?.outline === true;
     q('#panelPrimary').classList.toggle('btn-primary', !outline); q('#panelPrimary').classList.toggle('btn-outline', outline);
-    if (views.primary) { q('#panelPrimary').textContent = views.primary.label; q('#panelPrimary').disabled = views.primary.disabled; }
+    if (views.primary) { q('#panelPrimary').replaceChildren(...(views.primary.glyph ? [svgIcon(views.primary.glyph)] : []), views.primary.label); q('#panelPrimary').disabled = views.primary.disabled; }
     drawNote(views.primary?.note || '', views.primary?.noteAbove === true);
+    drawSkip(views.primary?.skip || null);
+    drawMini(open === 'plan' ? model : null);
+  }
+
+  // The second, quiet choice of the footer ("Skip, take it as it is").
+  function drawSkip(skip) {
+    let node = q('#panelSkip');
+    if (!node) {
+      node = button('link-btn p-skip', '', () => run(node.dataset.action));
+      node.id = 'panelSkip';
+      q('#panelActions').append(node);
+    }
+    node.hidden = !skip;
+    if (skip) { node.textContent = skip.label; node.dataset.action = skip.action; node.disabled = skip.disabled; }
+  }
+
+  // Total, saving and shipments stay in sight once the key number has scrolled away. The bar repeats
+  // what the screen says, so screen readers skip it.
+  let mini = null;
+  function drawMini(model) {
+    if (!mini) {
+      mini = el('div', 'p-mini');
+      mini.setAttribute('aria-hidden', 'true');
+      q('.panel-top').append(mini);
+      window.addEventListener('scroll', placeMini, { passive: true });
+    }
+    mini.dataset.used = String(Boolean(model));
+    if (model) mini.replaceChildren(el('span', '', model.total), ...(model.saving.text ? [el('span', { good: 'p-save', warn: 'p-doubt' }[model.saving.tone] || 'p-hint', model.saving.text.replace(/, if .*/, ', not certain'))] : []),
+      el('span', 'p-mini-end', svgIcon('package'), `${model.shipments} ${model.shipments === 1 ? 'shipment' : 'shipments'}`));
+    placeMini();
+  }
+  function placeMini() {
+    const key = q('#panelPlanView .p-key');
+    mini.classList.toggle('on', mini.dataset.used === 'true' && Boolean(key?.getClientRects().length) && key.getBoundingClientRect().bottom < q('.panel-top').getBoundingClientRect().bottom);
   }
 
   function drawNote(text, above) {

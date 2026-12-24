@@ -1,16 +1,16 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261224j";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261224j";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261224j";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261224j";
-import { preferenceFilter } from "./demand-fill.mjs?v=20261224j";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261224j";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261224j";
-import { isBetterScore } from "./optimizer-search.mjs?v=20261224j";
-import { host } from "./host.mjs?v=20261224j";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224j";
-import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261224j";
-import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261224j";
+import { state, ui } from "./app-context.mjs?v=20261224k";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261224k";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261224k";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261224k";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261224k";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261224k";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261224k";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261224k";
+import { host } from "./host.mjs?v=20261224k";
+import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224k";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261224k";
+import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261224k";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Always false in the app tab. Returns whether it changed.
@@ -44,7 +44,7 @@ export const stockCovers = (offer, capture) => {
   const wants = wantsOf(capture);
   return Boolean(wants) && wants.some((want) => normalizeOfferKey(want.cardName) === normalizeOfferKey(offer.cardName) && candidateOfferEligible({ want, offer }));
 };
-export const withOtherResults = (captures) => (isWizard()
+const withOtherResults = (captures) => (isWizard()
   ? withResultOffers(captures, wizardOffers(), { wantsListId: appliedListId(), imported: importedResult(state.parsed), covers: stockCovers }) : captures);
 const planCaptures = () => withOtherResults(cartOnly ? [] : stockCaptures());
 
@@ -119,6 +119,8 @@ function compareWithResults(result) {
 // What became of every loaded offer in the last run, for "Checked but not used" in the panel.
 let outcomes = [];
 export const stockOutcomes = () => outcomes;
+// Seller name → country, for every seller whose offers were loaded for that run.
+export const stockCountries = () => new Map((lastRun?.captures || []).map((capture) => [normalizeSellerName(capture.sellerName), capture.sellerCountry || ""]));
 
 // Optimizes the cart alone and, with wants stock, cart + stock; shows the stock plan
 // only when it beats the cart (src/candidate-impact.mjs). Returns the plan to show.

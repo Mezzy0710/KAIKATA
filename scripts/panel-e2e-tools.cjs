@@ -77,7 +77,9 @@ function auditPage() {
     if (ratio < 4.5) problems.push(`${label} has contrast ${ratio.toFixed(2)}`);
     let floating = false;
     for (let at = parent; at; at = at.parentElement) if (['fixed', 'sticky'].includes(getComputedStyle(at).position)) floating = true;
-    if (!floating) texts.push({ parent, label, boxes });
+    // A name cut with "…" ends where its box ends.
+    const edge = style.overflowX === 'hidden' ? parent.getBoundingClientRect().right : Infinity;
+    if (!floating) texts.push({ parent, label, boxes: boxes.map(({ left, right, top, bottom }) => ({ left, right: Math.min(right, edge), top, bottom })) });
   }
   for (let one = 0; one < texts.length; one += 1) for (let two = one + 1; two < texts.length; two += 1) {
     if (texts[one].parent === texts[two].parent) continue;
@@ -101,7 +103,7 @@ function createShots(report) {
     const size = panel.viewportSize(), mode = await panel.evaluate(() => document.body.dataset.mode), problems = [];
     for (const width of [360, 420]) for (const theme of ['light', 'dark']) {
       await panel.setViewportSize({ width, height: 900 });
-      await panel.evaluate(value => { document.body.dataset.mode = value; document.getAnimations().forEach(one => one.finish?.()); }, theme);
+      await panel.evaluate(value => { document.body.dataset.mode = value; document.getAnimations().filter(one => Number.isFinite(one.effect?.getComputedTiming().endTime)).forEach(one => one.finish()); }, theme);
       await panel.waitForTimeout(250);
       problems.push(...(await panel.evaluate(auditPage)).map(text => `${width} ${theme}: ${text}`));
       if (process.env.E2E_SHOT) await shot(panel, { path: path.join(process.env.E2E_SHOT, `${name}-${width}-${theme}.png`), fullPage: true });

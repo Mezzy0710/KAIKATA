@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // CI end-to-end check of the side panel flow in real Chromium:
-//   read cart → Cart screen → seller stock → plan → confirm → row marks on the cart tab → add → remove →
+//   read cart → Cart screen → Plan with the seller check → use the plan → row marks on the cart tab → add → remove →
 //   read again → done → reload, driven through the step flow (one open step, one primary button).
 //
 //   node scripts/package-extension.mjs --no-zip && node scripts/panel-e2e.cjs
@@ -177,22 +177,47 @@ const shots = createShots(check);
       check('a later step does not open', JSON.stringify(await openSteps()) === '["cart"]');
       const cartBefore = await panel.inputValue("#cartInput");
       await panel.getByRole("button", { name: "Continue without a wants list" }).click();
-      await waitOpen("sync");
-      const summary = (await panel.locator('#panelCartContext').innerText()).replace(/\s+/g, " ");
-      check("Stock shows the cart summary", /^\d+ cards · 30 copies · 10 sellers · €336\.53 · Read today$/.test(summary), summary);
+      await waitOpen("plan");
+      let planView, checkView, addView, skip;
+      const locate = () => { [planView, checkView, addView, skip] = ['#panelPlanView', '#panelCheckView', '#panelAddView', '#panelSkip'].map((id) => panel.locator(id)); };
+      locate();
+      const planScreen = async () => (await planView.innerText()).replace(/\s+/g, ' ');
+      const primaryIs = (label, enabled = true) => panel.waitForFunction(({ label, enabled }) => {
+        const node = document.querySelector('#panelPrimary');
+        return node.textContent === label && node.disabled !== enabled;
+      }, { label, enabled }, { timeout: 20000 });
+      // Shipping stands in one centered column, and all rows together are the key number.
+      const sellerColumns = async (name) => {
+        for (const width of [360, 420]) {
+          await panel.setViewportSize({ width, height: 900 });
+          const found = await planView.evaluate((view) => {
+            const visible = [...view.querySelectorAll('.s-ship')].filter((node) => node.getClientRects().length && node.textContent.trim());
+            const middle = (node) => { const range = document.createRange(); range.selectNodeContents([...node.querySelectorAll('*')].find((one) => !one.matches('.sr-only')) || [...node.childNodes].at(-1)); const box = range.getBoundingClientRect(); return (box.left + box.right) / 2; };
+            const middles = visible.map(middle), cents = (text) => Math.round(Number(text.replace(/[^\d.]/g, '')) * 100);
+            const rows = [...view.querySelectorAll('.s-row')].filter((row) => row.querySelector('.s-ship').textContent.trim());
+            return { rows: rows.length, off: Math.max(...middles) - Math.min(...middles), sum: rows.reduce((sum, row) => sum + cents(row.querySelector('.s-total').textContent), 0),
+              total: cents(view.querySelector('.p-key b, .p-key .p-num, .p-key').textContent.match(/\d+\.\d\d/)[0]) };
+          });
+          check(`${name}: shipping centered in one column at ${width} px, rows add up to the total`, found.rows > 0 && found.off <= 1.5 && found.sum === found.total, JSON.stringify(found));
+        }
+      };
+      const beforeCheck = await planScreen();
+      check('before the check: the cart as it is', /^€336\.53 .*your cart now/.test(beforeCheck) && /Your 10 shipments/.test(beforeCheck) && !/ saved/.test(beforeCheck), beforeCheck);
+      await primaryIs('Look for better offers', false);
+      check('without a wants list the check waits and says why', await panel.locator('#panelPrimaryNote').innerText() === 'Read your wants list on the Cart screen first' && await skip.innerText() === 'Skip, take it as it is' && await skip.isEnabled());
+      await sellerColumns('before the check');
       await panel.click('#panelBack');
       await waitOpen("cart");
       check("reopened cart step is the only open step", JSON.stringify(await openSteps()) === '["cart"]');
       await panel.click('#panelPrimary');
-      await waitOpen("sync");
+      await waitOpen("plan");
       check("reopening kept the cart", (await panel.inputValue("#cartInput")) === cartBefore);
 
-      // Seller stock: only the user's click leaves the step, whatever has been captured.
-      const stockView = panel.locator("#panelStockView");
-      const stockTitle = (text) => panel.waitForFunction((expected) => document.querySelector("#panelStockView .stock-progress .p-title")?.textContent === expected, text, { timeout: 20000 });
-      const stockStates = () => panel.locator("#panelStockView .stock-list .stock-row").evaluateAll((rows) => rows.map((row) => row.dataset.state));
+      // The seller check runs on the Plan screen, and the plan follows its end without another press.
+      const stockCount = (text) => panel.waitForFunction((expected) => document.querySelector("#panelPlanView .p-status")?.textContent.includes(expected), text, { timeout: 20000 });
+      const planReady = () => primaryIs('Use this plan');
       await panel.evaluate(async () => {
-        const capturedAt = new Date().toISOString();
+        const capturedAt = new Date(Date.now() - 2 * 3600000).toISOString();
         await chrome.storage.local.set({
           kaikataPageCapturesV1: { ...(await chrome.storage.local.get("kaikataPageCapturesV1")).kaikataPageCapturesV1, selectedListId: "90000001" },
           cartforgeCandidatesV1: { elsewhere: { sellerName: "Elsewhere", sellerCountry: "Germany", wantsListId: "90000001", capturedAt, complete: true, hits: 1,
@@ -200,48 +225,72 @@ const shots = createShots(check);
         });
         window.dispatchEvent(new Event("kaikata-seller-stock-context-changed"));
       });
-      await stockView.getByText("Other saved stock").waitFor();
-      check("an old capture from another seller: Stock stays open, 0 of 10 checked", await stockView.locator(".stock-progress .p-title").innerText() === "0 of 10 sellers checked"
-        && JSON.stringify(await openSteps()) === '["sync"]', await stockView.innerText());
-      await panel.waitForFunction(() => document.querySelector("#panelPrimary").textContent === "Check seller stock" && !document.querySelector("#panelPrimary").disabled);
+      await primaryIs('Look for better offers');
+      check('the check says what it reads and how long it takes', /^Reads your 10 sellers’ pages, about \d( to \d)? min$/.test(await panel.locator('#panelPrimaryNote').innerText()), await panel.locator('#panelPrimaryNote').innerText());
+      await shots(panel, 'step-2-plan-before');
       await panel.click("#panelPrimary");
-      await stockTitle("1 of 10 sellers checked");
-      check("first finished seller: Stock stays open and the run goes on", JSON.stringify(await openSteps()) === '["sync"]' && await panel.locator("#panelPrimary").innerText() === "Stop", JSON.stringify(await openSteps()));
-      await stockTitle("2 of 10 sellers checked");
-      await panel.click("#panelPrimary");
-      await panel.waitForFunction(() => document.querySelector("#panelPrimary").textContent === "Prepare buying plan →", null, { timeout: 15000 });
-      const stopped = await stockStates();
-      check("cancelling keeps the results and marks the rest", stopped.filter((value) => value === "checked").length === 2 && stopped.filter((value) => value === "skipped").length === 8, JSON.stringify(stopped));
-      check("unchecked sellers are named above the primary button", await panel.locator("#panelPrimaryNote").innerText() === "8 sellers not checked");
-      check("the remaining sellers can be checked", await stockView.getByRole("button", { name: "Check the remaining 8 sellers" }).count() === 1);
+      await stockCount("2 of 11 read");
+      check("first finished seller: the run goes on, nothing can be confirmed yet", await planView.getByRole('button', { name: 'Stop' }).count() === 1 && await panel.locator('#panelPrimary').isDisabled() && await skip.isHidden(), await planScreen());
+      await shots(panel, 'step-2-plan-running');
+      await stockCount("3 of 11 read");
+      await planView.getByRole('button', { name: 'Stop' }).click();
+      await planReady();
+      const stopped = await planScreen();
+      check("stopping shows the plan with what was read", /You stopped the check\./.test(stopped) && /3 of 11 sellers fully read/.test(stopped) && /Read the other 8/.test(stopped), stopped);
+      check('stock from an earlier check shows its age', /1 seller without a better offer/.test(stopped) && /1 seller read 2 h ago/.test(stopped), stopped);
+      await sellerColumns('stopped check');
+      const firstSeller = planView.locator('.s-row', { hasText: 'Seller01' }).first();
+      await firstSeller.locator('summary').click();
+      const offers = (await firstSeller.innerText()).replace(/\s+/g, ' ');
+      check('an opened seller: the planned cards, then the other offers with their reason', /In your plan .*Kept.*Other offers Stock Card 1 €1\.00.*Not in your cart/.test(offers), offers);
+      await shots(panel, 'step-2-plan-stopped');
+      await firstSeller.locator('summary').click();
       const readBefore = [...stockRequests];
-      await stockView.getByRole("button", { name: "Check the remaining 8 sellers" }).click();
-      await stockTitle("3 of 10 sellers checked");
-      check("checked sellers are not read again", stockRequests.slice(readBefore.length).every((seller) => !readBefore.includes(seller)), JSON.stringify(stockRequests));
-      await panel.click("#panelPrimary");
-      await panel.waitForFunction(() => document.querySelector("#panelPrimary").textContent === "Prepare buying plan →", null, { timeout: 15000 });
-      check("Stock is still open after the run", JSON.stringify(await openSteps()) === '["sync"]', JSON.stringify(await openSteps()));
-      await shots(panel, 'step-3-stock');
-      await panel.click(primary("sync"));
-      await waitOpen("plan");
-      check("Prepare buying plan opens Plan", JSON.stringify(await openSteps()) === '["plan"]', JSON.stringify(await openSteps()));
-      await panel.click("#panelBack"); await waitOpen("sync");
+      await planView.getByRole("button", { name: "Read the other 8" }).click();
+      await panel.waitForFunction((count) => document.querySelector('#panelPlanView .p-status')?.textContent.includes('Stop') && Number(document.querySelector('#panelPlanView [role="progressbar"]').getAttribute('aria-valuenow')) > count, 3, { timeout: 20000 });
+      check("checked sellers are not read again", stockRequests.length > readBefore.length && stockRequests.slice(readBefore.length).every((seller) => !readBefore.includes(seller)), JSON.stringify(stockRequests));
+      // A panel closed during a run opens on the same run.
+      await panel.waitForTimeout(700);
+      await panel.close();
+      panel = await openPanel();
+      await panel.setViewportSize({ width: 420, height: 900 });
+      locate();
+      await waitOpen('plan');
+      await planView.getByRole('button', { name: 'Stop' }).waitFor({ timeout: 15000 });
+      check('a reload during a check follows it on Plan', JSON.stringify(await openSteps()) === '["plan"]');
+      await planView.getByRole('button', { name: 'Stop' }).click();
+      await planReady();
+      check('the followed check ends in the plan too', /sellers fully read/.test(await planScreen()), await planScreen());
+      const sameTotal = await panel.locator('#panelPlanView .p-key').innerText();
+      await panel.waitForTimeout(700);
+      await panel.close();
+      panel = await openPanel();
+      await panel.setViewportSize({ width: 420, height: 900 });
+      locate();
+      await waitOpen('plan');
+      await planReady();
+      check('cart → check → plan → reload: the same plan', await panel.locator('#panelPlanView .p-key').innerText() === sameTotal, await panel.locator('#panelPlanView .p-key').innerText());
+
+      // Without the check: only the cart counts, also when stock was read before or arrives later.
       await panel.evaluate(async (spec) => {
         await chrome.storage.local.remove(["cartforgeCandidatesV1", "kaikataPageCapturesV1"]);
         const { state, ui } = await import(spec);
         state.candidateSellers = []; ui.render();
         window.dispatchEvent(new Event("kaikata-seller-stock-context-changed"));
       }, APP_CONTEXT_SPEC);
-      await stockView.getByRole("button", { name: "Skip, plan with the cart only" }).click();
+      await panel.click('#panelReset');
+      await waitOpen('cart');
+      await readAndUse();
+      await panel.getByRole("button", { name: "Continue without a wants list" }).click();
       await waitOpen("plan");
-      // Stock that arrives later is there to look at, but does not move the flow.
+      await skip.click();
+      await planReady();
+      check('skipping makes the plan from the cart only', /Seller pages not used/.test(await planScreen()), await planScreen());
       await panel.evaluate(async spec => {
         const { state, ui } = await import(spec);
         state.candidateSellers = [{ sellerName: 'Seller06', offers: [], capturedAt: new Date().toISOString() }]; ui.render();
       }, APP_CONTEXT_SPEC);
-      check("lists → sync → plan", true);
-      await panel.click('#panelBack'); await waitOpen('sync');
-      check('Back opens unconfirmed Stock editable', await panel.locator('[data-step-body="sync"]').evaluate(node => !node.disabled));
+      check('stock that arrives later does not move the flow', JSON.stringify(await openSteps()) === '["plan"]' && /Seller pages not used/.test(await planScreen()));
       await panel.click('#panelBack'); await waitOpen('cart');
       const openList = () => panel.locator('#panelCartView [data-key="cart-list"]').evaluate(node => { node.open = true; });
       await openList();
@@ -251,7 +300,7 @@ const shots = createShots(check);
       const originalQuantity = Number(await quantity.inputValue());
       const editedCard = await quantity.getAttribute('data-panel-qty');
       await setQuantity(originalQuantity + 1);
-      check('Plan → Back → Back allows quantity +', Number(await quantity.inputValue()) === originalQuantity + 1
+      check('Plan → Back allows quantity +', Number(await quantity.inputValue()) === originalQuantity + 1
         && await panel.evaluate(async ({ spec, card }) => (await import(spec)).state.desiredQuantityByCard[card], { spec: APP_CONTEXT_SPEC, card: editedCard }) === originalQuantity + 1);
       await setQuantity(originalQuantity);
       await panel.click('#panelPrimary'); await waitOpen('plan');
@@ -260,21 +309,21 @@ const shots = createShots(check);
       check('segments still reopen read-only before confirmation', await listsReadOnly());
       await panel.click('#panelPrimary'); await waitOpen('plan');
       await panel.evaluate(async spec => { const { state, ui } = await import(spec); state.candidateSellers = []; ui.render(); }, APP_CONTEXT_SPEC);
-      await panel.click('#panelBack'); await waitOpen('cart');
-      check('Back skips Stock when there are no captures', true);
-      await panel.click('#panelPrimary'); await waitOpen('plan');
-      // The plan is prepared without another click.
-      const planView = panel.locator('#panelPlanView'), checkView = panel.locator('#panelCheckView'), addView = panel.locator('#panelAddView');
-      const planReady = () => panel.waitForFunction(() => document.querySelector('#panelPrimary').textContent === 'Confirm plan →' && !document.querySelector('#panelPrimary').disabled, null, { timeout: 15000 });
       await planReady();
       const planText = (await planView.innerText()).replace(/\s+/g, ' ');
-      check('plan: total, saving, one sentence, changes', /Recommended total, delivered €\d+\.\d\d Save €\d+\.\d\d vs €336\.53 now/.test(planText) && /Buy from \d+ sellers?: /.test(planText) && /Changes by seller/.test(planText), planText);
+      check('plan: total, saving, the seller rows', /^€\d+\.\d\d .*€\d+\.\d\d saved/.test(planText) && /Your \d+ shipments? /.test(planText) && /What the total includes/.test(planText), planText);
       check('plan: not called confirmed before the click', !/Confirmed/.test(planText), planText);
       check('plan: nothing technical is open', await planView.locator('details[open]').count() === 0);
-      check('plan: says what confirming does', /Nothing is bought\./.test(await panel.locator('#panelPrimaryNote').innerText()));
+      check('plan: says what confirming does', /Your cart does not change/.test(await panel.locator('#panelPrimaryNote').innerText()));
       check('the old result views are not visible', await panel.locator('#summarySection, #notesPanel, #recommendationSection, #advancedSection').evaluateAll(nodes => nodes.every(node => !node.getClientRects().length)));
-      await shots(panel, 'step-4-plan');
-      const shownTotal = await panel.locator('.p-total').innerText();
+      await shots(panel, 'step-2-plan');
+      // Copies the newest reading does not show: the saving is a warning, not a promise.
+      const unsure = (copies) => panel.evaluate(async ({ spec, copies }) => { const { state, ui } = await import(spec); state.optimizationResult.unshownCopies = copies; ui.render(); }, { spec: APP_CONTEXT_SPEC, copies });
+      await unsure([{ cardName: 'Sol Ring', sellerName: 'Seller02', quantity: 2, shown: 1, where: 'page' }]);
+      check('an uncertain saving is not green and names the reason', await planView.locator('.p-save').count() === 0 && /saved, if 1 copy is still there/.test(await planScreen()) && /Sol Ring at Seller02/.test(await planScreen()), await planScreen());
+      await shots(panel, 'step-2-plan-unsure');
+      await unsure([]);
+      const shownTotal = (await panel.locator('#panelPlanView .p-key').innerText()).match(/€\d+\.\d\d/)[0];
       await panel.click(primary("plan"));
       await waitOpen("verify");
       const storedPlan = () => worker.evaluate(async () => (await chrome.storage.local.get('cartforgeConfirmedPlanV3')).cartforgeConfirmedPlanV3?.plan);
@@ -351,7 +400,7 @@ const shots = createShots(check);
       const desiredNow = () => panel.evaluate(async (spec) => JSON.stringify((await import(spec)).state.desiredQuantityByCard), APP_CONTEXT_SPEC);
       const desiredBefore = await desiredNow();
       await panel.waitForTimeout(800); await panel.close();
-      panel = await openPanel({ stay: true });
+      panel = await openPanel({ stay: true }); locate();
       check('a saved cart: the panel opens on Home', await panel.locator('#panelHome').isVisible() && !await panel.locator('#optimizerView').isVisible());
       await panel.waitForFunction(() => /Plan done/.test(document.querySelector('.tile').textContent), null, { timeout: 15000 });
       check('the finished plan survives a reload', true);
@@ -371,7 +420,7 @@ const shots = createShots(check);
       // Reload keeps the cart, the flow and the reopened step.
       await panel.waitForTimeout(800);
       await panel.close();
-      panel = await openPanel({ stay: true });
+      panel = await openPanel({ stay: true }); locate();
       await panel.setViewportSize({ width: 420, height: 900 });
       check("reload restores the cart", (await panel.inputValue("#cartInput")).length > 100);
       await panel.getByRole('button', { name: /Cart Optimizer/ }).click();
@@ -439,7 +488,7 @@ const shots = createShots(check);
       await panel.waitForFunction(() => document.querySelector('#panelToast')?.textContent === 'Old plan cleared');
       check('reset clears the input', await panel.inputValue('#cartInput') === '');
       check('reset clears the shared plan', Object.keys(await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys)).length === 0);
-      await readAndUse(); await panel.getByRole('button', { name: 'Continue without a wants list' }).click(); await waitOpen('sync');
+      await readAndUse(); await panel.getByRole('button', { name: 'Continue without a wants list' }).click(); await waitOpen('plan');
       await panel.click('#panelReset'); await waitOpen('cart');
       check('without a plan reset clears directly and toasts', await panel.inputValue('#cartInput') === ''
         && await panel.locator('[role="alertdialog"]').count() === 0

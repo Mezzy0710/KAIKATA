@@ -3,28 +3,30 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { __testing } from "../src/app.mjs?v=20261224j";
-import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261224j";
-import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261224j";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261224j";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224j";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224j";
-import { planProgress } from "../src/plan-progress.mjs?v=20261224j";
-import { drawPlanStep, planSentence, planStepModel } from "../src/panel-step-plan.mjs?v=20261224j";
-import { addStepModel, drawAddStep } from "../src/panel-step-add.mjs?v=20261224j";
-import { checkStepModel, drawCheckStep } from "../src/panel-step-check.mjs?v=20261224j";
-import { stepSummary, summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261224j";
+import { __testing } from "../src/app.mjs?v=20261224k";
+import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261224k";
+import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261224k";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261224k";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224k";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224k";
+import { planProgress } from "../src/plan-progress.mjs?v=20261224k";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261224k";
+import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261224k";
+import { cartTotalNow } from "../src/seller-cost.mjs?v=20261224k";
+import { addStepModel, drawAddStep } from "../src/panel-step-add.mjs?v=20261224k";
+import { checkStepModel, drawCheckStep } from "../src/panel-step-check.mjs?v=20261224k";
+import { stepSummary, summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261224k";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const { state, buildOfferGroups, optimizeCart, makeVariantKey, normalizeOfferKey } = __testing;
-const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const shippingData = JSON.parse(await read("../shipping_data.json"));
+const readText = (path) => readFile(new URL(path, import.meta.url), "utf8");
+const shippingData = JSON.parse(await readText("../shipping_data.json"));
 state.shippingData = shippingData;
 state.variantPreferences = {};
-const cart = parseExtractedCartPayload(await read("fixtures/real-cart-2026-12.txt"), shippingData).parsed;
+const cart = parseExtractedCartPayload(await readText("fixtures/real-cart-2026-12.txt"), shippingData).parsed;
 const sandbox = { URL };
-for (const name of ["wants-parser", "wizard-parser"]) vm.runInNewContext(await read(`../extension/cartforge-${name}.js`), sandbox);
-const wizardData = JSON.parse(JSON.stringify(sandbox.CartforgeWizardParser.parseWizardResults(await read("fixtures/pages-2026-12/wizard-results.html"))));
+for (const name of ["wants-parser", "wizard-parser"]) vm.runInNewContext(await readText(`../extension/cartforge-${name}.js`), sandbox);
+const wizardData = JSON.parse(JSON.stringify(sandbox.CartforgeWizardParser.parseWizardResults(await readText("fixtures/pages-2026-12/wizard-results.html"))));
 const wizard = parseExtractedCartPayload(JSON.stringify(wizardCaptureToCartPayload({ data: wizardData })), shippingData).parsed;
 
 let outcomes = [];
@@ -62,46 +64,54 @@ const cheap = { sellerName: "Seller02", sellerCountry: cart.sellers.find((seller
   assert.deepEqual(outcomes.map((one) => [one.offer.idArticle, one.reason]), [["1", "compared"], ["2", "compared"], ["3", "rules"], ["4", "printing"], ["5", "not-wanted"]]);
 }
 
-// ── sentence ───────────────────────────────────────────────────────────────────────────────
-assert.equal(planSentence({ sellers: 8, added: 5, addSellers: 2, removed: 6, dropped: 2 }), "Buy from 8 sellers: add 5 cards at 2 sellers, remove 6, and drop 2 sellers.");
-assert.equal(planSentence({ sellers: 8, added: 1, addSellers: 1, removed: 0, dropped: 0 }), "Buy from 8 sellers: add 1 card at 1 seller.");
-assert.equal(planSentence({ sellers: 1, added: 0, addSellers: 0, removed: 1, dropped: 1 }), "Buy from 1 seller: remove 1 card and drop 1 seller.");
-assert.equal(planSentence({ sellers: 10, added: 0, addSellers: 0, removed: 0, dropped: 0 }), "Buy from 10 sellers. Your cart stays as it is.");
-assert.equal(planSentence({ sellers: 10, added: 0, addSellers: 0, removed: 0, dropped: 0, wizard: true }), "Buy from 10 sellers. Your Wizard result stays as it is.");
-
 // ── Plan: cart ─────────────────────────────────────────────────────────────────────────────
+const NOW = Date.parse("2026-12-24T12:00:00Z"), LIST = "90000001";
 const planOf = (parsed, result, extra = {}) => planStepModel({ parsed, result, outcomes, ...extra });
+const cents = (text) => Math.round(Number(text.replace("€", "")) * 100);
+const rowSum = (model) => model.sellers.buy.reduce((sum, seller) => sum + cents(seller.total), 0);
+const read = (sellerName, extra = {}) => ({ sellerName, sellerCountry: "Germany", wantsListId: LIST, capturedAt: new Date(NOW - 3600000).toISOString(), complete: true, hits: 1, offers: [], ...extra });
+const checkOf = (parsed, extra = {}) => stockStepModel({ parsed, phase: "done", wantsListId: LIST, activePage: { type: "cart", url: "https://www.cardmarket.com/en/Magic/ShoppingCart" }, now: NOW, ...extra });
+const kinds = (seller) => [...seller.planned, ...seller.others].map((one) => [one.name, one.quantity, one.tag || one.reason]);
 {
   const model = planOf(cart, plan(cart));
   assert.equal(model.total, "€336.53");
-  assert.equal(model.saving, "No cheaper split found");
-  assert.equal(model.sentence, "Buy from 10 sellers. Your cart stays as it is.");
-  assert.deepEqual([model.changes.length, model.unchanged], [0, "10 sellers unchanged · €336.53"]);
-  assert.deepEqual([model.primary.label, model.primary.action, model.primary.disabled], ["Confirm plan →", "confirm", false]);
-  assert.equal(model.primary.note, "Confirming puts ADD and REMOVE marks on Cardmarket. Nothing is bought.");
+  assert.deepEqual(model.saving, { text: "same as now", tone: "" });
+  assert.deepEqual([model.shipments, model.shipmentsLabel], [10, { text: "shipments, as now", fewer: "" }]);
+  assert.deepEqual([model.sellers.buy.length, model.sellers.gone.length, model.sellers.rest.length], [10, 0, 0]);
+  assert.equal(rowSum(model), 33653, "the rows add up to the key number");
+  assert.deepEqual([model.primary.label, model.primary.action, model.primary.disabled, model.primary.note], ["Use this plan", "confirm", false, "Your cart does not change until the next step"]);
   assert.deepEqual(model.secondary, { action: "adjust", label: "Adjust quantities or printings" });
   assert.equal(planOf(cart, plan(cart), { editable: false }).secondary, null);
   assert.doesNotMatch(JSON.stringify(model.how), /demand|dynamic|allocated|row\(s\)/i, "plain words");
+  assert.deepEqual(model.costs.map(([label]) => label), ["Cards", "Shipping", "Trustee fees", "Plan", "Your cart now"]);
+  assert.equal(model.costs.slice(0, 3).reduce((sum, [, amount]) => sum + cents(amount), 0), 33653);
 }
 {
   const result = plan(cart, { captures: [cheap] });
-  const model = planOf(cart, result, { stock: { checked: 8, total: 9 } });
+  const model = planOf(cart, result);
   assert.ok(result.savings > 1);
-  assert.equal(model.saving, `Save €${result.savings.toFixed(2)}`);
-  assert.equal(model.versus, "vs €336.53 now");
+  assert.deepEqual(model.saving, { text: `€${result.savings.toFixed(2)} saved`, tone: "good" });
   assert.equal(model.badge.text, "Estimate", "a shipment with other contents has an estimated cost");
-  assert.equal(model.stock, "8 of 9 sellers checked, better offers may be missing");
-  assert.match(model.sentence, /^Buy from \d+ sellers?: add 1 card at 1 seller, remove 1, and drop 1 seller\.$/);
-  const gains = model.changes.find((seller) => seller.name === "Seller02");
-  assert.equal(gains.rows.find((row) => row.kind === "add").name, topRow.item.cardName);
-  assert.equal(gains.tag, "+1");
-  assert.ok(model.changes.some((seller) => seller.rows.some((row) => row.kind === "remove")));
-  assert.deepEqual(model.unused.rows.map((row) => row.reason), ["Does not lower the total"], "not the picked offer, not the unwanted card");
-  assert.equal(model.unused.more, 0);
-  assert.equal(planOf(cart, result, { stock: { checked: 9, total: 9 } }).stock, "");
-  assert.equal(planOf(cart, result, { stock: { checked: 0, total: 9 } }).stock, "", "a skipped check is no partial check");
-  // confirmed: the badge does not change
-  const done = planOf(cart, result, { confirmed: true, onCart: false });
+  assert.deepEqual([model.shipments, model.shipmentsLabel], [9, { text: "shipments,", fewer: "1 fewer" }]);
+  assert.equal(rowSum(model), cents(model.total));
+  const totals = model.sellers.buy.map((seller) => seller.value);
+  assert.deepEqual(totals, [...totals].sort((a, b) => b - a), "the dearest shipment first");
+  // Shipping is that of the planned cards, marked when it is an estimate.
+  for (const { seller, sellerIndex } of result.usedSellers) {
+    const cost = result.sellerCosts.find((one) => one.sellerIndex === sellerIndex), row = model.sellers.buy.find((one) => one.name === seller.sellerName);
+    assert.equal(row.shipping, `€${cost.shippingValue.toFixed(2)}`, seller.sellerName);
+  }
+  // Opened: what the plan buys here first, then every other offer that was read, with its reason.
+  const gains = model.sellers.buy.find((seller) => seller.name === "Seller02");
+  assert.deepEqual([gains.added, gains.removed, gains.heading], [1, 0, "In your plan"]);
+  assert.equal(gains.planned.find((one) => one.tag === "New").name, topRow.item.cardName);
+  assert.deepEqual(gains.others.map((one) => [one.name, one.reason, one.condition]), [[topRow.item.cardName, "Does not lower the total", "GD"], ["Not In This Cart", "Not in your cart", "NM"]]);
+  const left = [...model.sellers.buy, ...model.sellers.gone].find((seller) => seller.name === topRow.seller.sellerName);
+  assert.deepEqual(kinds(left).filter(([name]) => name === topRow.item.cardName), [[topRow.item.cardName, 1, "Leaves your cart"]]);
+  assert.equal(model.sellers.gone.length, 1);
+  assert.deepEqual([model.sellers.gone[0].shipping, model.sellers.gone[0].total, model.sellers.gone[0].heading], ["", "", ""]);
+  // Confirmed: the same screen, the next step is the cart.
+  const done = planOf(cart, result, { confirmed: true });
   assert.equal(done.badge.text, "Estimate");
   assert.equal(done.primary.action, "open-cart");
   // stepSummary and the confirmed plan carry the number on screen
@@ -110,10 +120,71 @@ const planOf = (parsed, result, extra = {}) => planStepModel({ parsed, result, o
   assert.ok(stepSummary("plan", { optimizationResult: result }).includes(model.total));
 }
 {
-  const many = plan(cart); outcomes = Array.from({ length: 25 }, (_, index) => ({ sellerIndex: 1, sellerName: "Seller02", offer: offer({ idArticle: `x${index}` }), reason: index % 2 ? "rules" : "printing" }));
-  const { unused } = planOf(cart, many);
-  assert.deepEqual([unused.rows.length, unused.more, unused.total], [20, 5, 25]);
-  assert.deepEqual([...new Set(unused.rows.map((row) => row.reason))].sort(), ["Fails your wants rule", "Other printing"]);
+  // Fewer copies than the cart holds: kept and leaving copies of the same row add up.
+  const swamp = cart.sellers.flatMap((seller) => seller.items.map((item) => ({ seller, item }))).find(({ item }) => Number(item.quantity) > 1);
+  const group = buildOfferGroups(cart.sellers).find((one) => one.offers.some((offer) => offer.articleId === swamp.item.articleId));
+  const model = planOf(cart, plan(cart, { desired: { [group.cardName]: 1 } }));
+  const seller = model.sellers.buy.find((one) => one.name === swamp.seller.sellerName);
+  assert.deepEqual(kinds(seller).filter(([name]) => name === swamp.item.cardName), [[swamp.item.cardName, 1, "Kept"], [swamp.item.cardName, swamp.item.quantity - 1, "Leaves your cart"]]);
+  assert.equal(seller.removed, swamp.item.quantity - 1);
+}
+{
+  // Every reason of the merge has its words; offers of sellers outside the plan stay visible.
+  const reasons = ["compared", "in-cart", "rules", "printing", "otherCopy", "unreadable", "not-wanted"];
+  const base = plan(cart);
+  outcomes = reasons.map((reason, index) => ({ sellerIndex: 40, sellerName: "Elsewhere", offer: offer({ idArticle: `x${index}` }), reason })).reverse();
+  const check = checkOf(cart, { captures: [read("Elsewhere", { sellerCountry: "France" }), read("Empty")], planNames: new Set(["elsewhere", "empty"]) });
+  const { rest } = planOf(cart, base, { check }).sellers;
+  assert.deepEqual(rest.map((seller) => [seller.name, seller.country, seller.others.length, seller.age]), [["Elsewhere", "France", 7, "Read 1 h ago"], ["Empty", "Germany", 0, "Read 1 h ago"]]);
+  assert.deepEqual(rest[0].others.map((one) => one.reason), ["Does not lower the total", "Already in your cart", "Fails your wants rule", "Other printing", "Not the Wizard's language or condition", "Price or quantity not read", "Not in your cart"]);
+  outcomes = [];
+}
+
+// ── the seller check on the same screen ────────────────────────────────────────────────────
+for (const [parsed, label] of [[cart, "your cart now"], [wizard, "your Wizard result"]]) {
+  const now = `€${cartTotalNow(parsed.sellers).toFixed(2)}`, names = parsed.sellers.map((seller) => seller.sellerName);
+  // Before: the cart as it is, whatever an older plan says.
+  for (const result of [null, plan(parsed)]) {
+    const model = planOf(parsed, result, { check: checkOf(parsed, { phase: "before" }) });
+    assert.deepEqual([model.mode, model.total, model.label, model.shipments, model.saving.text], ["now", now, label, 10, ""]);
+    assert.equal(rowSum(model), cents(now), `${label}: the rows add up to the key number`);
+    assert.deepEqual([model.primary.label, model.primary.action, model.primary.skip.label, model.primary.skip.action], ["Look for better offers", "check-stock", "Skip, take it as it is", "skip-sync"]);
+    assert.match(model.primary.note, /^Reads your 10 sellers’ pages, about \d to \d min$/);
+    assert.ok(model.sellers.buy.every((seller) => seller.shipping.startsWith("€") && !seller.added && !seller.removed));
+  }
+  // During: first the cart, on a later check the plan from before. Nothing can be confirmed.
+  const targets = names.map((sellerName) => ({ sellerName }));
+  let run = reduceStockRun(null, { type: "start", runId: "r", wantsListId: LIST, targets, startedAt: NOW - 60000 });
+  run = reduceStockRun(run, { type: "progress", progress: { phase: "waiting", sellerName: names[1] } });
+  const fresh = (name) => read(name, { capturedAt: new Date(NOW - 30000).toISOString() });
+  const running = checkOf(parsed, { phase: "before", run, captures: [fresh(names[0])] });
+  assert.deepEqual([planOf(parsed, null, { check: running }).mode, planOf(parsed, plan(parsed), { check: running }).mode], ["now", "plan"]);
+  for (const result of [null, plan(parsed)]) assert.deepEqual(planOf(parsed, result, { check: running }).primary, { label: "Use this plan", action: "", disabled: true, note: "Keep this Cardmarket tab open. You can use another one" });
+  // Stopped after five: a plan with those five, and the rest can still be read.
+  const stopped = reduceStockRun(run, { type: "finish", result: { cancelled: true } });
+  const five = checkOf(parsed, { run: stopped, captures: names.slice(0, 5).map(fresh) });
+  const model = planOf(parsed, plan(parsed), { check: five });
+  assert.deepEqual([model.mode, model.primary.action, model.check.status.text, model.check.status.action.label], ["plan", "confirm", "5 of 10 sellers fully read", "Read the other 5"]);
+  assert.equal(model.sellers.buy.find((seller) => seller.name === names[7]).warning, "Not read: you stopped the check.");
+  assert.equal(rowSum(model), cents(model.total));
+  // Cardmarket slowed the check down: partly read and unread sellers say so in their row.
+  let slow = reduceStockRun(run, { type: "progress", progress: { phase: "seller-complete", sellerName: names[2], savedSellerCount: 0, stoppedReason: "HTTP 429" } });
+  slow = reduceStockRun(slow, { type: "finish", result: { stoppedReason: "Cardmarket asked KAIKATA to slow down (HTTP 429)." } });
+  const limited = planOf(parsed, plan(parsed), { check: checkOf(parsed, { run: slow, captures: [fresh(names[0]), read(names[1], { complete: false, hits: 40, stoppedReason: "HTTP 429 on page 2." })] }) });
+  const marks = Object.fromEntries(limited.sellers.buy.map((seller) => [seller.name, [seller.mark, seller.warning]]));
+  assert.deepEqual([marks[names[0]], marks[names[1]], marks[names[2]]], [["", ""], ["partial", "HTTP 429 on page 2."], ["unread", "HTTP 429"]]);
+  assert.match(limited.check.alerts[0].text, /slow down/);
+  // The end of the check: no "Prepare" press, the plan is on its way.
+  assert.deepEqual(planOf(parsed, null, { check: checkOf(parsed, { phase: "before", ending: true }) }).primary, { label: "Preparing your plan…", action: "", disabled: true, note: "" });
+}
+{
+  // A card that could not be read blocks the plan before and after the check.
+  const blocked = "The price of Sol Ring could not be read. Read your cart again.";
+  const before = planOf(cart, null, { blocked, check: checkOf(cart, { phase: "before" }) });
+  assert.deepEqual([before.blocked, before.primary.disabled, before.primary.skip.disabled], [blocked, true, true]);
+  const after = planOf(cart, null, { blocked });
+  assert.deepEqual([after.blocked, after.primary.disabled, after.failed], [blocked, true, false]);
+  assert.deepEqual([planOf(cart, null).failed, planOf(cart, null).primary.action], [true, "optimize"]);
 }
 
 // ── badge precedence ───────────────────────────────────────────────────────────────────────
@@ -125,11 +196,11 @@ const planOf = (parsed, result, extra = {}) => planStepModel({ parsed, result, o
   assert.equal(planOf(cart, { ...exact, estimated: true }).badge.text, "Estimate");
   assert.equal(planOf(cart, { ...exact, estimated: true }, { confirmed: true }).badge.text, "Estimate");
   const unknown = planOf(cart, { ...exact, estimated: true, shippingIncomplete: true, totalIncomplete: true, savings: 5 });
-  assert.deepEqual([unknown.badge.text, unknown.saving, unknown.versus], ["Needs review", "", ""]);
+  assert.deepEqual([unknown.badge.text, unknown.saving.text, unknown.costs.length], ["Needs review", "", 4]);
   assert.equal(unknown.primary.disabled, false, "unknown shipping can still be confirmed, as before");
   const desired = Object.fromEntries(buildOfferGroups(cart.sellers).map((group, index) => [group.cardName, index ? group.requiredQuantity : 99]));
   const partial = planOf(cart, plan(cart, { desired }));
-  assert.deepEqual([partial.badge.text, partial.saving, partial.primary.disabled], ["Needs review", "", true]);
+  assert.deepEqual([partial.badge.text, partial.saving.text, partial.primary.disabled], ["Needs review", "", true]);
   assert.match(partial.primary.note, /^\d+ copies are missing\. Adjust your quantities or printings first\.$/);
   assert.ok(partial.missing.length === 1 && /of 99 copies found/.test(partial.missing[0]));
 }
@@ -140,6 +211,7 @@ for (const captures of [[], [cheap]]) {
   const model = planOf(wizard, result);
   assert.match(model.total, /^€\d+\.\d\d$/);
   assert.equal(model.badge.text, "Estimate", `stock: ${captures.length}`);
+  assert.equal(rowSum(model), cents(model.total), "the rows add up to the key number");
   const confirmed = await buildConfirmedPlan(wizard, result);
   assert.equal(`€${confirmed.totals.selectedTotal.toFixed(2)}`, model.total);
   assert.ok(stepSummary("plan", { optimizationResult: result }).includes(model.total));
@@ -154,12 +226,16 @@ for (const captures of [[], [cheap]]) {
   assert.match(unshown.text, /sold or already in your Cardmarket cart/);
   assert.deepEqual([unshown.rows, unshown.more, primary.disabled], [["Sol Ring at Seller02: 1 of 4 copies on the page", "Opt at Seller02: not on the page"], 0, false]);
   assert.equal(copies(["Opt", 1, 0]).unshown.title, "1 copy is not on the seller's newest page.");
+  // A saving that depends on them is neither green nor certain (known error 3).
+  const saving = (unshownCopies) => planOf(wizard, { ...plan(wizard), savings: 4.2, unshownCopies }).saving, one = { cardName: "Opt", sellerName: "Seller02", quantity: 3, shown: 1, where: "page" };
+  assert.deepEqual(saving([]), { text: "€4.20 saved", tone: "good" });
+  assert.deepEqual(saving([one]), { text: "€4.20 saved, if 2 copies are still there", tone: "warn" });
+  const newer = planOf(wizard, { ...plan(wizard), unshownCopies: [{ ...one, where: "wizard" }] }).unshown;
+  assert.deepEqual([newer.title, newer.rows], ["2 copies are not in the newest reading.", ["Opt at Seller02: 1 of 3 copies in your newest Wizard result"]]);
   assert.equal(copies(...Array.from({ length: 12 }, () => ["Opt", 1, 0])).unshown.more, 2);
 }
 
-// ── no result yet, a failed confirmation ───────────────────────────────────────────────────
-assert.deepEqual(planStepModel({ parsed: cart, result: null, busy: true }).primary, { label: "Preparing your plan…", action: "", disabled: true, note: "" });
-assert.equal(planStepModel({ parsed: cart, result: null, blocked: "Enter a price for Sol Ring first." }).primary.note, "Enter a price for Sol Ring first.");
+// ── a failed confirmation ──────────────────────────────────────────────────────────────────
 assert.equal(planOf(cart, plan(cart), { error: "Could not store confirmed plan." }).error, "Could not store confirmed plan.");
 
 // ── Add ────────────────────────────────────────────────────────────────────────────────────
@@ -232,13 +308,22 @@ const click = (root, text) => root.querySelectorAll("button").find((node) => nod
 assert.match(drawn(drawPlanStep, planOf(wizard, { ...plan(wizard), unshownCopies: [{ cardName: "Opt", sellerName: "Seller02", quantity: 1, shown: 0 }] })).text, /1 copy is not on.*Opt at Seller02: not on the page/s);
 {
   const result = plan(cart, { captures: [cheap] });
-  const root = drawn(drawPlanStep, planOf(cart, result, { stock: { checked: 8, total: 9 } }));
-  assert.match(root.text, /Recommended total, delivered.*Save €.*vs €336\.53 now.*Estimate.*Buy from.*8 of 9 sellers checked.*Changes by seller.*unchanged.*Checked but not used.*How this was calculated.*Adjust quantities/);
-  assert.ok(root.querySelectorAll("details").every((node) => node.open === false), "nothing technical open by default");
+  const check = checkOf(cart, { captures: [read("Seller02")], planNames: new Set(["seller02"]) });
+  const root = drawn(drawPlanStep, planOf(cart, result, { check }));
+  assert.match(root.text, /^€\d+\.\d\d9€\d+\.\d\d savedestimateshipments,1 fewer.*1 of 10 sellers fully read.*Read the other 9.*Your 9 shipments\+1.*−1.*shippingtotal.*shipping €\d+\.\d\d€\d+\.\d\dIn your plan.*New.*Other offers.*Does not lower the total.*Leaving your cart.*Not in your plan.*What the total includesCards.*Adjust quantities/);
+  assert.ok(root.querySelectorAll("details").every((node) => node.open === false), "every seller and fold is closed at first");
+  assert.doesNotMatch(root.text, /null|undefined|NaN|Seller\d+[+−]0/);
   await click(root, "Adjust quantities"); assert.equal(calls.pop()[0], "adjust");
-  await click(root, "Back to seller stock"); assert.equal(calls.pop()[0], "open-stock");
-  drawn(drawPlanStep, planStepModel({ parsed: cart, result: null, busy: true }));
+  await click(root, "Read the other 9"); assert.equal(calls.pop()[0], "check-stock");
+  const ship = root.all().filter((node) => node.className === "s-ship");
+  assert.equal(ship.length, 1 + 9 + 1, "one shipping cell per row, in the same column as the heading");
+  // The same seller stays open while the plan changes around it.
+  const seller = () => root.querySelectorAll("details").find((node) => /Seller02/.test(node.text));
+  seller().open = true;
+  drawPlanStep(root, planOf(cart, plan(cart), { check }), run);
+  assert.equal(seller().open, true);
 }
+for (const extra of [{ check: checkOf(wizard, { phase: "before" }) }, { busy: true }, {}]) assert.match(drawn(drawPlanStep, planOf(wizard, null, extra)).text, /your Wizard result,estimate.*Your 10 shipments/);
 {
   const root = drawn(drawAddStep, addStepModel({ addRows, activePage: sellerPage("Seller02") }));
   assert.match(root.text, /Seller 1 of 2.*3 of 5 copies in cart.*Seller02.*In cart ×1.*ADD ×1.*Click ADD.*Add selected articles/);
@@ -251,14 +336,5 @@ assert.match(drawn(drawPlanStep, planOf(wizard, { ...plan(wizard), unshownCopies
   await click(root, "Use this cart for a new plan"); assert.equal(calls.pop()[0], "new-plan");
   root = drawn(drawCheckStep, check(seen([0, 1], [1, 1])));
   assert.match(root.text, /Your cart matches the plan.*€324\.13 from 1 seller.*Check out on Cardmarket as usual\. KAIKATA never places the order\./);
-}
-{
-  const { Node } = fakeDocument(), root = new Node("div");
-  const base = planOf(cart, plan(cart));
-  const seller = { key: "0", name: "Seller06", country: "Italy", code: "IT", dropped: false, added: 0, removed: 18, total: "€10.09", rows: [] };
-  drawPlanStep(root, { ...base, changes: [seller] }, () => {});
-  drawPlanStep(root, { ...base, badge: null, changes: [seller] }, () => {});
-  assert.doesNotMatch(root.text, /Confirmed|null/);
-  assert.match(root.text, /Seller06−18/, "no stray 0 for a seller without additions");
 }
 console.log("✓ panel-plan-add-check: plan, add and check models and DOM");

@@ -1,13 +1,13 @@
 // Which stock offers may be used: only stock of the applied wants list, the Wizard's own choices
 // where no list is applied, and cart cards outside the list stay in the plan.
 import assert from "node:assert/strict";
-import { applyWantsCapture, stockCaptures } from "../src/candidates-flow.mjs?v=20261224j";
-import { host } from "../src/host.mjs?v=20261224j";
-import { listsStepModel } from "../src/panel-step-lists.mjs?v=20261224j";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261224j";
+import { applyWantsCapture, stockCaptures } from "../src/candidates-flow.mjs?v=20261224k";
+import { host } from "../src/host.mjs?v=20261224k";
+import { listsStepModel } from "../src/panel-step-lists.mjs?v=20261224k";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261224k";
 import { LIST, SOURCES, addsOf, capture, copiesOf, findItem, listData, merge, state, stockRow, suite, wizardData, wizardResult, withStock, plain, start } from "./helpers/december.mjs";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224j";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224j";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224k";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224k";
 
 const { test, finish } = suite("stock-rules");
 const entity = "Crystalline Entity", OTHER = "777";

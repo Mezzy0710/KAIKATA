@@ -1,16 +1,16 @@
 // Which stock offers exist: one article is one listing, only offers that were really read count,
 // a page read replaces what it covers, and a small cheap lot never hides a bigger one.
 import assert from "node:assert/strict";
-import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261224j";
-import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261224j";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261224j";
-import { computeSellerSavings } from "../src/seller-savings.mjs?v=20261224j";
-import { describeCandidateImpact } from "../src/candidate-impact.mjs?v=20261224j";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261224j";
-import { planProgress } from "../src/plan-progress.mjs?v=20261224j";
-import { withEstimatedTrustee } from "../src/seller-cost.mjs?v=20261224j";
-import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261224j";
-import { applyWantsCapture, mergeStock, stockOutcomes } from "../src/candidates-flow.mjs?v=20261224j";
+import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261224k";
+import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261224k";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261224k";
+import { computeSellerSavings } from "../src/seller-savings.mjs?v=20261224k";
+import { describeCandidateImpact } from "../src/candidate-impact.mjs?v=20261224k";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261224k";
+import { planProgress } from "../src/plan-progress.mjs?v=20261224k";
+import { withEstimatedTrustee } from "../src/seller-cost.mjs?v=20261224k";
+import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261224k";
+import { applyWantsCapture, mergeStock, stockOutcomes } from "../src/candidates-flow.mjs?v=20261224k";
 import {
   LIST, SOURCES, addsOf, capture, cartResult, copiesOf, extension, findItem, fullStock, groupsNow, itemsOf, listData, merge, optimizeCart,
   plain, round, state, stockRow, suite, wizardResult, withStock
@@ -70,7 +70,7 @@ for (const [source, prepare] of SOURCES) {
     const sameCopies = shown.droppedSellers.length === 0 && copiesOf(shown.selectedOffers) === copiesOf(itemsOf(state.parsed).map(({ item }) => ({ requiredQuantity: item.quantity })));
     assert.equal(sameCopies, true, "the plan is the cart");
     assert.ok(Math.abs(shown.savings) < 0.005, `${shown.savings}`);
-    assert.equal(planStepModel({ parsed: state.parsed, result: shown }).saving, "No cheaper split found");
+    assert.equal(planStepModel({ parsed: state.parsed, result: shown }).saving.text, "same as now");
   });
 
   await test(`${source}: an older capture does not overwrite a newer price`, () => {
@@ -179,7 +179,7 @@ for (const [source, prepare] of SOURCES) {
 
 // The real lists on both sides use different words for the same copy ("NM", "Near Mint").
 await test("a new price does not change a Wizard shipment, unless the value needs a dearer method", async () => {
-  const { estimateSellerCost } = await import("../src/seller-cost.mjs?v=20261224j");
+  const { estimateSellerCost } = await import("../src/seller-cost.mjs?v=20261224k");
   const { buildShippingIndex } = await import("../src/parser.mjs?v=20260924c");
   const rows = buildShippingIndex(state.shippingData);
   wizardResult();
@@ -262,7 +262,8 @@ await test("the Plan step names the reason of an unused offer, and a new price",
   const stock = [stockRow(own, { price: 5.5 }), stockRow(own, { idArticle: "1", price: null }), stockRow(own, { idArticle: "2", language: "German" })];
   const { result } = withStock([capture(own.seller.sellerName, stock)]);
   const model = planStepModel({ parsed: state.parsed, result, outcomes: stockOutcomes() });
-  assert.deepEqual(model.unused.rows.map(row => row.reason), ["Price or quantity not read", "Not the Wizard's language or condition"]);
+  const seller = model.sellers.buy.find(one => one.name === own.seller.sellerName);
+  assert.deepEqual(seller.others.map(row => row.reason), ["Not the Wizard's language or condition", "Price or quantity not read"]);
   assert.ok(model.how.some(line => /1 article has a new price in the seller stock/.test(line)), model.how.join("\n"));
 });
 
@@ -349,7 +350,7 @@ await test("a page read again also replaces that page of an unfinished walk", as
 });
 
 await test("the check in the app and in the extension accept the same offers", async () => {
-  const { isReadableOffer } = await import("../src/offer-check.mjs?v=20261224j");
+  const { isReadableOffer } = await import("../src/offer-check.mjs?v=20261224k");
   const base = { idArticle: "1", cardName: "Card", price: 1, available: 1 };
   const values = { idArticle: ["1", 1, "", null, "0", "x1", undefined], cardName: ["Card", "", " ", null], price: [0, 1, -1, null, "1", Number.NaN, Infinity, undefined], available: [1, 30, 0, -1, 1.5, null, "2", undefined], stockUnknown: [true, false, undefined] };
   for (const [field, options] of Object.entries(values)) for (const value of options) {

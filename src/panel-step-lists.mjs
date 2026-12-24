@@ -1,8 +1,8 @@
 // The wants list part of the Cart screen (panel-step-cart.mjs). The model reads the applied wants capture and the app's own
 // quantities; every action goes back to an existing control (see panel-flow.mjs).
-import { captureAge } from './page-captures.mjs?v=20261224j';
-import { makeVariantKey } from './offer-groups.mjs?v=20261224j';
-import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261224j';
+import { captureAge } from './page-captures.mjs?v=20261224k';
+import { makeVariantKey } from './offer-groups.mjs?v=20261224k';
+import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261224k';
 
 const PREFERENCES = [['any', 'Any'], ['prefer', 'Prefer'], ['require', 'Require'], ['exclude', 'Exclude']];
 const REASONS = {

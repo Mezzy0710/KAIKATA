@@ -7,13 +7,13 @@
 // ORDER_RUNS=2000 for a longer run, ORDER_SEED for another one.
 import assert from "node:assert/strict";
 import { LIST, round, start, state, optimizeCart } from "./helpers/december.mjs";
-import { offerContext, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261224j";
-import { host } from "../src/host.mjs?v=20261224j";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224j";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224j";
-import { rememberResult } from "../src/page-captures.mjs?v=20261224j";
-import { withEstimatedTrustee } from "../src/seller-cost.mjs?v=20261224j";
-import { baseResult } from "../src/wizard-results.mjs?v=20261224j";
+import { offerContext, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261224k";
+import { host } from "../src/host.mjs?v=20261224k";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224k";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224k";
+import { rememberResult } from "../src/page-captures.mjs?v=20261224k";
+import { withEstimatedTrustee } from "../src/seller-cost.mjs?v=20261224k";
+import { baseResult } from "../src/wizard-results.mjs?v=20261224k";
 
 host.surface = "panel"; // totals with estimated trustee fees
 console.info = () => {};
@@ -130,10 +130,15 @@ for (let run = 0; run < RUNS;) {
     used.set(articleId, (used.get(articleId) || 0) + requiredQuantity);
   }
   for (const [id, copies] of used) assert.ok(copies <= known.get(id).copies, `${label}: article ${id} oversold`);
-  // Copies that the seller's newest page does not show are named, and only those.
+  // Copies that the newest reading of an article (page or Wizard result) does not show are named, and only those.
   const unshown = [...used].flatMap(([id, copies]) => {
     const page = captures.find((capture) => capture.sellerName === known.get(id).seller), chosen = results.filter((capture) => capture.data.sellers.some((seller) => seller.articles.some((article) => article.idArticle === id)));
-    if (!page || !chosen.length || chosen.some((capture) => capture.capturedAt > page.capturedAt)) return [];
+    if (!chosen.length) return [];
+    const newer = chosen.filter((capture) => !page || capture.capturedAt > page.capturedAt).sort((a, b) => (a.capturedAt < b.capturedAt ? 1 : -1))[0];
+    if (newer) {
+      const took = sum(newer.data.sellers.flatMap((seller) => seller.articles).filter((article) => article.idArticle === id).map((article) => article.quantity));
+      return took < copies ? [`${known.get(id).seller} ${copies} ${took}`] : [];
+    }
     const shown = page.offers.find((offer) => offer.idArticle === id)?.available || 0;
     return shown < copies ? [`${page.sellerName} ${copies} ${shown}`] : [];
   });

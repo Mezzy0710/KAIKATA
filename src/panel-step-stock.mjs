@@ -1,18 +1,16 @@
-// Stock step of the side panel: which sellers of this cart or Wizard result were checked, what each
-// has on the selected wants list and what that does to the total. Pure model + DOM + run control.
-// Requests stay in the content script (extension/stock-sync-content.js); captures never move the
-// flow, only the user's own click does (panel-steps.mjs).
-import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261224j';
-import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261224j';
-import { normalizeSellerName } from './candidates.mjs?v=20261224j';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261224j';
-import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261224j';
-import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261224j';
-import { CAPTURES_KEY } from './page-captures.mjs?v=20261224j';
-import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261224j';
+// The seller check of the Plan screen: which sellers were read, for this cart or Wizard result, and
+// the run itself. Pure model + its status line + run control. What the stock does to the plan is
+// panel-step-plan.mjs. Requests stay in the content script (extension/stock-sync-content.js).
+import { normalizeSellerName } from './candidates.mjs?v=20261224k';
+import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261224k';
+import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261224k';
+import { CAPTURES_KEY, captureAge } from './page-captures.mjs?v=20261224k';
+import { svgIcon } from './panel-icons.mjs?v=20261224k';
+import { alertBox, button, count, el, icon, mountView } from './panel-view.mjs?v=20261224k';
 
 const nameKey = normalizeSellerName;
 const LOCK_POLL_MS = 10_000;
+const EARLIER_MS = 10 * 60_000; // without a run in memory (a reload), stock older than this was read earlier
 
 export function isCardmarketUrl(value) {
   try {
@@ -22,12 +20,12 @@ export function isCardmarketUrl(value) {
 }
 
 // ── one run ───────────────────────────────────────────────────────────────────────────────
-// run: { active, adopted, reached, runId, tabId, wantsListId, targets, current, outcomes, savedCount, last, cancelling, ended }
+// run: { active, adopted, reached, startedAt, runId, tabId, wantsListId, targets, current, outcomes, savedCount, last, cancelling, ended }
 export function reduceStockRun(run, event) {
   if (event.type === 'start') {
     const targets = event.targets || [];
     return {
-      active: true, adopted: event.adopted === true, reached: false, runId: event.runId, tabId: event.tabId ?? null,
+      active: true, adopted: event.adopted === true, reached: false, startedAt: event.startedAt ?? Date.now(), runId: event.runId, tabId: event.tabId ?? null,
       wantsListId: String(event.wantsListId || ''), targets: targets.map(target => target.sellerName),
       // An adopted run says which seller it is reading with its next message.
       current: targets.length ? { name: targets[0].sellerName, page: 0, pages: 0 } : null,
@@ -67,149 +65,22 @@ function finishRun(run, result) {
   };
 }
 
-// ── what the stock does to the plan ───────────────────────────────────────────────────────
-const captureSignature = capture => [nameKey(capture.sellerName), capture.capturedAt, capture.wantsListId, capture.offers?.length, capture.sellerCountry, capture.shippingCostOverride].join('|');
-const offerId = (sellerName, idArticle) => `${nameKey(sellerName)}|${idArticle}`;
-const candidateIds = result => new Set((result?.selectedOffers || []).filter(offer => offer.source === 'candidate').map(offer => offerId(offer.sellerName, offer.articleId)));
-const cardKey = name => normalizeOfferKey(String(name || ''));
-
-// Compares one capture per tick, so drawing never waits, and keeps every result until the cart,
-// the demand or the capture changes. read() → { parsed, key, offerGroups(), unresolved }; merge and
-// optimize are the app's own, so the numbers here are the plan's numbers.
-export function createStockComparer({ read, merge, optimize, planCaptures = captures => captures, defer = work => setTimeout(work, 0), onChange = () => {} }) {
-  let context = null, wanted = [], scheduled = false;
-
-  function currentContext() {
-    const { parsed, key, offerGroups, unresolved } = read();
-    if (!context || context.parsed !== parsed || context.key !== key) {
-      context = { parsed, key, unresolved, groups: null, offerGroups, merged: new Map(), results: new WeakMap(), entries: new Map(), full: new Map() };
-    }
-    return context;
-  }
-  const cartOf = ctx => ({ sellers: ctx.parsed?.sellers || [], offerGroups: ctx.groups ||= ctx.offerGroups() });
-  function mergeFor(ctx, captures) {
-    const signature = captures.map(captureSignature).join(';');
-    if (!ctx.merged.has(signature)) ctx.merged.set(signature, merge(ctx.parsed.sellers, cartOf(ctx).offerGroups, captures));
-    return ctx.merged.get(signature);
-  }
-  // Wizard results are scored with and without the estimated trustee fee.
-  function optimizeOnce(ctx, sellers, groups) {
-    const kind = sellers.some(seller => seller?.trusteeUnknown === true) ? 'plain' : 'known';
-    if (!ctx.results.has(groups)) ctx.results.set(groups, {});
-    return ctx.results.get(groups)[kind] ||= optimize(sellers, groups);
-  }
-  const savings = (ctx, captures) => computeSellerSavings({
-    cart: cartOf(ctx), captures, mergeFor: subset => mergeFor(ctx, subset), optimize: (sellers, groups) => optimizeOnce(ctx, sellers, groups)
-  });
-
-  function compareCapture(ctx, capture) {
-    const inCart = new Set((ctx.parsed.sellers || []).flatMap(seller => (seller.items || []).map(item => cardKey(item.cardName))));
-    const offers = (capture.offers || []).map(offer => {
-      const { stats } = merge(ctx.parsed.sellers, cartOf(ctx).offerGroups, [{ ...capture, offers: [offer] }]);
-      if (stats.unreadable) return 'unreadable';
-      if (stats.notInCart) return inCart.has(cardKey(offer.cardName)) ? 'not-compared' : 'not-in-cart';
-      if (stats.alreadyInCart) return 'in-cart';
-      if (stats.otherPrinting) return 'other-printing';
-      if (stats.otherCopy) return 'other-copy';
-      return stats.excludedByDemand || stats.excludedByPreference ? 'settings' : 'compared';
-    });
-    const { rows: [row], fullResult } = savings(ctx, [capture]);
-    return { row, offers, alone: candidateIds(fullResult) };
-  }
-  function compareAll(ctx, captures) {
-    const { rows, planSaving, estimate } = savings(ctx, captures);
-    // What the plan will really use: the same comparison the Plan step runs, with the other Wizard results.
-    const all = planCaptures(captures);
-    const { impact, result } = optimizeWithCandidates({
-      cart: cartOf(ctx), captures: all, merged: mergeFor(ctx, all), optimize: (sellers, groups) => optimizeOnce(ctx, sellers, groups)
-    });
-    return { rows, planSaving, estimate, used: impact.state === 'improved' ? candidateIds(result) : new Set() };
-  }
-  const guarded = (work, fallback) => {
-    try { return work(); } catch (error) { console.warn('[KAIKATA] Could not compare seller stock.', error); return fallback; }
-  };
-  const allSignature = () => wanted.map(captureSignature).join(';');
-
-  function step() {
-    scheduled = false;
-    const ctx = currentContext();
-    const next = wanted.find(capture => !ctx.entries.has(captureSignature(capture)));
-    if (next) ctx.entries.set(captureSignature(next), guarded(() => compareCapture(ctx, next), { failed: true }));
-    else if (wanted.length && !ctx.full.has(allSignature())) {
-      ctx.full.clear();
-      ctx.full.set(allSignature(), guarded(() => compareAll(ctx, wanted), { failed: true, rows: [], planSaving: null, used: new Set() }));
-    } else return;
-    onChange();
-  }
-
-  function update(captures = []) {
-    wanted = captures;
-    const ctx = currentContext();
-    if (ctx.unresolved || !ctx.parsed?.sellers?.length) return { entries: new Map(), full: null, blocked: true };
-    const full = ctx.full.get(allSignature()) || null;
-    if (wanted.length && !full && !scheduled) { scheduled = true; defer(step); }
-    return {
-      entries: new Map(wanted.filter(capture => ctx.entries.has(captureSignature(capture))).map(capture => [nameKey(capture.sellerName), ctx.entries.get(captureSignature(capture))])),
-      full, blocked: false
-    };
-  }
-  return { update };
-}
-
 // ── model ─────────────────────────────────────────────────────────────────────────────────
-const LABELS = {
-  used: ['Used in the plan', 'success'], 'in-cart': ['Already in your cart', 'info'], none: ["Doesn't lower your total", 'muted'],
-  settings: ["Doesn't match your list settings", 'warning'], 'not-in-cart': ['Not in your cart', 'muted'],
-  'other-printing': ['No exact printing match', 'muted'], 'other-copy': ["Not the Wizard's language or condition", 'muted'], unreadable: ['Price or quantity not read', 'warning'],
-  'not-compared': ['Not compared', 'warning'], 'not-needed': ['Not needed in the plan', 'muted'], pending: ['Comparing…', 'muted']
-};
-
-function offerLabel(kind, id, entry, full) {
-  if (!kind) return 'pending';
-  // More copies of an article that is already in the cart.
-  if (kind === 'in-cart' && full?.used.has(id)) return 'used';
-  if (kind !== 'compared') return kind;
-  if (full?.used.has(id)) return 'used';
-  if (entry.row.saving === null || full?.failed) return 'not-compared';
-  if (entry.row.saving <= SAVINGS_EPSILON || !entry.alone.has(id)) return full ? 'none' : 'pending';
-  return full ? 'not-needed' : 'pending';
+// "1 to 3 min" from the waiting times of the stock plan (seller-stock-sync.mjs); loading comes on top.
+function minutes({ minWaitSeconds, maxWaitSeconds }) {
+  const low = Math.max(1, Math.ceil(minWaitSeconds / 60)), high = Math.max(low, Math.ceil(maxWaitSeconds / 60));
+  return low === high ? `about ${low} min` : `about ${low} to ${high} min`;
 }
+const agoText = (capturedAt, now) => captureAge({ capturedAt }, now).text;
 
-function describeStock(capture, { comparison, planNames, wizard }) {
-  const offers = capture.offers || [], key = nameKey(capture.sellerName);
-  const usable = !planNames || planNames.has(key);
-  const entry = usable ? comparison?.entries?.get(key) : null, full = comparison?.full || null;
-  const kinds = offers.map((offer, index) => !usable || comparison?.blocked || entry?.failed ? 'not-compared'
-    : offerLabel(entry?.offers[index], offerId(capture.sellerName, offer.idArticle), entry, full));
-  const shown = offers.map((offer, index) => ({
-    key: String(offer.idArticle), name: String(offer.cardName || ''),
-    meta: [offer.expansion, offer.condition, offer.language, offer.foil && 'Foil', offer.signed === true && 'Signed', offer.altered === true && 'Altered'].filter(Boolean).join(' · '),
-    price: panelMoney(offer.price), quantity: Number(offer.available) > 0 ? `${offer.available} available` : '',
-    label: LABELS[kinds[index]][0], tone: LABELS[kinds[index]][1]
-  }));
-  const cards = new Set(offers.map(offer => cardKey(offer.cardName))).size;
-  const stock = { summary: offers.length ? `${count(offers.length, 'offer')} for ${count(cards, 'card')} on your list` : 'Nothing from your list', outcome: '', amount: '', estimate: false, offers: shown };
-  if (!offers.length) return stock;
-  if (!usable) return { ...stock, outcome: 'Not used: read for another wants list' };
-  if (comparison?.blocked) return { ...stock, outcome: 'Not compared yet: some card details are missing' };
-  if (!entry) return { ...stock, outcome: comparison ? 'Comparing with your cart…' : '' };
-  const saves = entry.row?.saving > SAVINGS_EPSILON;
-  if (entry.failed || (!saves && kinds.includes('not-compared') && entry.row.saving !== null)) {
-    return { ...stock, outcome: `KAIKATA could not compare these offers with your ${wizard ? 'Wizard result' : 'cart'}` };
-  }
-  const estimate = entry.row.estimate === true;
-  if (saves) { const { amount, detail } = describeSellerSaving(entry.row); return { ...stock, amount, outcome: detail, estimate }; }
-  return { ...stock, estimate, outcome: entry.row.saving === null ? describeSellerSaving(entry.row).detail : "Doesn't lower your total" };
-}
-
-const EMPTY_STOCK = { summary: '', outcome: '', amount: '', estimate: false, offers: [] };
-
+// phase: "before", "done" or "skipped" (checkPhase in panel-steps.mjs). planNames: the sellers whose
+// stock the plan can use. One count covers every seller of this cart or Wizard result and every other
+// seller whose stock is used, so the check and the plan never name two different numbers.
 export function stockStepModel({
-  parsed = null, wantsListId = '', captures = [], planNames = null, comparison = null, run = null, activePage = {}, excludedNote = '',
+  parsed = null, phase = 'before', wantsListId = '', captures = [], planNames = null, run = null, ending = false, activePage = {}, excludedNote = '',
   storageError = '', notice = '', manual = null, editable = true, now = Date.now()
 } = {}) {
   const sellers = parsed?.sellers || [];
-  const wizard = /wizard/i.test(String(parsed?.source || ''));
   const source = deriveSellerStockSource({ parsedSellers: sellers, parsedSource: parsed?.source });
   const plan = buildSellerStockPlan({ sellers: source.sellers, source: source.source, wantsListId, captures, now });
   const listId = plan.wantsListId;
@@ -218,196 +89,157 @@ export function stockStepModel({
   const running = shownRun?.active === true, ended = shownRun?.ended || null, stopped = ended?.started ? ended : null;
   const byName = new Map(captures.map(capture => [nameKey(capture.sellerName), capture]));
   const readable = new Set(source.sellers.map(seller => nameKey(seller.sellerName)));
-  const sameList = capture => Boolean(listId) && String(capture?.wantsListId || '') === listId;
-  const context = { comparison, planNames, wizard };
+  const usable = capture => (planNames ? planNames.has(nameKey(capture.sellerName)) : String(capture.wantsListId || '') === listId);
+  const earlier = capture => Date.parse(capture.capturedAt) < (shownRun?.startedAt ?? now - EARLIER_MS);
 
+  // status: waiting | reading | checked | partial | failed | skipped
   const rows = [], seen = new Set();
   for (const seller of sellers) {
     const name = String(seller.sellerName || '').trim(), key = nameKey(name);
-    const row = { key: `${key || 'unnamed'}-${rows.length}`, name: name || 'Unnamed seller', status: 'waiting', detail: '', ...EMPTY_STOCK };
+    const row = { key: key || `unnamed-${rows.length}`, name: name || 'Unnamed seller', country: seller.sellerCountry || '', status: 'waiting', detail: '', age: '' };
     if (!readable.has(key)) { rows.push({ ...row, status: 'skipped', detail: 'This seller’s name could not be read.' }); continue; }
     if (seen.has(key)) continue;
     seen.add(key);
-    const capture = sameList(byName.get(key)) ? byName.get(key) : null;
+    const found = byName.get(key), capture = listId && String(found?.wantsListId || '') === listId ? found : null;
     const age = now - Date.parse(capture?.capturedAt || ''), fresh = age >= 0 && age <= SELLER_STOCK_CAPTURE_TTL_MS;
     const outcome = shownRun?.outcomes[key];
+    if (capture && fresh) row.age = agoText(capture.capturedAt, now);
     if (running && shownRun.current && nameKey(shownRun.current.name) === key) {
       const { page, pages } = shownRun.current;
       row.status = 'reading';
       row.detail = `Reading page ${pages ? Math.min(page + 1, pages) : page + 1}${pages ? ` of ${pages}` : ''}`;
-    } else if (listId && reusableCapture(capture, listId, now)) {
-      Object.assign(row, { status: 'checked' }, describeStock(capture, context));
-    } else if (capture && fresh) {
+    } else if (listId && reusableCapture(capture, listId, now)) row.status = 'checked';
+    else if (capture && fresh) {
       const mine = stopped?.cancelled && shownRun.last === key;
-      Object.assign(row, { status: 'partial' }, capture.offers?.length ? describeStock(capture, context) : EMPTY_STOCK,
-        { detail: mine ? 'You stopped the check before its last page.' : capture.stoppedReason || 'Some of its pages were not read.' });
-    } else if (outcome && !outcome.saved) {
-      Object.assign(row, { status: 'failed', detail: outcome.reason || 'The page could not be read.' });
-    } else if (stopped && (shownRun.adopted || shownRun.targets.some(target => nameKey(target) === key))) {
-      Object.assign(row, { status: 'skipped', detail: stopped.cancelled ? 'You stopped the check.' : 'The check stopped before this seller.' });
-    } else if (capture) row.detail = 'Last checked more than 24 hours ago.';
+      Object.assign(row, { status: 'partial', detail: mine ? 'You stopped the check before its last page.' : capture.stoppedReason || 'Some of its pages were not read.' });
+    } else if (outcome && !outcome.saved) Object.assign(row, { status: 'failed', detail: outcome.reason || 'The page could not be read.' });
+    else if (stopped && (shownRun.adopted || shownRun.targets.some(target => nameKey(target) === key))) {
+      Object.assign(row, { status: 'skipped', detail: stopped.cancelled ? 'Not read: you stopped the check.' : 'Not read: the check stopped before this seller.' });
+    } else if (capture) row.detail = 'Last read more than 24 hours ago.';
+    else if (found) row.detail = 'Read for another wants list.';
     rows.push(row);
   }
-
-  const total = rows.length, checked = rows.filter(row => row.status === 'checked').length;
-  const remaining = readable.size - checked, open = total - checked;
-  const title = `${checked} of ${count(total, 'seller')} checked`;
-  // Only stock the plan can use: from sellers outside this cart, or read for another list.
-  const others = captures.filter(capture => !readable.has(nameKey(capture.sellerName)) || !sameList(capture)).map(capture => ({
-    key: `other-${nameKey(capture.sellerName)}`, name: capture.sellerName, status: 'other',
-    detail: readable.has(nameKey(capture.sellerName)) ? 'Read for another wants list.' : `Not in this ${wizard ? 'Wizard result' : 'cart'}.`,
-    ...describeStock(capture, context)
-  }));
-
-  const pageOk = isCardmarketUrl(activePage.url);
-  const blockedNote = !listId ? 'Read your wants list on the Cart screen first' : !readable.size ? 'No seller names to check' : !pageOk ? 'Open any Cardmarket tab first' : '';
-  const checkLabel = checked ? `Check the remaining ${count(remaining, 'seller')}` : stopped ? `Check the remaining ${count(remaining, 'seller')}` : 'Check seller stock';
-  const openNote = open ? `${count(open, 'seller')} not ${rows.some(row => row.status === 'partial') ? 'fully ' : ''}checked` : '';
-  const prepare = { label: 'Prepare buying plan →', action: 'finish-sync', disabled: false, note: openNote, noteAbove: Boolean(openNote) };
-  const outline = (action, label, disabled = false) => ({ action, label, style: 'btn btn-outline', disabled });
-  let primary, actions = [];
-  if (running) {
-    primary = { label: shownRun.cancelling ? 'Stopping…' : 'Stop', action: 'cancel-stock', disabled: shownRun.cancelling, note: '', noteAbove: false };
-  } else if (stopped || (readable.size && !remaining)) {
-    primary = prepare;
-    if (remaining) actions.push(outline('check-stock', checkLabel, Boolean(blockedNote)));
-  } else {
-    primary = { label: checkLabel, action: 'check-stock', disabled: Boolean(blockedNote), note: blockedNote || (checked ? openNote : ''), noteAbove: !blockedNote && checked > 0 };
-    if (captures.length) actions.push(outline('finish-sync', 'Prepare buying plan →'));
-    actions.push({ action: 'skip-sync', label: 'Skip, plan with the cart only', style: 'link-btn', disabled: false });
+  for (const capture of captures) {
+    const key = nameKey(capture.sellerName);
+    if (readable.has(key) || !usable(capture)) continue;
+    const complete = reusableCapture(capture, capture.wantsListId, now);
+    rows.push({ key, name: capture.sellerName, country: capture.sellerCountry || '', outside: true, status: complete ? 'checked' : 'partial',
+      detail: complete ? '' : capture.stoppedReason || 'Some of its pages were not read.', age: agoText(capture.capturedAt, now) });
   }
-  if (!running && activePage.type === 'seller-offers' && /[?&]idWantslist=\d+/i.test(activePage.url || '')) {
-    actions.push(outline('capture-full', "Load this seller's stock", manual?.busy === true), outline('capture-page', 'Capture this page only', manual?.busy === true));
+
+  const total = rows.length, checked = rows.filter(row => row.status === 'checked').length, remaining = plan.targets.length;
+  const pageOk = isCardmarketUrl(activePage.url);
+  const blocked = !listId ? 'Read your wants list on the Cart screen first' : !readable.size ? 'No seller names to check'
+    : remaining && !pageOk ? 'Open any Cardmarket tab first' : '';
+  const used = rows.filter(row => row.age).map(row => byName.get(row.key)).filter(earlier);
+  const oldest = used.length ? agoText(used.reduce((old, capture) => (capture.capturedAt < old.capturedAt ? capture : old)).capturedAt, now).replace(/^Read /, '') : '';
+  const note = !used.length ? '' : used.length === 1 ? `1 seller read ${oldest}` : `${used.length} sellers read earlier, the oldest ${oldest}`;
+  const again = (label, action = 'check-stock') => (editable ? { action, label, disabled: Boolean(blocked), title: blocked } : null);
+  let status = null;
+  if (running) {
+    status = { kind: 'running', name: shownRun.current?.name || '', text: `${checked} of ${total} read`, note: '', percent: total ? Math.round((checked / total) * 100) : 0,
+      action: { action: 'cancel-stock', label: shownRun.cancelling ? 'Stopping…' : 'Stop', disabled: shownRun.cancelling, title: '' } };
+  } else if (phase === 'skipped') status = { kind: 'none', text: 'Seller pages not used', note: '', action: again('Look for better offers') };
+  else if (phase === 'done') {
+    status = checked === total ? { kind: 'ok', text: total === 1 ? 'The seller was read' : `All ${total} sellers read`, note, action: null }
+      : { kind: 'warning', text: `${checked} of ${count(total, 'seller')} fully read`, note, action: remaining ? again(remaining === 1 ? 'Read the last one' : `Read the other ${remaining}`) : null };
+  }
+
+  // The footer before the check. With every seller read it goes on without a request.
+  const start = running || ending || phase !== 'before' ? null : {
+    primary: {
+      label: 'Look for better offers', glyph: 'search', action: 'check-stock', disabled: Boolean(blocked),
+      note: blocked || (!remaining ? `Uses what was read ${oldest || 'just now'}. Nothing is read again`
+        : `Reads ${remaining < readable.size ? `${remaining} of your ${readable.size}` : readable.size === 1 ? 'your' : `your ${readable.size}`} sellers’ pages, ${minutes(plan)}`)
+    },
+    skip: { label: 'Skip, take it as it is', action: 'skip-sync', disabled: false }
+  };
+  const actions = [];
+  if (editable && !running) {
+    if (phase === 'before' && blocked && planNames?.size) actions.push({ action: 'finish-sync', label: 'Use the stock already read', disabled: false });
+    if (activePage.type === 'seller-offers' && /[?&]idWantslist=\d+/i.test(activePage.url || '')) {
+      for (const [action, label] of [['capture-full', "Load this seller's stock"], ['capture-page', 'Capture this page only']]) actions.push({ action, label, disabled: manual?.busy === true });
+    }
   }
 
   const alerts = [];
   if (storageError) alerts.push({ tone: 'danger', strong: '', text: storageError });
   if (notice) alerts.push({ tone: 'danger', strong: '', text: notice });
   if (ended?.error) alerts.push({ tone: 'danger', strong: '', text: ended.error });
-  else if (ended?.cancelled) alerts.push({ tone: 'info', strong: 'You stopped the check.', text: 'Everything read so far is kept.' });
-  else if (ended?.reason) alerts.push({ tone: 'warning', strong: 'The check stopped early.', text: `${ended.reason} Everything read so far is kept.` });
-  const saving = running ? null : savingAlert(comparison?.full, [...rows, ...others], remaining);
-  if (saving) alerts.push(saving);
+  else if (ended?.cancelled) alerts.push({ tone: 'info', strong: 'You stopped the check.', text: 'The plan uses everything read so far.' });
+  else if (ended?.reason) alerts.push({ tone: 'warning', strong: 'The check stopped early.', text: `${ended.reason} The plan uses everything read so far.` });
   if (manual?.message) alerts.push({ tone: 'info', strong: '', text: manual.message });
 
-  const hints = !running && remaining && !blockedNote && !stopped
-    ? [`Reads your sellers' pages one at a time: up to ${plan.pageBudget} pages, ${plan.estimatedDuration} plus loading.`,
-      'Keep this Cardmarket tab open and use another one meanwhile. The check stops at once if Cardmarket asks you to log in or slow down.'] : [];
+  const hints = [];
+  const otherList = planNames ? captures.filter(capture => !planNames.has(nameKey(capture.sellerName))).length : 0;
+  if (otherList) hints.push(`Stock of ${count(otherList, 'seller')} was read for another wants list and is not used.`);
   if (excludedNote) hints.push(excludedNote);
   const current = running && shownRun.current?.name;
   return {
-    title, checked, total, remaining, running, rows, others, alerts, hints, primary, editable, targets: plan.targets, plan,
-    actions: editable ? actions : [],
-    live: `${current ? `Reading ${current}. ` : ended ? 'Check ended. ' : ''}${title}.`
+    phase, running, ending, checked, total, remaining, sellers: rows, status, start, alerts, hints, actions, editable, targets: plan.targets, plan,
+    live: running ? `${current ? `Reading ${current}. ` : ''}${status.text}.` : ended ? `Check ended. ${checked} of ${count(total, 'seller')} fully read.` : ''
   };
 }
 
-function savingAlert(full, rows, remaining) {
-  if (!full || full.failed || !full.rows.length) return null;
-  const text = headline(full.rows, full.planSaving);
-  if (!text) return null;
-  if (full.planSaving > SAVINGS_EPSILON) {
-    const [, strong, rest] = text.match(/^(.*?\d\.\d\d(?: \(estimate\))?\.)\s*(.*)$/) || [null, '', text];
-    return { tone: 'success', strong, text: rest };
-  }
-  if (rows.some(row => row.offers.some(offer => offer.label === LABELS['not-compared'][0]))) return null;
-  return { tone: 'info', strong: '', text: remaining ? 'The stock checked so far does not lower your total.' : text };
-}
-
 // ── DOM ───────────────────────────────────────────────────────────────────────────────────
-// Icon and word for every state, so none depends on color.
-const STATES = { waiting: ['muted', 'clock', 'Waiting'], reading: ['info', 'loader', 'Reading'], checked: ['success', 'check', 'Checked'], partial: ['warning', 'alert', 'Partly read'], failed: ['danger', 'x', 'Failed'], skipped: ['muted', 'minus', 'Skipped'], other: ['muted', 'plus', 'Extra'] };
-const stateBadge = status => badge(...STATES[status]);
-
-function buildRow(row) {
-  const lines = [row.detail, row.summary].filter(Boolean).map(text => el('span', 'p-hint', text));
-  const outcome = row.outcome && el('span', 'stock-outcome',
-    row.amount && el('strong', 'stock-amount', row.amount), row.amount && ' ', row.outcome,
-    row.estimate && ' ', row.estimate && badge('info', 'info', 'Estimate'));
-  const head = el('span', 'stock-head', el('span', 'stock-name', row.name), stateBadge(row.status));
-  const text = el('span', 'stock-text', head, ...lines, outcome);
-  if (!row.offers.length) return [text];
-  return [disclosure(`stock-${row.key}`, false, [text], row.offers.map(offer => el('div', 'stock-offer',
-    el('span', 'p-min', el('span', 'stock-card', offer.name), el('span', 'p-hint', offer.meta)),
-    el('span', 'stock-price', offer.price, el('span', 'p-hint', offer.quantity)),
-    badge(offer.tone, '', offer.label))))];
-}
+const GLYPHS = { ok: ['check', 'p-good'], warning: ['alert', 'mark-warn'], none: ['store', ''] };
 
 const skeletons = new WeakMap();
 function skeletonOf(root) {
   if (skeletons.has(root)) return skeletons.get(root);
-  const part = (className, tag = 'div') => el(tag, className);
-  const parts = { alerts: part('p-stack'), title: part('p-title', 'h3'), bar: part('progress'), hints: part('p-stack'), list: part('list stock-list'), others: part('p-stack'), actions: part('p-stack stock-actions'), live: part('sr-only', 'p'), activeRow: '' };
-  parts.fill = el('span');
+  const parts = { shown: el('div', 'p-stack'), bar: el('div', 'progress'), fill: el('span'), live: el('p', 'sr-only') };
   parts.bar.append(parts.fill);
   parts.bar.setAttribute('role', 'progressbar');
-  parts.bar.setAttribute('aria-label', 'Sellers checked');
+  parts.bar.setAttribute('aria-label', 'Sellers read');
   parts.bar.setAttribute('aria-valuemin', '0');
-  parts.list.setAttribute('role', 'list');
   parts.live.setAttribute('role', 'status');
   parts.live.setAttribute('aria-live', 'polite');
-  root.replaceChildren(parts.alerts, el('div', 'stock-progress', parts.title, parts.bar), parts.hints, parts.list, parts.others, parts.actions, parts.live);
+  root.replaceChildren(parts.shown, parts.bar, parts.live);
   skeletons.set(root, parts);
   return parts;
 }
 
-export function drawStockStep(root, model, run) {
-  const parts = skeletonOf(root);
-  mountView(parts.alerts, model.alerts, alerts => alerts.map(alert => {
-    const node = alertBox(alert.tone, alert.strong, alert.text);
-    // The live region speaks for the step; only errors interrupt.
-    if (alert.tone !== 'danger') node.removeAttribute('role');
-    return node;
-  }));
-  if (parts.title.textContent !== model.title) parts.title.textContent = model.title;
+// The status line of the check with its notes. The live region stays, so it speaks at every change.
+export function drawStockStatus(root, model, run) {
+  const parts = skeletonOf(root), { status } = model;
+  parts.bar.hidden = status?.kind !== 'running';
   parts.bar.setAttribute('aria-valuenow', String(model.checked));
   parts.bar.setAttribute('aria-valuemax', String(model.total));
-  parts.bar.setAttribute('aria-valuetext', model.title);
-  parts.fill.style.width = `${model.total ? (model.checked / model.total) * 100 : 0}%`;
-  mountView(parts.hints, model.hints, hints => hints.map(text => el('p', 'p-hint', text)));
-
-  if (parts.list.children.length !== model.rows.length) {
-    parts.list.replaceChildren(...model.rows.map(() => {
-      const node = el('div', 'stock-row');
-      node.setAttribute('role', 'listitem');
-      return node;
-    }));
-  }
-  parts.list.dataset.running = String(model.running);
-  model.rows.forEach((row, index) => {
-    const node = parts.list.children[index];
-    node.dataset.state = row.status;
-    if (row.status === 'reading') node.setAttribute('aria-current', 'true'); else node.removeAttribute('aria-current');
-    mountView(node, row, buildRow);
-  });
-  const active = model.rows.findIndex(row => row.status === 'reading');
-  if (active >= 0 && parts.activeRow !== model.rows[active].key) scrollInside(parts.list, parts.list.children[active]);
-  parts.activeRow = active >= 0 ? model.rows[active].key : '';
-
-  mountView(parts.others, model.others, others => others.length ? [
-    el('h3', 'p-title', 'Other saved stock'),
-    el('p', 'p-hint', 'Not counted above. The plan can still use it.'),
-    el('div', 'list', ...others.map(row => el('div', 'stock-row', ...buildRow(row))))] : []);
-  mountView(parts.actions, model.actions, actions => actions.map(action =>
-    Object.assign(button(action.style, action.label, () => run(action.action), `stock-${action.action}`), { disabled: action.disabled })));
+  parts.fill.style.width = `${status?.percent || 0}%`;
   if (parts.live.textContent !== model.live) parts.live.textContent = model.live;
-}
-
-// Moves the list, never the page.
-function scrollInside(list, row) {
-  const bottom = row.offsetTop + row.offsetHeight;
-  if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
-  else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
+  const { alerts, hints, actions } = model;
+  mountView(parts.shown, { status, alerts, hints, actions }, () => {
+    const act = ({ action, label, disabled, title = '' }, className = 'link-btn') => Object.assign(button(className, label, () => run(action), `stock-${action}`), { disabled, title });
+    const [glyph, tone] = GLYPHS[status?.kind] || [];
+    const spinner = el('span', 'icon spin', svgIcon('loader'));
+    spinner.setAttribute('aria-hidden', 'true');
+    const mark = status && (status.kind === 'running' ? spinner : icon(glyph));
+    if (tone) mark.className += ` ${tone}`;
+    return [
+      status && el('div', 'p-status', mark, status.name && el('span', 'p-check-name', status.name), el('span', status.name ? 'p-check-count' : 'p-min', status.text),
+        status.action && act(status.action, 'link-btn p-end')),
+      status?.note && el('p', 'p-hint', status.note),
+      ...alerts.map(alert => {
+        const node = alertBox(alert.tone, alert.strong, alert.text);
+        if (alert.tone !== 'danger') node.setAttribute('role', 'note'); // the live region speaks; only errors interrupt
+        return node;
+      }),
+      ...hints.map(text => el('p', 'p-hint', text)),
+      actions.length > 0 && el('div', 'p-row', ...actions.map(action => act(action, 'btn btn-sm btn-outline')))
+    ];
+  });
 }
 
 // ── control ───────────────────────────────────────────────────────────────────────────────
-// read() → { parsed, captures (what the plan uses), activePage, … }; the rest of the model's input
-// lives here. dispatchFlow is only called for the user's own clicks.
+// read() → { parsed, phase, captures (what the plan uses), activePage, … }; the rest of the model's
+// input lives here. When a run ends, `loadStock` brings its captures to the plan and the check is done.
 export function createStockStep({
-  host, read, dispatchFlow, redraw, comparer,
+  host, read, dispatchFlow, redraw, loadStock = async () => {},
   onProgress = listener => globalThis.chrome?.runtime?.onMessage?.addListener?.(listener)
 }) {
-  let run = null, runParsed = null, wantsListId = '', listCaptures = [], notice = '', manual = null, starting = false, sequence = 0, poll = null, refreshing = null, again = false;
+  let run = null, runParsed = null, wantsListId = '', listCaptures = [], notice = '', manual = null, starting = false, sequence = 0, poll = null, refreshing = null, again = false, ending = false;
+  // A run this panel only follows is about the saved cart, which may load after it.
+  const ofCart = parsed => run?.adopted === true || runParsed === parsed;
 
   function apply(event) {
     run = reduceStockRun(run, event);
@@ -426,10 +258,24 @@ export function createStockStep({
     if (lock?.runId) {
       // Also right after a run: the tab answers before it releases its lock.
       if (run?.runId === String(lock.runId)) return;
-      apply({ type: 'start', adopted: true, runId: String(lock.runId), tabId: lock.tabId, wantsListId: '', targets: [] });
+      apply({ type: 'start', adopted: true, runId: String(lock.runId), tabId: lock.tabId, startedAt: Number(lock.startedAt) || Date.now(), wantsListId: '', targets: [] });
       runParsed = read().parsed;
-    } else if (run?.active) { run = null; apply({ type: 'lost' }); } else return;
+    } else if (run?.active) { await endCheck(true); } else return;
     redraw();
+  }
+
+  // A run that ended, was stopped or lost its tab: the plan follows without another press. Not for
+  // another cart, and not over a check that was already done or skipped.
+  async function endCheck(lost = false) {
+    const { parsed } = read(), mine = ofCart(parsed), followed = run?.adopted === true;
+    if (lost) { run = null; apply({ type: 'lost' }); }
+    if (!mine) return;
+    ending = true;
+    try { await Promise.all([refresh(), loadStock()]); } finally { ending = false; }
+    const now = read();
+    // Nobody can tell which sellers a followed run was for: it counts once one of this cart was read.
+    if (now.parsed === parsed && now.phase === 'before' && !run?.active && (!followed || model().checked > 0)) dispatchFlow({ type: 'finish-sync' });
+    else redraw();
   }
 
   // The selected list and what is saved for it, also when the cart was built from another list.
@@ -452,11 +298,10 @@ export function createStockStep({
     const { captures = [], ...input } = read();
     const known = new Set(captures.map(capture => nameKey(capture.sellerName)));
     // A finished run belongs to the cart it was started for.
-    const shown = run && (run.active || runParsed === input.parsed) ? run : null;
+    const shown = run && (run.active || ofCart(input.parsed)) ? run : null;
     return stockStepModel({
-      ...input, wantsListId, run: shown, notice, manual, editable, planNames: known,
-      captures: [...captures, ...listCaptures.filter(capture => !known.has(nameKey(capture.sellerName)) && !capture.stale)],
-      comparison: comparer.update(captures)
+      ...input, ending, wantsListId, run: shown, notice, manual, editable, planNames: known,
+      captures: [...captures, ...listCaptures.filter(capture => !known.has(nameKey(capture.sellerName)) && !capture.stale)]
     });
   }
 
@@ -466,9 +311,10 @@ export function createStockStep({
     try {
       await refresh();
       const page = await host.getActivePage();
-      const { plan } = model();
-      if (!isCardmarketUrl(page?.url)) { notice = 'Open any Cardmarket tab, then check seller stock.'; return; }
-      if (!plan.canRun) { notice = plan.wantsListId ? 'Every seller is already checked.' : 'Read your wants list on the Cart screen first.'; return; }
+      const { plan, targets } = model(), before = read().phase;
+      if (plan.wantsListId && plan.sellerCount && !targets.length) { if (before !== 'done') dispatchFlow({ type: 'finish-sync' }); return; }
+      if (!isCardmarketUrl(page?.url)) { notice = 'Open any Cardmarket tab, then look for better offers.'; return; }
+      if (!plan.canRun) { notice = plan.wantsListId ? 'No seller names to check.' : 'Read your wants list on the Cart screen first.'; return; }
       const runId = `stock-${Date.now()}-${++sequence}`;
       runParsed = read().parsed;
       apply({ type: 'start', runId, tabId: page.tabId, wantsListId: plan.wantsListId, targets: plan.targets });
@@ -480,7 +326,12 @@ export function createStockStep({
         result = await host.runSellerStockSync({ page, runId, targets: plan.targets, maxPages: plan.pageBudget });
         if (!result || result.code === 'no-script') result = lost();
       } catch { result = lost(); }
-      if (run?.runId === runId) apply({ type: 'finish', result });
+      if (run?.runId === runId) {
+        apply({ type: 'finish', result });
+        // Nothing was read: back to where the user was.
+        if (!run.ended.started && before !== 'before') dispatchFlow({ type: before === 'done' ? 'finish-sync' : 'skip-sync' });
+        else if (run.ended.started) await endCheck();
+      }
     } finally {
       starting = false;
       redraw();
@@ -495,7 +346,8 @@ export function createStockStep({
     apply({ type: 'cancel' }); redraw();
     const answer = await host.cancelSellerStockSync({ tabId, runId });
     if (!answer?.ok && run?.runId === runId && run.active) {
-      apply({ type: 'finish', result: { error: 'The Cardmarket tab of this check no longer answers. Everything saved so far is kept.' } });
+      apply({ type: 'finish', result: { error: 'The Cardmarket tab of this check no longer answers. Everything read so far is kept.' } });
+      await endCheck();
       redraw();
     }
   }
@@ -525,7 +377,8 @@ export function createStockStep({
       onProgress(message => {
         if (message?.type !== SELLER_STOCK_SYNC_PROGRESS_MESSAGE || !run?.active || message.runId !== run.runId) return false;
         apply({ type: 'progress', progress: message.progress });
-        if (message.progress?.phase === 'seller-complete' || message.progress?.phase === 'finished') void refresh();
+        if (message.progress?.phase === 'finished' && run.adopted) void endCheck();
+        else if (['seller-complete', 'finished'].includes(message.progress?.phase)) void refresh();
         redraw();
         return false;
       });
