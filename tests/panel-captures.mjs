@@ -5,10 +5,10 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 globalThis.window = { addEventListener() {}, dispatchEvent() {}, requestAnimationFrame: (run) => setTimeout(run, 0), setTimeout };
-const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261224g");
-const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261224g");
-const { state, ui } = await import("../src/app-context.mjs?v=20261224g");
-const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261224g");
+const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261224h");
+const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261224h");
+const { state, ui } = await import("../src/app-context.mjs?v=20261224h");
+const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261224h");
 ui.render = () => {};
 const importCart = (payload) => {
   state.parsed = parseExtractedCartPayload(JSON.stringify(payload), state.shippingData).parsed;

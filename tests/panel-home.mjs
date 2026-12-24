@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261224g';
-import { STEP_COPY } from '../src/panel-steps.mjs?v=20261224g';
+import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261224h';
+import { stageNumber } from '../src/panel-steps.mjs?v=20261224h';
 const cart = { parsed: { sellers: [{}] }, activePage: 'cart' };
 const pastLists = { ...cart, panelFlow: { listsAccepted: true } };
 const pastStock = { ...cart, candidateSellers: [{}], panelFlow: { listsAccepted: true, syncDone: true } };
@@ -10,20 +10,18 @@ const cases = [
   ['cart', {}], ['lists', cart], ['sync', pastLists], ['plan', pastStock], ['walk', plan],
   ['verify', { ...plan, confirmedPlan: { selectedTotal: 10, addRows: [] } }]
 ];
-assert.equal(homeTileStatus({ ...pastLists, candidateSellers: [{}] }).optimizer, 'Step 3 of 6 · Seller stock', 'saved stock alone does not finish the step');
+assert.equal(homeTileStatus({ ...pastLists, candidateSellers: [{}] }).optimizer, 'Step 2 of 3', 'saved stock alone does not finish the step');
 assert.equal(homeTileStatus().optimizer, 'No cart yet');
 for (const [index, [id, state]] of cases.entries()) {
-  assert.equal(homeTileStatus(state).optimizer, index === 0 ? 'No cart yet' : `Step ${index + 1} of 6 · ${STEP_COPY[id].title}`);
+  assert.equal(homeTileStatus(state).optimizer, index === 0 ? 'No cart yet' : `Step ${stageNumber(id)} of 3`, id);
 }
 assert.equal(homeTileStatus({ ...plan, planDone: true, optimizationResult: { savings: 12.4 } }).optimizer, 'Plan done · €12.40 saved');
 assert.equal(homeTileStatus({ ...plan, planDone: true, optimizationResult: { savings: 12.4, estimated: true } }).optimizer, 'Plan done · €12.40 saved (estimate)');
 for (const savings of [null, undefined, NaN, -2, 0]) {
   assert.equal(homeTileStatus({ ...plan, planDone: true, optimizationResult: { savings } }).optimizer, 'Plan done');
 }
-// A saved cart: the tile names its step and offers "Resume"; a finished plan or no cart does not.
-assert.equal(homeTileStatus(pastLists).resume, true);
-assert.equal(homeTileStatus().resume, false);
-assert.equal(homeTileStatus({ ...plan, planDone: true, optimizationResult: {} }).resume, false);
+assert.equal(homeTileStatus({ activePage: 'cart' }).optimizer, 'Ready for this page');
+assert.equal(homeTileStatus({ activePage: 'other' }).optimizer, 'No cart yet');
 {
   class Node {
     constructor(tag) { Object.assign(this, { tag, className: '', children: [], dataset: {}, attributes: {}, ownerDocument: doc }); }
@@ -37,30 +35,32 @@ assert.equal(homeTileStatus({ ...plan, planDone: true, optimizationResult: {} })
   }
   const doc = { createElement: tag => new Node(tag), createElementNS: (ns, tag) => new Node(tag) };
   const root = new Node('div'), opened = [];
-  renderPanelHome(root, pastLists, {}, null, id => opened.push(id));
+  globalThis.document = doc;
+  renderPanelHome(root, pastLists, { hits: 1, watches: 2 }, id => opened.push(id));
   const tiles = root.children[1].children;
-  assert.match(tiles[0].text, /Cart Optimizer.*Buy your cards for less.*Step 3 of 6 · Seller stock.*Resume/);
-  assert.match(tiles[1].text, /Watchlist.*Get told when prices drop/);
-  assert.match(tiles[2].text, /Price Guide.*See price trends/);
+  assert.match(tiles[0].text, /Cart Optimizer.*Step 2 of 3.*Fits this page/);
+  assert.match(tiles[1].text, /Watchlist.*1 price hit/);
+  assert.match(tiles[2].text, /Price Guide.*Coming later/);
+  assert.deepEqual([tiles[2].click, tiles[2].getAttribute('aria-disabled'), tiles[2].children.length], [undefined, 'true', 2], 'no action and no chevron');
   tiles[0].click(); assert.deepEqual(opened, ['optimizer']);
+  assert.doesNotMatch(root.text, /of 6/);
 }
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
-assert.match(html, /<button id="panelGoHome"[^>]*>.*Home<\/button>/, 'a Home button with an icon and the word');
-assert.match(html, /<button id="panelReset" class="btn btn-sm btn-outline"[^>]*>Start over<\/button>/);
+assert.match(html, /<button id="panelGoHome"[^>]*>Home<\/button>/, 'the word; panel-flow.mjs adds the icon');
+assert.match(html, /<button id="panelReset" class="tool-btn"[^>]*>Start over<\/button>/);
 assert.doesNotMatch(html, /Open in a tab|Start new cart/);
 for (const file of ['captures', 'shell', 'flow', 'home', 'step-cart', 'step-lists', 'step-check', 'step-plan', 'step-add', 'step-stock', 'step-views', 'watchlist']) {
   assert.doesNotMatch(readFileSync(new URL(`../src/panel-${file}.mjs`, import.meta.url), 'utf8'), /Send plan again|EX\+|Open in a tab|Start new cart|STEP 3|Wants lists and Wizard review/, file);
 }
 assert.match(css, /surface-panel \.tiles\{[^}]*grid-auto-rows:1fr/, 'all tiles are as high as the highest');
-for (const hits of [0, 1, 4]) assert.equal(homeTileStatus({}, { hits, watches: 5 }).watchlist, `${hits} price ${hits === 1 ? 'hit' : 'hits'} · 5 watches`);
+for (const [hits, watches, text] of [[0, 0, 'No watches yet'], [0, 1, '1 watch, no price hit'], [0, 5, '5 watches, no price hit'], [1, 5, '1 price hit'], [4, 5, '4 price hits']]) assert.equal(homeTileStatus({}, { hits, watches }).watchlist, text);
+assert.equal(homeTileStatus({}, { failed: true }).watchlist, 'Could not be read');
 const now = Date.parse('2026-12-21T12:00Z');
 for (const [days, age] of [[0, 'today'], [1, 'yesterday'], [8, '8 days ago']]) {
   const savedAt = now - days * 86400000;
   assert.equal(dataAge(savedAt, now), age);
-  assert.equal(homeTileStatus({}, {}, { savedAt, now }).guide, `Daily prices loaded ${age}`);
 }
 assert.equal(dataAge('bad', now), 'age unknown');
-assert.equal(homeTileStatus().guide, 'Daily prices not loaded');
 for (const type of ['cart', 'wizard', 'wants-list', 'seller-offers']) assert.equal(suggestedTile(type), 'optimizer');
 assert.equal(suggestedTile('product'), 'watchlist');
 assert.equal(suggestedTile({ type: 'other', url: 'https://www.cardmarket.com/en/Magic/Products/Singles/Test' }), 'watchlist');

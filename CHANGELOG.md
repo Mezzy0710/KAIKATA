@@ -3,6 +3,15 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.0.0
+
+The side panel in three steps, part 1: new look and frame
+
+- Three steps on top instead of six: Cart, Plan, Apply. The screens inside them follow each other as before, and a saved cart or confirmed plan opens where you left it. Press a finished step to look at it again.
+- New header: Home, Start over, the Cardmarket page you are on, light or dark. It stays on top while you scroll, and explanations moved behind the info button.
+- Home is shorter: "Step 2 of 3" for a saved cart, price hits for the Watchlist.
+- Icons instead of text symbols, country flags at sellers, and calmer colors with better contrast.
+
 ## 2.9.0
 
 Side panel redesign, part 1: theme, shell, stepper, Home

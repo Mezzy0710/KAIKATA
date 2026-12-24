@@ -83,7 +83,7 @@ function auditPage() {
     if (texts[one].parent === texts[two].parent) continue;
     if (texts[one].boxes.some(a => texts[two].boxes.some(b => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 5))) problems.push(`${texts[one].label} overlaps ${texts[two].label}`);
   }
-  const words = document.body.innerText.match(/Send plan again|EX\+|Open in a tab|Start new cart|STEP 3 —|Wants lists and Wizard review/);
+  const words = document.body.innerText.match(/Send plan again|EX\+|Open in a tab|Start new cart|STEP 3 —|of 6|Wants lists and Wizard review/);
   if (words) problems.push(`shows "${words[0]}"`);
   return [...new Set(problems)].slice(0, 12);
 }

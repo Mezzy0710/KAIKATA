@@ -1,11 +1,12 @@
 // Cart step of the side panel: what it shows (pure model) and its DOM. Reading and importing stay
 // with the app's own controls; see STEP_ACTIONS in panel-flow.mjs.
-import { parseExtractedCartPayload } from './importer.mjs?v=20261224g';
-import { onlyExpectedAdditions } from './cart-change.mjs?v=20261224g';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261224g';
-import { captureAge, resultPage } from './page-captures.mjs?v=20261224g';
-import { otherResults } from './wizard-results.mjs?v=20261224g';
-import { alertBox, badge, button, cardmarketUrl, count, disclosure, el, mountView, pageLink, panelMoney } from './panel-view.mjs?v=20261224g';
+import { parseExtractedCartPayload } from './importer.mjs?v=20261224h';
+import { onlyExpectedAdditions } from './cart-change.mjs?v=20261224h';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261224h';
+import { captureAge, resultPage } from './page-captures.mjs?v=20261224h';
+import { otherResults } from './wizard-results.mjs?v=20261224h';
+import { flag } from './panel-icons.mjs?v=20261224h';
+import { alertBox, badge, button, cardmarketUrl, count, disclosure, el, mountView, pageLink, panelMoney } from './panel-view.mjs?v=20261224h';
 
 let countryCodes = null;
 export function countryCode(name) {
@@ -106,9 +107,7 @@ export function drawCartStep(root, model, run) {
         model.hint && alertBox('info', '', 'Open your cart or a Wizard result in the Cardmarket tab. This panel updates by itself.')];
     }
     const list = model.sellers.map(seller => {
-      const code = el('span', 'cc', seller.code);
-      code.title = seller.country;
-      return el('div', 'item', code, el('span', 'p-min', el('span', 'title', seller.name), el('span', 'meta', ` · ${seller.cards}`)), el('span', 'end', seller.total));
+      return el('div', 'item', flag(seller.country), el('span', 'p-min', el('span', 'title', seller.name), el('span', 'meta', ` · ${seller.cards}`)), el('span', 'end', seller.total));
     });
     return [notice, alertBox(model.alert.tone, model.alert.strong, model.alert.text),
       el('div', 'stats', ...model.stats.map(([value, label]) => el('div', 'stat', el('div', 'v', value), el('div', 'k', label)))),

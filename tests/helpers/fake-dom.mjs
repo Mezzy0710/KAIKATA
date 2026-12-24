@@ -18,6 +18,6 @@ class Node {
 }
 
 export function fakeDocument() {
-  globalThis.document = { createElement: tag => new Node(tag), activeElement: null };
+  globalThis.document = { createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag), activeElement: null };
   return { Node };
 }

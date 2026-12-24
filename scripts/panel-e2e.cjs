@@ -95,6 +95,7 @@ const shots = createShots(check);
       const openSteps = () => panel.evaluate(() => [...document.querySelectorAll(".step-card:not([hidden]) .step-body:not([hidden])")].map((body) => body.parentElement.dataset.step));
       const visibleCards = () => panel.evaluate(() => [...document.querySelectorAll(".step-card:not([hidden])")].map((card) => card.dataset.step));
       const primary = () => "#panelPrimary";
+      const segments = () => panel.evaluate(() => [...document.querySelectorAll('.seg')].map(node => `${node.textContent}:${node.dataset.status}`));
       const waitOpen = async (id) => {
         try {
           await panel.waitForFunction((step) => document.querySelector(`.step-card[data-step="${step}"]:not([hidden]) .step-body:not([hidden])`), id, { timeout: 15000 });
@@ -102,7 +103,7 @@ const shots = createShots(check);
           console.log('Panel navigation diagnostic', await panel.evaluate(() => ({
             open: [...document.querySelectorAll('.step-card:not([hidden])')].map(node => node.dataset.step),
             primary: document.querySelector('#panelPrimary')?.textContent,
-            segments: [...document.querySelectorAll('.seg')].map(node => [node.dataset.step, node.dataset.status])
+            segments: [...document.querySelectorAll('.seg')].map(node => [node.dataset.stage, node.dataset.status])
           })));
           throw error;
         }
@@ -112,14 +113,36 @@ const shots = createShots(check);
       await panel.getByRole('button', { name: 'Home', exact: true }).click();
       check('the Home button opens Home', await panel.locator('#panelHome').isVisible());
       check('disabled Price Guide has no chevron', await panel.locator('.tile[aria-disabled="true"] .chev').count() === 0);
-      check('no cart: nothing to resume', await panel.locator('.tile-resume').count() === 0);
+      check('no cart: ready for this page, nothing to start over', /Ready for this page/.test(await panel.locator('.tile').first().innerText()) && await panel.locator('#panelReset').isHidden());
       for (const width of [360, 420]) {
         await panel.setViewportSize({ width, height: 900 });
         const heights = await panel.locator('.tile').evaluateAll(tiles => tiles.map(tile => Math.round(tile.getBoundingClientRect().height)));
         check(`three tiles of one height at ${width} px`, heights.length === 3 && new Set(heights).size === 1, JSON.stringify(heights));
       }
       await shots(panel, 'home');
-      await panel.getByRole('button', { name: /Cart Optimizer.*Buy your cards for less/ }).click();
+      // The seller row keeps its columns whatever the name, marks and amounts are.
+      for (const width of [360, 420]) {
+        await panel.setViewportSize({ width, height: 900 });
+        const off = await panel.evaluate(async () => {
+          const source = await (await fetch('src/panel-flow.mjs')).text();
+          const { sellerRow, rowMark } = await import(new URL(source.match(/\.\/(panel-view\.mjs[^"]*)/)[1], new URL('src/', location.href)));
+          const box = document.createElement('div');
+          box.append(...[['Shop', [], '€1.15', '€7.81'], ['A-seller-with-a-very-long-name-that-never-fits-anywhere', [rowMark('partial')], '€13.95', '€142.32'], ['Another-very-long-seller-name-that-is-cut', [rowMark('saved')], '', '+€0.39']]
+            .map(([name, marks, shipping, total], index) => sellerRow({ key: `t${index}`, name, country: 'Germany', marks, shipping, total, body: [document.createElement('p')] })));
+          document.querySelector('#panelHome').prepend(box);
+          const lines = [...box.querySelectorAll('.s-line')], rights = selector => lines.map(line => Math.round(line.querySelector(selector).getBoundingClientRect().right));
+          const problems = ['.s-total', '.more'].filter(selector => new Set(rights(selector)).size !== 1);
+          if (lines.some(line => line.querySelector('.s-name').getBoundingClientRect().right > line.querySelector('.s-marks').getBoundingClientRect().left)) problems.push('name runs into the marks');
+          if (lines.some(line => line.scrollWidth > line.clientWidth || line.getBoundingClientRect().height !== 44)) problems.push('row grows');
+          if (document.documentElement.scrollWidth > innerWidth) problems.push('scrolls sideways');
+          if (![...box.querySelectorAll('img')].length) problems.push('no flags');
+          await Promise.all([...box.querySelectorAll('img')].map(img => img.decode().catch(() => problems.push('flag does not load'))));
+          box.remove();
+          return problems;
+        });
+        check(`long seller names keep every column in place at ${width} px`, !off.length, off.join(', '));
+      }
+      await panel.getByRole('button', { name: /Cart Optimizer/ }).click();
       check("cart step is open first", JSON.stringify(await openSteps()) === '["cart"]', JSON.stringify(await openSteps()));
       const cartView = panel.locator("#panelCartView");
       check("empty cart: Wizard first, then cart", JSON.stringify(await cartView.locator(".p-option .p-title").allInnerTexts()) === '["Shopping Wizard result","Cardmarket cart"]');
@@ -149,16 +172,19 @@ const shots = createShots(check);
       await panel.click("#panelPrimary");
       await waitOpen("lists");
       const summary = (await panel.locator('#panelCartContext').innerText()).replace(/\s+/g, " ");
-      check("lists opens with the cart summary", /^Cart · \d+ cards · 30 copies · 10 sellers · €336\.53 · Read today$/.test(summary), summary);
+      check("lists opens with the cart summary", /^\d+ cards · 30 copies · 10 sellers · €336\.53 · Read today$/.test(summary), summary);
       check("only current step is shown", JSON.stringify(await visibleCards()) === '["lists"]', JSON.stringify(await visibleCards()));
       await shots(panel, 'step-2-lists-unread');
 
       // Reopen the cart step and go forward again: nothing is lost.
-      await panel.click('.seg[data-step="cart"]');
+      check('three steps on top, the first one current', JSON.stringify(await segments()) === '["Cart:current","Plan:upcoming","Apply:upcoming"]', JSON.stringify(await segments()));
+      await panel.locator('.seg[data-stage="apply"]').dispatchEvent('click');
+      check('a later step does not open', JSON.stringify(await openSteps()) === '["lists"]');
+      await panel.click('#panelBack');
       await waitOpen("cart");
       check("reopened cart step is the only open step", JSON.stringify(await openSteps()) === '["cart"]');
       const cartBefore = await panel.inputValue("#cartInput");
-      await panel.click('.seg[data-step="lists"]');
+      await panel.click('#panelPrimary');
       await waitOpen("lists");
       check("reopening kept the cart", (await panel.inputValue("#cartInput")) === cartBefore);
 
@@ -234,7 +260,7 @@ const shots = createShots(check);
       await setQuantity(originalQuantity);
       await panel.click('#panelPrimary'); await waitOpen('plan');
       check('continuing from editable Lists re-derives Plan', true);
-      await panel.click('.seg[data-step="lists"]'); await waitOpen('lists');
+      await panel.click('.seg[data-stage="cart"]'); await waitOpen('lists');
       check('segments still reopen read-only before confirmation', await listsReadOnly());
       await panel.click('#panelPrimary'); await waitOpen('plan');
       await panel.evaluate(async spec => { const { state, ui } = await import(spec); state.candidateSellers = []; ui.render(); }, APP_CONTEXT_SPEC);
@@ -341,7 +367,8 @@ const shots = createShots(check);
       check('a cart that changes afterwards is not done any more', true);
 
       // Reopen the plan step, then go back to the flow: the stored plan is untouched.
-      await panel.click('.seg[data-step="plan"]');
+      check('at the end the first two steps are done', JSON.stringify(await segments()) === '["Cart:done","Plan:done","Apply:current"]', JSON.stringify(await segments()));
+      await panel.click('.seg[data-stage="plan"]');
       await waitOpen("plan");
       check("plan step reopens", JSON.stringify(await openSteps()) === '["plan"]');
 
@@ -354,7 +381,7 @@ const shots = createShots(check);
       await panel.getByRole('button', { name: /Cart Optimizer/ }).click();
       await waitOpen("plan");
       check("reload restores the reopened step", JSON.stringify(await openSteps()) === '["plan"]', JSON.stringify(await openSteps()));
-      await panel.click(".seg[data-step='verify']");
+      await panel.click(".seg[data-stage='apply']");
       await waitOpen("verify");
       check("after the re-optimization the stored plan still fits: verify is reachable", JSON.stringify(await openSteps()) === '["verify"]', JSON.stringify(await openSteps()));
       quantity = panel.locator('#panelListsView [data-panel-qty]').first();

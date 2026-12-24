@@ -2,14 +2,14 @@
 // has on the selected wants list and what that does to the total. Pure model + DOM + run control.
 // Requests stay in the content script (extension/stock-sync-content.js); captures never move the
 // flow, only the user's own click does (panel-steps.mjs).
-import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261224g';
-import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261224g';
-import { normalizeSellerName } from './candidates.mjs?v=20261224g';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261224g';
-import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261224g';
-import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261224g';
-import { CAPTURES_KEY } from './page-captures.mjs?v=20261224g';
-import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261224g';
+import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261224h';
+import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261224h';
+import { normalizeSellerName } from './candidates.mjs?v=20261224h';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261224h';
+import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261224h';
+import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261224h';
+import { CAPTURES_KEY } from './page-captures.mjs?v=20261224h';
+import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261224h';
 
 const nameKey = normalizeSellerName;
 const LOCK_POLL_MS = 10_000;
@@ -316,13 +316,8 @@ function savingAlert(full, rows, remaining) {
 
 // ── DOM ───────────────────────────────────────────────────────────────────────────────────
 // Icon and word for every state, so none depends on color.
-const STATES = { waiting: ['muted', '○', 'Waiting'], reading: ['info', '↻', 'Reading'], checked: ['success', '✓', 'Checked'], partial: ['warning', '!', 'Partly read'], failed: ['danger', '✕', 'Failed'], skipped: ['muted', '–', 'Skipped'], other: ['muted', '+', 'Extra'] };
-function stateBadge(status) {
-  const [tone, glyph, text] = STATES[status];
-  const node = badge(tone, '', text);
-  node.children[0].textContent = glyph;
-  return node;
-}
+const STATES = { waiting: ['muted', 'clock', 'Waiting'], reading: ['info', 'loader', 'Reading'], checked: ['success', 'check', 'Checked'], partial: ['warning', 'alert', 'Partly read'], failed: ['danger', 'x', 'Failed'], skipped: ['muted', 'minus', 'Skipped'], other: ['muted', 'plus', 'Extra'] };
+const stateBadge = status => badge(...STATES[status]);
 
 function buildRow(row) {
   const lines = [row.detail, row.summary].filter(Boolean).map(text => el('span', 'p-hint', text));

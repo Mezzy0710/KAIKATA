@@ -2,8 +2,8 @@
 //
 //   cart → lists → sync → plan → walk → verify
 //
-// One step is open at a time; finished steps collapse to a one-line summary, upcoming steps are
-// hidden. Nothing here owns data: every answer is derived from the app's existing state, so a
+// The user sees three steps (STAGES): Cart, Plan, Apply. One internal step is open at a time.
+// Nothing here owns data: every answer is derived from the app's existing state, so a
 // reload, a tab switch or a re-import cannot leave the flow out of step with the cart.
 //
 // What deriveStep / stepSummary read from `state` (the app's `state`, plus two panel-only fields
@@ -25,42 +25,50 @@ export const STEP_COPY = {
   "cart": {
     "label": "Cart",
     "title": "Cart",
-    "sub": "Read the cart you want to optimize",
     "tip": "KAIKATA reads sellers, cards, prices and shipping from your Cardmarket cart or a Shopping Wizard result. Nothing is changed on Cardmarket."
   },
   "lists": {
     "label": "Lists",
     "title": "Wants list",
-    "sub": "Confirm which cards and copies you need",
     "tip": "Your wants list says which printing, language and condition count. Rows KAIKATA cannot verify are marked for review, so a wrong copy is never bought."
   },
   "sync": {
     "label": "Stock",
     "title": "Seller stock",
-    "sub": "Find stock that lowers your total",
     "tip": "Optional. KAIKATA opens each seller's “Articles on my wants list” page one at a time (about 3 s each) and finds stock that lowers your total: a better price for a card you need, cards that fit in a shipment you already pay for, or cards that let you drop a seller and its shipping."
   },
   "plan": {
     "label": "Plan",
     "title": "Buying plan",
-    "sub": "Check the cheapest split, then confirm it",
     "tip": "The optimizer tries every seller split, including shipping by country and weight and the trustee fee, and recommends the lowest total."
   },
   "walk": {
     "label": "Add",
     "title": "Add cards",
-    "sub": "Add the planned cards at each seller",
     "tip": "Open each seller's page. Rows to add are marked ADD on Cardmarket; you click Cardmarket's own button. KAIKATA sees when the copies reach your cart."
   },
   "verify": {
     "label": "Check",
     "title": "Check cart",
-    "sub": "Remove what the plan drops",
     "tip": "Your cart shows KEEP or REMOVE on every row. Remove the marked rows yourself; the counter here goes down to zero."
   }
 };
 
 export const STEP_LABELS = Object.fromEntries(Object.entries(STEP_COPY).map(([id, copy]) => [id, copy.label]));
+
+// The three steps the user sees. Each one holds the internal steps above, in order; those keep
+// their ids, because saved panel states and the flow are built on them.
+export const STAGES = [
+  { id: "cart", label: "Cart", steps: ["cart", "lists"], tip: "What you want: your cart or a Shopping Wizard result, and the wants list that says which copies count." },
+  { id: "plan", label: "Plan", steps: ["sync", "plan"], tip: "What to do: KAIKATA looks for better offers and works out the lowest total. Your cart does not change here." },
+  { id: "apply", label: "Apply", steps: ["walk", "verify"], tip: "Do it: add what is new, remove what is not needed any more. You pay on Cardmarket, not here." }
+];
+
+export function stageOf(stepId) {
+  return STAGES.find((stage) => stage.steps.includes(stepId))?.id || STAGES[0].id;
+}
+
+export const stageNumber = (stepId) => STAGES.findIndex((stage) => stage.id === stageOf(stepId)) + 1;
 
 export function pageTypeOf(pageType) {
   return typeof pageType === "string" ? pageType : pageType?.type || "other";
@@ -185,6 +193,22 @@ export function describeSteps(state, pageType, override = null) {
     hidden: index > currentIndex,
     summary: index <= currentIndex ? stepSummary(id, state) : ""
   }));
+}
+
+// The step bar, from describeSteps(). A stage is done when all its steps are past.
+//   open    holds the step on screen
+//   target  what a press on a done stage opens: its last step that was not skipped
+export function describeStages(steps) {
+  return STAGES.map(({ id, label, tip, steps: ids }) => {
+    const own = steps.filter((step) => ids.includes(step.id));
+    const status = own.some((step) => step.status === "current") ? "current"
+      : own.every((step) => step.status === "done") ? "done" : "upcoming";
+    return {
+      id, label, tip, status,
+      open: own.some((step) => step.open),
+      target: status === "done" ? own.findLast((step) => !step.skipped)?.id || null : null
+    };
+  });
 }
 
 // ── flow flags ─────────────────────────────────────────────────────────────────────────────

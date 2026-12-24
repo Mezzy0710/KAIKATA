@@ -1,4 +1,6 @@
-// Shared DOM helpers for the 2.9 panel views. Text goes in through textContent only.
+// Shared DOM helpers of the panel views. Text goes in through textContent only.
+import { flag, svgIcon } from './panel-icons.mjs?v=20261224h';
+
 export function el(tag, className = '', ...children) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -17,9 +19,8 @@ export const count = (number, word, plural = `${word}s`) => `${number} ${number 
 const CONDITIONS = { MT: 'Mint', M: 'Mint', NM: 'Near Mint or better', EX: 'Excellent or better', GD: 'Good or better', LP: 'Light Played or better', PL: 'Played or better', PO: 'Any condition' };
 export const conditionText = code => CONDITIONS[String(code || '').toUpperCase()] || (code ? `${code} or better` : 'Any condition');
 
-const GLYPHS = { check: '✓', clock: '◷', alert: '!', info: 'ⓘ', plus: '+', eye: '◉', pause: 'Ⅱ', bell: '●' };
 export function icon(name) {
-  const node = el('span', 'icon', GLYPHS[name] || '');
+  const node = el('span', 'icon', name ? svgIcon(name) : '');
   node.setAttribute('aria-hidden', 'true');
   return node;
 }
@@ -63,12 +64,69 @@ export function select(options, value, onChange, { key = '', label = '' } = {}) 
   return node;
 }
 
-// The summary's "Show ⌄ / Hide ⌃" text comes from the .more rule in styles.css.
-export function disclosure(key, open, summary, body) {
-  const node = el('details', 'disc', el('summary', '', ...summary, el('span', 'more')), el('div', 'body', ...body));
+function details(className, key, open, summary, body) {
+  const node = el('details', className, summary, el('div', 'body', ...body));
   node.dataset.key = key;
   node.open = open;
   return node;
+}
+
+export const disclosure = (key, open, summary, body) => details('disc', key, open, el('summary', '', ...summary, el('span', 'more', icon('down'))), body);
+
+const srText = text => el('span', 'sr-only', text);
+
+// One line with label, count and chevron; closed at first.
+export const fold = (key, { glyph = '', label, note = '', open = false }, body) => details('p-fold', key, open,
+  el('summary', '', glyph && icon(glyph), el('span', 'p-fold-label', label), note && el('span', 'p-fold-note', note), el('span', 'more', icon('down'))), body);
+
+// The one key number of a screen, with the number of shipments on its right.
+// label and sideLabel: a text or a list of nodes.
+export function keyNumber({ value, label = '', side = '', sideLabel = '', sideIcon = 'package' }) {
+  const parts = content => (Array.isArray(content) ? content : [content]);
+  return el('div', 'p-key', el('div', 'p-key-value', value),
+    side !== '' && el('div', 'p-key-side', svgIcon(sideIcon), String(side)),
+    el('div', 'p-key-label', ...parts(label)), side !== '' && el('div', 'p-key-label p-key-end', ...parts(sideLabel)));
+}
+
+// What changes at a seller. The sign or the icon carries the meaning, the color only repeats it.
+const MARKS = {
+  new: amount => ['delta-add', [`+${amount}`], `${amount} new`],
+  out: amount => ['delta-rem', [`−${amount}`], `${amount} out`],
+  partial: () => ['mark-warn', [svgIcon('alert')], 'Partly read'],
+  saved: amount => ['delta-add', [svgIcon('package', 'small'), `−${amount}`], count(amount, 'shipment fewer', 'shipments fewer')]
+};
+export function rowMark(kind, amount = 1) {
+  const [className, shown, words] = MARKS[kind](amount);
+  const visible = el('span', 'mark-shown', ...shown), node = el('span', `mark ${className}`, visible, srText(words));
+  visible.setAttribute('aria-hidden', 'true');
+  node.title = words;
+  return node;
+}
+
+// A seller, in the same columns on every screen: flag, name, marks, shipping, total, chevron.
+// Without `body` the row does not open. `quiet` grays an amount that is not a total.
+export function sellerRow({ key, name, country, marks = [], shipping = '', total = '', quiet = false, open = false, body = null }) {
+  const title = el('span', 's-name', name);
+  title.title = name;
+  const cells = [flag(country), title, el('span', 's-marks', ...marks), el('span', 's-ship', shipping && srText('shipping '), shipping),
+    el('span', `s-total${quiet ? ' quiet' : ''}`, total)];
+  return body ? details('s-row', key, open, el('summary', 's-line', ...cells, el('span', 'more', icon('down'))), body)
+    : el('div', 's-row', el('div', 's-line', ...cells));
+}
+
+// Result of the last action, for 6 seconds. undo: what the Undo button does (none: no button).
+let toastTimer;
+export function showToast(text, undo = null) {
+  let node = document.querySelector('#panelToast');
+  if (!node) {
+    node = el('div', 'toast');
+    node.id = 'panelToast'; node.setAttribute('role', 'status');
+    document.body.append(node);
+  }
+  const hide = () => { clearTimeout(toastTimer); node.hidden = true; };
+  node.replaceChildren(el('span', '', text), ...(undo ? [button('toast-undo', 'Undo', () => { hide(); undo(); })] : []));
+  node.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(hide, 6000);
 }
 
 const signatures = new WeakMap();

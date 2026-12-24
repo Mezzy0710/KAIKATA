@@ -1,9 +1,10 @@
 // Plan step of the side panel: the recommended total, what changes at which seller and why.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261224g';
-import { sellerCartCuts } from './plan-cuts.mjs?v=20261224g';
-import { countryCode } from './panel-step-cart.mjs?v=20261224g';
-import { alertBox, badge, button, count, disclosure, el, icon, mountView, panelMoney } from './panel-view.mjs?v=20261224g';
+import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261224h';
+import { sellerCartCuts } from './plan-cuts.mjs?v=20261224h';
+import { countryCode } from './panel-step-cart.mjs?v=20261224h';
+import { flag } from './panel-icons.mjs?v=20261224h';
+import { alertBox, badge, button, count, disclosure, el, icon, mountView, panelMoney } from './panel-view.mjs?v=20261224h';
 
 const EPSILON = 0.005;
 export const MAX_UNUSED = 20;
@@ -157,11 +158,9 @@ function cardRow(row) {
     el('span', 'end', row.price === 'Unknown' ? '' : row.price));
 }
 function sellerNode(seller) {
-  const code = el('span', 'cc', seller.code);
-  code.title = seller.country;
   const tags = seller.dropped ? [badge('danger', '', '✕ Dropped')] : [
     seller.added > 0 && el('span', 'delta-add', `+${seller.added}`), seller.removed > 0 && el('span', 'delta-rem', `−${seller.removed}`)];
-  return disclosure(`plan-seller-${seller.key}`, false, [el('span', 'p-row p-min', code, el('strong', 'p-min', seller.name), ...tags), el('span', 'p-num', seller.total)], seller.rows.map(cardRow));
+  return disclosure(`plan-seller-${seller.key}`, false, [el('span', 'p-row p-min', flag(seller.country), el('strong', 'p-min', seller.name), ...tags), el('span', 'p-num', seller.total)], seller.rows.map(cardRow));
 }
 
 export function drawPlanStep(root, model, run) {
