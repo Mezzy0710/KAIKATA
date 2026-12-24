@@ -77,6 +77,8 @@ TEST_FILES=(
   "tests/price-verdict.mjs"
   "tests/price-guide.mjs"
   "tests/price-guide-loader.mjs"
+  "tests/upcoming-printings.mjs"
+  "tests/card-check.mjs"
   "tests/real-cart.mjs"
   "tests/real-cart-2026-12.mjs"
   "tests/scryfall-lookup.mjs"
