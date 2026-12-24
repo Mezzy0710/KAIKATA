@@ -1,19 +1,19 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
-import { state, elements, ui } from "./app-context.mjs?v=20261224d";
-import { host, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261224d";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261224d";
-import { createStore } from "./store.mjs?v=20261224d";
-import { detectPageType } from "./page-type.mjs?v=20261224d";
-import { setMessage } from "./view-helpers.mjs?v=20261224d";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261224d";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261224d";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261224d";
-import { mergeStock, setPlanCartOnly, stockCaptures } from "./candidates-flow.mjs?v=20261224d";
-import { captureNotes } from "./candidate-impact.mjs?v=20261224d";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261224d";
-import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261224d";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261224d";
+import { state, elements, ui } from "./app-context.mjs?v=20261224e";
+import { host, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261224e";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261224e";
+import { createStore } from "./store.mjs?v=20261224e";
+import { detectPageType } from "./page-type.mjs?v=20261224e";
+import { setMessage } from "./view-helpers.mjs?v=20261224e";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261224e";
+import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261224e";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261224e";
+import { mergeStock, setPlanCartOnly, stockCaptures } from "./candidates-flow.mjs?v=20261224e";
+import { captureNotes } from "./candidate-impact.mjs?v=20261224e";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261224e";
+import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261224e";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261224e";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -30,17 +30,17 @@ import {
   pageTypeOf,
   summarizeConfirmedPlan,
   walkKeyOf
-} from "./panel-steps.mjs?v=20261224d";
-import { planProgress } from "./plan-progress.mjs?v=20261224d";
-import { cardmarketUrl } from "./panel-view.mjs?v=20261224d";
-import { initPanelTheme } from "./panel-theme.mjs?v=20261224d";
-import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261224d";
-import { createStepViews } from "./panel-step-views.mjs?v=20261224d";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261224d";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261224d";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261224d";
+} from "./panel-steps.mjs?v=20261224e";
+import { planProgress } from "./plan-progress.mjs?v=20261224e";
+import { cardmarketUrl } from "./panel-view.mjs?v=20261224e";
+import { initPanelTheme } from "./panel-theme.mjs?v=20261224e";
+import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261224e";
+import { createStepViews } from "./panel-step-views.mjs?v=20261224e";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261224e";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261224e";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261224e";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261224d";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261224e";
 
 let homeVisible = true, watchSummary = {}, guideMeta = null, cartReadAt = null, restoringCart = false;
 let toastTimer;

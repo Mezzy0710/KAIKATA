@@ -1,13 +1,13 @@
 // Price against parcels (src/plan-choices.mjs): the cheapest plan found for every lower number of
 // parcels, and what switching one card to another loaded offer does to the whole total.
 import assert from "node:assert/strict";
-import { applyWantsCapture, currentPlanChoices } from "../src/candidates-flow.mjs?v=20261224d";
-import { host } from "../src/host.mjs?v=20261224d";
-import { createPlanChoices } from "../src/plan-choices.mjs?v=20261224d";
-import { buildShippingIndex } from "../src/parser.mjs?v=20261224d";
-import { scoreSelection } from "../src/optimizer-search.mjs?v=20261224d";
-import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs?v=20261224d";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224d";
+import { applyWantsCapture, currentPlanChoices } from "../src/candidates-flow.mjs?v=20261224e";
+import { host } from "../src/host.mjs?v=20261224e";
+import { createPlanChoices } from "../src/plan-choices.mjs?v=20261224e";
+import { buildShippingIndex } from "../src/parser.mjs?v=20261224e";
+import { scoreSelection } from "../src/optimizer-search.mjs?v=20261224e";
+import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs?v=20261224e";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224e";
 import { buildOfferGroups, capture, findItem, fullStock, itemsOf, listData, optimizeCart, read, round, SOURCES, start, state, stockRow, suite, wizardResult, withStock } from "./helpers/december.mjs";
 
 const { test, finish } = suite("plan-choices");
@@ -61,7 +61,7 @@ await test("a card only one seller has is never dropped to save a parcel", () =>
 
 await test("fewer parcels keep every wanted copy and never use more than a listing holds", () => {
   const { choices } = choicesFor([
-    seller("A", [["Alpha", 5], ["Mountain", 3, 2]]),
+    seller("A", [["Alpha", 5], ["Mountain", 3, 5]]),
     seller("B", [["Mountain", 0.1, 4]]),
     seller("C", [["Gamma", 1], ["Mountain", 1, 2]])
   ], { Mountain: 4 });
@@ -72,6 +72,17 @@ await test("fewer parcels keep every wanted copy and never use more than a listi
     assert.equal(mountains.reduce((sum, offer) => sum + offer.requiredQuantity, 0), 4);
     assert.ok(mountains.every(offer => offer.requiredQuantity <= offer.quantity));
   }
+});
+
+await test("copies the plan buys from one listing are not split, so fewer parcels never look cheaper than the plan", () => {
+  // Two half listings at A would cost less than the plan's single listing at B.
+  const { plan, choices } = choicesFor([
+    seller("A", [["Alpha", 5], ["Mountain", 0.1, 2, { condition: "NM" }], ["Mountain", 0.1, 2, { condition: "EX" }]]),
+    seller("B", [["Mountain", 0.1, 4]])
+  ], { Mountain: 4 });
+  const { plans, cheaperThanPlan } = choices.parcelPlans();
+  assert.deepEqual([plans.map(entry => entry.parcels), cheaperThanPlan], [[2], 0]);
+  near(plans[0].total, plan.selectedTotal, "the plan stays first");
 });
 
 await test("two sellers can be replaced by one the cheapest plan does not use", () => {

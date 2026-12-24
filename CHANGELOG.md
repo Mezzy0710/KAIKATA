@@ -27,6 +27,10 @@ Side panel redesign, part 4: Plan, Add and Check steps, Home
 - Lists states your usual rule once, in words, and marks only what differs. Wants that are not in the cart are listed apart.
 - The panel always opens on Home, with "Resume" for a saved cart. New Home button; "Start over" replaces "Start new cart". The box "Wants lists and Wizard review" and "Open in a tab" are gone from the panel.
 
+The plan is cheaper more often, mainly for orders with cards above a few euros
+
+- KAIKATA now also finds savings where several cards, or a whole seller, must change together. It never picks a dearer plan than before.
+
 Seller stock now counts for a Shopping Wizard result
 
 - Offers are matched by card name plus the wants row's own rules. Without an applied wants list, only the same printing and finish counts. Several versions of one card (Swamp V.1, V.2, V.3) each get their own printing, in a cart too.

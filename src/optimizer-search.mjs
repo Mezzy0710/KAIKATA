@@ -16,9 +16,10 @@
 //
 // `improveSelection` itself stays cost-model free. Below it, the scoring and assignment glue
 // (moved out of app.mjs, S1.2) wires it to `seller-cost.mjs`.
-import { createSellerCostCache } from "./optimizer-score-cache.mjs?v=20261224d";
-import { estimateSellerCost } from "./seller-cost.mjs?v=20261224d";
-import { improveSmallCartSelection } from "./optimizer-small-cart.mjs?v=20261224d";
+import { createSellerCostCache } from "./optimizer-score-cache.mjs?v=20261224e";
+import { estimateSellerCost } from "./seller-cost.mjs?v=20261224e";
+import { refineSelection } from "./optimizer-refine.mjs?v=20261224e";
+import { improveSmallCartSelection } from "./optimizer-small-cart.mjs?v=20261224e";
 
 const IMPROVEMENT_EPSILON = 0.005;
 
@@ -416,17 +417,50 @@ export function assertListingCapacity(selection, groups = null) {
   return true;
 }
 
-export function optimizeBySellerMoves(initialSelection, groups, sellers, shippingRecords) {
-  const estimateCost = createSellerCostCache((sellerIndex, offers) => estimateSellerCost(sellers[sellerIndex], sellerIndex, offers, shippingRecords));
-  const result = improveSelection({
+// Two opposite starts for the second pass: every card at its cheapest offer (many parcels), and as
+// many cards as possible at each seller in turn (few parcels).
+function extremeSelections(groups) {
+  const cheapest = fillAssignment(groups, (group) => ({ preferred: group.candidates, fallback: [] }));
+  const open = new Set(groups.map((_, index) => index).filter((index) => groups[index].candidates?.length));
+  const rank = new Map();
+  while (open.size) {
+    const holds = new Map();
+    for (const index of open) for (const sellerIndex of new Set(groups[index].candidates.map((offer) => offer.sellerIndex))) {
+      if (!rank.has(sellerIndex)) holds.set(sellerIndex, (holds.get(sellerIndex) || 0) + 1);
+    }
+    const [next] = [...holds].reduce((most, entry) => (entry[1] > most[1] ? entry : most));
+    rank.set(next, rank.size);
+    for (const index of open) if (groups[index].candidates.some((offer) => offer.sellerIndex === next)) open.delete(index);
+  }
+  const position = (offer) => rank.get(offer.sellerIndex) ?? Infinity;
+  const fewest = fillAssignment(groups, (group) => ({ preferred: [...(group.candidates || [])].sort((a, b) => (position(a) === position(b) ? 0 : position(a) - position(b))), fallback: [] }));
+  return [cheapest, fewest];
+}
+
+// Two passes: steps that lower the total at once, then the wider search of optimizer-refine.mjs from
+// there. quick: only the core of the second pass, to rank many sets of sellers (plan-choices.mjs).
+export function optimizeBySellerMoves(initialSelection, groups, sellers, shippingRecords, { quick = false, costs } = {}) {
+  const estimateCost = createSellerCostCache((sellerIndex, offers) => estimateSellerCost(sellers[sellerIndex], sellerIndex, offers, shippingRecords), costs);
+  const score = (selection) => scoreSelection(selection, sellers, shippingRecords, estimateCost);
+  const first = quick ? { selection: initialSelection, score: score(initialSelection), iterations: 0 } : improveSelection({
     selection: initialSelection,
     groups,
     sellerCount: sellers.length,
-    scoreSelection: (selection) => scoreSelection(selection, sellers, shippingRecords, estimateCost),
+    scoreSelection: score,
     isBetterScore,
     maxIterations: MAX_OPTIMIZATION_ITERATIONS
   });
-  return { selectedOffers: result.selection.filter(Boolean), score: result.score, iterations: result.iterations };
+  const copies = allocatedQuantity(first.selection, groups);
+  const refined = refineSelection({
+    starts: [first.selection, ...extremeSelections(groups).filter((selection) => allocatedQuantity(selection, groups) === copies)],
+    groups,
+    sellerCost: (sellerIndex, offers) => estimateCost(sellerIndex, offers).totalCost,
+    quick
+  });
+  const refinedScore = score(refined);
+  if (!isBetterScore(refinedScore, first.score)) return { selectedOffers: first.selection.filter(Boolean), score: first.score, iterations: first.iterations };
+  assertListingCapacity(refined, groups);
+  return { selectedOffers: refined.filter(Boolean), score: refinedScore, iterations: first.iterations };
 }
 
 export function scoreSelection(selection, sellers, shippingRecords, estimateCost) {

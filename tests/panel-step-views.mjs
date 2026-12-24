@@ -3,16 +3,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261224d';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261224d';
-import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261224d';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261224e';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261224e';
+import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261224e';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
-import { panelMoney } from '../src/panel-view.mjs?v=20261224d';
-import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261224d';
-import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261224d';
+import { panelMoney } from '../src/panel-view.mjs?v=20261224e';
+import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261224e';
+import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261224e';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261224d';
+import { WATCH_FORM_DEFAULTS, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261224e';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const shipping = JSON.parse(read('../shipping_data.json'));

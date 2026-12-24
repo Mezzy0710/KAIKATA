@@ -5,7 +5,11 @@
 // the existing price model. If no listing can fill it alone, the demand becomes one unit
 // slot per available copy, including partial shortages. Slots from different demands may
 // refer to the same listing; optimizer-search.mjs enforces their shared listing capacity.
-export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantPreferences, makeVariantKey }) {
+//
+// allows(offer, demandIndex) leaves offers out (plan-choices.mjs). The rule above still looks at all
+// offers, so a trial never splits copies that the plan may not split; otherwise a plan with fewer
+// parcels could look cheaper than the cheapest one. splitDemands: demands the plan itself splits.
+export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantPreferences, makeVariantKey, allows = null, splitDemands = null }) {
   const groups = [];
   const demands = [];
   const eligibleByDemand = new Map(); // demandId → every offer its preferences allow
@@ -47,7 +51,9 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
       continue;
     }
 
-    const { preferences, eligibleOffers, sharesStock } = prepared[demandIndex];
+    const { preferences, sharesStock } = prepared[demandIndex];
+    const everyEligible = prepared[demandIndex].eligibleOffers;
+    const eligibleOffers = allows ? everyEligible.filter((offer) => allows(offer, demandIndex)) : everyEligible;
     eligibleByDemand.set(demandId, eligibleOffers);
     const availableQuantity = eligibleOffers.reduce((sum, offer) => sum + listingQuantity(offer), 0);
     const wholeOffers = eligibleOffers.filter((offer) => listingQuantity(offer) >= desiredQuantity);
@@ -67,7 +73,9 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
         return a.unitPrice - b.unitPrice;
       });
 
-    if (wholeOffers.length && (!sharesStock || desiredQuantity === 1)) {
+    // With offers left out, a demand is still bought from one listing if the plan would do so.
+    const staysWhole = allows && !splitDemands?.has(demandIndex) && everyEligible.some((offer) => listingQuantity(offer) >= desiredQuantity);
+    if ((wholeOffers.length || staysWhole) && (!sharesStock || desiredQuantity === 1)) {
       const whole = {
         ...sourceGroup,
         requiredQuantity: desiredQuantity,
