@@ -6,6 +6,7 @@ import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261224f";
 import { preferenceFilter } from "./demand-fill.mjs?v=20261224f";
 import { createPlanChoices } from "./plan-choices.mjs?v=20261224f";
 import { optimizeCart } from "./cart-optimizer.mjs?v=20261224f";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261224f";
 import { host } from "./host.mjs?v=20261224f";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224f";
 import { otherResults, withResultOffers } from "./wizard-results.mjs?v=20261224f";
@@ -69,6 +70,20 @@ export function offerContext() {
   return context;
 }
 
+// The search is a heuristic and can miss its best plan among more offers. With seller stock on top of
+// several Wizard results, the plan without the stock is tried too, so loading a seller never costs money.
+function optimizeWithResults(sellers, offerGroups) {
+  const plan = optimizeCart(sellers, offerGroups);
+  const results = wizardOffers();
+  if (!results.length || cartOnly || !stockCaptures().length) return plan;
+  const known = new Set([...state.parsed.sellers, ...results.flatMap((result) => result.data.sellers)]
+    .flatMap((seller) => (seller.articles || seller.items || []).map((article) => String(article.idArticle ?? article.articleId))));
+  const without = optimizeCart(sellers, offerGroups, { allows: (offer) => known.has(String(offer.articleId)) });
+  const missing = (result) => result.insufficientGroups.reduce((sum, group) => sum + group.missingQuantity, 0);
+  const keys = (result) => ({ unresolvedCount: result.unresolvedCount, resolvedTotal: result.resolvedTotal, sellerCount: result.usedSellers.length });
+  return missing(without) <= missing(plan) && isBetterScore(keys(without), keys(plan)) ? without : plan;
+}
+
 // What became of every loaded offer in the last run, for "Checked but not used" in the panel.
 let outcomes = [];
 export const stockOutcomes = () => outcomes;
@@ -83,7 +98,7 @@ export function runPlanOptimization() {
   const { result, impact, inputs } = optimizeWithCandidates({
     cart,
     merged,
-    optimize: optimizeCart,
+    optimize: optimizeWithResults,
     captures,
     excluded: { ...state.candidateExcluded, otherWantsList: (state.candidateExcluded?.otherWantsList || 0) + state.candidateSellers.length - stockCaptures().length },
     fallback: state.candidateFallback,

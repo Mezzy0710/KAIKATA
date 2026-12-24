@@ -31,6 +31,12 @@ The plan is cheaper more often, mainly for orders with cards above a few euros
 
 - KAIKATA now also finds savings where several cards, or a whole seller, must change together. It never picks a dearer plan than before.
 
+More sellers for one order
+
+- Read several Shopping Wizard results of the same list, for example "Reduce Price" and "Reduce Shipments". The plan can use the offers of all of them. The best single result sets how many copies you want and is what the plan is compared with, so two results never double the order. Results older than 24 hours are not used.
+- Copies of one card can come from several sellers when that lowers the whole total, shipping included.
+- KAIKATA reads the table "Sellers with the Most Cards" on your wants list, once you have loaded it there. The panel does not show it yet.
+
 Seller stock now counts for a Shopping Wizard result
 
 - Offers are matched by card name plus the wants row's own rules. Without an applied wants list, only the same printing and finish counts. Several versions of one card (Swamp V.1, V.2, V.3) each get their own printing, in a cart too.

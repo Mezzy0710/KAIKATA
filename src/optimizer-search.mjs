@@ -257,6 +257,7 @@ function cheapestOffer(offers) {
 }
 
 export const MAX_OPTIMIZATION_ITERATIONS = 500;
+const HALF_MARKETS = 8;
 
 // Fill every group in order from `orderOf(group)`; unit slots skip listings that are used up.
 // Returns null when a non-empty group cannot be filled (a seller that lacks a card or capacity).
@@ -437,6 +438,15 @@ function extremeSelections(groups) {
   return [cheapest, fewest];
 }
 
+// More starts for a search with many offers: the cheapest offers of half the sellers, another half each
+// time. The halves are fixed, so the same cart gives the same plan.
+function halfMarkets(groups) {
+  return Array.from({ length: HALF_MARKETS }, (_, round) => {
+    const inHalf = (offer) => (Math.imul(offer.sellerIndex + 1, 0x9e3779b1) ^ Math.imul(round + 1, 0x85ebca6b)) * 0x2c1b3c6d >>> 0 < 0x80000000;
+    return fillAssignment(groups, (group) => ({ preferred: (group.candidates || []).filter(inHalf), fallback: group.candidates || [] }));
+  });
+}
+
 // Two passes: steps that lower the total at once, then the wider search of optimizer-refine.mjs from
 // there. quick: only the core of the second pass, to rank many sets of sellers (plan-choices.mjs).
 export function optimizeBySellerMoves(initialSelection, groups, sellers, shippingRecords, { quick = false, costs } = {}) {
@@ -479,7 +489,7 @@ export function splitWhereCheaper(plan, slots, sellers, shippingRecords, { costs
   });
   const copies = allocatedQuantity(start, slots);
   let selection = refineSelection({
-    starts: [start, ...extremeSelections(slots).filter((other) => allocatedQuantity(other, slots) === copies)],
+    starts: [start, ...[...extremeSelections(slots), ...halfMarkets(slots)].filter((other) => allocatedQuantity(other, slots) === copies)],
     groups: slots,
     sellerCost: (sellerIndex, offers) => estimateCost(sellerIndex, offers).totalCost
   });
