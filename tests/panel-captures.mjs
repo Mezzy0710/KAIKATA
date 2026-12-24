@@ -5,14 +5,15 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 globalThis.window = { addEventListener() {}, dispatchEvent() {}, requestAnimationFrame: (run) => setTimeout(run, 0), setTimeout };
-const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261224e");
-const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261224e");
-const { state, ui } = await import("../src/app-context.mjs?v=20261224e");
-const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261224e");
+const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261224f");
+const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261224f");
+const { state, ui } = await import("../src/app-context.mjs?v=20261224f");
+const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261224f");
 ui.render = () => {};
 const importCart = (payload) => {
   state.parsed = parseExtractedCartPayload(JSON.stringify(payload), state.shippingData).parsed;
   state.activeDemandGroups = null;
+  state.variantPreferences = {}; // like the real import
 };
 
 const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
@@ -82,6 +83,81 @@ assert.deepEqual([panel.api.view.recognized.kind, panel.api.view.applied?.captur
 panel = await start({ stored: { ...two, lists: { 90000001: two.lists["90000001"] } }, answers: { 9: { ok: true, capture: wizardCapture } }, options: { mayUseList: () => false } });
 await panel.api.readWizard();
 assert.equal(panel.api.view.applied, null);
+
+// The same before Lists was accepted: the list is recognized again, and the changed quantity stays. A list
+// read again in the meantime counts with its new quantities, except where the user chose their own.
+for (const reread of [false, true]) {
+  panel = await start({ stored: { ...two, lists: { 90000001: two.lists["90000001"] } }, answers: { 9: { ok: true, capture: wizardCapture } } });
+  await panel.api.readWizard();
+  assert.equal(panel.api.view.applied?.capture.data.id, "90000001");
+  const names = Object.keys(state.desiredQuantityByCard).filter((name) => state.desiredQuantityByCard[name] > 1);
+  state.desiredQuantityByCard[names[0]] = 1;
+  if (reread) {
+    const newer = listCapture();
+    newer.data = { ...newer.data, wants: newer.data.wants.map((want) => ({ ...want, quantity: want.quantity + 1 })) };
+    panel.pages = [{ tabId: 1, url: "https://www.cardmarket.com/en/Magic/Wants/90000001" }];
+    panel.answers[1] = { ok: true, capture: newer };
+    panel.listener(); await settle();
+  }
+  const listed = state.desiredQuantityByCard[names[1]];
+  panel.answers[9] = { ok: true, capture: { ...plain(wizardCapture), capturedAt: new Date().toISOString() } };
+  await panel.api.readWizard();
+  assert.equal(state.desiredQuantityByCard[names[0]], 1, `changed quantity, list read again: ${reread}`);
+  assert.equal(state.desiredQuantityByCard[names[1]], listed + (reread ? 1 : 0));
+}
+
+// A second, dearer result of the same list: the cheaper one stays imported, list and changed
+// quantities stay, and the new one is ready to add its offers. Lists was already accepted by then.
+let accepted = false;
+panel = await start({ stored: { ...two, lists: { 90000001: two.lists["90000001"] } }, answers: { 9: { ok: true, capture: wizardCapture } }, options: { mayUseList: () => !accepted } });
+await panel.api.readWizard();
+accepted = true;
+const [changedCard] = Object.keys(state.desiredQuantityByCard);
+state.desiredQuantityByCard[changedCard] = 1;
+const second = plain({ ...wizardCapture, sourceUrl: "https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard/Results/2" });
+Object.assign(second.data.sellers[0], { sellerName: "Other", shipping: 40, total: second.data.sellers[0].articleValue + 40 });
+panel.answers[9] = { ok: true, capture: second };
+await panel.api.readWizard();
+assert.equal(state.wizardResults.length, 2);
+assert.ok(!state.parsed.sellers.some((seller) => seller.sellerName === "Other"));
+assert.equal(panel.api.view.applied?.capture.data.id, "90000001");
+assert.equal(state.desiredQuantityByCard[changedCard], 1);
+assert.equal(panel.data[CAPTURES_KEY].wizards.length, 2, "both are stored");
+
+// A version the user excluded stays excluded after another result was read, with and without a list.
+for (const lists of [{ 90000001: two.lists["90000001"] }, {}]) {
+  panel = await start({ stored: { ...two, lists }, answers: { 9: { ok: true, capture: wizardCapture } } });
+  await panel.api.readWizard();
+  const [card] = Object.keys(state.desiredQuantityByCard);
+  state.variantPreferences = { [card]: { "some version": "exclude" }, "Not in this order": { any: "exclude" } };
+  panel.answers[9] = { ok: true, capture: second };
+  await panel.api.readWizard();
+  assert.deepEqual(state.variantPreferences, { [card]: { "some version": "exclude" } });
+  // Another order starts without them.
+  const other = plain(second);
+  other.sourceUrl += "3"; other.data.sellers = other.data.sellers.slice(0, 1);
+  panel.answers[9] = { ok: true, capture: other };
+  await panel.api.readWizard();
+  if (!Object.keys(lists).length) assert.deepEqual(state.variantPreferences, {});
+}
+
+// The same results page opened again was not calculated again: its first time counts, also for the import.
+panel = await start({ answers: { 9: { ok: true, capture: second } } });
+const early = { ...second, capturedAt: new Date(Date.now() - 3600000).toISOString() };
+panel.answers[9] = { ok: true, capture: early };
+await panel.api.readWizard();
+panel.answers[9] = { ok: true, capture: { ...plain(second), capturedAt: new Date().toISOString() } };
+await panel.api.readWizard();
+assert.deepEqual([state.parsed.extractedAt, state.wizardResults.map((entry) => entry.capturedAt)], [early.capturedAt, [early.capturedAt]]);
+
+// Sellers of the list's seller table, without those of the imported result; dear parcels last.
+const [inOrder] = state.parsed.sellers;
+const seller = (sellerName, country, copies) => ({ sellerName, country, sellerType: "Professional", copies, percent: 90 });
+const topSellers = { loaded: true, unreadRows: 0, sellers: [seller(inOrder.sellerName, "Germany", 30), seller("Far", "Spain", 29), seller("Near", "Germany", 29), seller("Few", "Germany", 20)] };
+const withTable = listCapture();
+panel.answers[9] = { ok: true, capture: { ...withTable, data: { ...withTable.data, topSellers } } };
+await panel.api.readList();
+assert.deepEqual(panel.api.suggestedSellers(3).map(({ sellerName }) => sellerName), ["Near", "Far", "Few"]);
 
 // Failures reach the views: a page that could not be read by itself, a full storage, a lost store.
 panel = await start({ pages: [{ tabId: 3, url: "https://www.cardmarket.com/en/Magic/Wants/7" }], answers: { 3: { ok: false, error: "Cardmarket page changed: no rows." } } });

@@ -1,15 +1,15 @@
 // Demand -> search groups (pure). A demand is one cart card or one selected wants row.
 //
 // Search groups carry a stable `demandId` into every candidate. An independent demand that one
-// eligible listing can fill stays atomic (one listing, the requested quantity), preserving
-// the existing price model. If no listing can fill it alone, the demand becomes one unit
-// slot per available copy, including partial shortages. Slots from different demands may
-// refer to the same listing; optimizer-search.mjs enforces their shared listing capacity.
+// eligible listing can fill is atomic (one listing, the requested quantity). If no listing can
+// fill it alone, the demand becomes one unit slot per available copy, including partial
+// shortages. Slots from different demands may refer to the same listing; optimizer-search.mjs
+// enforces their shared listing capacity.
 //
-// allows(offer, demandIndex) leaves offers out (plan-choices.mjs). The rule above still looks at all
-// offers, so a trial never splits copies that the plan may not split; otherwise a plan with fewer
-// parcels could look cheaper than the cheapest one. splitDemands: demands the plan itself splits.
-export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantPreferences, makeVariantKey, allows = null, splitDemands = null }) {
+// splitCopies: every demand as unit slots. cart-optimizer.mjs searches with atomic demands first and
+// then with these, so copies are split across listings only where that lowers the total.
+// allows(offer, demandIndex) leaves offers out (plan-choices.mjs).
+export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantPreferences, makeVariantKey, allows = null, splitCopies = false }) {
   const groups = [];
   const demands = [];
   const eligibleByDemand = new Map(); // demandId → every offer its preferences allow
@@ -19,7 +19,7 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
   const owners = new Map();
   const prepared = offerGroups.map(sourceGroup => {
     const preferences = variantPreferences[sourceGroup.cardName] || {};
-    const eligibleOffers = (sourceGroup.offers || []).filter(preferenceFilter(preferences, makeVariantKey));
+    const eligibleOffers = (sourceGroup.offers || []).filter(preferenceFilter(preferences, makeVariantKey)).filter((offer) => listingQuantity(offer) > 0); // 0: sold since
     const row = { preferences, eligibleOffers, sharesStock: false };
     if (desiredQuantityByCard[sourceGroup.cardName] !== 0) {
       for (const offer of eligibleOffers) {
@@ -52,8 +52,7 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
     }
 
     const { preferences, sharesStock } = prepared[demandIndex];
-    const everyEligible = prepared[demandIndex].eligibleOffers;
-    const eligibleOffers = allows ? everyEligible.filter((offer) => allows(offer, demandIndex)) : everyEligible;
+    const eligibleOffers = prepared[demandIndex].eligibleOffers.filter((offer) => !allows || allows(offer, demandIndex));
     eligibleByDemand.set(demandId, eligibleOffers);
     const availableQuantity = eligibleOffers.reduce((sum, offer) => sum + listingQuantity(offer), 0);
     const wholeOffers = eligibleOffers.filter((offer) => listingQuantity(offer) >= desiredQuantity);
@@ -73,9 +72,7 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
         return a.unitPrice - b.unitPrice;
       });
 
-    // With offers left out, a demand is still bought from one listing if the plan would do so.
-    const staysWhole = allows && !splitDemands?.has(demandIndex) && everyEligible.some((offer) => listingQuantity(offer) >= desiredQuantity);
-    if ((wholeOffers.length || staysWhole) && (!sharesStock || desiredQuantity === 1)) {
+    if (wholeOffers.length && ((!sharesStock && !splitCopies) || desiredQuantity === 1)) {
       const whole = {
         ...sourceGroup,
         requiredQuantity: desiredQuantity,

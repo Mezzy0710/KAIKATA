@@ -94,14 +94,28 @@ const copiesOf = (result, cardName) => result.selectedOffers.filter((offer) => o
   assert.equal(short.result.insufficientGroups.length, 1);
   assert.ok(short.result.warnings.some((w) => w.includes("Mountain") && w.includes("8 of 9 requested copies allocated") && w.includes("1 missing")));
 
-  // One listing is enough -> single-offer mode (today's behavior), even when two cheaper
-  // listings could share the demand: that keeps results identical for single-offer inputs.
+  // One listing is enough, and splitting would not pay: one row.
   const single = run([seller("A", [{ cardName: "Plains", price: 0.1, quantity: 4 }]), seller("B", [{ cardName: "Plains", price: 0.3, quantity: 9 }])], { Plains: 4 });
   assert.equal(single.result.selectedOffers.length, 1);
   assert.equal(single.result.selectedOffers[0].requiredQuantity, 4);
+
+  // One listing is enough, but both parcels are needed anyway: the copies go where they are cheapest.
+  const kept = [{ cardName: "Alpha", price: 3 }], other = [{ cardName: "Beta", price: 3 }];
+  const split = run([
+    seller("A", [...kept, { cardName: "Plains", price: 0.1, quantity: 2 }]),
+    seller("B", [...other, { cardName: "Plains", price: 1, quantity: 4 }])
+  ], { Plains: 4 });
+  assert.deepEqual(split.result.selectedOffers.filter((offer) => offer.cardName === "Plains").map((offer) => [offer.sellerName, offer.requiredQuantity]).sort(), [["A", 2], ["B", 2]]);
+  assert.equal(copiesOf(split.result, "Plains"), 4);
+  // At the same price nothing is gained by splitting: one listing holds them all.
+  const same = run([
+    seller("A", [...kept, { cardName: "Plains", price: 1, quantity: 2 }]),
+    seller("B", [...other, { cardName: "Plains", price: 1, quantity: 4 }])
+  ], { Plains: 3 });
+  assert.deepEqual(same.result.selectedOffers.filter((offer) => offer.cardName === "Plains").map((offer) => [offer.sellerName, offer.requiredQuantity]), [["B", 3]]);
 }
 
-// --- 3. Fuzz vs brute force: demands that need 2-3 offers.
+// --- 3. Fuzz vs brute force: every way to spread the copies, also of demands one listing could fill.
 function mulberry32(seed) {
   return () => {
     seed |= 0;
@@ -141,10 +155,7 @@ function bruteForce(sellers, groups, desired) {
     }
     const group = groups[groupIndex];
     const wanted = desired[group.cardName];
-    // The model's rule: a demand one listing can hold is bought from exactly one listing.
-    const whole = group.offers.filter((offer) => offer.quantity >= wanted);
-    const options = whole.length ? whole.map((offer) => [{ offer, count: wanted }]) : allocations(group.offers, wanted);
-    for (const allocation of options) {
+    for (const allocation of allocations(group.offers, wanted)) {
       const mark = entries.length;
       allocation.forEach(({ offer, count }) => entries.push({ ...offer, requiredQuantity: count }));
       walk(groupIndex + 1);
@@ -176,10 +187,10 @@ while (generated < 150) {
   const sellers = offersBySeller.map((items, index) => seller(`S${index + 1}`, items));
   const groups = __testing.buildOfferGroups(sellers);
   if (groups.length < cardCount) continue;
-  // Keep only instances every demand can fill, and at least one that needs several offers.
+  // Keep only instances every demand can fill, with several copies of a card at two sellers or more.
   const capacity = (group) => group.offers.reduce((sum, offer) => sum + offer.quantity, 0);
   if (groups.some((group) => capacity(group) < desired[group.cardName])) continue;
-  const multi = groups.some((group) => !group.offers.some((offer) => offer.quantity >= desired[group.cardName]));
+  const multi = groups.some((group) => desired[group.cardName] > 1 && group.offers.length > 1);
   if (!multi) continue;
   generated += 1;
   needMulti += 1;

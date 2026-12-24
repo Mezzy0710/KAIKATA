@@ -16,10 +16,10 @@
 //
 // `improveSelection` itself stays cost-model free. Below it, the scoring and assignment glue
 // (moved out of app.mjs, S1.2) wires it to `seller-cost.mjs`.
-import { createSellerCostCache } from "./optimizer-score-cache.mjs?v=20261224e";
-import { estimateSellerCost } from "./seller-cost.mjs?v=20261224e";
-import { refineSelection } from "./optimizer-refine.mjs?v=20261224e";
-import { improveSmallCartSelection } from "./optimizer-small-cart.mjs?v=20261224e";
+import { createSellerCostCache } from "./optimizer-score-cache.mjs?v=20261224f";
+import { estimateSellerCost } from "./seller-cost.mjs?v=20261224f";
+import { refineSelection } from "./optimizer-refine.mjs?v=20261224f";
+import { improveSmallCartSelection } from "./optimizer-small-cart.mjs?v=20261224f";
 
 const IMPROVEMENT_EPSILON = 0.005;
 
@@ -257,6 +257,7 @@ function cheapestOffer(offers) {
 }
 
 export const MAX_OPTIMIZATION_ITERATIONS = 500;
+const HALF_MARKETS = 8;
 
 // Fill every group in order from `orderOf(group)`; unit slots skip listings that are used up.
 // Returns null when a non-empty group cannot be filled (a seller that lacks a card or capacity).
@@ -437,6 +438,18 @@ function extremeSelections(groups) {
   return [cheapest, fewest];
 }
 
+// More starts for a search with many offers: the cheapest offers of half the sellers, another half each
+// time. The halves are fixed, so the same cart gives the same plan.
+function halfMarkets(groups) {
+  return Array.from({ length: HALF_MARKETS }, (_, round) => {
+    const inHalf = (offer) => (Math.imul(offer.sellerIndex + 1, 0x9e3779b1) ^ Math.imul(round + 1, 0x85ebca6b)) * 0x2c1b3c6d >>> 0 < 0x80000000;
+    return fillAssignment(groups, (group) => ({ preferred: (group.candidates || []).filter(inHalf), fallback: group.candidates || [] }));
+  });
+}
+
+// The parcels whose shipping Wizard results showed (wizard-results.mjs), of every seller.
+const knownParcels = (sellers) => sellers.flatMap(({ wizardShipments = [] }, sellerIndex) => wizardShipments.map(({ articles }) => ({ sellerIndex, articles })));
+
 // Two passes: steps that lower the total at once, then the wider search of optimizer-refine.mjs from
 // there. quick: only the core of the second pass, to rank many sets of sellers (plan-choices.mjs).
 export function optimizeBySellerMoves(initialSelection, groups, sellers, shippingRecords, { quick = false, costs } = {}) {
@@ -455,12 +468,56 @@ export function optimizeBySellerMoves(initialSelection, groups, sellers, shippin
     starts: [first.selection, ...extremeSelections(groups).filter((selection) => allocatedQuantity(selection, groups) === copies)],
     groups,
     sellerCost: (sellerIndex, offers) => estimateCost(sellerIndex, offers).totalCost,
+    parcels: knownParcels(sellers),
     quick
   });
   const refinedScore = score(refined);
   if (!isBetterScore(refinedScore, first.score)) return { selectedOffers: first.selection.filter(Boolean), score: first.score, iterations: first.iterations };
   assertListingCapacity(refined, groups);
   return { selectedOffers: refined.filter(Boolean), score: refinedScore, iterations: first.iterations };
+}
+
+// A finished plan searched again with every wanted copy on its own (`slots`: groups of one copy each).
+// Returns the same plan unless splitting copies across listings makes it cheaper.
+export function splitWhereCheaper(plan, slots, sellers, shippingRecords, { costs } = {}) {
+  const estimateCost = createSellerCostCache((sellerIndex, offers) => estimateSellerCost(sellers[sellerIndex], sellerIndex, offers, shippingRecords), costs);
+  const score = (selection) => scoreSelection(selection, sellers, shippingRecords, estimateCost);
+  const bought = new Map(); // demand → listing of each copy
+  for (const offer of plan.selectedOffers) {
+    if (!bought.has(offer.demandId)) bought.set(offer.demandId, []);
+    for (let copy = 0; copy < offer.requiredQuantity; copy += 1) bought.get(offer.demandId).push(offerKey(offer));
+  }
+  const start = slots.map((group) => {
+    const listing = bought.get(group.demandId)?.shift();
+    return listing && group.candidates.find((offer) => offerKey(offer) === listing);
+  });
+  const copies = allocatedQuantity(start, slots);
+  let selection = refineSelection({
+    starts: [start, ...[...extremeSelections(slots), ...halfMarkets(slots)].filter((other) => allocatedQuantity(other, slots) === copies)],
+    groups: slots,
+    sellerCost: (sellerIndex, offers) => estimateCost(sellerIndex, offers).totalCost,
+    parcels: knownParcels(sellers)
+  });
+  let best = score(selection);
+  if (!isBetterScore(best, plan.score)) return plan;
+  // Put copies back together where being apart saves nothing.
+  for (const demandId of new Set(slots.map((group) => group.demandId))) {
+    const own = slots.flatMap((group, index) => (group.demandId === demandId && selection[index] ? [index] : []));
+    const listings = [...new Map(own.map((index) => [offerKey(selection[index]), selection[index]])).values()];
+    if (listings.length < 2) continue;
+    for (const offer of listings.sort((a, b) => a.unitPrice - b.unitPrice)) {
+      const others = selection.filter((used, index) => used && !own.includes(index) && offerKey(used) === offerKey(offer)).length;
+      if (others + own.length > Number(offer.quantity || 1)) continue;
+      const together = selection.map((used, index) => (own.includes(index) ? offer : used));
+      const total = score(together);
+      if (total.unresolvedCount > best.unresolvedCount || total.resolvedTotal > best.resolvedTotal + 0.001) continue;
+      selection = together;
+      best = total;
+      break;
+    }
+  }
+  assertListingCapacity(selection, slots);
+  return { selectedOffers: selection.filter(Boolean), score: best, iterations: plan.iterations };
 }
 
 export function scoreSelection(selection, sellers, shippingRecords, estimateCost) {

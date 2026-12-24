@@ -1,29 +1,30 @@
 // One optimization run: sellers + offer groups -> result object. Reads state.shippingData, desiredQuantityByCard and variantPreferences (an explicit context is roadmap step 5).
-import { buildShippingIndex } from "./parser.mjs?v=20261224e";
-import { state } from "./app-context.mjs?v=20261224e";
-import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261224e";
-import { splitCartAdditions, topUpCartCopies } from "./candidates.mjs?v=20261224e";
-import { makeVariantKey } from "./offer-groups.mjs?v=20261224e";
-import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261224e";
+import { buildShippingIndex } from "./parser.mjs?v=20261224f";
+import { state } from "./app-context.mjs?v=20261224f";
+import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261224f";
+import { splitCartAdditions, topUpCartCopies } from "./candidates.mjs?v=20261224f";
+import { makeVariantKey } from "./offer-groups.mjs?v=20261224f";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261224f";
 import {
   buildInitialAssignment,
   optimizeBySellerMoves,
+  splitWhereCheaper,
   assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
-} from "./optimizer-search.mjs?v=20261224e";
-import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261224e";
+} from "./optimizer-search.mjs?v=20261224f";
+import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261224f";
 
 // allows(offer, demandIndex): only for the choices beside the plan (plan-choices.mjs), which leave offers
 // out; quick ranks many such trials, costs is their shared cost cache. The cart's prices and the comparison total still come from all offers.
-export function optimizeCart(sellers, offerGroups, { allows = null, splitDemands = null, quick = false, costs } = {}) {
+export function optimizeCart(sellers, offerGroups, { allows = null, quick = false, costs } = {}) {
   const shippingRecords = buildShippingIndex(state.shippingData);
-  const { groups, demands, eligibleByDemand } = buildDemandGroups(offerGroups, {
+  const demandOptions = {
     allows,
-    splitDemands,
     desiredQuantityByCard: state.desiredQuantityByCard,
     variantPreferences: state.variantPreferences,
     makeVariantKey
-  });
+  };
+  const { groups, demands, eligibleByDemand } = buildDemandGroups(offerGroups, demandOptions);
   const warnings = [];
   const costNotes = [];
   // Official table calibrated with the shipping options seen in the cart; one row list per seller.
@@ -34,7 +35,12 @@ export function optimizeCart(sellers, offerGroups, { allows = null, splitDemands
   });
   const sellerShippingRecords = shippingCalibration.recordsBySellerIndex;
   const initialOffers = buildInitialAssignment(groups, sellers, sellerShippingRecords);
-  const optimization = optimizeBySellerMoves(initialOffers, groups, sellers, sellerShippingRecords, { quick, costs });
+  let optimization = optimizeBySellerMoves(initialOffers, groups, sellers, sellerShippingRecords, { quick, costs });
+  // Copies of one card from several listings, where the whole total gets lower.
+  if (!quick && demands.some(({ mode, desiredQuantity, group }) => mode === "single" && desiredQuantity > 1 && eligibleByDemand.get(group.demandId).length > 1)) {
+    const slots = buildDemandGroups(offerGroups, { ...demandOptions, splitCopies: true }).groups;
+    optimization = splitWhereCheaper(optimization, slots, sellers, sellerShippingRecords, { costs });
+  }
   const allocatedByDemand = new Map();
   optimization.selectedOffers.forEach((offer) => {
     if (!offer.demandId) return;

@@ -82,6 +82,32 @@
     return { ...want, row: index + 1 };
   }
 
+  // "Sellers with the Most Cards": professional sellers and how many copies of this list each one has,
+  // without prices. Until the user presses "Load" on the page it holds a placeholder table, and
+  // `loaded` stays false.
+  function parseTopSellers(root) {
+    const wrapper = first(root, (node) => node.attrs?.id === "SellersWithMostWantsWrapper");
+    const table = first(wrapper, (node) => node.tag === "table" && node.attrs?.id !== "DummySellersTable");
+    const body = first(table, (node) => node.tag === "tbody");
+    const rows = all(body, (node) => node.tag === "tr");
+    const sellers = [];
+    for (const row of rows) {
+      const nameLink = first(row, (node) => node.tag === "a" && /\/Users\/[^/?#]+$/.test(node.attrs.href || ""));
+      const stockLink = first(row, (node) => node.tag === "a" && /\/Users\/[^/]+\/Offers\/Singles\?/.test(node.attrs.href || ""));
+      const copies = positiveInt(words(stockLink));
+      if (!nameLink || copies === null) continue;
+      const labels = all(row, (node) => Boolean(tooltip(node))).map(tooltip);
+      const percent = words(row).match(/\((\d+)\s*%\)/);
+      sellers.push({
+        sellerName: decodeURIComponent(nameLink.attrs.href.match(/\/Users\/([^/?#]+)$/)[1]),
+        country: labels.map((label) => label.match(/^Item location:\s*(.+)$/i)?.[1]).find(Boolean) || "",
+        sellerType: labels.find((label) => /^(powerseller|professional)$/i.test(label)) || "",
+        copies, percent: percent ? Number(percent[1]) : null
+      });
+    }
+    return { loaded: Boolean(table), sellers, unreadRows: rows.length - sellers.length };
+  }
+
   function parseWantsList(html, pageUrl = "") {
     const root = parseHtml(html);
     const warnings = [];
@@ -117,7 +143,7 @@
     if (count !== null && wants.length !== count) warnings.push(`Want count mismatch: heading ${count}, rows ${wants.length}.`);
     const parsedCopies = wants.reduce((sum, want) => sum + (want.quantity || 0), 0);
     if (copies !== null && parsedCopies !== copies) warnings.push(`Card count mismatch: heading ${copies}, rows ${parsedCopies}.`);
-    return { id, name, wantCount: count, cardCount: copies, lists: [...lists.values()], wants, warnings };
+    return { id, name, wantCount: count, cardCount: copies, lists: [...lists.values()], wants, topSellers: parseTopSellers(root), warnings };
   }
 
   globalThis.CartforgeWantsListParser = { parseWantsList };
