@@ -1,12 +1,12 @@
 // The second pass of the plan search (src/optimizer-refine.mjs): cards worth more than a few euros,
 // where 25 € per parcel changes shipping and fee, so several cards or a whole seller must move together.
 import assert from "node:assert/strict";
-import { buildDemandGroups } from "../src/demand-fill.mjs?v=20261224i";
-import { makeVariantKey } from "../src/offer-groups.mjs?v=20261224i";
-import { assertListingCapacity, buildInitialAssignment, improveSelection, isBetterScore, scoreSelection } from "../src/optimizer-search.mjs?v=20261224i";
-import { buildShippingIndex } from "../src/parser.mjs?v=20261224i";
-import { estimateSellerCost } from "../src/seller-cost.mjs?v=20261224i";
-import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs?v=20261224i";
+import { buildDemandGroups } from "../src/demand-fill.mjs?v=20261224j";
+import { makeVariantKey } from "../src/offer-groups.mjs?v=20261224j";
+import { assertListingCapacity, buildInitialAssignment, improveSelection, isBetterScore, scoreSelection } from "../src/optimizer-search.mjs?v=20261224j";
+import { buildShippingIndex } from "../src/parser.mjs?v=20261224j";
+import { estimateSellerCost } from "../src/seller-cost.mjs?v=20261224j";
+import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs?v=20261224j";
 import { buildOfferGroups, optimizeCart, round, start, state, suite } from "./helpers/december.mjs";
 
 const { test, finish } = suite("optimizer-refine");

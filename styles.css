@@ -4333,11 +4333,41 @@ body.surface-panel .p-result:first-child{border-top:0}
 body.surface-panel .p-result:hover{background:var(--accent)}
 body.surface-panel .watchlist-panel{display:none}
 body.surface-panel #watchlistView{display:flex;flex:1;padding:0}
-body.surface-panel .p-watch > .step-title{padding:12px 16px}
+/* Watchlist and New watch (panel-watchlist.mjs). The title belongs to the header. */
+body.surface-panel:has(#watchlistView:not(.hidden)) .panel-top{border-bottom:0}
 body.surface-panel .p-watch{flex:1;min-width:0;display:flex;flex-direction:column}
-body.surface-panel .p-watch > .p-grow{align-content:start;padding:0 16px 16px}
-body.surface-panel .p-watch > .panel-actions{position:sticky;bottom:0;z-index:20;padding:12px 16px;background:var(--card);border-top:1px solid var(--border)}
-body.surface-panel .p-watch details.disc > summary .title{font-weight:600;overflow-wrap:anywhere}
+body.surface-panel .p-watch > .step-title{position:sticky;top:44px;z-index:25;padding:4px 16px 8px;background:var(--card);border-bottom:1px solid var(--border)}
+body.surface-panel .p-watch > .w-screen{flex:1}
+body.surface-panel .p-watch > .panel-actions{position:sticky;bottom:0;z-index:20;display:flex;gap:8px;margin-top:auto;padding:10px 16px 12px;background:var(--card);border-top:1px solid var(--border)}
+body.surface-panel .p-watch > .panel-actions .btn-outline{flex:none}
+body.surface-panel .p-watch > .panel-actions .btn-primary{flex:1;width:auto}
+body.surface-panel .w-list{background:var(--card)}
+body.surface-panel .w-list:has(.w-row){border-bottom:1px solid var(--border)}
+body.surface-panel .p-watch details.w-row{border:0;border-top:1px solid var(--border);border-radius:0}
+body.surface-panel .p-watch details.w-row:first-of-type{border-top:0}
+body.surface-panel .p-watch details.w-row > summary{grid-template-columns:18px minmax(0,1fr) auto;gap:2px 8px;padding:12px 16px;font-size:var(--text-base)}
+body.surface-panel .p-watch details.w-row > summary:hover, body.surface-panel .p-watch details.w-row[open] > summary{background:var(--muted)}
+body.surface-panel .w-row > summary > .more{display:none}
+body.surface-panel .w-glyph{display:inline-flex;color:var(--muted-foreground)}
+body.surface-panel .w-name{font-weight:500;overflow-wrap:anywhere}
+body.surface-panel .w-low{justify-self:end;font-weight:500;font-variant-numeric:tabular-nums}
+body.surface-panel :is(.w-glyph,.w-low).good{color:color-mix(in srgb,var(--success) 85%,var(--foreground))}
+body.surface-panel .w-glyph.warn{color:color-mix(in srgb,var(--warning) 85%,var(--foreground))}
+body.surface-panel .w-under{grid-column:2 / -1;display:grid;gap:4px;padding-top:2px}
+body.surface-panel .w-gauge{position:relative;display:block;height:5px;border-radius:3px;background:var(--border)}
+body.surface-panel .w-gauge i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--muted-foreground)}
+body.surface-panel .w-gauge.hit i{background:var(--success)}
+body.surface-panel .w-gauge u{position:absolute;top:-4px;width:2px;height:13px;background:var(--foreground)}
+body.surface-panel .w-meta{display:flex;justify-content:space-between;gap:8px;font-size:var(--text-xs);color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+body.surface-panel .w-meta > :last-child{margin-left:auto;text-align:right}
+body.surface-panel .w-guide{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:var(--text-sm);color:var(--muted-foreground)}
+body.surface-panel .w-refresh{display:inline-flex;align-items:center;gap:5px;margin-left:auto;min-height:32px;text-decoration:none;color:var(--foreground);font-weight:500}
+body.surface-panel .w-shocks{padding:0 16px 16px}
+body.surface-panel .w-form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;flex:1;padding:16px}
+body.surface-panel .w-form .p-label{font-size:var(--text-sm)}
+body.surface-panel .w-form .p-input{height:40px;font-size:16px}
+body.surface-panel .w-form select.p-input{font-size:var(--text-base)}
+body.surface-panel .w-card{margin:0;font-weight:600;overflow-wrap:anywhere}
 body.surface-panel .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* Alert glyphs are text too: the plain tones miss 4.5:1 on their soft fills in light mode. */
 body.surface-panel .alert-success > .icon{color:color-mix(in srgb,var(--success) 85%,var(--foreground))}

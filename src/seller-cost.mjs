@@ -1,7 +1,7 @@
 // Per-seller shipping + trustee estimate for a set of offers, including the trustee-observed rule (S4.0).
-import { roundMoney, offerSubtotal } from "./format.mjs?v=20261224i";
-import { applyShippingOverride } from "./shipping-override.mjs?v=20261224i";
-import { calculateShippingCost, calculateTrusteeFee } from "./shipping.mjs?v=20261224i";
+import { roundMoney, offerSubtotal } from "./format.mjs?v=20261224j";
+import { applyShippingOverride } from "./shipping-override.mjs?v=20261224j";
+import { calculateShippingCost, calculateTrusteeFee } from "./shipping.mjs?v=20261224j";
 
 export function sellerFixedCost(seller) {
   const explicitFixed = Number(seller.shippingValue || 0) + Number(seller.trusteeValue || 0);

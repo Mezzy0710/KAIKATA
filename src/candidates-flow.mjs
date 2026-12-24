@@ -1,16 +1,16 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261224i";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261224i";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261224i";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261224i";
-import { preferenceFilter } from "./demand-fill.mjs?v=20261224i";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261224i";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261224i";
-import { isBetterScore } from "./optimizer-search.mjs?v=20261224i";
-import { host } from "./host.mjs?v=20261224i";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224i";
-import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261224i";
-import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261224i";
+import { state, ui } from "./app-context.mjs?v=20261224j";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261224j";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261224j";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261224j";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261224j";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261224j";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261224j";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261224j";
+import { host } from "./host.mjs?v=20261224j";
+import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224j";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261224j";
+import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261224j";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Always false in the app tab. Returns whether it changed.

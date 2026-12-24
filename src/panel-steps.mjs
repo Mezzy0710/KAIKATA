@@ -19,7 +19,7 @@
 //   confirmedPlan             summary of the plan stored for the cart tab (see summarizeConfirmedPlan)
 // Reopening a finished step changes only the open step (reduceFlow), never these.
 
-import { cartTotalNow } from "./seller-cost.mjs?v=20261224i";
+import { cartTotalNow } from "./seller-cost.mjs?v=20261224j";
 
 export const STEP_IDS = ["cart", "sync", "plan", "walk", "verify"];
 

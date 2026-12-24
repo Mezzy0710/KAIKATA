@@ -1,11 +1,11 @@
 // Input step: copy, stepper, extension import section, input state, summary strip.
-import { elements, state, ui } from "./app-context.mjs?v=20261224i";
-import { getTotalCopies } from "./offer-groups.mjs?v=20261224i";
-import { formatExtractedAtClock } from "./format.mjs?v=20261224i";
+import { elements, state, ui } from "./app-context.mjs?v=20261224j";
+import { getTotalCopies } from "./offer-groups.mjs?v=20261224j";
+import { formatExtractedAtClock } from "./format.mjs?v=20261224j";
 import { escapeHtml } from "./utils.mjs";
-import { formatMoney } from "./parser.mjs?v=20261224i";
-import { clearInput } from "./input-flow.mjs?v=20261224i";
-import { summaryCard } from "./view-helpers.mjs?v=20261224i";
+import { formatMoney } from "./parser.mjs?v=20261224j";
+import { clearInput } from "./input-flow.mjs?v=20261224j";
+import { summaryCard } from "./view-helpers.mjs?v=20261224j";
 
 export function renderInputCopy() {
   if (!elements.inputHeading || !elements.inputDescription) {

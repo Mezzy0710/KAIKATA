@@ -1,10 +1,10 @@
 // Plan step of the side panel: the recommended total, what changes at which seller and why.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261224i';
-import { sellerCartCuts } from './plan-cuts.mjs?v=20261224i';
-import { countryCode } from './panel-step-cart.mjs?v=20261224i';
-import { flag } from './panel-icons.mjs?v=20261224i';
-import { alertBox, badge, button, count, disclosure, el, icon, mountView, panelMoney } from './panel-view.mjs?v=20261224i';
+import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261224j';
+import { sellerCartCuts } from './plan-cuts.mjs?v=20261224j';
+import { countryCode } from './panel-step-cart.mjs?v=20261224j';
+import { flag } from './panel-icons.mjs?v=20261224j';
+import { alertBox, badge, button, count, disclosure, el, icon, mountView, panelMoney } from './panel-view.mjs?v=20261224j';
 
 const EPSILON = 0.005;
 export const MAX_UNUSED = 20;

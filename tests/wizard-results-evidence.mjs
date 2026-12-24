@@ -3,11 +3,11 @@
 // cases of the independent review of PR 115, 24 Dec 2026, and their neighbours).
 import assert from "node:assert/strict";
 import { LIST, round, start, state, suite } from "./helpers/december.mjs";
-import { applyWantsCapture, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261224i";
-import { host } from "../src/host.mjs?v=20261224i";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224i";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224i";
-import { baseResult } from "../src/wizard-results.mjs?v=20261224i";
+import { applyWantsCapture, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261224j";
+import { host } from "../src/host.mjs?v=20261224j";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224j";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224j";
+import { baseResult } from "../src/wizard-results.mjs?v=20261224j";
 
 host.surface = "panel";
 console.info = () => {};

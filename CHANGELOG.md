@@ -11,6 +11,7 @@ The side panel in three steps, part 1: new look and frame
 - New header: Home, Start over, the Cardmarket page you are on, light or dark. It stays on top while you scroll, and explanations moved behind the info button.
 - Home is shorter: "Step 2 of 3" for a saved cart, price hits for the Watchlist.
 - Icons instead of text symbols, country flags at sellers, and calmer colors with better contrast.
+- Watchlist: each watch shows today's price against your price as a bar; press a row to edit, pause or delete it. New watch is its own screen. Printings are named by their set.
 
 Part 2: one Cart screen
 
