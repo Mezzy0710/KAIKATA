@@ -1,12 +1,14 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261224c";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261224c";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261224c";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261224c";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261224c";
-import { host } from "./host.mjs?v=20261224c";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224c";
-import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261224c";
+import { state, ui } from "./app-context.mjs?v=20261224d";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261224d";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261224d";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261224d";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261224d";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261224d";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261224d";
+import { host } from "./host.mjs?v=20261224d";
+import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224d";
+import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261224d";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Always false on the website and in the app tab. Returns whether it changed.
@@ -29,7 +31,7 @@ export function stockCaptures() {
 const planCaptures = () => (cartOnly ? [] : stockCaptures());
 
 // The one merge of captures into the cart's offers, with the user's demand and preferences.
-export function mergeStock(sellers, offerGroups, captures) {
+export function mergeStock(sellers, offerGroups, captures, { everyOffer = false } = {}) {
   return mergeCandidateOffers({
     cartSellers: sellers,
     offerGroups,
@@ -39,6 +41,7 @@ export function mergeStock(sellers, offerGroups, captures) {
     variantPreferences: state.variantPreferences,
     desiredQuantityByCard: state.desiredQuantityByCard,
     cartReadAt: state.parsed?.extractedAt || "",
+    everyOffer,
     candidateEligible: ({ group, offer }) => (group.wizardSelection && !group.selectedWant ? wizardOfferEligible(group, offer) : candidateOfferEligible({
       want: group.selectedWant,
       offer,
@@ -71,7 +74,7 @@ export function runPlanOptimization() {
   const cart = { sellers, offerGroups: state.activeDemandGroups || buildOfferGroups(sellers) };
   const captures = planCaptures();
   const merged = captures.length ? offerContext() : null;
-  const { result, impact } = optimizeWithCandidates({
+  const { result, impact, inputs } = optimizeWithCandidates({
     cart,
     merged,
     optimize: optimizeCart,
@@ -83,6 +86,7 @@ export function runPlanOptimization() {
   });
   state.candidateImpact = impact;
   outcomes = merged?.outcomes || [];
+  lastRun = { result, inputs, cart, captures, basis: planBasis() };
   if (state.demandAmbiguities.length) {
     result.warnings.push(`${state.demandAmbiguities.length} want row(s) need review; unresolved restrictions were not relaxed.`);
   }
@@ -90,6 +94,24 @@ export function runPlanOptimization() {
     console.info("[KAIKATA] cart-only vs cart + wants stock", impact.state, impact.timings);
   }
   return result;
+}
+
+// The choices beside the plan of the last run (plan-choices.mjs), also with stock that did not beat
+// the cart. Null once the cart, the wants, the preferences or the stock are no longer those of the run.
+let lastRun = null;
+const planBasis = () => [state.parsed, state.activeDemandGroups, state.shippingData, JSON.stringify([state.desiredQuantityByCard, state.variantPreferences]), ...planCaptures()];
+export function currentPlanChoices() {
+  const basis = planBasis();
+  if (!lastRun || basis.length !== lastRun.basis.length || basis.some((value, index) => value !== lastRun.basis[index])) return null;
+  const { result, inputs, cart, captures } = lastRun;
+  const filters = inputs.offerGroups.map((group) => preferenceFilter(state.variantPreferences[group.cardName], makeVariantKey));
+  return createPlanChoices({
+    ...inputs,
+    everyOffer: () => (captures.length ? mergeStock(cart.sellers, cart.offerGroups, captures, { everyOffer: true }).offerGroups : inputs.offerGroups),
+    plan: result,
+    optimize: optimizeCart,
+    accepts: (offer, demandIndex) => filters[demandIndex](offer)
+  });
 }
 
 export function applyWantsCapture(capture, overrides = {}) {
