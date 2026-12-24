@@ -1,6 +1,6 @@
 // Random seller stock on the December cart and Wizard result: rules that hold for every plan.
 import assert from "node:assert/strict";
-import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261224e";
+import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261224f";
 import { capture, copiesOf, itemsOf, listData, plain, round, SOURCES, state, stockRow, suite, withStock } from "./helpers/december.mjs";
 
 const { test, finish } = suite("stock-property");
@@ -17,6 +17,8 @@ await test("random stock: never more copies than there are, only read prices, on
     const all = itemsOf(state.parsed), wanted = plain(state.desiredQuantityByCard);
     const read_ = new Map(all.map(({ seller, item }) => [`${seller.sellerName}|${item.articleId}`, { quantity: item.quantity, prices: [item.price], name: item.cardName }]));
     let id = 8000;
+    // With something in the user's cart, copies a Wizard result chose can be missing from the page.
+    const cartEmpty = round_ % 2 === 0, stillThere = source === "Wizard result" && !cartEmpty;
     const captures = ["Seller08", "Seller06", "Seller09", "FreshSeller"].filter(() => next() < 0.7).map(name => {
       const own = all.filter(({ seller }) => seller.sellerName === name).filter(() => next() < 0.7).map(entry => stockRow(entry, { price: round(entry.item.price * (0.8 + next() * 0.4)), available: 1 + Math.floor(next() * 10) }));
       const others = Array.from({ length: Math.floor(next() * 12) }, () => stockRow(pick(all), {
@@ -26,9 +28,9 @@ await test("random stock: never more copies than there are, only read prices, on
       const offers = [...own, ...others];
       for (const offer of offers) if (offer.price !== null && !offer.stockUnknown) {
         const key = `${name}|${offer.idArticle}`, known = read_.get(key);
-        read_.set(key, { quantity: offer.available, prices: [...(known?.prices || []), offer.price], name: offer.cardName, offer });
+        read_.set(key, { quantity: Math.max(offer.available, stillThere ? known?.quantity || 0 : 0), prices: [...(known?.prices || []), offer.price], name: offer.cardName, offer });
       }
-      return capture(name, offers);
+      return capture(name, offers, { cartEmpty });
     });
     const { result } = withStock(captures);
     assert.deepEqual(state.desiredQuantityByCard, wanted);

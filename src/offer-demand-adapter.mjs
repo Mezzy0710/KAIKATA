@@ -1,7 +1,7 @@
 // Explicit boundary between 6B page captures and the existing cart offer groups.
 // Every unresolved field remains a blocking ambiguity until the user records an override.
-import { conditionRank } from './offer-check.mjs?v=20261224e';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261224e';
+import { conditionRank } from './offer-check.mjs?v=20261224f';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261224f';
 
 const norm = value => String(value ?? '').trim().toLocaleLowerCase();
 const has = value => value !== null && value !== undefined && value !== '';
@@ -166,7 +166,8 @@ export function wizardCaptureToCartPayload(capture) {
       })
     };
   });
-  return { source: 'wizard-capture', url: capture?.sourceUrl || '', sellers, warnings };
+  // When it was read: only newer seller stock may change its prices.
+  return { source: 'wizard-capture', url: capture?.sourceUrl || '', ...(capture?.capturedAt ? { extractedAt: capture.capturedAt } : {}), sellers, warnings };
 }
 
 export function wantAmbiguityOverrides(want, offers) {

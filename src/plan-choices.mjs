@@ -10,9 +10,6 @@
 // every wanted copy and all its costs are known or estimated: a missing card or an unknown shipping
 // price must never look like a saving.
 //
-// Copies the plan buys from one listing stay together in every other plan too. Otherwise fewer parcels
-// could look cheaper than the plan only because they split a card the plan keeps whole.
-//
 // The parcel search is a heuristic (proven: false). For each count it ranks sets of sellers with a
 // rough cost, lets the optimizer price the best ones, corrects the rough costs with those results
 // and repeats. A cheaper plan can exist; say "found", not "the cheapest possible".
@@ -37,20 +34,19 @@ function problemOf(result) {
 
 // sellers, offerGroups: what `plan` was optimized with. everyOffer(): the same groups with every
 // loaded offer the rules allow, also those the optimizer did not compare.
-// optimize(sellers, offerGroups, { allows, splitDemands, quick, costs }) → optimizeCart result; allows(offer, demandIndex);
+// optimize(sellers, offerGroups, { allows, quick, costs }) → optimizeCart result; allows(offer, demandIndex);
 // quick: a faster, rougher search; costs: a cache for the runs to share.
 // accepts(offer, demandIndex): the user's variant preferences.
 export function createPlanChoices({ sellers, offerGroups, everyOffer = () => offerGroups, plan, optimize, accepts = () => true }) {
   let every = null;
   const costs = new Map(); // seller costs, shared by all runs below: same sellers, same shipping data
-  const splitDemands = splitsOf(plan);
   const allGroups = () => (every ??= everyOffer());
 
   function parcelSearch({ locks = [], known = [] } = {}) {
     const groups = locks.length ? withLockedOffers(offerGroups, locks) : offerGroups;
     const lockedKeys = new Map(locks.map(({ card, other }) => [card.demandIndex, keyOf(other.offer)]));
     const allows = (offer, demandIndex) => !lockedKeys.has(demandIndex) || lockedKeys.get(demandIndex) === keyOf(offer);
-    const base = locks.length ? optimize(sellers, groups, { allows, costs, splitDemands }) : plan;
+    const base = locks.length ? optimize(sellers, groups, { allows, costs }) : plan;
     const problem = problemOf(base);
     const found = new Map(); // parcels → cheapest result
     let runs = locks.length ? 1 : 0;
@@ -59,7 +55,7 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
       demands: demandsOf(base, groups, (offer, demandIndex) => allows(offer, demandIndex) && accepts(offer, demandIndex)),
       price: (set, quick) => {
         runs += 1;
-        return optimize(sellers, groups, { quick, costs, splitDemands, allows: (offer, demandIndex) => set.has(offer.sellerIndex) && allows(offer, demandIndex) });
+        return optimize(sellers, groups, { quick, costs, allows: (offer, demandIndex) => set.has(offer.sellerIndex) && allows(offer, demandIndex) });
       }
     });
     return {
@@ -112,7 +108,6 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
       const chosen = keyOf(other.offer);
       const result = optimize(sellers, allGroups(), {
         costs,
-        splitDemands,
         allows: (offer, demandIndex) => (demandIndex === card.demandIndex ? keyOf(offer) === chosen : kept.has(`${demandIndex}|${keyOf(offer)}`))
       });
       const problem = problemOf(result) || problemOf(from);
@@ -134,13 +129,6 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
       };
     }
   };
-}
-
-// Demands the plan fills from more than one listing.
-function splitsOf({ allocations }) {
-  const seen = new Set(), split = new Set();
-  for (const { demandIndex } of allocations) (seen.has(demandIndex) ? split : seen).add(demandIndex);
-  return split;
 }
 
 // A chosen offer may be one that the optimizer did not compare.

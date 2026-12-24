@@ -15,7 +15,7 @@
 // row keeps `cartQuantity` and, after a price change, `cartUnitPrice`; copies above cartQuantity
 // become an "add" of their own after the optimization (splitCartAdditions). A cart article that is
 // missing from the stock is left alone: a page does not prove that it was sold.
-import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261224e";
+import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261224f";
 
 const PRICE_EPSILON = 0.005;
 export const MAX_CANDIDATES_PER_CARD_SELLER = 3;
@@ -80,8 +80,14 @@ export function mergeCandidateOffers({
       sellers.push(newCandidateSeller(capture));
       sellerIndexByName.set(nameKey, sellerIndex);
       stats.newSellers += 1;
+    } else if (capture.wizardShipments) {
+      sellers[sellerIndex] = { ...sellers[sellerIndex], wizardShipments: capture.wizardShipments };
     }
     const seller = sellers[sellerIndex];
+    // Articles of an imported Wizard result that were sold since (wizard-results.mjs). A real cart holds its copies.
+    for (const { key, articleId, item } of cartRows.get(nameKey) || []) {
+      if (articleId && capture.soldOut?.includes(articleId)) updates.set(key, { cartQuantity: Number(item.quantity) || 0, quantity: 0 });
+    }
 
     for (const captured of capture.offers) {
       stats.received += 1;
@@ -138,6 +144,9 @@ export function mergeCandidateOffers({
   });
   const wantedCopies = (group) => Number(desiredQuantityByCard ? desiredQuantityByCard[group.cardName] ?? 1 : group.requiredQuantity ?? 1);
 
+  // Articles of a parcel whose shipping a Wizard result showed: that parcel can be cheaper as a whole.
+  const parcelArticles = sellers.map((seller) => new Set((seller.wizardShipments || []).flatMap(({ articles }) => articles.map((article) => article.articleId))));
+
   // An offer that joined several demands counts once.
   const keptOffers = new Set();
   const refusedOffers = new Set();
@@ -153,7 +162,7 @@ export function mergeCandidateOffers({
         other !== group && sellersOf.get(sellerIndex)?.some((offer) => ids.has(listingKey(offer))) ? sum + wantedCopies(other) : sum), wantedCopies(group));
       kept.push(...prefilter(offers, {
         prefs: variantPreferences[group.cardName] || variantPreferences[group.displayCardName] || {},
-        variantKey, maxVersions: maxPerCardSeller, wanted: wantedCopies(group), together, refused: refusedOffers, everyOffer
+        inParcel: parcelArticles[sellerIndex], variantKey, maxVersions: maxPerCardSeller, wanted: wantedCopies(group), together, refused: refusedOffers, everyOffer
       }));
     });
     kept.forEach((offer) => keptOffers.add(listingKey(offer)));
@@ -232,7 +241,9 @@ function isNewer(capturedAt, cartReadAt) {
 // share its copies; what is left over belongs to the first row. Returns whether there is more
 // than the cart holds.
 function updateCartRows(updates, rows, captured, newer) {
-  let left = captured.available;
+  // What was read before the cart does not take its copies away.
+  const inCart = rows.reduce((sum, { item }) => sum + (Number.isInteger(item.quantity) ? item.quantity : 0), 0);
+  let left = newer ? captured.available : Math.max(captured.available, inCart);
   for (const { key, item } of rows) {
     const cartQuantity = Number.isInteger(item.quantity) ? item.quantity : 0;
     const quantity = Math.min(cartQuantity, left);
@@ -313,7 +324,8 @@ function demandsForPrinting(groups, captured) {
 // Per (card, seller): apply the user's variant preferences, then keep for each of the cheapest
 // `maxVersions` versions the cheapest listings that together hold the wanted copies, and the
 // cheapest listing that holds them alone (demand-fill.mjs buys from one listing where it can).
-function prefilter(offers, { prefs, variantKey, maxVersions, wanted, together, refused, everyOffer }) {
+// Listings of a parcel with known shipping (inParcel) stay: what they save may be the shipping.
+function prefilter(offers, { inParcel, prefs, variantKey, maxVersions, wanted, together, refused, everyOffer }) {
   const hasRequire = Object.values(prefs).some((pref) => pref === "require");
   const versions = new Map();
   offers.forEach((offer) => {
@@ -328,17 +340,18 @@ function prefilter(offers, { prefs, variantKey, maxVersions, wanted, together, r
   });
   const byPrice = (a, b) => a.unitPrice - b.unitPrice;
   if (everyOffer) return [...versions.values()].flat().sort(byPrice);
+  const known = (offer) => inParcel.has(offer.articleId);
   return [...versions.values()]
     .map((listings) => listings.sort(byPrice))
     .sort((a, b) => byPrice(a[0], b[0]))
-    .slice(0, maxVersions)
-    .flatMap((listings) => {
+    .flatMap((listings, rank) => {
+      if (rank >= maxVersions) return listings.filter(known);
       const alone = listings.find((offer) => offer.quantity >= wanted);
       let copies = 0;
       return listings.filter((offer) => {
         const needed = copies === 0 || copies < together;
         if (needed) copies += offer.quantity;
-        return needed || offer === alone;
+        return needed || offer === alone || known(offer);
       });
     })
     .sort(byPrice);
@@ -407,6 +420,7 @@ function newCandidateSeller(capture) {
     countrySource: country ? "capture" : "unknown",
     countryInference: { country: country || "Unknown", ambiguous: false, source: "capture" },
     observedShipping: null,
+    ...(capture.wizardShipments ? { wizardShipments: capture.wizardShipments } : {}),
     // A manual fix from the unresolved-shipping form is stored on the capture entry.
     shippingCostOverride: Number.isFinite(capture.shippingCostOverride) ? capture.shippingCostOverride : null,
     items: [],

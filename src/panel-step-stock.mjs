@@ -2,14 +2,14 @@
 // has on the selected wants list and what that does to the total. Pure model + DOM + run control.
 // Requests stay in the content script (extension/stock-sync-content.js); captures never move the
 // flow, only the user's own click does (panel-steps.mjs).
-import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261224e';
-import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261224e';
-import { normalizeSellerName } from './candidates.mjs?v=20261224e';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261224e';
-import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261224e';
-import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261224e';
-import { CAPTURES_KEY } from './page-captures.mjs?v=20261224e';
-import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261224e';
+import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261224f';
+import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261224f';
+import { normalizeSellerName } from './candidates.mjs?v=20261224f';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261224f';
+import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261224f';
+import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261224f';
+import { CAPTURES_KEY } from './page-captures.mjs?v=20261224f';
+import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261224f';
 
 const nameKey = normalizeSellerName;
 const LOCK_POLL_MS = 10_000;
@@ -76,7 +76,7 @@ const cardKey = name => normalizeOfferKey(String(name || ''));
 // Compares one capture per tick, so drawing never waits, and keeps every result until the cart,
 // the demand or the capture changes. read() → { parsed, key, offerGroups(), unresolved }; merge and
 // optimize are the app's own, so the numbers here are the plan's numbers.
-export function createStockComparer({ read, merge, optimize, defer = work => setTimeout(work, 0), onChange = () => {} }) {
+export function createStockComparer({ read, merge, optimize, planCaptures = captures => captures, defer = work => setTimeout(work, 0), onChange = () => {} }) {
   let context = null, wanted = [], scheduled = false;
 
   function currentContext() {
@@ -118,9 +118,10 @@ export function createStockComparer({ read, merge, optimize, defer = work => set
   }
   function compareAll(ctx, captures) {
     const { rows, planSaving, estimate } = savings(ctx, captures);
-    // What the plan will really use: the same comparison the Plan step runs.
+    // What the plan will really use: the same comparison the Plan step runs, with the other Wizard results.
+    const all = planCaptures(captures);
     const { impact, result } = optimizeWithCandidates({
-      cart: cartOf(ctx), captures, merged: mergeFor(ctx, captures), optimize: (sellers, groups) => optimizeOnce(ctx, sellers, groups)
+      cart: cartOf(ctx), captures: all, merged: mergeFor(ctx, all), optimize: (sellers, groups) => optimizeOnce(ctx, sellers, groups)
     });
     return { rows, planSaving, estimate, used: impact.state === 'improved' ? candidateIds(result) : new Set() };
   }

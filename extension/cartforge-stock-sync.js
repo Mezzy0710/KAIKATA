@@ -20,7 +20,7 @@
   function reusable(capture, wantsListId, now) {
     return Boolean(capture && fresh(capture, now)
       && String(capture.wantsListId || "") === String(wantsListId || "")
-      && (capture.complete === true || capture.hits === 0));
+      && (capture.complete === true || (capture.hits === 0 && capture.filtered !== true)));
   }
 
   function validTarget(target) {
@@ -179,7 +179,7 @@
         offers: validation.offers,
         rejectedOffers: validation.rejected,
         stoppedReason: result.stoppedReason || (noValidatedRows ? "No parsed offer passed validation." : null),
-        complete: !result.stoppedReason && !noValidatedRows && (result.meta?.hits == null || validation.offers.length >= result.meta.hits)
+        complete: !result.stoppedReason && !noValidatedRows && validation.offers.length >= (result.meta?.hits ?? Infinity)
       };
       if (result.meta && result.pagesFetched > 0) {
         const entry = await capture.storeResult({ meta: result.meta, result: saveResult, storage, now });

@@ -26,11 +26,13 @@
   }
 
   // Why a capture is not the seller's whole stock; null when it is.
-  function partialReason({ result, rejected, allPagesRead, pagesTogether, hits, offerCount }) {
+  function partialReason({ result, rejected, allPagesRead, pagesTogether, hits, offerCount, filtered }) {
     const reasons = [];
+    if (filtered) reasons.push("A filter was set on the seller's page, so other offers may be missing. Clear it and read the stock again.");
     if (result?.stoppedReason) reasons.push(result.stoppedReason);
     else if (!allPagesRead && pagesTogether) reasons.push("Its pages were read one at a time, so KAIKATA cannot tell whether every offer is still there.");
     if (rejected) reasons.push(`${rejected} ${rejected === 1 ? "offer was" : "offers were"} left out: the price, quantity or article number could not be read.`);
+    else if (!reasons.length && allPagesRead && hits === null) reasons.push("KAIKATA could not read how many offers the seller has. Set Cardmarket to English and read the stock again.");
     // Every page was read, but not every announced offer: say that, not that pages are missing.
     else if (!reasons.length && allPagesRead && hits !== null && offerCount < hits) {
       reasons.push(`The page lists ${hits} ${hits === 1 ? "offer" : "offers"}, KAIKATA could read ${offerCount}.`);
@@ -49,6 +51,8 @@
     const hits = Number.isFinite(meta.hits) ? meta.hits : null;
     const totalPages = result?.totalPages ?? meta.pages ?? 1;
     const pagesFetched = Number(result?.pagesFetched) || 0;
+    // Of all pages that were read (a walk), or of the one page.
+    const { filtered = null, cartEmpty = null } = result?.meta || meta;
     const allPagesRead = !result?.stoppedReason && pagesFetched > 0 && pagesFetched >= totalPages;
 
     const readNow = new Map();
@@ -61,13 +65,15 @@
     const pagesOf = (entry) => entry.pagesRead || Array.from({ length: Number(entry.pagesFetched) || 0 }, (_, index) => index + 1);
     const merge = mergeRecent && !allPagesRead && previous?.wantsListId === meta.wantsListId
       && now - Date.parse(previous.capturedAt) <= FRESH_MS
+      && Boolean(previous.filtered) === Boolean(filtered)
       && previous.complete !== true && previous.totalPages === totalPages && pagesOf(previous).length < totalPages;
     const pagesRead = mergeRecent ? [...new Set([...(merge ? pagesOf(previous) : []), meta.page])].sort((a, b) => a - b) : null;
     const kept = merge ? (previous.offers || []).filter((offer) => isReadableOffer(offer) && offer.page !== meta.page) : [];
     const byId = new Map([...kept.map((offer) => [offer.idArticle, offer]), ...readNow]);
 
     // Judged by the offers read now, never by older ones that were kept.
-    const complete = rejected === 0 && (result?.complete === true || (allPagesRead && (hits === null || readNow.size >= hits)));
+    const complete = rejected === 0 && hits !== null && filtered !== true
+      && (result?.complete === true || (allPagesRead && readNow.size >= hits));
     const entry = {
       sellerName: meta.sellerName,
       sellerCountry: meta.sellerCountry || previous?.sellerCountry || "",
@@ -78,8 +84,11 @@
       pagesFetched,
       ...(pagesRead ? { pagesRead } : {}),
       rejectedOffers: rejected,
-      stoppedReason: complete ? null : partialReason({ result, rejected, allPagesRead, pagesTogether: pagesRead?.length >= totalPages, hits, offerCount: readNow.size }),
+      stoppedReason: complete ? null : partialReason({ result, rejected, allPagesRead, pagesTogether: pagesRead?.length >= totalPages, hits, offerCount: readNow.size, filtered: filtered === true }),
       complete,
+      // What a missing article proves: see replay in src/wizard-results.mjs.
+      filtered,
+      cartEmpty: merge && previous.cartEmpty !== true ? previous.cartEmpty ?? null : cartEmpty,
       offers: [...byId.values()]
     };
     captures[sellerKey] = entry;

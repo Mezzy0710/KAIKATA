@@ -1,14 +1,16 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261224e";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261224e";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261224e";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261224e";
-import { preferenceFilter } from "./demand-fill.mjs?v=20261224e";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261224e";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261224e";
-import { host } from "./host.mjs?v=20261224e";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224e";
-import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261224e";
+import { state, ui } from "./app-context.mjs?v=20261224f";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261224f";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261224f";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261224f";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261224f";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261224f";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261224f";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261224f";
+import { host } from "./host.mjs?v=20261224f";
+import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224f";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261224f";
+import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261224f";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Always false on the website and in the app tab. Returns whether it changed.
@@ -19,7 +21,7 @@ export function setPlanCartOnly(value) {
   return changed;
 }
 // The wants list applied to the current cart or Wizard result; a new import has none.
-let applied = { parsed: null, listId: "" };
+let applied = { parsed: null, listId: "", wants: [] };
 const appliedListId = () => applied.parsed === state.parsed && state.activeDemandGroups ? applied.listId : "";
 
 // Once a wants list is applied, only its stock may enter a plan or a saving. Checked here, at the
@@ -28,7 +30,23 @@ export function stockCaptures() {
   const listId = appliedListId();
   return listId ? state.candidateSellers.filter((capture) => String(capture.wantsListId || "") === listId) : state.candidateSellers;
 }
-const planCaptures = () => (cartOnly ? [] : stockCaptures());
+// The Wizard results beside the imported one. They belong to the order, not to the seller stock: a
+// plan "with the cart only" uses them too. A cart takes none: Cardmarket may give copies in a cart a
+// new article ID, and the result's copy of the same card would then count as a second one.
+const wizardOffers = () => (isWizard() ? otherResults(state.wizardResults, state.parsed.sellers) : []);
+// A stock page shows the articles of one wants list: only one that fits a row of it can be missing there.
+// The stored lists come from the panel; stock of a list that was never read proves nothing.
+const wantsOf = (capture) => {
+  const listId = String(capture.wantsListId || "");
+  return listId && listId === appliedListId() ? applied.wants : state.wantsLists?.[listId]?.capture?.data.wants;
+};
+export const stockCovers = (offer, capture) => {
+  const wants = wantsOf(capture);
+  return Boolean(wants) && wants.some((want) => normalizeOfferKey(want.cardName) === normalizeOfferKey(offer.cardName) && candidateOfferEligible({ want, offer }));
+};
+export const withOtherResults = (captures) => (isWizard()
+  ? withResultOffers(captures, wizardOffers(), { wantsListId: appliedListId(), imported: importedResult(state.parsed), covers: stockCovers }) : captures);
+const planCaptures = () => withOtherResults(cartOnly ? [] : stockCaptures());
 
 // The one merge of captures into the cart's offers, with the user's demand and preferences.
 export function mergeStock(sellers, offerGroups, captures, { everyOffer = false } = {}) {
@@ -63,6 +81,41 @@ export function offerContext() {
   return context;
 }
 
+// The search is a heuristic and can miss its best plan among more offers. So with several Wizard results
+// the plan is also made from each result alone, without the seller stock, and without each of the results,
+// and the cheapest one is shown: reading one more page should never cost money. In a large order only as
+// many of those plans as fit into about three seconds (by its size, so the same order gives the same plan).
+const EXTRA_PLANS_SIZE = 1200;
+function optimizeWithResults(sellers, offerGroups) {
+  const costs = new Map(); // the same parcels come up again and again
+  let best = optimizeCart(sellers, offerGroups, { costs });
+  const results = wizardOffers();
+  if (!results.length) return best;
+  const articlesOf = (entries) => new Set(entries.flatMap((seller) => (seller.articles || seller.items || seller.offers || []).map((article) => String(article.idArticle ?? article.articleId))));
+  const parts = [state.parsed.sellers, ...results.map((result) => result.data.sellers), ...(cartOnly ? [] : [stockCaptures()])].filter((entries) => entries.length).map(articlesOf);
+  const missing = (result) => result.insufficientGroups.reduce((sum, group) => sum + group.missingQuantity, 0);
+  const keys = (result) => ({ unresolvedCount: result.unresolvedCount, resolvedTotal: result.resolvedTotal, sellerCount: result.usedSellers.length });
+  const size = offerGroups.reduce((sum, group) => sum + group.offers.length * (state.desiredQuantityByCard[group.cardName] ?? 1), 0);
+  const without = parts.length > 2 ? parts.map((_, left) => parts.filter((_part, index) => index !== left)).reverse() : []; // the stock comes first
+  for (const kept of [...parts.map((part) => [part]), ...without.slice(0, Math.max(1, Math.floor(EXTRA_PLANS_SIZE / size)))]) {
+    const plan = optimizeCart(sellers, offerGroups, { costs, allows: (offer) => kept.some((part) => part.has(String(offer.articleId))) });
+    if (missing(plan) < missing(best) || (missing(plan) === missing(best) && isBetterScore(keys(plan), keys(best)))) best = plan;
+  }
+  return best;
+}
+
+// The saving of a Wizard plan compares with the best single result that can still be ordered today: not
+// with one whose cards were sold since, and not with a dearer one than necessary.
+function compareWithResults(result) {
+  const { total, soldOut } = bestSingleResult(importedResult(state.parsed), wizardOffers(), cartOnly ? [] : stockCaptures(), stockCovers);
+  if (soldOut) result.costNotes.push("Cards of the imported Wizard result were sold since.");
+  if (soldOut && total === null) result.savings = null;
+  else if (result.savings !== null && total !== null && (soldOut || total < result.comparisonTotal)) {
+    result.savings += total - result.comparisonTotal;
+    result.comparisonTotal = total;
+  }
+}
+
 // What became of every loaded offer in the last run, for "Checked but not used" in the panel.
 let outcomes = [];
 export const stockOutcomes = () => outcomes;
@@ -77,13 +130,18 @@ export function runPlanOptimization() {
   const { result, impact, inputs } = optimizeWithCandidates({
     cart,
     merged,
-    optimize: optimizeCart,
+    optimize: optimizeWithResults,
     captures,
     excluded: { ...state.candidateExcluded, otherWantsList: (state.candidateExcluded?.otherWantsList || 0) + state.candidateSellers.length - stockCaptures().length },
     fallback: state.candidateFallback,
     // The side panel always shows a total: a Wizard result's trustee fees are estimated there.
     estimateTrustee: host.surface === "panel"
   });
+  if (isWizard()) {
+    compareWithResults(result);
+    result.unshownCopies = unshownCopies(result.selectedOffers, [importedResult(state.parsed), ...wizardOffers()], cartOnly ? [] : stockCaptures(),
+      (offer, capture) => !wantsOf(capture) || stockCovers(offer, capture));
+  }
   state.candidateImpact = impact;
   outcomes = merged?.outcomes || [];
   lastRun = { result, inputs, cart, captures, basis: planBasis() };
@@ -99,7 +157,7 @@ export function runPlanOptimization() {
 // The choices beside the plan of the last run (plan-choices.mjs), also with stock that did not beat
 // the cart. Null once the cart, the wants, the preferences or the stock are no longer those of the run.
 let lastRun = null;
-const planBasis = () => [state.parsed, state.activeDemandGroups, state.shippingData, JSON.stringify([state.desiredQuantityByCard, state.variantPreferences]), ...planCaptures()];
+const planBasis = () => [state.parsed, state.activeDemandGroups, state.shippingData, JSON.stringify([state.desiredQuantityByCard, state.variantPreferences, cartOnly]), ...stockCaptures(), ...wizardOffers()];
 export function currentPlanChoices() {
   const basis = planBasis();
   if (!lastRun || basis.length !== lastRun.basis.length || basis.some((value, index) => value !== lastRun.basis[index])) return null;
@@ -126,7 +184,7 @@ export function applyWantsCapture(capture, overrides = {}) {
   state.optimizationResult = null;
   state.optimizationStale = true;
   state.candidateImpact = null;
-  applied = { parsed: state.parsed, listId };
+  applied = { parsed: state.parsed, listId, wants: (capture?.data || capture)?.wants || [] };
   ui.render();
   // Which stock counts depends on the applied list; the cart's own lists no longer matter.
   if (listChanged) void loadCandidatesFromExtension();

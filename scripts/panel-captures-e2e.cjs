@@ -9,6 +9,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 const { createShots, editCart, plannedCuts } = require('./panel-e2e-tools.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const EXT = path.join(ROOT, 'dist/kaikata-extension');
@@ -24,13 +25,21 @@ const wantsHtml = page('wants-list.html'), wizardHtml = page('wizard-results.htm
 // Every want of the fixture matches a copy. Blank one minimum condition for the Accept flow.
 const unclearHtml = wantsHtml.replace('<span class="badge ">EX', '<span class="badge ">');
 const emptyCart = '<html><body><h1>Shopping Cart</h1><p>Your shopping cart is empty.</p></body></html>';
-// Seller01 sells the dearest card of the list for less; the other sellers have nothing.
-const stockPage = seller => `<html><body><h1>${seller} Singles</h1><span>${seller === 'Seller01' ? 1 : 0} Hits</span><span>Page 1 of 1</span>${seller !== 'Seller01' ? '' : `
-  <div id="stockRow555" class="row g-0 article-row"><div class="col-sellerProductInfo col"><div class="row g-0">
-    <div class="col-icon small"><span class="icon" data-bs-original-title="Ultimate Masters"></span></div>
-    <div class="col-seller"><a href="/en/Magic/Products/Singles/Ultimate-Masters/Ancient-Tomb">Ancient Tomb</a></div>
+// Every seller still sells what the Wizard chose. Seller01 also sells the dearest card of the list for less.
+const parsers = vm.createContext({ URL });
+for (const name of ['wants-parser', 'wantslist-parser', 'wizard-parser']) vm.runInContext(fs.readFileSync(path.join(ROOT, `extension/cartforge-${name}.js`), 'utf8'), parsers);
+const chosen = seller => parsers.CartforgeWizardParser.parseWizardResults(wizardHtml).sellers.find(entry => entry.sellerName === seller)?.articles || [];
+const stockRow = ({ id, set, card, price, count }) => `
+  <div id="stockRow${id}" class="row g-0 article-row"><div class="col-sellerProductInfo col"><div class="row g-0">
+    <div class="col-icon small"><span class="icon" data-bs-original-title="${set}"></span></div>
+    <div class="col-seller"><a href="/en/Magic/Products/Singles/Set/Card">${card}</a></div>
     <div class="product-attributes col"><a class="article-condition condition-ex" data-bs-original-title="Excellent"><span class="badge">EX</span></a><span class="icon" data-bs-original-title="English"></span></div>
-  </div></div><div class="col-offer col-auto"><span class="color-primary">70,00 €</span><span class="item-count">1</span></div></div>`}</body></html>`;
+  </div></div><div class="col-offer col-auto"><span class="color-primary">${price.toFixed(2).replace('.', ',')} €</span><span class="item-count">${count}</span></div></div>`;
+const stockPage = seller => {
+  const rows = chosen(seller).map(article => ({ id: article.idArticle, set: article.expansion, card: article.cardName, price: article.unitPrice, count: article.quantity }));
+  if (seller === 'Seller01') rows.push({ id: 555, set: 'Ultimate Masters', card: 'Ancient Tomb', price: 70, count: 1 });
+  return `<html><body><h1>${seller} Singles</h1><span>${rows.length} Hits</span><span>Page 1 of 1</span>${rows.map(stockRow).join('')}</body></html>`;
+};
 const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '✗'} ${name}${ok ? '' : ` — ${detail}`}`); if (!ok) process.exitCode = 1; });
 
 (async () => {

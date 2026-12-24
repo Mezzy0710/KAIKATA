@@ -89,7 +89,7 @@ const shipmentIds = new Map();
 for (const { html } of sources) {
   for (const [, id] of html.matchAll(/idUser&quot;:(\d+)/g)) buyerIds.add(id);
   for (const [, id] of html.matchAll(/value="(\d+)"\s+name="idUser"|name="idUser"\s+value="(\d+)"/g)) buyerIds.add(id);
-  for (const [, id] of html.matchAll(/(?:id="seller|ShowProInfoModal\?idUser=|idSeller&quot;:)(\d+)/g)) {
+  for (const [, id] of html.matchAll(/(?:id="seller|ShowProInfoModal\?idUser=|idSeller&quot;:|name="idSeller"\s+value=")(\d+)/g)) {
     if (!buyerIds.has(id) && !sellerIds.has(id)) sellerIds.set(id, String(7000001 + sellerIds.size));
   }
   for (const [, id] of html.matchAll(/(?:name="idShipment"\s+value="|idShipment=)(\d+)/g)) {
