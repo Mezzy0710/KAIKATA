@@ -1,4 +1,3 @@
-import "./cartforge-wants-flow.js";
 import "./background.js";
 import { createAlertService, OFFERS_KEY } from "./app/src/watchlist-alerts.mjs";
 import { PRICE_GUIDE_STORAGE_KEY } from "./app/src/price-guide.mjs";

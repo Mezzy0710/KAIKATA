@@ -61,17 +61,6 @@
     },
     {
       "matches": [
-        "https://mezzy0710.github.io/*",
-        "http://localhost/*",
-        "http://127.0.0.1/*"
-      ],
-      "js": [
-        "cartforge-bridge.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
         "https://www.cardmarket.com/*/ShoppingCart*",
         "https://www.cardmarket.com/*/*/ShoppingCart*",
         "https://*.cardmarket.com/*/ShoppingCart*",

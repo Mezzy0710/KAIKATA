@@ -1,5 +1,4 @@
 (() => {
-  const LIVE_CARTFORGE_URL = "https://mezzy0710.github.io/KAIKATA/";
   const PANEL_ID = "cartforge-cardmarket-extractor";
   const STORAGE_KEY = "cartforgeConfirmedPlanV3";
   // How this cart compares with the confirmed plan, for the panel's Check step.
@@ -952,24 +951,7 @@
     css(summaryEl, { margin: "-2px 0 10px", color: "#6E6257", fontSize: "12px", lineHeight: "1.4" });
     wantsUi.summaryEl = summaryEl;
 
-    // Transition: the website still works, one small link away.
-    const websiteLink = document.createElement("button");
-    websiteLink.setAttribute("data-cartforge-action", "open-live");
-    websiteLink.textContent = "Open on website instead";
-    css(websiteLink, {
-      display: "block",
-      margin: "8px auto 0",
-      border: "0",
-      background: "transparent",
-      color: "#A89D8F",
-      padding: "2px 4px",
-      fontFamily: "inherit",
-      fontSize: "12px",
-      textDecoration: "underline",
-      cursor: "pointer"
-    });
-
-    body.append(descEl, buildWantsStockSection(), transferBtn, summaryEl, copyBtn, websiteLink, statusEl);
+    body.append(descEl, buildWantsStockSection(), transferBtn, summaryEl, copyBtn, statusEl);
     panel.append(logoBubble, header, body);
     document.body.append(panel);
     startWantsStock();
@@ -1024,12 +1006,7 @@
         const opened = await openInApp(payload);
         setStatus(statusEl, opened.ok
           ? `Transferred: ${payload.sellers.length} seller(s), ${itemCount} item row(s).`
-          : `Could not open KAIKATA (${opened.error}). Try "Open on website instead".`);
-      }
-
-      if (action === "open-live") {
-        window.open(buildTargetUrl(LIVE_CARTFORGE_URL, encodePayload(payload)), "_blank", "noopener,noreferrer");
-        setStatus(statusEl, `Transferred: ${payload.sellers.length} seller(s), ${itemCount} item row(s).`);
+          : `Could not open KAIKATA (${opened.error}). Reload this page and try again.`);
       }
 
       if (action === "copy") {
@@ -1056,14 +1033,6 @@
     } catch (error) {
       return { ok: false, error: error?.message || "extension unavailable" };
     }
-  }
-
-  function buildTargetUrl(baseUrl, encodedPayload) {
-    const targetUrl = new URL(baseUrl);
-    targetUrl.searchParams.set("source", "cardmarket-extension");
-    targetUrl.searchParams.set("t", String(Date.now()));
-    targetUrl.hash = `cartforge=${encodedPayload}`;
-    return targetUrl.toString();
   }
 
   // ── Wants stock checklist (both panels) ──────────────────────────────────
@@ -1595,14 +1564,5 @@
 
   function countItems(payload) {
     return payload.sellers.reduce((sum, seller) => sum + seller.items.length, 0);
-  }
-
-  function encodePayload(payload) {
-    const bytes = new TextEncoder().encode(JSON.stringify(payload));
-    let binary = "";
-    bytes.forEach((byte) => {
-      binary += String.fromCharCode(byte);
-    });
-    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
   }
 })();

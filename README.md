@@ -1,6 +1,6 @@
 # KAIKATA – Cardmarket Cart Optimizer
 
-A web app that helps optimize a Cardmarket shopping cart for lowest total cost.
+A browser extension that helps optimize a Cardmarket shopping cart for lowest total cost. There is no website any more (retired 24 December 2026).
 
 ## Purpose
 
@@ -21,7 +21,7 @@ The `extension/` directory contains a browser extension that can extract structu
 
 Current status:
 - The extension injects an "Open in KAIKATA" panel on Cardmarket shopping-cart pages.
-- KAIKATA can import extracted payloads from `#cartforge=...` URL fragments or `CARTFORGE_CART={...}` pasted into the input area (internal protocol identifiers, unchanged for compatibility).
+- KAIKATA can import extracted payloads from the cart page or `CARTFORGE_CART={...}` pasted into the input area (internal protocol identifiers, unchanged for compatibility).
 - Review rows now preserve `setName` and `rarity` when provided by the extractor.
 - Extension-import and manual-paste flows both normalize into the same review and optimization model.
 
@@ -32,14 +32,13 @@ Next hardening step: capture a sanitized Cardmarket cart HTML sample and add fix
 From 2.0.0 KAIKATA itself runs as an extension page (`chrome-extension://…/app/index.html`):
 
 - The toolbar icon opens KAIKATA, or focuses the tab if it is already open.
-- **Transfer to KAIKATA** on the cart page hands the cart over through extension storage (`cartforgeIncomingCartV1`, read once and removed) and reuses an open KAIKATA tab; no URL hash. **Open on website instead** keeps the old website route during the transition.
+- **Transfer to KAIKATA** on the cart page hands the cart over through extension storage (`cartforgeIncomingCartV1`, read once and removed) and reuses an open KAIKATA tab; no URL hash.
 - Wants stock loaded in another tab appears in KAIKATA straight away (storage change events instead of re-checking on tab focus), and **Send to Cardmarket** writes the confirmed plan directly to extension storage.
-- The website (GitHub Pages) keeps working as before. `src/host.mjs` picks the transport: extension storage on the extension page, URL hash + postMessage bridge on the website.
 - Scryfall reference prices work from the extension page without extra permissions (the API sends `Access-Control-Allow-Origin: *`).
 
 ### Install / update the extension
 
-The web app has no build step; only the extension is packaged. The packaging script copies the app into the extension build:
+There is no build step for development; the packaging script copies the app into the extension build:
 
 ```bash
 node scripts/package-extension.mjs
@@ -50,7 +49,7 @@ This writes `dist/kaikata-extension/` (the unpacked extension, with the app unde
 - **Yourself:** `chrome://extensions` → Developer mode → **Load unpacked** → select `dist/kaikata-extension/`. After pulling changes, run the script again and click the reload icon on the extension card.
 - **Friends:** send them the ZIP. They unzip it, then **Load unpacked** the unzipped folder (the one with `manifest.json`). To update, replace the folder with the new ZIP's contents and reload the extension.
 
-The extension page bundles Geist (`extension/app-assets/fonts/`, SIL OFL 1.1); the website keeps loading it from Google Fonts.
+The extension page bundles Geist (`extension/app-assets/fonts/`, SIL OFL 1.1).
 
 ### Comparing your cart with sellers' wants stock (extension 1.2.0)
 
@@ -142,15 +141,9 @@ Keep the app portable and easy to migrate between AI tools.
 
 Recommended options:
 - Static HTML/CSS/JS app, or
-- Small React app that can still be deployed as a static site
+- Small React app
 
 Avoid platform lock-in. The source code is the main asset.
-
-## Deployment
-
-Target deployment: GitHub Pages first.
-
-The app should run fully client-side with no server requirement.
 
 ## Not in version 1
 

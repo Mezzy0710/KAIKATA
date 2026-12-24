@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { encodeCartForgePayload } from "../src/importer.mjs";
 import {
   CANDIDATES_KEY,
   CONFIRMED_PLAN_KEY,
@@ -18,7 +17,7 @@ const minutesAgo = (minutes) => new Date(NOW - minutes * 60000).toISOString();
 const plain = (value) => JSON.parse(JSON.stringify(value)); // sandbox objects → this realm
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// chrome.storage.local + onChanged, as far as host.mjs and background.js use them.
+// chrome.storage.local + onChanged, as far as host.mjs uses them.
 function fakeChrome(initial = {}) {
   const data = { ...initial };
   const listeners = new Set();
@@ -63,32 +62,9 @@ const sandbox = { URL };
 vm.runInNewContext(flowSource, sandbox);
 const Flow = sandbox.CartforgeWantsFlow;
 
-// background.js in a sandbox with the same fake storage and a fixed clock.
-async function loadBackground(chrome) {
-  let listener = null;
-  const context = vm.createContext({
-    URL,
-    console,
-    Date: class extends Date {
-      constructor(...args) { super(...(args.length ? args : [NOW])); }
-      static now() { return NOW; }
-    },
-    chrome: {
-      ...chrome,
-      runtime: { onMessage: { addListener: (fn) => { listener = fn; } } },
-      action: { onClicked: { addListener: () => {} } }
-    }
-  });
-  context.importScripts = () => vm.runInContext(flowSource, context);
-  vm.runInContext(await readFile(new URL("../extension/background.js", import.meta.url), "utf8"), context);
-  return (message) => new Promise((resolve) => {
-    assert.equal(listener(message, {}, resolve), true, "Async response");
-  });
-}
-
-// --- 1. Host detection: Node and the website get the web host.
+// --- 1. Host detection: Node gets the inert host.
 assert.equal(detectExtensionHost(globalThis), false);
-assert.equal(host.kind, "web", "Node tests (and the website) keep today's transports.");
+assert.equal(host.kind, "web", "Node tests run without the extension.");
 assert.equal(detectExtensionHost({ location: { protocol: "chrome-extension:" }, chrome: {} }), false, "No chrome.storage → web.");
 assert.equal(detectExtensionHost({ location: { protocol: "https:" }, chrome: { storage: {} } }), false);
 assert.equal(
@@ -114,20 +90,7 @@ assert.equal(
   assert.equal(incoming, 1, "Removing the entry does not count as a new cart.");
 }
 
-// Web host: the URL-hash path, unchanged.
-{
-  const cart = { sellers: [{ sellerName: "Web", items: [] }] };
-  let replaced = null;
-  const win = {
-    location: { hash: `#cartforge=${encodeCartForgePayload(cart)}`, pathname: "/KAIKATA/", search: "?source=cardmarket-extension" },
-    history: { replaceState: (_state, _title, url) => { replaced = url; } }
-  };
-  assert.deepEqual(await createWebHost({ window: win, document: null }).loadIncomingCart(), cart);
-  assert.equal(replaced, "/KAIKATA/?source=cardmarket-extension", "The hash is cleared.");
-  assert.equal(await createWebHost({ window: { location: { hash: "" } }, document: null }).loadIncomingCart(), null);
-}
-
-// --- 3. Candidates: same result as filterCapturesForTransfer and as background.js.
+// --- 3. Candidates: same result as filterCapturesForTransfer.
 {
   const capture = (sellerName, wantsListId, capturedAt, offers = [{ cardName: "Card", price: 1 }]) => ({
     sellerName, sellerCountry: "Germany", wantsListId, capturedAt, offers
@@ -142,7 +105,6 @@ assert.equal(
   };
   const chrome = fakeChrome({ [CANDIDATES_KEY]: stored });
   const extension = createExtensionHost({ chrome, flow: Flow, now: () => NOW });
-  const askBackground = await loadBackground(fakeChrome({ [CANDIDATES_KEY]: stored }));
 
   for (const wantsListIds of [["111"], ["111", "222"], ["999"], [], undefined]) {
     const fromHost = plain(await extension.getCandidates({ wantsListIds }));
@@ -150,8 +112,6 @@ assert.equal(
     assert.deepEqual(fromHost.sellers.map((entry) => entry.sellerName), filtered.sellers.map((entry) => entry.sellerName), `ids ${wantsListIds}`);
     assert.deepEqual(fromHost.excluded, filtered.excluded);
     assert.equal(fromHost.fallback, filtered.fallback);
-    const fromBackground = plain(await askBackground({ type: "CARTFORGE_V3_GET_CANDIDATES", wantsListIds }));
-    assert.deepEqual(plain(fromHost), fromBackground, `Same response as the background for ids ${wantsListIds}.`);
   }
   const sameList = plain(await extension.getCandidates({ wantsListIds: ["111"] }));
   assert.deepEqual(sameList.sellers.map((entry) => [entry.sellerName, entry.sellerCountry, entry.stale]), [["SameList", "Germany", false], ["NoCountry", "", false]]);
@@ -174,15 +134,12 @@ assert.equal(
   };
   const chrome = fakeChrome(initial);
   const extension = createExtensionHost({ chrome, flow: Flow, now: () => NOW });
-  const background = await loadBackground(fakeChrome(initial));
   const fromHost = plain(await extension.getCandidates({ wantsListIds: ["111"] }));
-  const fromBackground = plain(await background({ type: "CARTFORGE_V3_GET_CANDIDATES", wantsListIds: ["111"] }));
-  assert.deepEqual(fromHost, fromBackground);
   assert.deepEqual(fromHost.sellers.map(entry => entry.sellerName), ["SelectedListSeller"]);
   assert.equal(fromHost.sellers[0].wantsListId, "333");
 }
 
-// --- 4. Confirmed plan: same envelope and result as background.js.
+// --- 4. Confirmed plan: envelope, cart check reset, validation.
 {
   const plan = {
     schemaVersion: 2,
@@ -191,39 +148,19 @@ assert.equal(
     sellers: [{ sellerName: "A" }],
     rows: [{ decision: "keep" }]
   };
-  const hostChrome = fakeChrome();
-  const backgroundChrome = fakeChrome();
-  const extension = createExtensionHost({ chrome: hostChrome, flow: Flow, now: () => NOW });
-  const askBackground = await loadBackground(backgroundChrome);
-
-  const fromHost = await extension.storeConfirmedPlan(plan);
-  const fromBackground = plain(await askBackground({ type: "CARTFORGE_V3_STORE_CONFIRMED_PLAN", plan }));
-  assert.deepEqual(fromHost, fromBackground);
-  assert.deepEqual(hostChrome.data[CONFIRMED_PLAN_KEY], backgroundChrome.data[CONFIRMED_PLAN_KEY]);
-  assert.deepEqual(Object.keys(hostChrome.data[CONFIRMED_PLAN_KEY]), ["plan", "storedAt", "expiresAt"]);
-  assert.equal(hostChrome.data[CONFIRMED_PLAN_KEY].expiresAt, new Date(NOW + 24 * 3600000).toISOString());
-
-  // The background reads the host's envelope back (cart page overlay path).
-  const readBack = plain(await (await loadBackground(hostChrome))({ type: "CARTFORGE_V3_GET_CONFIRMED_PLAN" }));
-  assert.equal(readBack.ok, true);
-  assert.deepEqual(readBack.plan, plan);
-
-  // A new plan starts its own cart check; clearing the plan clears it too.
   const CHECK = "cartforgeCheckProgressV1";
-  for (const store of [(chrome) => createExtensionHost({ chrome, flow: Flow, now: () => NOW }).storeConfirmedPlan(plan),
-    async (chrome) => (await loadBackground(chrome))({ type: "CARTFORGE_V3_STORE_CONFIRMED_PLAN", plan }),
-    async (chrome) => (await loadBackground(chrome))({ type: "CARTFORGE_V3_CLEAR_CONFIRMED_PLAN" })]) {
-    const chrome = fakeChrome({ [CHECK]: { sessionId: "older" } });
-    chrome.data[CHECK] = { sessionId: "older" };
-    assert.equal((await store(chrome)).ok, true);
-    assert.equal(CHECK in chrome.data, false);
-  }
+  const chrome = fakeChrome({ [CHECK]: { sessionId: "older" } });
+  const extension = createExtensionHost({ chrome, flow: Flow, now: () => NOW });
+
+  const result = await extension.storeConfirmedPlan(plan);
+  assert.equal(result.ok, true);
+  assert.equal(result.optimizationSessionId, "session-1");
+  assert.deepEqual(Object.keys(chrome.data[CONFIRMED_PLAN_KEY]), ["plan", "storedAt", "expiresAt"]);
+  assert.equal(chrome.data[CONFIRMED_PLAN_KEY].expiresAt, new Date(NOW + 24 * 3600000).toISOString());
+  assert.equal(CHECK in chrome.data, false, "A new plan starts its own cart check.");
 
   for (const invalid of [null, { ...plan, schemaVersion: 3 }, { ...plan, optimizationSessionId: "" }, { ...plan, cartFingerprint: 7 }, { ...plan, rows: null }]) {
-    const hostResult = await createExtensionHost({ chrome: fakeChrome(), flow: Flow, now: () => NOW }).storeConfirmedPlan(invalid);
-    const backgroundResult = plain(await (await loadBackground(fakeChrome()))({ type: "CARTFORGE_V3_STORE_CONFIRMED_PLAN", plan: invalid }));
-    assert.equal(hostResult.ok, false);
-    assert.deepEqual(hostResult, backgroundResult, "Same validation errors as the background.");
+    assert.equal((await extension.storeConfirmedPlan(invalid)).ok, false);
   }
 }
 
@@ -248,15 +185,6 @@ assert.equal(
   await tick(20);
   assert.equal(calls, 2, "Unsubscribed.");
 
-  // Web host: visibilitychange, as before.
-  const doc = new EventTarget();
-  doc.visibilityState = "hidden";
-  let webCalls = 0;
-  createWebHost({ window: null, document: doc }).onCandidatesChanged(() => { webCalls += 1; });
-  doc.dispatchEvent(new Event("visibilitychange"));
-  doc.visibilityState = "visible";
-  doc.dispatchEvent(new Event("visibilitychange"));
-  assert.equal(webCalls, 1, "Only when the tab becomes visible.");
 }
 
 console.log(JSON.stringify({ host: "ok" }));

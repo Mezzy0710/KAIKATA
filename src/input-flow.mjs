@@ -14,7 +14,7 @@ import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261224g";
 import { enrichCardsWithReferencePrices } from "./scryfall.mjs?v=20261224g";
 import { updateReferenceTooltips } from "./reference-prices.mjs?v=20261224g";
 
-// Cart sent by the extension: chrome.storage on the extension page, URL hash on the website.
+// Cart sent by the extension through chrome.storage.
 export async function loadIncomingCart() {
   const sourceParam = new URLSearchParams(window.location.search).get("source");
   state.extensionHintFromUrl = sourceParam === "cardmarket-extension";

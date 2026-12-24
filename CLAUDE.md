@@ -1,10 +1,10 @@
 # KAIKATA – Cardmarket Cart Optimizer: Development Guide
 
 ## Project Overview
-A client-side web app that optimizes Cardmarket shopping carts for the lowest total cost by analyzing seller offers, shipping methods, and trustee fees.
+A client-side browser extension that optimizes Cardmarket shopping carts for the lowest total cost by analyzing seller offers, shipping methods, and trustee fees.
 
 **Tech Stack**: Vanilla JavaScript (ES modules), HTML, CSS
-**Deployment**: GitHub Pages (static site)
+**Deployment**: browser extension only (`scripts/package-extension.mjs`). The GitHub Pages website was retired on 24 Dec 2026: no deploy, no URL-hash import, no postMessage bridge. Older entries below that mention the website describe the past. `createWebHost` in `src/host.mjs` is now an inert host for the same page opened without the extension (Node tests, local browser checks)
 **Latest Release**: v1.0 (May 2026)
 
 ---
@@ -269,7 +269,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── view-review-handlers.mjs    # Review area: renderDesiredCards, click/change handlers, seller breakdown
 │   ├── view-results.mjs            # Result templates: summary, warnings, assignment, dropped sellers, advanced details
 │   ├── view-seller-plan.mjs        # The per-seller plan card (add/cut lists, offer rows)
-│   ├── host.mjs                    # Extension page vs website transports (cart in, candidates, confirmed plan)
+│   ├── host.mjs                    # Extension transports (cart in, candidates, confirmed plan); inert host without the extension
 │   ├── optimizer-search.mjs        # Local search (cost model injected) + scoring/assignment glue
 │   ├── optimizer-refine.mjs        # Second pass: steps through dearer plans, whole sellers in or out; never dearer (pure)
 │   ├── optimizer-score-cache.mjs   # Per-run memoization of per-seller cost
