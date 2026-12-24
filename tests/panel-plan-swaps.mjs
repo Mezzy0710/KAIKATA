@@ -54,6 +54,9 @@ await test("the calculation behind a swap keeps every choice and copy, and a pla
     const used = effect.result.allocations.filter((entry) => entry.demandIndex === card.demandIndex);
     assert.deepEqual([...new Set(used.map(listingKey))], [listingKey(other.offer)], `${card.demand} stays at the chosen offer`);
   }
+  for (const { result } of choices.parcelPlans({ locks, known: [plan] }).plans) {
+    assert.ok(result.allocations.filter((entry) => entry.demandIndex === second.demandIndex).every((entry) => listingKey(entry) === listingKey(second.others[0].offer)), "a known plan without the choice is not an answer");
+  }
   assert.equal(copies(effect.result), copies(plan));
   near(effect.extra, effect.total - from.selectedTotal, "the figure compares with the plan it was asked for");
   const keys = new Set(effect.result.allocations.map(listingKey));

@@ -55,7 +55,8 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
     const found = new Map(); // parcels → cheapest result
     let runs = locks.length ? 1 : 0;
     const steps = problem ? [][Symbol.iterator]() : searchSteps({
-      base, known, found, sellerCount: sellers.length,
+      // A known plan is a bound only if it keeps the chosen offers itself.
+      base, known: known.filter((result) => result.allocations.every((entry) => allows(entry, entry.demandIndex))), found, sellerCount: sellers.length,
       demands: demandsOf(base, groups, (offer, demandIndex) => allows(offer, demandIndex) && accepts(offer, demandIndex)),
       price: (set, quick) => {
         runs += 1;
