@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { __testing } from '../src/app.mjs';
-import { mergeCandidateOffers } from '../src/candidates.mjs?v=20261224g';
-import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261224g';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261224g';
-import { wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261224g';
-import { createStockComparer, createStockStep, drawStockStep, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261224g';
+import { mergeCandidateOffers } from '../src/candidates.mjs?v=20261224h';
+import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261224h';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261224h';
+import { wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261224h';
+import { createStockComparer, createStockStep, drawStockStep, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261224h';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const LIST = '90000001', NOW = Date.parse('2026-12-23T12:00:00Z');
@@ -258,12 +258,12 @@ class Node {
   set textContent(value) { this.children = [String(value)]; }
   get textContent() { return this.text; }
 }
-globalThis.document = { createElement: tag => new Node(tag), activeElement: null };
+globalThis.document = { createElement: tag => new Node(tag), createElementNS: (_, tag) => new Node(tag), activeElement: null };
 {
   const root = new Node('div'), calls = [], run = action => calls.push(action);
   const evil = capture('Shop01', { offers: [offer(1, '<img src=x>', 2)] });
   drawStockStep(root, model({ captures: [evil] }), run);
-  assert.match(root.text, /1 of 13 sellers checked.*Shop01.*✓Checked.*1 offer for 1 card on your list.*<img src=x>.*Shop02.*Waiting.*Skip, plan with the cart only/s);
+  assert.match(root.text, /1 of 13 sellers checked.*Shop01.*Checked.*1 offer for 1 card on your list.*<img src=x>.*Shop02.*Waiting.*Skip, plan with the cart only/s);
   assert.equal(root.querySelectorAll('img').length, 0);
   const live = root.all().filter(node => node.attributes['aria-live'] === 'polite');
   assert.equal(live.length, 1);

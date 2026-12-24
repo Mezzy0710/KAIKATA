@@ -1,8 +1,8 @@
 // Per-capture counterfactuals, not an allocation of the combined plan's saving.
 // mergeFor must use the existing mergeCandidateOffers path with the same demand /
 // preference context as optimize. Neither callback may mutate the cart or captures.
-import { optimizeWithCandidates, SAVINGS_EPSILON } from "./candidate-impact.mjs?v=20261224g";
-import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261224g";
+import { optimizeWithCandidates, SAVINGS_EPSILON } from "./candidate-impact.mjs?v=20261224h";
+import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261224h";
 
 const money = value => `€${Number(value).toFixed(2)}`;
 const round = value => Math.round(value * 100) / 100;

@@ -2,11 +2,13 @@
 // page type, the one-line summaries, reopening, the primary button, and the stored-plan summary.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
+import { createStore, PANEL_STATE_KEY } from "../src/store.mjs?v=20261224h";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
-import { panelCartSummary, isEditableReopen } from "../src/panel-shell.mjs?v=20261224g";
+import { panelCartSummary, isEditableReopen } from "../src/panel-shell.mjs?v=20261224h";
 import { buildOfferGroups } from "../src/offer-groups.mjs";
 import {
   STEP_IDS, STEP_COPY, STEP_LABELS,
+  STAGES, stageOf, stageNumber, describeStages,
   INITIAL_FLOW,
   deriveStep,
   describeSteps,
@@ -27,7 +29,7 @@ import {
   sellerFromOffersUrl,
   restoreFlow,
   isCartOnly
-} from "../src/panel-steps.mjs?v=20261224g";
+} from "../src/panel-steps.mjs?v=20261224h";
 
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
 const styles = await readFile(new URL("../styles.css", import.meta.url), "utf8");
@@ -35,10 +37,11 @@ const panelShellSource = await readFile(new URL("../src/panel-shell.mjs", import
 const panelFlowSource = await readFile(new URL("../src/panel-flow.mjs", import.meta.url), "utf8");
 assert.match(panelShellSource, /aria-current/);
 assert.match(panelShellSource, /aria-disabled/);
+assert.doesNotMatch(panelShellSource + panelFlowSource, /of 6|% 6/);
 assert.match(panelFlowSource, /body.disabled/);
 assert.match(panelShellSource, /ArrowLeft/);
 assert.deepEqual(STEP_IDS.map(id => STEP_LABELS[id]), ['Cart', 'Lists', 'Stock', 'Plan', 'Add', 'Check']);
-for (const id of STEP_IDS) for (const field of ['title', 'sub', 'tip']) assert.ok(STEP_COPY[id][field]);
+for (const id of STEP_IDS) for (const field of ['title', 'tip']) assert.ok(STEP_COPY[id][field]);
 assert.equal(isStepSkipped('sync', { panelFlow: { syncSkipped: true } }), true);
 assert.equal(isStepSkipped('sync', { panelFlow: { syncSkipped: true }, candidateSellers: [{}] }), false);
 assert.equal(isStepSkipped('walk', { confirmedPlan: { addRows: [] } }), true);
@@ -196,7 +199,7 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
     assert.equal(steps.find((step) => step.status === "current")?.label.replace("Seller stock", "Stock").replace("Seller walk", "Walk"), label);
   }
   assert.match(panelShellSource, /dataset.status/);
-  assert.match(panelShellSource, /step.label/);
+  assert.match(panelShellSource, /stage.label/);
 
   const densityStart = styles.indexOf("/* Compact density belongs to the packaged side panel only.");
   assert.notEqual(densityStart, -1, "panel density block exists");
@@ -321,7 +324,65 @@ for (const name of ['../index.html', '../prototypes/side-panel-2.9.0.html']) {
   assert.doesNotMatch(await readFile(new URL(name, import.meta.url), 'utf8'), /cheaper copies/i, name);
 }
 assert.match(styles, /body\.surface-panel\s*\{\s*transition:\s*none\s*}/);
-assert.match(styles, /body\.surface-panel \.tile\[aria-disabled="true"\] \.chev\{display:none}/);
+
+// ── three stages over the six steps ────────────────────────────────────────────────────────
+assert.deepEqual(STEP_IDS.map(stageOf), ["cart", "cart", "plan", "plan", "apply", "apply"]);
+assert.deepEqual(STEP_IDS.map(stageNumber), [1, 1, 2, 2, 3, 3]);
+assert.deepEqual(STAGES.flatMap((stage) => stage.steps), STEP_IDS, "every step once, in order");
+assert.deepEqual(STAGES.map((stage) => stage.label), ["Cart", "Plan", "Apply"]);
+{
+  const skipped = { listsAccepted: true, syncSkipped: true, syncDone: false };
+  const bar = (state, page = "cart", open = null) => describeStages(describeSteps(state, page, open)).map((stage) => `${stage.status}${stage.open ? "*" : ""}${stage.target ? `>${stage.target}` : ""}`);
+  for (const [step, state, expected] of [
+    ["cart", empty, ["current*", "upcoming", "upcoming"]],
+    ["lists", makeState(), ["current*", "upcoming", "upcoming"]],
+    ["sync", makeState({ panelFlow: atStock }), ["done>lists", "current*", "upcoming"]],
+    ["plan", makeState({ panelFlow: accepted }), ["done>lists", "current*", "upcoming"]],
+    ["plan", makeState({ panelFlow: skipped }), ["done>lists", "current*", "upcoming"]],
+    ["walk", confirmed(planWithAdds), ["done>lists", "done>plan", "current*"]],
+    ["walk", confirmed(planWithAdds, { panelFlow: skipped, candidateSellers: [] }), ["done>lists", "done>plan", "current*"]],
+    ["verify", confirmed(planWithoutAdds), ["done>lists", "done>plan", "current*"]] // the walk is skipped
+  ]) {
+    assert.equal(deriveStep(state, "cart"), step);
+    assert.deepEqual(bar(state), expected, step);
+  }
+  // Looking back moves the open mark only: what is done stays done.
+  assert.deepEqual(bar(confirmed(planWithAdds), "cart", "lists"), ["done*>lists", "done>plan", "current"]);
+  assert.deepEqual(bar(confirmed(planWithAdds), "cart", "sync"), ["done>lists", "done*>plan", "current"]);
+  assert.deepEqual(bar(makeState(), "cart", "cart"), ["current*", "upcoming", "upcoming"], "an earlier screen of the current stage");
+}
+
+// ── a panel state saved by 2.9.0 opens at the same place ───────────────────────────────────
+{
+  const base = { cartText: "CARTFORGE_CART={}", cartReadAt: 1797854400000, desiredQuantityByCard: {}, variantPreferences: {}, inputSource: "extension", lastImportedFingerprint: "f",
+    cardmarketCartUrl: "https://www.cardmarket.com/en/Magic/ShoppingCart", showManualFallback: false, wasOptimized: false, openStep: "", listsAccepted: false, syncSkipped: false,
+    syncDone: false, walkDoneFor: "", planDoneFor: "", flowCartKey: "c1x-10", wantsApplied: null };
+  const past = { ...base, listsAccepted: true, syncDone: true, wasOptimized: true };
+  for (const [what, saved, plan, step, stage, open = step] of [
+    ["cart read, still open", { ...base, openStep: "cart" }, null, "lists", 1, "cart"],
+    ["lists", base, null, "lists", 1],
+    ["stock", { ...base, listsAccepted: true }, null, "sync", 2],
+    ["plan", past, null, "plan", 2],
+    ["plan without stock", { ...past, syncDone: false, syncSkipped: true }, null, "plan", 2],
+    ["add", past, planWithAdds, "walk", 3],
+    ["add, looking at the plan", { ...past, openStep: "plan" }, planWithAdds, "walk", 3, "plan"],
+    ["check", { ...past, walkDoneFor: "s1" }, planWithAdds, "verify", 3],
+    ["done", { ...past, walkDoneFor: "s1", planDoneFor: "s1" }, planWithAdds, "verify", 3]
+  ]) {
+    const data = { [PANEL_STATE_KEY]: { schemaVersion: 1, savedAt: "2026-12-24T10:00:00.000Z", state: saved } };
+    const store = createStore({ storage: { get: async (key) => ({ [key]: data[key] }), set: async () => assert.fail("loading writes nothing"), remove: async () => assert.fail("loading removes nothing") } });
+    const loaded = (await store.loadPanelState()).state, flow = restoreFlow(loaded);
+    assert.deepEqual(loaded, saved, what);
+    assert.deepEqual([flow.listsAccepted, flow.syncSkipped, flow.syncDone, flow.walkDoneFor, flow.planDoneFor, flow.cartKey, flow.open || ""],
+      [saved.listsAccepted, saved.syncSkipped, saved.syncDone, saved.walkDoneFor, saved.planDoneFor, saved.flowCartKey, saved.openStep], what);
+    const state = confirmed(plan, { panelFlow: flow, candidateSellers: saved.syncSkipped ? [] : captures, optimizationResult: saved.wasOptimized ? result : null });
+    assert.equal(deriveStep(state, "cart"), step, what);
+    assert.equal(stageNumber(step), stage, what);
+    assert.equal(describeSteps(state, "cart", flow.open).find((one) => one.open).id, open, what);
+    assert.equal(isPlanCurrent(state), Boolean(plan), `${what}: the confirmed plan`);
+    assert.equal(isPlanDone(state), what === "done", what);
+  }
+}
 
 // ── stepSummary ────────────────────────────────────────────────────────────────────────────
 {

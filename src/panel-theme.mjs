@@ -4,13 +4,13 @@ export function resolveTheme({ stored, systemPrefersDark = false } = {}) {
   return mode === "light" || mode === "dark" ? mode : systemPrefersDark ? "dark" : "light";
 }
 
-export async function initPanelTheme({ store, body = document.body, button, media = matchMedia('(prefers-color-scheme: dark)'), onError = () => {} }) {
+export async function initPanelTheme({ store, body = document.body, button, media = matchMedia('(prefers-color-scheme: dark)'), onError = () => {}, drawIcon = () => {} }) {
   let stored;
   try { stored = await store.loadTheme(); } catch { /* Follow system if storage is unavailable. */ }
   function paint() {
     const mode = resolveTheme({ stored, systemPrefersDark: media.matches });
     body.dataset.mode = mode;
-    button.textContent = mode === 'dark' ? '☀' : '☾';
+    drawIcon(mode === 'dark' ? 'sun' : 'moon');
     button.setAttribute('aria-label', mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
   }
   let saving = false;

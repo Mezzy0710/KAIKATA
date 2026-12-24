@@ -147,10 +147,10 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? 'âœ“' : 'â
     await panel.waitForFunction(() => !document.querySelector('#panelListsView .alert-danger'));
     wizardBody = '<html><h1>No results yet</h1></html>';
     await wizardPage.reload();
-    await panel.click('.seg[data-step="cart"]');
+    await panel.click('#panelBack');
     await panel.waitForTimeout(600); // the panel saves 400 ms after its last change
     assert.equal((await stored(KEY)).wizard.data.summary.total, 336.28);
-    await panel.click('.seg[data-step="lists"]');
+    await panel.click('#panelPrimary');
     await panel.waitForTimeout(600);
     // A failed load must not write an empty state over the stored lists.
     const before = await stored(KEY);
@@ -160,7 +160,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? 'âœ“' : 'â
       window.__realGet = chrome.storage.local.get.bind(chrome.storage.local);
       chrome.storage.local.get = key => key === 'kaikataPageCapturesV1' ? Promise.reject(new Error('test read failure')) : window.__realGet(key);
     });
-    assert.match(await text(failed.locator('.tile').first()), /Step 2 of 6 Â· .*Resume/, 'a saved cart waits on Home');
+    assert.match(await text(failed.locator('.tile').first()), /Cart Optimizer.*Step 1 of 3/s, 'a saved cart waits on Home');
     await enter(failed);
     await failed.locator('.alert-danger').filter({ hasText: 'Your saved wants lists could not be loaded.', visible: true }).first().waitFor();
     assert.deepEqual(await stored(KEY), before);
@@ -264,7 +264,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? 'âœ“' : 'â
         const shown = node => Boolean(node?.getClientRects().length);
         return {
           savedAt: saved?.savedAt, openStep: saved?.state?.openStep, listsAccepted: saved?.state?.listsAccepted, wantsApplied: saved?.state?.wantsApplied?.listId,
-          home: shown(document.querySelector('#panelHome')), steps: [...document.querySelectorAll('.seg')].map(node => [node.dataset.step, node.dataset.status, node.hasAttribute('aria-current')]),
+          home: shown(document.querySelector('#panelHome')), steps: [...document.querySelectorAll('.seg')].map(node => [node.dataset.stage, node.dataset.status, node.hasAttribute('aria-current')]),
           primary: document.querySelector('#panelPrimary')?.textContent, viewing: shown(document.querySelector('#panelViewing')),
           text: [...document.querySelectorAll('.step-card')].filter(shown).map(node => node.innerText.slice(0, 1200)),
           alerts: [...document.querySelectorAll('.alert')].filter(shown).map(node => node.textContent.slice(0, 120)),

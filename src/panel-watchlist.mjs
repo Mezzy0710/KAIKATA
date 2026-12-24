@@ -2,11 +2,11 @@
 // watchlist, alert and price-guide modules; this file only shows them.
 import { createWatchlistStore } from './watchlist.mjs';
 import { alertText } from './watchlist-alerts.mjs';
-import { parseCents } from './watchlist-ui.mjs?v=20261224g';
+import { parseCents } from './watchlist-ui.mjs?v=20261224h';
 import { createPriceGuideLookup } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
-import { dataAge, hitRuleIds } from './panel-home.mjs?v=20261224g';
-import { alertBox, badge, button, disclosure, el, mountView, panelMoney, select, conditionText } from './panel-view.mjs?v=20261224g';
+import { dataAge, hitRuleIds } from './panel-home.mjs?v=20261224h';
+import { alertBox, badge, button, disclosure, el, icon, mountView, panelMoney, select, conditionText } from './panel-view.mjs?v=20261224h';
 import { initShockEmails } from './panel-shock-emails.mjs';
 
 const CONDITIONS = [['M', 'Mint'], ['NM', 'Near Mint'], ['EX', 'Excellent'], ['GD', 'Good'], ['LP', 'Light Played'], ['PL', 'Played'], ['PO', 'Poor']];
@@ -158,17 +158,16 @@ function watchNode(watch, act) {
   return node;
 }
 
-export function initPanelWatchlist({ host, view, onHome, toast, captures = () => null, refresh = async () => {} }) {
+export function initPanelWatchlist({ host, view, toast, captures = () => null, refresh = async () => {} }) {
   const store = createWatchlistStore({ storage: host.storage });
   const data = { guide: null, entries: [], alerts: null, loading: false, error: '', deleting: '', formOpen: false, editing: '' };
   let form = { ...WATCH_FORM_DEFAULTS };
 
-  const back = button('back', '⌂ Home · Watchlist', onHome);
   const guideBox = el('div', 'p-stack'), formBox = el('div'), listBox = el('div', 'p-stack');
   const shocks = initShockEmails({ storage: host.storage, toast, captures });
   const primary = button('btn btn-primary btn-block', '', () => act(watchlistModel(data).primary.action));
   primary.id = 'panelWatchPrimary';
-  const root = el('section', 'p-watch', el('div', 'p-pad', el('div', 'crumb', back)), el('div', 'p-pad p-stack p-grow', guideBox, formBox, listBox, shocks.root), el('footer', 'panel-actions', primary));
+  const root = el('section', 'p-watch', el('h2', 'step-title', 'Watchlist'), el('div', 'p-pad p-stack p-grow', guideBox, formBox, listBox, shocks.root), el('footer', 'panel-actions', primary));
   root.id = 'panelWatchlist';
   root.setAttribute('aria-label', 'Watchlist');
   view.append(root);
@@ -301,7 +300,7 @@ export function initPanelWatchlist({ host, view, onHome, toast, captures = () =>
   function draw() {
     const model = watchlistModel(data);
     mountView(guideBox, { guide: model.guide, error: model.error }, ({ guide, error }) => {
-      const load = button('icon-btn', guide.loading ? '…' : '⟳', () => act('load-guide'), 'load-guide');
+      const load = button('icon-btn', icon(guide.loading ? 'loader' : 'refresh'), () => act('load-guide'), 'load-guide');
       load.id = 'panelGuideLoad'; load.disabled = guide.loading;
       load.setAttribute('aria-label', guide.loaded ? 'Refresh daily prices' : 'Load daily prices');
       load.dataset.tip = "Downloads Cardmarket's public price guide (about 47 MB). Used for trend prices and for the card search.";

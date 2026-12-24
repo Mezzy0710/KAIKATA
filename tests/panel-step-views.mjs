@@ -3,16 +3,17 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261224g';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261224g';
-import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261224g';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261224h';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261224h';
+import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261224h';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
-import { panelMoney } from '../src/panel-view.mjs?v=20261224g';
-import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261224g';
-import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261224g';
+import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261224h';
+import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261224h';
+import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261224h';
+import { drawListsStep, listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261224h';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261224g';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, printingOptions, searchCards, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261224h';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const shipping = JSON.parse(read('../shipping_data.json'));
@@ -228,14 +229,14 @@ const byText = (root, tag, text) => root.querySelectorAll(tag).find(node => node
 const drawnText = (draw, model) => { const root = new Node('div'); draw(root, model, run); return root; };
 
 let root = drawnText(drawCartStep, cartStepModel({ activePage: page('cart') }));
-assert.match(root.text, /Start from either one.*Shopping Wizard result.*Open ↗.*Cardmarket cart.*✓Open/);
+assert.match(root.text, /Start from either one.*Shopping Wizard result.*Open ↗.*Cardmarket cart.*Open$/);
 assert.match(drawnText(drawCartStep, cart).text, /Cardmarket page changed/);
 root = drawnText(drawCartStep, cartStepModel({ activePage: page('other'), storageError: 'Could not restore saved captures.' }));
 await byText(root, 'button', 'Try again').fire('click');
 assert.equal(calls.pop()[0], 'retry', 'a storage failure is visible on the Cart step too');
 root = drawnText(drawCartStep, { ...cartRead, sellers: [{ ...cartRead.sellers[0], name: '<img src=x>' }] });
 assert.match(root.text, /<img src=x>/);
-assert.equal(root.querySelectorAll('img').length, 0, 'seller names are text');
+assert.ok(root.querySelectorAll('img').every(node => node.className === 'flag'), 'seller names are text; the only images are flags');
 assert.equal(root.querySelector('details').open, false);
 root = drawnText(drawListsStep, lists({ parsed: linked }));
 assert.match(root.text, /Not read yet.*Found in your cart's seller links.*Open wants list on Cardmarket.*Add a pickup list.*Coming later.*Continue without a wants list/);
@@ -261,7 +262,7 @@ let watchView = null;
 const refresh = async () => watchView.update({ guide, entries: (await storage.get(WATCHLIST_KEY))[WATCHLIST_KEY].entries, alerts });
 watchView = initPanelWatchlist({ host: { storage }, view: holder, onHome() {}, toast: text => toasts.push(text), refresh });
 await refresh();
-assert.match(holder.text, /Home · Watchlist.*Daily prices.*Your watches.*Price hit.*Lowest offer.*Pause.*Watching.*Paused.*Resume/);
+assert.match(holder.text, /^Watchlist.*Daily prices.*Your watches.*Price hit.*Lowest offer.*Pause.*Watching.*Paused.*Resume/);
 await byText(holder, 'button', '+ New watch').fire('click');
 const form = holder.querySelector('form'), fields = form.querySelectorAll('input');
 assert.doesNotMatch(form.text, /product id(?! needed)/i);
@@ -305,6 +306,40 @@ assert.match(edit.text, /already watch this card/, 'two watches cannot become th
 await byText(holder, 'button', 'Cancel').fire('click');
 assert.ok(byText(holder, 'button', '+ New watch'));
 
+// ── building blocks of the three-step design ───────────────────────────────────────────────
+for (const country of Object.keys(shipping).filter(key => !key.startsWith('_'))) {
+  const node = flag(country);
+  assert.equal(node.alt, country);
+  assert.ok(fs.existsSync(new URL(`../extension/app/${node.src}`.replace('/app/../', '/'), import.meta.url)), `${country}: ${node.src} is bundled`);
+}
+assert.equal(Object.keys(FLAG_CODES).length, fs.readdirSync(new URL('../extension/app-assets/flags', import.meta.url)).length, 'no unused flag');
+for (const unknown of ['', null, 'Atlantis', 'Unknown country', 'constructor']) {
+  const node = flag(unknown);
+  assert.deepEqual([node.tagName, node.className, node.attributes['aria-label']], ['SPAN', 'flag flag-unknown', 'Country unknown'], 'never a guess');
+}
+assert.deepEqual(['nm', 'M', 'PO', 'XX', ''].map(code => [conditionPill(code).text, conditionPill(code).title]),
+  [['NM', 'Near Mint'], ['MT', 'Mint'], ['PO', 'Poor'], ['?', 'Condition unknown'], ['?', 'Condition unknown']]);
+for (const name of Object.keys(ICONS)) assert.deepEqual([svgIcon(name).children.length > 0, svgIcon(name).attributes['aria-hidden']], [true, 'true'], name);
+// Every icon a view asks for exists: an unknown name would silently draw nothing.
+for (const file of fs.readdirSync(new URL('../src/', import.meta.url)).filter(name => name.startsWith('panel-'))) {
+  for (const [, name] of read(`../src/${file}`).matchAll(/(?:\bicon|svgIcon|badge\('[a-z]+',|glyph:) ?\(?'([a-z]+)'/g)) assert.ok(ICONS[name], `${file}: icon "${name}"`);
+}
+assert.equal(icon('').children.length, 0, 'a badge without an icon has an empty slot');
+assert.equal(badge('success', 'check', 'Fresh').text + alertBox('info', '', 'Note').text, 'FreshNote', 'icons add no text');
+
+const longName = 'A-seller-with-a-very-long-name-that-never-fits';
+const seller = sellerRow({ key: 'one', name: longName, country: 'Germany', marks: [rowMark('new', 2), rowMark('partial')], shipping: '€1.15', total: '€42.32', body: [el('p', '', 'Offers')] });
+assert.deepEqual([seller.tagName, seller.dataset.key, seller.open], ['DETAILS', 'one', false], 'mountView keeps it open or closed');
+assert.deepEqual(seller.children[0].children.map(cell => cell.className), ['flag', 's-name', 's-marks', 's-ship', 's-total', 'more'], 'the same columns, in the same order');
+assert.deepEqual([seller.children[0].children[1].title, seller.text], [longName, `${longName}+22 newPartly readshipping €1.15€42.32Offers`]);
+const plain = sellerRow({ name: 'Shop', country: '' });
+assert.deepEqual([plain.tagName, plain.children[0].children.length, plain.text], ['DIV', 5, 'Shop'], 'empty cells keep their place; no body, no chevron');
+assert.deepEqual(['new', 'out', 'partial', 'saved'].map(kind => rowMark(kind, 1).title), ['1 new', '1 out', 'Partly read', '1 shipment fewer']);
+assert.equal(keyNumber({ value: '€213.63', label: '€2.79 saved', side: 8, sideLabel: ['shipments, ', el('b', '', '1 fewer')] }).text, '€213.638€2.79 savedshipments, 1 fewer');
+assert.equal(keyNumber({ value: '3', label: 'changes left' }).children.length, 2, 'without a second figure');
+const folded = fold('list', { glyph: 'list', label: 'Mono Black', note: '9 of 11 cards ready' }, [el('p', '', 'Rows')]);
+assert.deepEqual([folded.open, folded.dataset.key, folded.text], [false, 'list', 'Mono Black9 of 11 cards readyRows']);
+
 // ── contrast ≥ 4.5:1 for every text/background pair of the three views, light and dark ──────
 const css = read('../styles.css');
 const tokensOf = pattern => Object.fromEntries([...css.matchAll(pattern)].flatMap(rule => [...rule[1].matchAll(/(--[\w-]+):\s*([^;]+);?/g)].map(([, name, value]) => [name, value.trim()])));
@@ -326,12 +361,24 @@ const pairs = [
   [v('success'), v('card')], [toned('success'), v('card')],
   ...['success', 'warning', 'info', 'destructive'].map(tone => [toned(tone), v(`${tone}-soft`)]), // badges, unknown chips, alert glyphs
   [v('primary-hover'), v('brand-soft')], [v('primary-hover'), v('card')], // ADD, Resume
-  [v('popover-foreground'), v('popover')]
+  [v('popover-foreground'), v('popover')],
+  [v('muted-foreground'), v('muted')], [v('info'), v('background')], // opened rows, the focus ring
+  [toned('success'), v('muted')], [toned('destructive'), v('muted')], [toned('warning'), v('muted')], // marks on an opened row
+  ...Object.keys(CONDITION_NAMES).map(code => [css.match(/\.cond\{[^}]*;color:(#\w{6})/)[1], css.match(new RegExp(`\\.cond-${code.toLowerCase()}\\{background:(#\\w{6})`))[1]])
 ];
 for (const [mode, tokens] of [['light', light], ['dark', dark]]) {
   for (const [text, back] of pairs) {
     const ratio = contrast(text, back, tokens);
     assert.ok(ratio >= 4.5, `${mode}: ${text} on ${back} is ${ratio.toFixed(2)}:1`);
+  }
+}
+// The tokens are the approved prototype's.
+const prototype = read('../prototypes/three-step-panel.html');
+const theirs = pattern => Object.fromEntries([...prototype.match(pattern)[1].matchAll(/--([\w-]+):(?:var\(--setpri,)?(#\w+)/g)].map(([, name, value]) => [name, value.toUpperCase().replace(/^#(\w)(\w)(\w)$/, '#$1$1$2$2$3$3')]));
+for (const [mode, tokens, pattern] of [['light', light, /\n\.panel,\.doc\{(--bg:[^}]*)\}/], ['dark', dark, /\[data-panel=dark\] :is\(\.panel,\.doc\)\{([^}]*)\}/]]) {
+  const approved = theirs(pattern);
+  for (const [name, own] of Object.entries({ bg: 'background', card: 'card', fg: 'foreground', muted: 'muted', mfg: 'muted-foreground', line: 'border', input: 'input', pri: 'primary', 'pri-fg': 'primary-foreground', ok: 'success', warn: 'warning', bad: 'destructive', info: 'info', pop: 'popover', 'pop-fg': 'popover-foreground' })) {
+    assert.equal(tokens[`--${own}`].toUpperCase(), approved[name], `${mode} --${own}`);
   }
 }
 // The plan step's wants-stock card sits on the panel's own surface in both modes.
