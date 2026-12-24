@@ -185,6 +185,29 @@ function replay(results, stock, covers = () => true) {
   return sellers;
 }
 
+// Copies the plan takes from a Wizard result although a newer page of that seller does not show them:
+// [{ cardName, sellerName, quantity, shown }]. Nobody can tell whether they were sold, lie in the user's own
+// cart or are hidden, so the plan keeps them and the Plan step names them. Copies that were proven sold
+// never get here. covers: see replay; only a list that is known not to hold the card says nothing about it.
+export function unshownCopies(selectedOffers, results, stock, covers = () => true) {
+  const bought = new Map();
+  for (const offer of selectedOffers) {
+    const key = `${nameKey(offer.sellerName)}|${offer.articleId}`;
+    bought.set(key, { offer, quantity: (bought.get(key)?.quantity || 0) + Number(offer.requiredQuantity) });
+  }
+  return [...bought.values()].flatMap(({ offer, quantity }) => {
+    const isIt = (article) => String(article.idArticle) === String(offer.articleId);
+    const ofSeller = (entry) => nameKey(entry.sellerName) === nameKey(offer.sellerName);
+    const chosen = results.filter((capture) => capture.data.sellers.some((seller) => ofSeller(seller) && seller.articles.some(isIt)));
+    const page = stock.find(ofSeller);
+    if (!offer.articleId || !chosen.length || !page || !(timeOf(page) >= Math.max(...chosen.map(timeOf)))) return [];
+    const listed = (page.offers || []).find(isIt);
+    if (!listed && !covers(offer, page)) return [];
+    const shown = listed ? (Number.isInteger(listed.available) && listed.stockUnknown !== true ? listed.available : quantity) : 0;
+    return shown < quantity ? [{ cardName: offer.cardName, sellerName: offer.sellerName, quantity, shown }] : [];
+  });
+}
+
 // Seller stock plus the offers of the other Wizard results, one entry per seller, for
 // mergeCandidateOffers. imported: the result the order starts from (importedResult); its articles are only
 // passed on when something else was read about them, and those that are gone are listed in `soldOut`.

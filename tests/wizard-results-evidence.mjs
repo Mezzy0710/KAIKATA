@@ -167,4 +167,25 @@ await test("a real cart keeps its copies: they are reserved, whatever an older o
   }
 });
 
+// Not proven, so the plan keeps the copies, but it names them.
+await test("copies the newest page does not show are kept and named", () => {
+  const inCart = { cartEmpty: false }, named = (found) => found.unshownCopies.map((one) => [one.cardName, one.sellerName, one.quantity, one.shown]);
+  const both = [result(20, seller("Shop", 1.5, [1, "Alpha", 1])), result(10, seller("Dear", 1.5, [2, "Alpha", 10]))];
+  const missing = plan(both, { stocks: [stock("Shop", 5, [], inCart)] });
+  assert.deepEqual([missing.total, named(missing)], [2.5, [["Alpha", "Shop", 1, 0]]]);
+  // One result, fewer copies on the page.
+  const four = plan([result(20, seller("Shop", 1.5, [1, "Alpha", 5, 4]))], { stocks: [stock("Shop", 5, [[1, "Alpha", 5, 1]], inCart), stock("Dear", 5, [[2, "Alpha", 6, 4]], inCart)] });
+  assert.deepEqual([four.total, named(four)], [21.5, [["Alpha", "Shop", 4, 1]]]);
+  // Every kind of page that proves nothing.
+  for (const changes of [{ cartEmpty: null }, { filtered: true, complete: false }, { filtered: null }, { complete: false }, { wantsListId: "5" }]) {
+    assert.deepEqual(named(plan(both, { stocks: [stock("Shop", 5, [], changes)] })), [["Alpha", "Shop", 1, 0]], JSON.stringify(changes));
+  }
+  // Nothing to name: shown, proven sold, read before the result, or a list that does not hold the card.
+  assert.deepEqual(named(plan(both, { stocks: [stock("Shop", 5, [[1, "Alpha", 1]], inCart)] })), []);
+  assert.deepEqual(named(plan(both, { stocks: [stock("Shop", 5, [])] })), []);
+  assert.deepEqual(named(plan(both, { stocks: [stock("Shop", 25, [], inCart)] })), []);
+  assert.deepEqual(named(plan(both, { stocks: [stock("Shop", 5, [], inCart)], stored: { Beta: 1 } })), []);
+  assert.deepEqual(named(plan(both)), []);
+});
+
 finish("newer readings win");

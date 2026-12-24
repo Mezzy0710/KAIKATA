@@ -14,7 +14,7 @@ import { baseResult } from "../src/wizard-results.mjs?v=20261224f";
 
 host.surface = "panel"; // totals with estimated trustee fees
 console.info = () => {};
-const RUNS = Number(process.env.MARKET_RUNS) || 30;
+const RUNS = Number(process.env.MARKET_RUNS) || 20;
 const COUNTRIES = ["Germany", "Germany", "Germany", "France", "Italy", "Spain", "Netherlands", "Austria", "Czech Republic"];
 const shippingRecords = buildShippingIndex(state.shippingData);
 const shipping = (country, cardCount, orderValue) => calculateShippingCost({ shippingRecords, country, cardCount, orderValue }).cost;

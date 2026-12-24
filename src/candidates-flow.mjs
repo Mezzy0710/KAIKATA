@@ -9,7 +9,7 @@ import { optimizeCart } from "./cart-optimizer.mjs?v=20261224f";
 import { isBetterScore } from "./optimizer-search.mjs?v=20261224f";
 import { host } from "./host.mjs?v=20261224f";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224f";
-import { bestSingleResult, importedResult, otherResults, withResultOffers } from "./wizard-results.mjs?v=20261224f";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261224f";
 import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261224f";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
@@ -36,9 +36,12 @@ export function stockCaptures() {
 const wizardOffers = () => (isWizard() ? otherResults(state.wizardResults, state.parsed.sellers) : []);
 // A stock page shows the articles of one wants list: only one that fits a row of it can be missing there.
 // The stored lists come from the panel; stock of a list that was never read proves nothing.
-export const stockCovers = (offer, capture) => {
+const wantsOf = (capture) => {
   const listId = String(capture.wantsListId || "");
-  const wants = listId && listId === appliedListId() ? applied.wants : state.wantsLists?.[listId]?.capture?.data.wants;
+  return listId && listId === appliedListId() ? applied.wants : state.wantsLists?.[listId]?.capture?.data.wants;
+};
+export const stockCovers = (offer, capture) => {
+  const wants = wantsOf(capture);
   return Boolean(wants) && wants.some((want) => normalizeOfferKey(want.cardName) === normalizeOfferKey(offer.cardName) && candidateOfferEligible({ want, offer }));
 };
 export const withOtherResults = (captures) => (isWizard()
@@ -134,7 +137,11 @@ export function runPlanOptimization() {
     // The side panel always shows a total: a Wizard result's trustee fees are estimated there.
     estimateTrustee: host.surface === "panel"
   });
-  if (isWizard()) compareWithResults(result);
+  if (isWizard()) {
+    compareWithResults(result);
+    result.unshownCopies = unshownCopies(result.selectedOffers, [importedResult(state.parsed), ...wizardOffers()], cartOnly ? [] : stockCaptures(),
+      (offer, capture) => !wantsOf(capture) || stockCovers(offer, capture));
+  }
   state.candidateImpact = impact;
   outcomes = merged?.outcomes || [];
   lastRun = { result, inputs, cart, captures, basis: planBasis() };

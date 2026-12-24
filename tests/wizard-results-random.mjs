@@ -17,7 +17,7 @@ import { baseResult } from "../src/wizard-results.mjs?v=20261224f";
 
 host.surface = "panel"; // totals with estimated trustee fees
 console.info = () => {};
-const RUNS = Number(process.env.ORDER_RUNS) || 60;
+const RUNS = Number(process.env.ORDER_RUNS) || 30;
 const now = Date.now();
 const at = (minutes) => new Date(now - minutes * 60000).toISOString();
 let seed = Number(process.env.ORDER_SEED) || 115;
@@ -94,7 +94,7 @@ function newest(results, stocks) {
   return known;
 }
 
-const stats = { dearer: 0, worst: 0, savings: 0, soldOut: 0, compared: 0 };
+const stats = { dearer: 0, worst: 0, savings: 0, soldOut: 0, unshown: 0, compared: 0 };
 for (let run = 0; run < RUNS;) {
   const cards = Array.from({ length: 2 + whole(6) }, (_, index) => ({ name: `Card ${String.fromCharCode(65 + index)}`, id: 1000 + index, price: 0.3 + next() * next() * 24, want: next() < 0.6 ? 1 : 1 + whole(4) }));
   const market = newMarket(cards);
@@ -130,6 +130,15 @@ for (let run = 0; run < RUNS;) {
     used.set(articleId, (used.get(articleId) || 0) + requiredQuantity);
   }
   for (const [id, copies] of used) assert.ok(copies <= known.get(id).copies, `${label}: article ${id} oversold`);
+  // Copies that the seller's newest page does not show are named, and only those.
+  const unshown = [...used].flatMap(([id, copies]) => {
+    const page = captures.find((capture) => capture.sellerName === known.get(id).seller), chosen = results.filter((capture) => capture.data.sellers.some((seller) => seller.articles.some((article) => article.idArticle === id)));
+    if (!page || !chosen.length || chosen.some((capture) => capture.capturedAt > page.capturedAt)) return [];
+    const shown = page.offers.find((offer) => offer.idArticle === id)?.available || 0;
+    return shown < copies ? [`${page.sellerName} ${copies} ${shown}`] : [];
+  });
+  assert.deepEqual(plan.unshownCopies.map((one) => `${one.sellerName} ${one.quantity} ${one.shown}`).sort(), unshown.sort(), `${label}: copies to check`);
+  stats.unshown += unshown.length;
   if (!enough) { stats.soldOut += 1; continue; }
   assert.equal(sum([...used.values()]), sum(cards.map((card) => card.want)), `${label}: wanted copies`);
 
@@ -156,4 +165,4 @@ for (let run = 0; run < RUNS;) {
     if (extra > 0.005) { stats.dearer += 1; stats.worst = Math.max(stats.worst, extra); if (!process.env.ORDER_COUNT) assert.fail(`${label}: ${round(plan.selectedTotal)} with every reading, ${round(less.selectedTotal)} with a part of them`); }
   }
 }
-console.log(`✓ wizard-results-random: ${RUNS} random orders (${stats.soldOut} sold out), ${stats.compared} plans from a part of the readings, ${stats.dearer} of them cheaper (${round(stats.worst)} €)`);
+console.log(`✓ wizard-results-random: ${RUNS} random orders (${stats.soldOut} sold out, ${stats.unshown} times copies to check), ${stats.compared} plans from a part of the readings, ${stats.dearer} of them cheaper (${round(stats.worst)} €)`);

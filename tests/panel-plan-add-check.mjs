@@ -145,6 +145,18 @@ for (const captures of [[], [cheap]]) {
   assert.ok(stepSummary("plan", { optimizationResult: result }).includes(model.total));
 }
 
+// ── copies the seller's newest page does not show ──────────────────────────────────────────
+{
+  const copies = (...list) => planOf(wizard, { ...plan(wizard), unshownCopies: list.map(([cardName, quantity, shown]) => ({ cardName, sellerName: "Seller02", quantity, shown })) });
+  assert.equal(planOf(wizard, plan(wizard)).unshown, null);
+  const { unshown, primary } = copies(["Sol Ring", 4, 1], ["Opt", 1, 0]);
+  assert.equal(unshown.title, "4 copies are not on the seller's newest page.");
+  assert.match(unshown.text, /sold or already in your Cardmarket cart/);
+  assert.deepEqual([unshown.rows, unshown.more, primary.disabled], [["Sol Ring at Seller02: 1 of 4 copies on the page", "Opt at Seller02: not on the page"], 0, false]);
+  assert.equal(copies(["Opt", 1, 0]).unshown.title, "1 copy is not on the seller's newest page.");
+  assert.equal(copies(...Array.from({ length: 12 }, () => ["Opt", 1, 0])).unshown.more, 2);
+}
+
 // ── no result yet, a failed confirmation ───────────────────────────────────────────────────
 assert.deepEqual(planStepModel({ parsed: cart, result: null, busy: true }).primary, { label: "Preparing your plan…", action: "", disabled: true, note: "" });
 assert.equal(planStepModel({ parsed: cart, result: null, blocked: "Enter a price for Sol Ring first." }).primary.note, "Enter a price for Sol Ring first.");
@@ -217,6 +229,7 @@ const { Node } = fakeDocument();
 const calls = [], run = (action, detail) => calls.push([action, detail]);
 const drawn = (draw, model) => { const root = new Node("div"); draw(root, model, run); return root; };
 const click = (root, text) => root.querySelectorAll("button").find((node) => node.text.includes(text)).fire("click");
+assert.match(drawn(drawPlanStep, planOf(wizard, { ...plan(wizard), unshownCopies: [{ cardName: "Opt", sellerName: "Seller02", quantity: 1, shown: 0 }] })).text, /1 copy is not on.*Opt at Seller02: not on the page/s);
 {
   const result = plan(cart, { captures: [cheap] });
   const root = drawn(drawPlanStep, planOf(cart, result, { stock: { checked: 8, total: 9 } }));

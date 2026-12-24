@@ -7,6 +7,7 @@ import { alertBox, badge, button, count, disclosure, el, icon, mountView, panelM
 
 const EPSILON = 0.005;
 export const MAX_UNUSED = 20;
+export const MAX_UNSHOWN = 10;
 const NOTE = 'Confirming puts ADD and REMOVE marks on Cardmarket. Nothing is bought.';
 const REASONS = {
   unreadable: 'Price or quantity not read', otherCopy: "Not the Wizard's language or condition", rules: 'Fails your wants rule', printing: 'Other printing', compared: 'Does not lower the total'
@@ -61,6 +62,17 @@ function sellerChange({ seller, sellerIndex }, offers, cost, dropped) {
     dropped, added, removed, value: dropped ? 0 : total,
     total: dropped ? '' : Number.isFinite(total) ? panelMoney(total) : 'Unknown',
     tag: [added && `+${added}`, removed && !dropped && `−${removed}`].filter(Boolean).join(' '), rows
+  };
+}
+
+// Copies the seller's newest page does not show (unshownCopies in wizard-results.mjs): one visible warning.
+function unshownModel(copies) {
+  if (!copies.length) return null;
+  const rows = copies.map(({ cardName, sellerName, quantity, shown }) => `${cardName} at ${sellerName}: ${shown ? `${shown} of ${quantity} copies` : 'not'} on the page`);
+  return {
+    title: `${count(sum(copies, one => one.quantity - one.shown), 'copy is', 'copies are')} not on the seller's newest page.`,
+    text: 'They may be sold or already in your Cardmarket cart. Check them before you order.',
+    rows: rows.slice(0, MAX_UNSHOWN), more: Math.max(0, rows.length - MAX_UNSHOWN)
   };
 }
 
@@ -124,6 +136,7 @@ export function planStepModel({ parsed, result, outcomes = [], stock = null, con
       removed: sum(changes, seller => seller.removed), dropped: result.droppedSellers.length, wizard
     }),
     missing: result.insufficientGroups.map(group => `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`),
+    unshown: unshownModel(result.unshownCopies || []),
     unresolved: result.unresolvedSellers?.length || 0,
     stock: stock && stock.checked > 0 && stock.checked < stock.total ? `${stock.checked} of ${count(stock.total, 'seller')} checked, better offers may be missing` : '',
     changes, unchanged: same.length ? `${count(same.length, 'seller')} unchanged · ${panelMoney(sum(same, seller => seller.value))}` : '',
@@ -166,6 +179,8 @@ export function drawPlanStep(root, model, run) {
         el('div', 'p-row', model.saving && el('strong', model.versus ? 'p-save' : '', model.saving), model.versus && el('span', 'p-hint', model.versus), mark),
         model.totalNote && el('p', 'p-hint', model.totalNote), el('p', 'p-text', model.sentence)),
       model.missing.length > 0 && el('div', 'p-stack', alertBox('warning', 'This plan is incomplete.', ''), el('div', 'list', ...model.missing.map(text => el('p', 'p-note-row', text)))),
+      model.unshown && el('div', 'p-stack', alertBox('warning', model.unshown.title, model.unshown.text),
+        el('div', 'list', ...model.unshown.rows.map(text => el('p', 'p-note-row', text)), model.unshown.more > 0 && el('p', 'p-note-row', `and ${model.unshown.more} more`))),
       model.unresolved > 0 && alertBox('warning', `Shipping is unknown at ${count(model.unresolved, 'seller')}.`, 'Enter the country or the shipping cost below.'),
       model.stock && el('div', 'p-stack', alertBox('warning', '', model.stock), model.editable && button('link-btn p-start', 'Back to seller stock', () => run('open-stock'), 'plan-stock')),
       (model.changes.length > 0 || model.unchanged) && el('h3', 'p-title', 'Changes by seller'),
