@@ -1,21 +1,17 @@
-// Plan, Add and Check in the side panel: pure models on the anonymized December pages and small
-// synthetic plans, and a smoke run of their DOM on a tiny fake document.
+// The Plan screen of the side panel: its pure model on the anonymized December pages and a smoke run of their DOM on a tiny fake document.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { __testing } from "../src/app.mjs?v=20261224k";
-import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261224k";
-import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261224k";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261224k";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224k";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224k";
-import { planProgress } from "../src/plan-progress.mjs?v=20261224k";
-import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261224k";
-import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261224k";
-import { cartTotalNow } from "../src/seller-cost.mjs?v=20261224k";
-import { addStepModel, drawAddStep } from "../src/panel-step-add.mjs?v=20261224k";
-import { checkStepModel, drawCheckStep } from "../src/panel-step-check.mjs?v=20261224k";
-import { stepSummary, summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261224k";
+import { __testing } from "../src/app.mjs?v=20261225a";
+import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225a";
+import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261225a";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225a";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225a";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225a";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225a";
+import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261225a";
+import { cartTotalNow } from "../src/seller-cost.mjs?v=20261225a";
+import { stepSummary } from "../src/panel-steps.mjs?v=20261225a";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const { state, buildOfferGroups, optimizeCart, makeVariantKey, normalizeOfferKey } = __testing;
@@ -238,68 +234,6 @@ for (const captures of [[], [cheap]]) {
 // ── a failed confirmation ──────────────────────────────────────────────────────────────────
 assert.equal(planOf(cart, plan(cart), { error: "Could not store confirmed plan." }).error, "Could not store confirmed plan.");
 
-// ── Add ────────────────────────────────────────────────────────────────────────────────────
-const add = (sellerName, cardName, quantity, addedQuantity = 0) => ({ sellerName, cardName, quantity, addedQuantity, condition: "Near Mint", language: "English", unitPrice: 1.5, wantsListId: "90000001" });
-const addRows = [add("Seller02", "Sol Ring", 1, 1), add("Seller02", "Arcane Signet", 2, 1), add("Seller07", "Command Tower", 2, 1)];
-const sellerPage = (seller, query = "?idWantslist=90000001") => ({ type: "seller-offers", seller: seller.toLowerCase(), url: `https://www.cardmarket.com/de/Magic/Users/${seller}/Offers/Singles${query}` });
-{
-  let model = addStepModel({ addRows, activePage: { type: "other", url: "" } });
-  assert.deepEqual([model.position, model.count, model.percent, model.seller], ["Seller 1 of 2", "3 of 5 copies in cart", 60, "Seller02"]);
-  assert.deepEqual(model.rows.map((row) => row.badge), ["In cart ×1", "ADD ×1"]);
-  assert.deepEqual([model.open, model.href], [false, "https://www.cardmarket.com/en/Magic/Users/Seller02/Offers/Singles?idWantslist=90000001"]);
-  assert.deepEqual(model.primary, { label: "Next seller: Seller07 →", action: "next-seller", disabled: false, note: "", outline: true });
-  model = addStepModel({ addRows, activePage: sellerPage("Seller02") });
-  assert.equal(model.open, true);
-  assert.equal(addStepModel({ addRows, activePage: sellerPage("Seller02", "") }).open, false, "without the wants list the page has no marks");
-  model = addStepModel({ addRows, seller: "seller07", activePage: sellerPage("Seller02") });
-  assert.deepEqual([model.position, model.open, model.primary.label, model.primary.action, model.primary.outline], ["Seller 2 of 2", false, "Done adding, check my cart →", "walk-done", true]);
-  const full = addRows.map((row) => ({ ...row, addedQuantity: row.quantity }));
-  assert.equal(addStepModel({ addRows: full, seller: "seller07" }).primary.outline, false);
-  assert.equal(addStepModel({ addRows: [add("A", "x", 1, 1), add("B", "y", 1)] }).seller, "B", "starts at the first seller with something to add");
-}
-
-// ── Check ──────────────────────────────────────────────────────────────────────────────────
-const row = (extra) => ({ rowId: "r", sellerIndex: 0, sellerDisplayName: "Seller01", itemIndex: 0, cardName: "Sol Ring", condition: "NM", quantity: 1, selectedQuantity: 1, unitPrice: 2, decision: "selected", ...extra });
-const small = { optimizationSessionId: "s1", source: "", totals: { selectedTotal: 324.13, savings: 12.4 }, sellers: [
-  { sellerIndex: 0, sellerDisplayName: "Seller01", decision: "keep" }, { sellerIndex: 1, sellerDisplayName: "Seller09", decision: "drop" }],
-rows: [row(), row({ cardName: "Swamp", quantity: 2 }), row({ sellerIndex: 1, sellerDisplayName: "Seller09", cardName: "Forest", quantity: 3, selectedQuantity: 0, decision: "rejected" })] };
-const seen = (...rows) => ({ schemaVersion: 1, sessionId: "s1", status: "ok", message: "", rows: rows.map(([index, quantity, extra]) => ({ row: index, quantity, sellerName: "Seller01", ...extra })) });
-const check = (record, extra = {}) => checkStepModel({ plan: small, progress: planProgress(small, record), usedSellers: 1, activePage: { type: "cart", url: "" }, ...extra });
-{
-  let model = check(seen([0, 1], [1, 2], [2, 1]));
-  assert.deepEqual([model.mode, model.title, model.percent], ["open", "2 of 4 removals left", 50]);
-  assert.deepEqual(model.groups.map((group) => [group.name, group.dropped, group.rows.map((one) => one.badge)]), [["Seller01", false, ["Keep 1 of 2"]], ["Seller09", true, ["REMOVE"]]]);
-  assert.deepEqual([model.primary.label, model.primary.action, model.primary.disabled], ["Read cart again", "check-cart", false]);
-  model = check(seen([0, 1], [1, 1]));
-  assert.deepEqual([model.mode, model.title, model.primary.label, model.primary.action], ["done", "Your cart matches the plan", "Done", "plan-done"]);
-  assert.equal(model.summary, "€324.13 from 1 seller · €12.40 saved");
-  assert.equal(check(seen([0, 1], [1, 1]), { estimated: true }).summary, "€324.13 from 1 seller · €12.40 saved (estimate)");
-  model = check(seen([0, 1], [1, 1], [null, 1, { cardName: "Black Lotus" }]));
-  assert.deepEqual([model.mode, model.title, model.unknown[0].name, model.newPlan], ["open", "Nothing left to remove", "Black Lotus", true]);
-  model = check(seen([1, 1]));
-  assert.deepEqual([model.mode, model.missing.map((one) => [one.name, one.badge]), model.newPlan], ["open", [["Sol Ring", "1 missing"]], false]);
-  assert.deepEqual(check(seen([0, 2], [1, 1])).mode, "open", "one copy too many");
-  model = check({ ...seen(), status: "unreadable", message: "Cardmarket page changed: x." });
-  assert.deepEqual([model.mode, model.alerts[0].tone, model.groups.length], ["unreadable", "danger", 0]);
-  model = check(null, { activePage: { type: "other", url: "" } });
-  assert.deepEqual([model.mode, model.title, model.primary.disabled, model.primary.note], ["open", "4 of 4 removals left", true, "Open your cart first"], "before the first read the plan itself is the list");
-  assert.match(model.cartHref, /^https:\/\/www\.cardmarket\.com\/en\/Magic\/ShoppingCart$/);
-  assert.equal(check(seen([0, 1], [1, 1]), { notice: { tone: "danger", text: "No answer" } }).alerts[0].text, "No answer");
-}
-{
-  const wizardPlan = { ...small, source: "wizard-capture", sourceUrl: "https://www.cardmarket.com/de/Magic/Wants/ShoppingWizard/Results/1", rows: [...small.rows, row({ decision: "add", itemIndex: null, quantity: 0, selectedQuantity: 1, addQuantity: 1, cardName: "Island" })] };
-  const wiz = (record) => checkStepModel({ plan: wizardPlan, progress: planProgress(wizardPlan, record), usedSellers: 1, activePage: { type: "cart", url: "" } });
-  for (const record of [null, seen(), seen([3, 1])]) {
-    const model = wiz(record);
-    assert.deepEqual([model.wizard?.href, model.groups.length, model.missing.length], [wizardPlan.sourceUrl, 0, 0], "first the Wizard result has to get into the cart");
-  }
-  assert.equal(wiz(seen([0, 1])).wizard, null);
-  assert.equal(wiz(seen([0, 1], [1, 1], [3, 1])).mode, "done");
-  const unsafe = checkStepModel({ plan: { ...wizardPlan, sourceUrl: "https://evil.example/ShoppingWizard" }, progress: planProgress(wizardPlan, null) });
-  assert.equal(unsafe.wizard.href, "https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard");
-}
-assert.equal(summarizeConfirmedPlan({ plan: small }).addRows.length, 0);
-
 // ── DOM: every state draws, text stays text ────────────────────────────────────────────────
 const { Node } = fakeDocument();
 const calls = [], run = (action, detail) => calls.push([action, detail]);
@@ -324,17 +258,4 @@ assert.match(drawn(drawPlanStep, planOf(wizard, { ...plan(wizard), unshownCopies
   assert.equal(seller().open, true);
 }
 for (const extra of [{ check: checkOf(wizard, { phase: "before" }) }, { busy: true }, {}]) assert.match(drawn(drawPlanStep, planOf(wizard, null, extra)).text, /your Wizard result,estimate.*Your 10 shipments/);
-{
-  const root = drawn(drawAddStep, addStepModel({ addRows, activePage: sellerPage("Seller02") }));
-  assert.match(root.text, /Seller 1 of 2.*3 of 5 copies in cart.*Seller02.*In cart ×1.*ADD ×1.*Click ADD.*Add selected articles/);
-  assert.match(drawn(drawAddStep, addStepModel({ addRows, activePage: {} })).text, /Open Seller02's page on Cardmarket ↗/);
-}
-{
-  let root = drawn(drawCheckStep, check(seen([0, 1], [1, 1], [2, 3], [null, 1, { cardName: "<img src=x>" }])));
-  assert.match(root.text, /3 of 4 removals left.*Drop seller.*REMOVE.*Not in this plan.*<img src=x>/);
-  assert.equal(root.querySelectorAll("img").length, 0);
-  await click(root, "Use this cart for a new plan"); assert.equal(calls.pop()[0], "new-plan");
-  root = drawn(drawCheckStep, check(seen([0, 1], [1, 1])));
-  assert.match(root.text, /Your cart matches the plan.*€324\.13 from 1 seller.*Check out on Cardmarket as usual\. KAIKATA never places the order\./);
-}
-console.log("✓ panel-plan-add-check: plan, add and check models and DOM");
+console.log("✓ panel-plan-add-check: model and DOM of the Plan screen");

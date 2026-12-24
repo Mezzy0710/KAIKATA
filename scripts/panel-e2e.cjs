@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // CI end-to-end check of the side panel flow in real Chromium:
-//   read cart → Cart screen → Plan with the seller check → use the plan → row marks on the cart tab → add → remove →
-//   read again → done → reload, driven through the step flow (one open step, one primary button).
+//   read cart → Cart screen → Plan with the seller check → use the plan → row marks on the cart tab → Apply: show and
+//   add → remove → cart matches → reload, driven through the step flow (one open step, one primary button).
 //
 //   node scripts/package-extension.mjs --no-zip && node scripts/panel-e2e.cjs
 //
@@ -46,11 +46,22 @@ const shots = createShots(check);
     let health = process.env.E2E_BROKEN ? html.replace(/<section id="seller/g, '<section id="vendor') : html;
     // Seller stock pages: two offers for cards outside the cart. Everything else is the cart page.
     const stockRequests = [];
+    // Seller06 also sells the card that this script adds to the plan. The user's press takes one copy of it.
+    const solRing = { shown: 0, left: 3 }, press = `document.addEventListener('submit', (event) => { event.preventDefault(); setTimeout(() => {
+      const count = document.querySelector('#stockRow1 .item-count'), badge = document.querySelector('#cart span');
+      count.textContent = Number(count.textContent) - 1; badge.textContent = Number(badge.textContent) + 1; document.querySelector('#cart b').textContent = (Number(badge.textContent) * 10) + ',00 €';
+    }, 30); });`;
+    const solRingPage = () => `<html><body><a id="cart"><span class="main-nav-badge">30</span> <b>1,00 €</b></a><script>${press}</script><h1>Seller06 Singles</h1><span>1 Hits</span><span>Page 1 of 1</span>
+      <div class="article-row" id="stockRow1"><div class="col-sellerProductInfo"><a href="/en/Magic/Products/Singles/Test/Sol-Ring">Sol Ring</a><a class="article-condition"><span class="badge">EX</span></a></div>
+      <div class="col-offer"><span class="color-primary">1,50 €</span><div class="amount-container"><span class="item-count">${solRing.left}</span></div>
+      <form data-ajax-action="ShoppingCart_Add_AddArticlesFromUserOffers"><button type="submit">Put in cart</button></form></div></div></body></html>`;
     const stockPage = (seller) => `<html><body><h1>${seller}'s Articles on My Wants List</h1><span>2 Hits</span><span>Page 1 of 1</span>${[1, 2].map((n) => {
       const id = Number(seller.replace(/\D/g, "")) * 10 + n;
       return `<div class="article-row" id="stockRow${id}"><div class="col-sellerProductInfo"><a href="/en/Magic/Products/Singles/Test/Stock-Card-${n}">Stock Card ${n}</a></div><div class="col-offer"><span class="color-primary">1,00 €</span><span class="item-count">1</span></div></div>`;
     }).join("")}</body></html>`;
     await context.route("https://www.cardmarket.com/**", (route) => {
+      const single = new URL(route.request().url()).searchParams.get("name");
+      if (single) { solRing.shown += 1; return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: solRingPage() }); }
       const seller = decodeURIComponent(new URL(route.request().url()).pathname.match(/\/Users\/([^/]+)\/Offers\/Singles$/)?.[1] || "");
       if (seller) stockRequests.push(seller);
       return route.fulfill({ status: 200, contentType: "text/html", body: seller ? stockPage(seller) : health });
@@ -178,8 +189,8 @@ const shots = createShots(check);
       const cartBefore = await panel.inputValue("#cartInput");
       await panel.getByRole("button", { name: "Continue without a wants list" }).click();
       await waitOpen("plan");
-      let planView, checkView, addView, skip;
-      const locate = () => { [planView, checkView, addView, skip] = ['#panelPlanView', '#panelCheckView', '#panelAddView', '#panelSkip'].map((id) => panel.locator(id)); };
+      let planView, applyView, skip;
+      const locate = () => { [planView, applyView, skip] = ['#panelPlanView', '#panelApplyView', '#panelSkip'].map((id) => panel.locator(id)); };
       locate();
       const planScreen = async () => (await planView.innerText()).replace(/\s+/g, ' ');
       const primaryIs = (label, enabled = true) => panel.waitForFunction(({ label, enabled }) => {
@@ -325,91 +336,99 @@ const shots = createShots(check);
       await unsure([]);
       const shownTotal = (await panel.locator('#panelPlanView .p-key').innerText()).match(/€\d+\.\d\d/)[0];
       await panel.click(primary("plan"));
-      await waitOpen("verify");
+      await waitOpen("apply");
       const storedPlan = () => worker.evaluate(async () => (await chrome.storage.local.get('cartforgeConfirmedPlanV3')).cartforgeConfirmedPlanV3?.plan);
       const confirmedPlan = await storedPlan();
       check('screen and confirmed plan show the same total', shownTotal === `€${confirmedPlan.totals.selectedTotal.toFixed(2)}`, `${shownTotal} / ${confirmedPlan.totals.selectedTotal}`);
-      check("confirmed plan on the cart page opens verify", JSON.stringify(await openSteps()) === '["verify"]', JSON.stringify(await openSteps()));
-      check("confirm did not open a new tab", context.pages().filter((p) => p.url() !== "about:blank").length === 2, context.pages().map((p) => p.url()).join(" | "));
+      check("a used plan opens Apply", JSON.stringify(await openSteps()) === '["apply"]', JSON.stringify(await openSteps()));
+      const market = () => context.pages().filter((p) => p.url().startsWith("https://www.cardmarket.com")).length;
+      check("using a plan opens no tab", market() === 1, String(market()));
       await cart.waitForSelector("[data-cartforge-mark]", { timeout: 15000 });
       check("row marks appear on the open cart tab", await cart.locator("[data-cartforge-mark]").count() > 0);
-      await checkView.getByText(/\d+ of \d+ removals? left/).waitFor();
-      check('check: nothing removed yet, the primary reads the cart again', /REMOVE|Keep \d+ of \d+/.test(await checkView.innerText()) && await panel.locator('#panelPrimary').innerText() === 'Read cart again');
+      const applyText = async () => (await applyView.innerText()).replace(/\s+/g, ' ');
+      await applyView.getByText('Not needed any more').waitFor();
+      check('nothing to add: the removals are next, and the cart page is open', /^\d+ 0 changes? left done Not needed any more in your cart/.test(await applyText()) && await panel.locator('#panelPrimary').innerText() === 'Read cart again', await applyText());
 
-      // Add: a stored plan that adds a card at Seller06 (added to the real plan, same cart fingerprint).
-      // A plan with adds stays on Add on every page; "Done adding" moves on to Check.
+      // A stored plan that adds a card at Seller06 (added to the real plan, same cart fingerprint).
       await worker.evaluate(async () => {
         const key = "cartforgeConfirmedPlanV3";
         const stored = (await chrome.storage.local.get(key))[key];
         const { sellerIndex } = stored.plan.sellers.find((seller) => seller.sellerDisplayName === "Seller06");
-        stored.plan.rows.push({ rowId: "add-1", sellerDisplayName: "Seller06", sellerIndex, decision: "add", cardName: "Sol Ring", addQuantity: 2, selectedQuantity: 2, quantity: 0, condition: "Excellent", unitPrice: 1.5, articleId: "1", wantsListId: "1" });
+        stored.plan.rows.push({ rowId: "add-1", sellerDisplayName: "Seller06", sellerIndex, decision: "add", cardName: "Sol Ring", addQuantity: 2, selectedQuantity: 2, quantity: 0, condition: "Excellent", language: "English", unitPrice: 1.5, articleId: "1", wantsListId: "1" });
         await chrome.storage.local.set({ [key]: stored });
       });
       const goTo = (url) => panel.evaluate((next) => { window.__activeUrl = next; window.__fireActive(); }, url);
-      const addText = async () => (await addView.innerText()).replace(/\s+/g, ' ');
-      const progress = (copies) => worker.evaluate(async ({ sessionId, copies }) => chrome.storage.local.set({ cartforgeAddProgressV1: { schemaVersion: 1, sessionId, quantities: { '1': copies } } }), { sessionId: confirmedPlan.optimizationSessionId, copies });
-      await goTo("https://www.cardmarket.com/en/Magic/Users/Seller06/Offers/Singles?idWantslist=1");
-      await waitOpen("walk");
-      check("add: one seller with its open page and the click order", /Seller 1 of 1 0 of 2 copies in cart Seller06/.test(await addText()) && /ADD ×2/.test(await addText()) && /Page open/.test(await addText()) && /Add selected articles/.test(await addText()), await addText());
-      await progress(1);
-      await addView.getByText('1 of 2 copies in cart').waitFor();
-      check('add: one copy arrived, one left', /ADD ×1/.test(await addText()));
-      await shots(panel, 'step-5-add');
-      check('add: the button stays quiet until the seller is complete', await panel.locator('#panelPrimary').innerText() === 'Done adding, check my cart →' && await panel.locator('#panelPrimary').evaluate((node) => node.classList.contains('btn-outline') && !node.disabled));
-      await goTo("https://www.cardmarket.com/en/Magic/Users/Seller99/Offers/Singles");
-      await waitOpen("walk");
-      check("another seller's page: Add stays on the planned seller", /Seller06/.test(await addText()), await addText());
-      await goTo(CART_URL);
-      await waitOpen("walk");
-      const pagesBefore = context.pages().length;
-      await panel.click(primary("walk"));
-      await waitOpen("verify");
-      check("on the cart tab, Done adding opens Check and no new tab", context.pages().length === pagesBefore, String(context.pages().length));
+      await primaryIs('Show Sol Ring');
+      const show = (name) => applyView.locator('.a-row', { hasText: name }).getByRole('button', { name: /^Show/ });
+      const cutNames = confirmedPlan.rows.filter((row) => row.decision !== 'add' && row.selectedQuantity < row.quantity).map((row) => row.cardName);
+      check('removals wait for the new card', /New in your plan from the seller.*Not needed any more once the new ones are in/.test(await applyText()) && await applyView.locator('.a-row button:enabled').count() === 1, await applyText());
+      await shots(panel, 'step-3-apply-cart');
+      const [own] = await Promise.all([context.waitForEvent('page'), panel.click('#panelPrimary')]);
+      await applyView.getByText('Page open').waitFor();
+      check('Show opens the filtered page in one new tab', /\/Users\/Seller06\/Offers\/Singles\?name=Sol%20Ring&idLanguages=1&condition=3&sortBy=name_asc$/.test(own.url()) && market() === 2, own.url());
+      check('the row is marked, KAIKATA pressed nothing', await own.getByText('ADD ×2').count() === 1 && await own.locator('#cart span').innerText() === '30');
+      await goTo(own.url());
+      await primaryIs('Check my cart');
+      await own.locator('button[type=submit]').click();
+      await applyView.getByText('1 of 2 in your cart').waitFor();
+      check('one copy arrived, one is left', await own.getByText('ADD ×1').count() === 1 && !/In cart/.test(await applyText()), await applyText());
+      await shots(panel, 'step-3-apply-part');
+      await own.waitForTimeout(100);
+      await own.locator('button[type=submit]').click();
+      await applyView.getByText('In cart').waitFor({ state: 'attached' });
+      await primaryIs('Open your cart');
+      check('all new cards are in: now the removals', await applyView.locator('.a-row button:enabled').count() === cutNames.length, await applyText());
+      check('one tab was used again', market() === 2 && solRing.shown === 1, `${market()} ${solRing.shown}`);
 
-      // Check: half of the removals and a card the plan does not know, then exactly the plan.
+      // The cart page: half of the removals and a card the plan does not know, then exactly the plan.
       const cuts = plannedCuts(confirmedPlan), added = { seller: 'Seller06', from: '2226977109', id: '1', name: 'Sol Ring', price: 1.5, amount: 2 };
-      const cutIds = [...cuts.remove, ...Object.keys(cuts.amount)];
-      const cartIs = async (edit) => {
-        health = await editCart(cart, html, edit);
-        await cart.reload(); await cart.waitForSelector('#cartforge-cardmarket-extractor');
-        await panel.waitForFunction(() => document.querySelector('#panelPrimary').textContent !== 'Reading…');
-      };
-      const readAgain = async () => { await panel.click('#panelPrimary'); await panel.waitForFunction(() => document.querySelector('#panelPrimary').textContent !== 'Reading…'); };
-      const first = cutIds[0];
-      await cartIs({ remove: cuts.remove.filter((id) => id === first), amount: first in cuts.amount ? { [first]: cuts.amount[first] } : {},
+      const first = [...cuts.remove, ...Object.keys(cuts.amount)][0];
+      const setCart = async (edit) => { health = await editCart(cart, html, edit); };
+      const cartIs = async (edit) => { await setCart(edit); await own.reload(); await own.waitForSelector('#cartforge-cardmarket-extractor'); };
+      await setCart({ remove: cuts.remove.filter((id) => id === first), amount: first in cuts.amount ? { [first]: cuts.amount[first] } : {},
         add: [added, { seller: 'Seller01', from: '2226977109', id: '777', name: 'Black Lotus', price: 3 }] });
-      await readAgain();
-      await checkView.getByText('Not in this plan').waitFor();
-      const partial = (await checkView.innerText()).replace(/\s+/g, ' ');
-      check('check: counts what is left, names the unknown card, never done', /Black Lotus/.test(partial) && /Removed|Keep/.test(partial) && !/Your cart matches the plan/.test(partial) && await checkView.getByRole('button', { name: 'Use this cart for a new plan' }).count() === 1, partial);
-      check('reading the cart again kept the plan', (await storedPlan()).optimizationSessionId === confirmedPlan.optimizationSessionId);
-      await shots(panel, 'step-6-check');
+      await panel.click('#panelPrimary');
+      await applyView.getByText('Not in this plan').waitFor();
+      check('the cart opens in the same tab', own.url() === CART_URL && market() === 2);
+      await goTo(CART_URL);
+      await primaryIs('Read cart again');
+      const partial = await applyText();
+      check('an unknown card is named, and nothing matches yet', /Black Lotus/.test(partial) && !/Your cart matches the plan/.test(partial) && await applyView.getByRole('button', { name: 'Use this cart for a new plan' }).count() === 1, partial);
+      check('reading the cart kept the plan', (await storedPlan()).optimizationSessionId === confirmedPlan.optimizationSessionId);
+      await shots(panel, 'step-3-apply-remove');
       const good = health;
-      health = html.replace(/<section id="seller/g, '<section id="vendor'); await cart.reload(); await cart.waitForSelector('#cartforge-cardmarket-extractor');
-      await panel.waitForTimeout(500); await readAgain();
-      check('check: an unreadable cart page is an error, not done', /could not be read/.test(await checkView.innerText()) && !/matches the plan/.test(await checkView.innerText()), await checkView.innerText());
+      health = html.replace(/<section id="seller/g, '<section id="vendor'); await own.reload();
+      await applyView.getByText('The cart page could not be read.').waitFor();
+      check('an unreadable cart page is an error, not done', !/matches the plan/.test(await applyText()), await applyText());
       health = good;
       await cartIs({ ...cuts, add: [added] });
-      if (await panel.locator('#panelPrimary').innerText() !== 'Done') await readAgain();
-      await checkView.getByText('Your cart matches the plan').waitFor({ timeout: 10000 });
-      check('check: removing exactly the planned rows ends in done', /KAIKATA never places the order\./.test(await checkView.innerText()) && (await storedPlan()).optimizationSessionId === confirmedPlan.optimizationSessionId);
-      await shots(panel, 'step-6-check-done');
+      await applyView.getByText('Your cart matches the plan').waitFor({ timeout: 10000 });
+      await primaryIs('Check out on Cardmarket');
+      check('exactly the planned cart is the end', /€\d+\.\d\d saved/.test(await applyText()) && await panel.locator('#panelPrimaryNote').innerText() === 'You pay there, not here' && (await storedPlan()).optimizationSessionId === confirmedPlan.optimizationSessionId, await applyText());
+      await shots(panel, 'step-3-apply-done');
       await panel.click('#panelPrimary');
-      const tile = panel.getByRole('button', { name: /Cart Optimizer/ });
-      check('Done goes Home, which remembers it', await panel.locator('#panelHome').isVisible() && /Plan done · €\d+\.\d\d saved/.test(await tile.innerText()), await tile.innerText());
+      await panel.waitForTimeout(500);
+      check('Check out opens the cart page, not a checkout', own.url() === CART_URL && market() === 2, own.url());
       const desiredNow = () => panel.evaluate(async (spec) => JSON.stringify((await import(spec)).state.desiredQuantityByCard), APP_CONTEXT_SPEC);
       const desiredBefore = await desiredNow();
       await panel.waitForTimeout(800); await panel.close();
       panel = await openPanel({ stay: true }); locate();
       check('a saved cart: the panel opens on Home', await panel.locator('#panelHome').isVisible() && !await panel.locator('#optimizerView').isVisible());
-      await panel.waitForFunction(() => /Plan done/.test(document.querySelector('.tile').textContent), null, { timeout: 15000 });
+      await panel.waitForFunction(() => /Plan done · €/.test(document.querySelector('.tile').textContent), null, { timeout: 15000 });
       check('the finished plan survives a reload', true);
       await panel.getByRole('button', { name: /Cart Optimizer/ }).click();
-      await panel.locator('#panelCheckView').getByText('Your cart matches the plan').waitFor();
+      await applyView.getByText('Your cart matches the plan').waitFor();
       check('quantities and plan are intact after the reload', await desiredNow() === desiredBefore && (await storedPlan()).optimizationSessionId === confirmedPlan.optimizationSessionId);
-      health = html; await cart.reload(); await cart.waitForSelector('#cartforge-cardmarket-extractor');
-      await panel.waitForFunction(() => !/matches the plan/.test(document.querySelector('#panelCheckView').textContent), null, { timeout: 10000 });
-      check('a cart that changes afterwards is not done any more', true);
+      health = html; await own.reload();
+      await applyView.getByText('You finished this plan.').waitFor({ timeout: 10000 });
+      check('a cart that changes afterwards is not done any more', !/matches the plan/.test(await applyText()));
+      await own.close();
+      await primaryIs('Show Sol Ring');
+      check('the cart page is newer than the seller page: the card is asked for again', (await panel.evaluate(async () => (await chrome.storage.local.get('cartforgeAddProgressV1')).cartforgeAddProgressV1.quantities['1'])) === 0);
+      const [fresh] = await Promise.all([context.waitForEvent('page'), panel.click('#panelPrimary')]);
+      await applyView.getByText('Page open').waitFor();
+      check('a closed tab is opened anew', market() === 2);
+      await fresh.close();
 
       // Reopen the plan step, then go back to the flow: the stored plan is untouched.
       check('at the end the first two steps are done', JSON.stringify(await segments()) === '["Cart:done","Plan:done","Apply:current"]', JSON.stringify(await segments()));
@@ -427,18 +446,16 @@ const shots = createShots(check);
       await waitOpen("plan");
       check("reload restores the reopened step", JSON.stringify(await openSteps()) === '["plan"]', JSON.stringify(await openSteps()));
       await panel.click(".seg[data-stage='apply']");
-      await waitOpen("verify");
-      check("after the re-optimization the stored plan still fits: verify is reachable", JSON.stringify(await openSteps()) === '["verify"]', JSON.stringify(await openSteps()));
+      await waitOpen("apply");
+      check("after the re-optimization the stored plan still fits: Apply is reachable", JSON.stringify(await openSteps()) === '["apply"]', JSON.stringify(await openSteps()));
       quantity = panel.locator('#panelCartView [data-panel-qty]').first();
       const planKeys = ['cartforgeConfirmedPlanV3', 'cartforgeAddProgressV1'];
       await panel.evaluate(async () => {
         const plan = (await chrome.storage.local.get('cartforgeConfirmedPlanV3')).cartforgeConfirmedPlanV3.plan;
-        await chrome.storage.local.set({ cartforgeAddProgressV1: { sessionId: plan.optimizationSessionId, quantities: { '1': 1 } } });
+        await chrome.storage.local.set({ cartforgeAddProgressV1: { sessionId: plan.optimizationSessionId, quantities: { '1': 1 }, updatedAt: '2026-12-24T00:00:00.000Z' } });
       });
       const beforeChange = await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys);
       const cartBeforeChange = await panel.inputValue('#cartInput');
-      await panel.click('#panelBack'); await waitOpen('walk');
-      check('confirmed Back opens Add read-only', await panel.locator('[data-step-body="walk"]').evaluate(node => node.disabled));
       await panel.click('#panelBack'); await waitOpen('plan');
       check('confirmed Back opens Plan read-only', await panel.locator('[data-step-body="plan"]').evaluate(node => node.disabled));
       await panel.click('#panelBack'); await waitOpen('cart');
@@ -474,7 +491,7 @@ const shots = createShots(check);
       await panel.click('#panelPrimary'); await waitOpen('plan');
       await planReady();
       check('a changed plan has to be confirmed again', Object.keys(await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys)).length === 0);
-      await panel.click('#panelPrimary'); await waitOpen('verify');
+      await panel.click('#panelPrimary'); await waitOpen('apply');
       await panel.click('#panelReset'); await panel.locator('[role="alertdialog"]').waitFor();
       const beforeReset = await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys);
       await panel.click('#panelKeepPlan');

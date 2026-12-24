@@ -1,0 +1,121 @@
+// "Plan without this offer" and planning again (src/plan-hold.mjs, src/candidates-flow.mjs) on the December
+// cart and Wizard result: what is in the user's cart stays in the plan and is never asked for twice.
+import assert from "node:assert/strict";
+import { SOURCES, buildOfferGroups, capture, itemsOf, plain, state, stockRow, suite, withStock } from "./helpers/december.mjs";
+import { lastInputs, planHold, setPlanHold } from "../src/candidates-flow.mjs?v=20261225a";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225a";
+import { buildHold, carryProgress, planBase } from "../src/plan-hold.mjs?v=20261225a";
+import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261225a";
+import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225a";
+
+const { test, finish } = suite("plan-hold");
+let seed = 7;
+const random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+const AT = "2026-12-24T12:00:00.000Z";
+
+// Two foreign sellers and one of the cart offer copies of the dearest cards, each a little cheaper.
+function stock() {
+  const rows = itemsOf(state.parsed).sort((a, b) => b.item.price - a.item.price).slice(0, 8), known = state.parsed.sellers[1];
+  const offers = (name, cut) => rows.map((row, index) => ({ ...stockRow(row, { idArticle: `${cut}${index}77`, price: Math.max(0.02, Math.round(row.item.price * (1 - cut / 100) * 100) / 100), available: Math.max(1, row.item.quantity), sellerName: name }) }));
+  return [capture("Fresh01", offers("Fresh01", 40)), capture("Fresh02", offers("Fresh02", 35)), capture(known.sellerName, offers(known.sellerName, 30), { sellerCountry: known.sellerCountry })];
+}
+async function planNow(captures) {
+  setPlanHold(null);
+  const { result } = withStock(captures);
+  const plan = plain(await buildConfirmedPlan(state.parsed, result));
+  return { plan, base: plain(planBase(plan.optimizationSessionId, result, lastInputs())) };
+}
+async function planAgain(hold) {
+  setPlanHold(plain(hold));
+  const result = runPlanOptimization();
+  if (result.partialPlan) return { result };
+  const plan = plain(await buildConfirmedPlan(state.parsed, result));
+  const carried = plain(carryProgress(plan, planHold()));
+  return { result, plan, base: plain(planBase(plan.optimizationSessionId, result, lastInputs())), carried, progress: planProgress(plan, cartRecord(plan, carried?.added, carried?.check)) };
+}
+const nameOf = (plan, row) => `${row.cardName}@${row.sellerDisplayName}#${row.articleId}`;
+// Copies in the cart per listing, of the rows the plan wants.
+function inCart(plan, progress) {
+  const map = new Map();
+  progress.rows.forEach((one, index) => { const copies = Math.min(one.cart, one.keep); if (copies) { const key = nameOf(plan, plan.rows[index]); map.set(key, (map.get(key) || 0) + copies); } });
+  return map;
+}
+const cartWith = (plan, copies) => ({ schemaVersion: 1, sessionId: plan.optimizationSessionId, status: "ok", message: "", loadedAt: AT, updatedAt: AT, rows: Object.entries(copies).map(([row, quantity]) => ({ row: Number(row), quantity })) });
+const copiesWanted = () => buildOfferGroups(state.parsed.sellers).reduce((sum, group) => sum + (state.desiredQuantityByCard[group.cardName] ?? 1), 0);
+
+for (const [source, load] of SOURCES) {
+  await test(`${source}: a sold card leaves everything that is in the cart alone`, async () => {
+    load();
+    const { plan, base } = await planNow(stock());
+    const adds = plan.rows.flatMap((row, index) => (row.decision === "add" ? [index] : []));
+    assert.ok(adds.length >= 3, `needs adds, has ${adds.length}`);
+    const [done, sold] = adds, wizard = plan.source === "wizard-capture";
+    const added = { sessionId: plan.optimizationSessionId, quantities: { [plan.rows[done].articleId]: plan.rows[done].addQuantity }, updatedAt: AT };
+    const progress = planProgress(plan, cartRecord(plan, added, null)), before = inCart(plan, progress);
+    const next = await planAgain(buildHold({ plan, progress, base, without: sold, why: "sold", at: AT }));
+    const after = inCart(next.plan, next.progress);
+    for (const [listing, copies] of before) assert.ok((after.get(listing) || 0) >= copies, `${listing} stays, and counts as in the cart`);
+    assert.ok(!next.plan.rows.some((row) => row.articleId === plan.rows[sold].articleId && row.decision !== "rejected"), "the sold offer is out");
+    assert.equal(next.result.insufficientGroups.length, 0);
+    assert.equal(next.result.selectedOffers.reduce((sum, offer) => sum + offer.requiredQuantity, 0), copiesWanted(), "every wanted copy is planned once");
+    const row = next.progress.rows.find((one, index) => next.plan.rows[index].articleId === plan.rows[done].articleId);
+    assert.deepEqual([row.state, row.missing], ["kept", 0], "not asked for again");
+    if (wizard) assert.equal(next.progress.inCart, false);
+    assert.equal(runPlanOptimization().selectedTotal, next.result.selectedTotal, "the same plan after a reload");
+  });
+
+  await test(`${source}: random progress, one offer after the other sold`, async () => {
+    let ends = 0;
+    for (let round = 0; round < 40; round += 1) {
+      load();
+      let { plan, base } = await planNow(stock()), previous = null, carried = null;
+      const gone = new Set();
+      for (let step = 0; step < 3; step += 1) {
+        // The cart page is read with any part of the plan in the cart; what was there stays there.
+        const known = planProgress(plan, cartRecord(plan, carried?.added, carried?.check)).rows, copies = {};
+        plan.rows.forEach((row, index) => {
+          const start = Math.min(known[index].cart, known[index].keep || known[index].cart), keep = known[index].keep;
+          const now = start + Math.floor(random() * (Math.max(0, keep - start) + 1));
+          if (now) copies[index] = now;
+        });
+        const progress = planProgress(plan, cartRecord(plan, null, cartWith(plan, copies)));
+        const open = progress.rows.filter((one) => one.keep > one.cart && plan.rows[one.index].articleId);
+        if (!open.length) break;
+        // New cards usually have a second seller here, the others of a Wizard result do not.
+        const fresh = open.filter((one) => one.add), from = fresh.length && random() < 0.8 ? fresh : open;
+        const out = from[Math.floor(random() * from.length)].index, before = inCart(plan, progress);
+        gone.add(plan.rows[out].articleId);
+        const next = await planAgain(buildHold({ plan, progress, base, previous, without: out, why: "changed", at: AT }));
+        const label = `${source}, round ${round}, step ${step}`;
+        if (!next.plan) { // no seller is left for that card: the Plan screen says so, and nothing can be confirmed
+          const names = next.result.insufficientGroups.map((group) => group.displayCardName || group.cardName);
+          assert.deepEqual(names.length, 1, label);
+          assert.ok(names[0].startsWith(plan.rows[out].cardName.replace(/ \(V\..*/, "")), `${label}: ${names} instead of ${plan.rows[out].cardName}`);
+          ends += 1;
+          break;
+        }
+        const after = inCart(next.plan, next.progress);
+        for (const [listing, held] of before) assert.ok((after.get(listing) || 0) >= held, `${label}: ${listing} keeps ${held}, has ${after.get(listing) || 0}`);
+        for (const row of next.plan.rows) if (gone.has(row.articleId) && row.decision === "add") assert.fail(`${label}: ${row.cardName} is offered again`);
+        assert.equal(next.result.selectedOffers.reduce((sum, offer) => sum + offer.requiredQuantity, 0), copiesWanted(), label);
+        // Adding and removing what is left leads to a finished cart.
+        const full = Object.fromEntries(next.plan.rows.flatMap((_, index) => (next.progress.rows[index].keep ? [[index, next.progress.rows[index].keep]] : [])));
+        assert.equal(planProgress(next.plan, cartRecord(next.plan, null, cartWith(next.plan, full))).state, "done", label);
+        previous = planHold(); ({ plan, base, carried } = next);
+      }
+    }
+    assert.ok(ends < 30, "most rounds find another seller");
+  });
+}
+
+await test("changing a plan made from a cart keeps only what was added", async () => {
+  SOURCES[0][1]();
+  const { plan, base } = await planNow(stock());
+  const done = plan.rows.findIndex((row) => row.decision === "add"), added = { sessionId: plan.optimizationSessionId, quantities: { [plan.rows[done].articleId]: plan.rows[done].addQuantity }, updatedAt: AT };
+  const hold = buildHold({ plan, progress: planProgress(plan, cartRecord(plan, added, null)), base, all: false, at: AT });
+  assert.deepEqual(hold.kept.map((one) => one.articleId), [plan.rows[done].articleId]);
+  assert.equal(buildHold({ plan, progress: planProgress(plan, cartRecord(plan, null, null)), base, all: false }), null, "nothing added: plan freely");
+  assert.equal(carryProgress(plan, null), null);
+});
+setPlanHold(null);
+finish("sold offers, kept copies, carried progress, random orders on the December pages");

@@ -1,8 +1,8 @@
 // Which of the wants lists read so far a Wizard result was made from. The Wizard page names no
 // list, so its articles are held against each list with the rules the plan uses. Pure.
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261224k";
-import { candidateOfferEligible } from "./offer-demand-adapter.mjs?v=20261224k";
-import { captureAge } from "./page-captures.mjs?v=20261224k";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225a";
+import { candidateOfferEligible } from "./offer-demand-adapter.mjs?v=20261225a";
+import { captureAge } from "./page-captures.mjs?v=20261225a";
 
 // Every copy needs a row that accepts it, and a row takes at most the copies it wants.
 export function listFits(sellers, list) {

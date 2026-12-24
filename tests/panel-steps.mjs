@@ -2,9 +2,9 @@
 // page type, the one-line summaries, reopening, the primary button, and the stored-plan summary.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
-import { createStore, PANEL_STATE_KEY } from "../src/store.mjs?v=20261224k";
+import { createStore, PANEL_STATE_KEY } from "../src/store.mjs?v=20261225a";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
-import { panelCartSummary, isEditableReopen } from "../src/panel-shell.mjs?v=20261224k";
+import { isEditableReopen } from "../src/panel-shell.mjs?v=20261225a";
 import { buildOfferGroups } from "../src/offer-groups.mjs";
 import {
   STEP_IDS, STEP_COPY, STEP_LABELS,
@@ -13,7 +13,6 @@ import {
   deriveStep,
   describeSteps,
   resolveOpenStep,
-  isStepSkipped,
   isPlanCurrent,
   isPlanDone,
   reduceFlow,
@@ -22,15 +21,13 @@ import {
   stepSummary,
   primaryAction,
   summarizeConfirmedPlan,
-  walkRowsFor,
-  walkRowsToShow,
   walkKeyOf,
   isWalkDone,
   sellerFromOffersUrl,
   restoreFlow,
   isCartOnly,
   checkPhase
-} from "../src/panel-steps.mjs?v=20261224k";
+} from "../src/panel-steps.mjs?v=20261225a";
 
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
 const styles = await readFile(new URL("../styles.css", import.meta.url), "utf8");
@@ -41,10 +38,8 @@ assert.match(panelShellSource, /aria-disabled/);
 assert.doesNotMatch(panelShellSource + panelFlowSource, /of 6|% 6/);
 assert.match(panelFlowSource, /body.disabled/);
 assert.match(panelShellSource, /ArrowLeft/);
-assert.deepEqual(STEP_IDS.map(id => STEP_LABELS[id]), ['Cart', 'Plan', 'Add', 'Check']);
+assert.deepEqual(STEP_IDS.map(id => STEP_LABELS[id]), ['Cart', 'Plan', 'Apply']);
 for (const id of STEP_IDS) for (const field of ['title', 'tip']) assert.ok(STEP_COPY[id][field]);
-for (const panelFlow of [{ syncSkipped: true }, { syncDone: true }, {}]) assert.equal(isStepSkipped('plan', { panelFlow }), false);
-assert.equal(isStepSkipped('walk', { confirmedPlan: { addRows: [] } }), true);
 const cartText = await readFile(new URL("./fixtures/real-cart-2026-12.txt", import.meta.url), "utf8");
 const imported = parseExtractedCartPayload(cartText, shippingData);
 assert.equal(imported.ok, true);
@@ -101,36 +96,16 @@ assert.equal(deriveStep(makeState({ panelFlow: accepted, candidateSellers: captu
 assert.equal(deriveStep(makeState({ panelFlow: accepted, candidateSellers: captures, optimizationResult: result }), "cart"), "plan", "optimized but not confirmed");
 
 const confirmed = (plan, extra = {}) => makeState({ panelFlow: accepted, candidateSellers: captures, optimizationResult: result, confirmedPlan: plan, ...extra });
-// A plan with add rows stays on the walk on every page until the adds are marked done.
-assert.equal(deriveStep(confirmed(planWithAdds), "cart"), "walk", "adds pending, cart page: still the walk");
-assert.equal(deriveStep(confirmed(planWithAdds), "other"), "walk", "adds pending, other page");
-assert.equal(deriveStep(confirmed(planWithAdds), "seller-offers"), "walk", "confirmed plan with add rows, seller offers page");
-assert.equal(deriveStep(confirmed(planWithAdds), { type: "seller-offers", seller: "seller07" }), "walk", "that seller has add rows (case-insensitive)");
-assert.equal(deriveStep(confirmed(planWithAdds), { type: "seller-offers", seller: "seller09" }), "walk", "a seller with nothing to add: the walk lists the others");
+// A confirmed plan opens Apply on every page, with or without cards to add.
 const walked = (plan, key = walkKeyOf(plan)) => confirmed(plan, { panelFlow: { ...accepted, walkDoneFor: key } });
-assert.equal(deriveStep(walked(planWithAdds), "cart"), "verify", "adds done: verify");
-assert.equal(deriveStep(walked(planWithAdds), "other"), "verify", "adds done, any page: verify");
-assert.equal(deriveStep(walked(planWithAdds, "an-older-plan"), "cart"), "walk", "a walk done for another plan does not count");
-assert.equal(isWalkDone(walked(planWithAdds)), true);
-const partialAdds = { ...planWithAdds, addRows: planWithAdds.addRows.map((row) => ({ ...row, addedQuantity: row.quantity - 1 })) };
-const completeAdds = { ...planWithAdds, addRows: planWithAdds.addRows.map((row) => ({ ...row, addedQuantity: row.quantity })) };
-assert.equal(deriveStep(confirmed(partialAdds), "cart"), "walk", "partial additions stay on the walk");
-assert.equal(deriveStep(confirmed(completeAdds), "cart"), "verify", "all confirmed copies advance to Verify");
-assert.equal(stepSummary("walk", confirmed(completeAdds)), "Seller walk · 4 / 4 copies in cart · 2 sellers");
-assert.equal(reduceFlow(accepted, { type: "walk-done", walkKey: "s1" }).walkDoneFor, "s1");
-assert.equal(deriveStep(confirmed(planWithoutAdds), "other"), "plan", "confirmed plan without adds, some other page");
-assert.equal(deriveStep(confirmed(planWithAdds), "wizard"), "walk");
-
-// A plan without add rows skips the walk, whatever the page.
-assert.equal(deriveStep(confirmed(planWithoutAdds), "seller-offers"), "plan");
-assert.equal(deriveStep(confirmed(planWithoutAdds), "cart"), "verify");
-assert.equal(isStepSkipped("walk", confirmed(planWithoutAdds)), true);
-// A Wizard plan is not in the cart yet: Check opens on any page, and after the adds.
-for (const page of ["other", "wizard", "seller-offers", "cart"]) {
-  assert.equal(deriveStep(confirmed({ ...planWithoutAdds, wizard: true }), page), "verify", `Wizard plan without adds, ${page}`);
-  assert.equal(deriveStep(confirmed({ ...planWithAdds, wizard: true }), page), "walk", `Wizard plan with adds, ${page}`);
-  assert.equal(deriveStep(walked({ ...planWithAdds, wizard: true }), page), "verify", `Wizard plan, adds done, ${page}`);
+for (const page of ["other", "wizard", "seller-offers", "cart", { type: "seller-offers", seller: "seller09" }]) {
+  for (const plan of [planWithAdds, planWithoutAdds, { ...planWithAdds, wizard: true }, { ...planWithoutAdds, wizard: true }]) {
+    assert.equal(deriveStep(confirmed(plan), page), "apply");
+    assert.equal(deriveStep(walked(plan), page), "apply", "a save that marked the adds as done");
+  }
 }
+assert.equal(isWalkDone(walked(planWithAdds)), true, "older saves are still read");
+assert.equal(isWalkDone(walked(planWithAdds, "an-older-plan")), false, "a walk done for another plan does not count");
 // "Done" counts for the plan it was given for, and survives a reload.
 {
   const finished = reduceFlow(accepted, { type: "plan-done", walkKey: walkKeyOf(planWithoutAdds) });
@@ -143,47 +118,43 @@ for (const page of ["other", "wizard", "seller-offers", "cart"]) {
 }
 assert.equal(summarizeConfirmedPlan({ plan: { source: "wizard-capture", rows: [] } }).wizard, true);
 assert.equal(summarizeConfirmedPlan({ plan: { source: "", rows: [] } }).wizard, false);
-assert.equal(isStepSkipped("walk", confirmed(planWithAdds)), false);
-assert.equal(isStepSkipped("plan", confirmed(planWithoutAdds)), false);
 
 // A stored plan only counts while it is the plan on screen.
 assert.equal(deriveStep(confirmed(planWithAdds, { optimizationStale: true }), "cart"), "plan", "inputs changed: plan needs a new run");
 assert.equal(deriveStep(confirmed(planWithAdds, { optimizationResult: { ...result, selectedTotal: 280 } }), "cart"), "plan", "re-optimized to another total");
-assert.equal(deriveStep(confirmed(planWithAdds, { optimizationResult: { ...result, selectedTotal: 300.001 } }), "cart"), "walk", "same total: the plan still counts");
+assert.equal(deriveStep(confirmed(planWithAdds, { optimizationResult: { ...result, selectedTotal: 300.001 } }), "cart"), "apply", "same total: the plan still counts");
 assert.equal(deriveStep(confirmed(planWithAdds, { optimizationResult: null }), "cart"), "plan", "no optimization on screen (quantities changed, or a reload before it is recomputed)");
 assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
 
 // The flow can only ever go back to a step it has been through.
 {
-  const state = confirmed(planWithAdds);
-  assert.equal(resolveOpenStep("verify", "cart", state), "cart");
-  assert.equal(resolveOpenStep("verify", null, state), "verify");
-  assert.equal(resolveOpenStep("cart", "verify", makeState()), "cart", "an upcoming step cannot be opened");
-  assert.equal(resolveOpenStep("verify", "walk", confirmed(planWithoutAdds)), "verify", "a skipped step cannot be opened");
-  assert.equal(resolveOpenStep("verify", "nonsense", state), "verify");
+  assert.equal(resolveOpenStep("apply", "cart"), "cart");
+  assert.equal(resolveOpenStep("apply", null), "apply");
+  assert.equal(resolveOpenStep("cart", "apply"), "cart", "an upcoming step cannot be opened");
+  assert.equal(resolveOpenStep("apply", "walk"), "apply", "a step of older versions");
+  assert.equal(resolveOpenStep("apply", "nonsense"), "apply");
 }
 
 // ── describeSteps: exactly one open step, finished ones summarized, upcoming ones hidden ───
 {
   const steps = describeSteps(makeState(), "cart");
   assert.deepEqual(steps.map((step) => step.id), STEP_IDS);
-  assert.deepEqual(steps.map((step) => step.status), ["current", "upcoming", "upcoming", "upcoming"]);
-  assert.deepEqual(steps.map((step) => step.hidden), [false, true, true, true]);
+  assert.deepEqual(steps.map((step) => step.status), ["current", "upcoming", "upcoming"]);
+  assert.deepEqual(steps.map((step) => step.hidden), [false, true, true]);
   assert.equal(steps.filter((step) => step.open).length, 1);
   assert.equal(steps.find((step) => step.open).id, "cart");
   assert.equal(steps[1].summary, "", "no summary for a step that is not reached");
 
   const late = describeSteps(confirmed(planWithoutAdds), "cart");
   assert.equal(late.filter((step) => step.open).length, 1);
-  assert.equal(late.find((step) => step.open).id, "verify");
-  assert.equal(late.find((step) => step.id === "walk").skipped, true);
+  assert.equal(late.find((step) => step.open).id, "apply");
   assert.equal(late.filter((step) => step.hidden).length, 0);
 
   // Reopening a finished step: still exactly one open, nothing else changes.
   const reopened = describeSteps(walked(planWithAdds), "cart", "cart");
   assert.equal(reopened.filter((step) => step.open).length, 1);
   assert.equal(reopened.find((step) => step.open).id, "cart");
-  assert.equal(reopened.find((step) => step.id === "verify").status, "current");
+  assert.equal(reopened.find((step) => step.id === "apply").status, "current");
 }
 
 // ── panel step labels and scoped density ───────────────────────────────────────────────────
@@ -192,8 +163,8 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
     ["Cart", {}, "other"],
     ["Plan", makeState({ panelFlow: { listsAccepted: true } }), "cart"],
     ["Plan", makeState({ panelFlow: { listsAccepted: true, syncDone: true }, candidateSellers: [{ sellerName: "Seller" }] }), "cart"],
-    ["Add", confirmed(planWithAdds), "cart"],
-    ["Check", confirmed(planWithoutAdds), "cart"]
+    ["Apply", confirmed(planWithAdds), "cart"],
+    ["Apply", confirmed(planWithoutAdds), "cart"]
   ];
   for (const [label, state, pageType] of stages) {
     const steps = describeSteps(state, pageType);
@@ -288,7 +259,7 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
   assert.equal(flowAt({ listsAccepted: true, syncSkipped: false, syncDone: true }), "plan");
   // Saves from before syncDone.
   assert.equal(flowAt({ listsAccepted: true, syncSkipped: false }), "plan", "old save that never planned");
-  assert.equal(flowAt({ listsAccepted: true, syncSkipped: false, wasOptimized: true }, { optimizationResult: result, confirmedPlan: planWithAdds }), "walk", "an old confirmed plan keeps working");
+  assert.equal(flowAt({ listsAccepted: true, syncSkipped: false, wasOptimized: true }, { optimizationResult: result, confirmedPlan: planWithAdds }), "apply", "an old confirmed plan keeps working");
   assert.equal(flowAt({ wasOptimized: true }), "plan", "a save from before the step flow");
   assert.equal(isCartOnly(restoreFlow({ listsAccepted: true, syncSkipped: true })), false, "the old Continue button also set syncSkipped and used the stock");
   assert.equal(isCartOnly(restoreFlow({ listsAccepted: true, syncSkipped: true, syncDone: false })), true);
@@ -312,7 +283,7 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
   assert.equal(isEditableReopen(makeState({ panelFlow: editable })), true);
   assert.equal(isEditableReopen(confirmed(planWithoutAdds, { panelFlow: editable })), false, 'a current plan always locks reopening');
   assert.equal(reduceFlow(editable, { type: 'reopen', step: 'cart' }).editable, false, 'segment navigation is read-only');
-  for (const type of ['close-reopened', 'accept-lists', 'skip-sync', 'restart-sync', 'walk-done', 'page-type-change', 'reset']) {
+  for (const type of ['close-reopened', 'accept-lists', 'skip-sync', 'restart-sync', 'plan-done', 'page-type-change', 'reset']) {
     const next = reduceFlow(editable, { type });
     assert.equal(next.editable, false, type);
     assert.equal(next.open, null, type);
@@ -335,9 +306,9 @@ for (const name of ['../index.html', '../prototypes/side-panel-2.9.0.html']) {
 }
 assert.match(styles, /body\.surface-panel\s*\{\s*transition:\s*none\s*}/);
 
-// ── three stages over the four steps ────────────────────────────────────────────────────────
-assert.deepEqual(STEP_IDS.map(stageOf), ["cart", "plan", "apply", "apply"]);
-assert.deepEqual(STEP_IDS.map(stageNumber), [1, 2, 3, 3]);
+// ── the step bar ────────────────────────────────────────────────────────
+assert.deepEqual(STEP_IDS.map(stageOf), ["cart", "plan", "apply"]);
+assert.deepEqual(STEP_IDS.map(stageNumber), [1, 2, 3]);
 assert.deepEqual(STAGES.flatMap((stage) => stage.steps), STEP_IDS, "every step once, in order");
 assert.deepEqual(STAGES.map((stage) => stage.label), ["Cart", "Plan", "Apply"]);
 {
@@ -349,9 +320,9 @@ assert.deepEqual(STAGES.map((stage) => stage.label), ["Cart", "Plan", "Apply"]);
     ["plan", makeState({ panelFlow: atStock }), ["done>cart", "current*", "upcoming"]],
     ["plan", makeState({ panelFlow: accepted }), ["done>cart", "current*", "upcoming"]],
     ["plan", makeState({ panelFlow: skipped }), ["done>cart", "current*", "upcoming"]],
-    ["walk", confirmed(planWithAdds), ["done>cart", "done>plan", "current*"]],
-    ["walk", confirmed(planWithAdds, { panelFlow: skipped, candidateSellers: [] }), ["done>cart", "done>plan", "current*"]],
-    ["verify", confirmed(planWithoutAdds), ["done>cart", "done>plan", "current*"]] // the walk is skipped
+    ["apply", confirmed(planWithAdds), ["done>cart", "done>plan", "current*"]],
+    ["apply", confirmed(planWithAdds, { panelFlow: skipped, candidateSellers: [] }), ["done>cart", "done>plan", "current*"]],
+    ["apply", confirmed(planWithoutAdds), ["done>cart", "done>plan", "current*"]]
   ]) {
     assert.equal(deriveStep(state, "cart"), step);
     assert.deepEqual(bar(state), expected, step);
@@ -373,20 +344,22 @@ assert.deepEqual(STAGES.map((stage) => stage.label), ["Cart", "Plan", "Apply"]);
     ["not accepted, nothing reopened", base, null, "cart", 1],
     ["saved on the old Lists step", { ...base, openStep: "lists" }, null, "cart", 1, "cart"],
     ["stock", { ...base, listsAccepted: true }, null, "plan", 2],
-    ["looking back at the old Stock step", { ...past, openStep: "sync" }, planWithAdds, "walk", 3, "plan"],
+    ["looking back at the old Stock step", { ...past, openStep: "sync" }, planWithAdds, "apply", 3, "plan"],
     ["plan", past, null, "plan", 2],
     ["plan without stock", { ...past, syncDone: false, syncSkipped: true }, null, "plan", 2],
-    ["add", past, planWithAdds, "walk", 3],
-    ["add, looking at the plan", { ...past, openStep: "plan" }, planWithAdds, "walk", 3, "plan"],
-    ["check", { ...past, walkDoneFor: "s1" }, planWithAdds, "verify", 3],
-    ["done", { ...past, walkDoneFor: "s1", planDoneFor: "s1" }, planWithAdds, "verify", 3]
+    ["add", past, planWithAdds, "apply", 3],
+    ["the old Add step, reopened", { ...past, openStep: "walk" }, planWithAdds, "apply", 3, "apply"],
+    ["the old Check step, reopened", { ...past, openStep: "verify" }, planWithAdds, "apply", 3, "apply"],
+    ["add, looking at the plan", { ...past, openStep: "plan" }, planWithAdds, "apply", 3, "plan"],
+    ["check", { ...past, walkDoneFor: "s1" }, planWithAdds, "apply", 3],
+    ["done", { ...past, walkDoneFor: "s1", planDoneFor: "s1" }, planWithAdds, "apply", 3]
   ]) {
     const data = { [PANEL_STATE_KEY]: { schemaVersion: 1, savedAt: "2026-12-24T10:00:00.000Z", state: saved } };
     const store = createStore({ storage: { get: async (key) => ({ [key]: data[key] }), set: async () => assert.fail("loading writes nothing"), remove: async () => assert.fail("loading removes nothing") } });
     const loaded = (await store.loadPanelState()).state, flow = restoreFlow(loaded);
     assert.deepEqual(loaded, saved, what);
     assert.deepEqual([flow.listsAccepted, flow.syncSkipped, flow.syncDone, flow.walkDoneFor, flow.planDoneFor, flow.cartKey, flow.open || ""],
-      [saved.listsAccepted, saved.syncSkipped, saved.syncDone, saved.walkDoneFor, saved.planDoneFor, saved.flowCartKey, { lists: "cart", sync: "plan" }[saved.openStep] || saved.openStep], what);
+      [saved.listsAccepted, saved.syncSkipped, saved.syncDone, saved.walkDoneFor, saved.planDoneFor, saved.flowCartKey, { lists: "cart", sync: "plan", walk: "apply", verify: "apply" }[saved.openStep] || saved.openStep], what);
     const state = confirmed(plan, { panelFlow: flow, candidateSellers: saved.syncSkipped ? [] : captures, optimizationResult: saved.wasOptimized ? result : null });
     assert.equal(deriveStep(state, "cart"), step, what);
     assert.equal(stageNumber(step), stage, what);
@@ -401,9 +374,6 @@ assert.deepEqual(STAGES.map((stage) => stage.label), ["Cart", "Plan", "Apply"]);
   const cartLine = stepSummary("cart", makeState());
   assert.equal(cartLine, `Cart · ${offerGroups.length} cards · 10 sellers · €336.53`, "2026-12 cart acceptance summary");
   assert.match(cartLine, /^Cart · \d+ cards · 10 sellers · €336\.53$/);
-  assert.equal(panelCartSummary(makeState()), `Cart · ${offerGroups.length} cards · 30 copies · 10 sellers · €336.53`);
-  assert.equal(panelCartSummary({ parsed: { sellers: [{ total: 1, items: [{ quantity: 1 }] }] } }), 'Cart · 1 card · 1 copy · 1 seller · €1.00');
-  assert.equal(panelCartSummary(empty), 'Cart · not read yet');
   assert.equal(stepSummary("cart", empty), "Cart · not read yet");
   assert.equal(stepSummary("cart", { parsed: { sellers: [{ total: 1, items: [{}, {}] }] } }), "Cart · 2 cards · 1 seller · €1.00", "falls back to rows without offer groups");
 
@@ -412,11 +382,9 @@ assert.deepEqual(STAGES.map((stage) => stage.label), ["Cart", "Plan", "Apply"]);
   assert.equal(stepSummary("plan", makeState({ optimizationResult: result, optimizationStale: true })), "Plan · not optimized yet");
   assert.equal(stepSummary("plan", makeState({ optimizationResult: result })), "Plan · €300.00 · 8 sellers · saves €36.53");
   assert.equal(stepSummary("plan", makeState({ optimizationResult: result, confirmedPlan: planWithAdds })), "Plan · €300.00 · 8 sellers · saves €36.53 · confirmed");
+  assert.equal(stepSummary("apply", confirmed(planWithAdds)), "Apply · 4 copies to add · 2 rows to remove");
+  assert.equal(stepSummary("apply", confirmed(planWithoutAdds)), "Apply · check your cart");
 
-  assert.equal(stepSummary("walk", confirmed(planWithAdds)), "Seller walk · 0 / 4 copies in cart · 2 sellers");
-  assert.equal(stepSummary("walk", confirmed(planWithoutAdds)), "Seller walk · nothing to add");
-  assert.equal(stepSummary("verify", confirmed(planWithAdds)), "Verify · 2 rows to remove from your cart");
-  assert.equal(stepSummary("verify", confirmed(planWithoutAdds)), "Verify · check the marks on your cart");
   assert.equal(stepSummary("nonsense", makeState()), "");
 }
 
@@ -429,10 +397,6 @@ assert.deepEqual(STAGES.map((stage) => stage.label), ["Cart", "Plan", "Apply"]);
   assert.equal(primaryAction("plan", makeState({ optimizationResult: result, optimizationStale: true }), "cart").label, "Re-optimize your cart");
   assert.deepEqual(primaryAction("plan", makeState({ optimizationResult: result }), "cart"), { label: "Use this plan", action: "confirm", disabled: false });
   assert.equal(primaryAction("plan", confirmed(planWithAdds), "other").label, "Open your cart on Cardmarket ↗");
-  assert.deepEqual(primaryAction("walk", confirmed(planWithAdds), "seller-offers"), { label: "Done adding, check my cart", action: "walk-done", disabled: false });
-  assert.equal(primaryAction("walk", confirmed(planWithoutAdds), "cart").disabled, true);
-  assert.deepEqual(primaryAction("verify", confirmed(planWithAdds), "cart"), { label: "Read cart again", action: "check-cart", disabled: false });
-  assert.equal(primaryAction("verify", confirmed(planWithAdds), "other").disabled, true);
 }
 
 // ── the stored plan → panel summary ────────────────────────────────────────────────────────
@@ -469,11 +433,6 @@ assert.deepEqual(STAGES.map((stage) => stage.label), ["Cart", "Plan", "Apply"]);
   assert.ok(Number.isNaN(summarizeConfirmedPlan({ plan: { rows: [], totals: {} } }).selectedTotal), "no total: never compared");
   assert.equal(isPlanCurrent(makeState({ confirmedPlan: summarizeConfirmedPlan({ plan: { rows: [], totals: {} } }), optimizationResult: result })), true, "unknown total is trusted");
 
-  assert.deepEqual(walkRowsFor(confirmed(planWithAdds), "seller02").map((row) => row.cardName), ["Sol Ring", "Arcane Signet"]);
-  assert.deepEqual(walkRowsToShow(confirmed(planWithAdds), "seller02").map((row) => row.cardName), ["Sol Ring", "Arcane Signet"]);
-  assert.equal(walkRowsToShow(confirmed(planWithAdds), "seller09").length, 3, "a seller with nothing to add: every seller's adds");
-  assert.equal(walkRowsToShow(confirmed(planWithAdds), "").length, 3);
-  assert.deepEqual(walkRowsFor(confirmed(planWithAdds), "nobody"), []);
 }
 
 // ── seller from the offers URL ─────────────────────────────────────────────────────────────

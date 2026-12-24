@@ -1,17 +1,17 @@
 // Desired-cards review templates: table, variants, reference and candidate status.
-import { state } from "./app-context.mjs?v=20261224k";
-import { formatMoney } from "./parser.mjs?v=20261224k";
+import { state } from "./app-context.mjs?v=20261225a";
+import { formatMoney } from "./parser.mjs?v=20261225a";
 import { escapeAttribute, escapeHtml } from "./utils.mjs";
-import { hasAnyPreference, makeVariantKey } from "./offer-groups.mjs?v=20261224k";
-import { tooltipChip } from "./view-helpers.mjs?v=20261224k";
+import { hasAnyPreference, makeVariantKey } from "./offer-groups.mjs?v=20261225a";
+import { tooltipChip } from "./view-helpers.mjs?v=20261225a";
 import {
   getReferenceData,
   formatReferenceMoney,
   referenceErrorLabel,
   referenceDeltaTitle
-} from "./reference-prices.mjs?v=20261224k";
-import { calculatePriceDelta, getDeltaColor, formatDeltaDisplay } from "./price-verdict.mjs?v=20261224k";
-import { captureNotes, describeCandidateImpact } from "./candidate-impact.mjs?v=20261224k";
+} from "./reference-prices.mjs?v=20261225a";
+import { calculatePriceDelta, getDeltaColor, formatDeltaDisplay } from "./price-verdict.mjs?v=20261225a";
+import { captureNotes, describeCandidateImpact } from "./candidate-impact.mjs?v=20261225a";
 
 export function desiredCardsTableTemplate(offerGroups) {
   const cardCount = offerGroups.length;

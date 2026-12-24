@@ -1,8 +1,10 @@
 (() => {
   const PANEL_ID = "cartforge-cardmarket-extractor";
   const STORAGE_KEY = "cartforgeConfirmedPlanV3";
-  // How this cart compares with the confirmed plan, for the panel's Check step.
+  // How this cart compares with the confirmed plan, for the panel's Apply step.
   const CHECK_PROGRESS_KEY = "cartforgeCheckProgressV1";
+  // Cards added in another tab since then are not on this page yet (cartRecord in src/plan-progress.mjs).
+  const PAGE_LOADED_AT = new Date(globalThis.performance?.timeOrigin || Date.now()).toISOString();
   // Cart handed to the KAIKATA extension page (read once, then removed, by src/host.mjs).
   const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
   const FILTER_STORAGE_KEY = "cartforgeOverlayFilterV1";
@@ -55,7 +57,11 @@
       }
       if (!plan || !Array.isArray(plan.sellers) || plan.sellers.length === 0) return;
       if (overlayPlanId === (plan.optimizationSessionId || "")) return;
-      if (overlayPlanId !== null) {
+      // A plan made while part of an older one was in the cart brings along what KAIKATA knows (plan-hold.mjs).
+      // A page opened before that would answer with less, so it is loaded again.
+      const known = changes[CHECK_PROGRESS_KEY]?.newValue;
+      const outdated = known?.carried === true && Date.parse(known.loadedAt) > Date.parse(PAGE_LOADED_AT);
+      if (overlayPlanId !== null || outdated) {
         location.reload();
         return;
       }
@@ -79,7 +85,7 @@
         }
         const progress = readCheckProgress(plan);
         publishCheckProgress(progress);
-        sendResponse({ ok: true, progress });
+        sendResponse({ ok: true, progress: { ...progress, loadedAt: PAGE_LOADED_AT, updatedAt: new Date().toISOString() } });
         return false;
       }
       if (!message || message.type !== "KAIKATA_READ_CART") return false;
@@ -232,7 +238,7 @@
     if (signature === publishedCheck) return;
     publishedCheck = signature;
     try {
-      chrome.storage.local.set({ [CHECK_PROGRESS_KEY]: { ...progress, updatedAt: new Date().toISOString() } });
+      chrome.storage.local.set({ [CHECK_PROGRESS_KEY]: { ...progress, loadedAt: PAGE_LOADED_AT, updatedAt: new Date().toISOString() } });
     } catch {
       publishedCheck = ""; // Storage unavailable: the next pass tries again.
     }

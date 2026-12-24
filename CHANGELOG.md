@@ -26,6 +26,14 @@ Part 3: one Plan screen
 - Fixed: a newer Wizard result with fewer copies than the plan needs gave no warning.
 - Fixed: a saving that depends on copies which may be gone was shown as certain.
 
+Part 4: one Apply screen
+
+- One list of what is left: from a Wizard result first the unchanged cards, then the new ones by seller; from a cart the new ones, then the cards you no longer need. Removing starts once every new card is in your cart.
+- "Show" opens the seller's page filtered for that card, always in the same tab. You press Cardmarket's own button, and the list follows. KAIKATA presses nothing and never opens a checkout page.
+- A card that was sold, got dearer or has too few copies left: "Plan without this offer" keeps everything that is in your cart and plans only the open cards again.
+- Planned cards are marked on every page of a seller's singles, no longer only on wants list pages.
+- Fixed: a cart page that was opened before the last cards were added could count them as missing.
+
 ## 2.9.0
 
 Side panel redesign, part 1: theme, shell, stepper, Home
