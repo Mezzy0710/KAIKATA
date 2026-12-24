@@ -1,68 +1,13 @@
 # Security Guide - Cardmarket Cart Optimizer
 
 ## Overview
-This document outlines security considerations and recommended configurations for deploying the Cardmarket Cart Optimizer.
+This document outlines security considerations and practices of the Cardmarket Cart Optimizer.
 
 ---
 
 ## Content Security Policy (CSP)
 
-### Current Security Posture
-The application is built with **vanilla JavaScript** (no frameworks) and:
-- ✅ Properly escapes all HTML special characters using `escapeHtml()` 
-- ✅ Uses `escapeAttribute()` for attribute values
-- ✅ Avoids `eval()`, `innerHTML` with untrusted data, and DOM clobbering
-- ✅ Implements input validation on numeric/money fields
-- ✅ Disables automatic Scryfall cache loading if feature is disabled
-
-### Recommended CSP Header
-
-For **GitHub Pages deployment**, add this header via your web server configuration:
-
-```
-Content-Security-Policy: 
-  default-src 'self';
-  script-src 'self';
-  style-src 'self' 'unsafe-inline';
-  img-src 'self' data:;
-  font-src 'self';
-  connect-src 'self' https://api.scryfall.com;
-  frame-ancestors 'none';
-  base-uri 'self';
-  form-action 'self'
-```
-
-### CSP Header Explanation
-
-| Directive | Value | Purpose |
-|-----------|-------|---------|
-| `default-src` | `'self'` | Default policy: only same-origin resources |
-| `script-src` | `'self'` | JS only from same origin (no inline scripts) |
-| `style-src` | `'self' 'unsafe-inline'` | CSS from same origin + inline styles (for dynamic theming) |
-| `img-src` | `'self' data:` | Images from same origin + data URIs |
-| `connect-src` | `'self' https://api.scryfall.com` | Only same-origin + Scryfall API for price lookups |
-| `frame-ancestors` | `'none'` | Block embedding in iframes (clickjacking protection) |
-| `base-uri` | `'self'` | Prevent `<base>` tag injection |
-| `form-action` | `'self'` | Forms only submit to same origin |
-
-### GitHub Pages Configuration
-
-Unfortunately, GitHub Pages does **not** allow custom headers. To use CSP on GitHub Pages, consider:
-
-**Option 1: Proxy via Cloudflare** (Recommended for security)
-```
-Set up Cloudflare's free plan in front of your GitHub Pages site.
-In Cloudflare dashboard:
-- Rules → Transform → Modify Response Headers
-- Add the CSP header above
-```
-
-**Option 2: Meta Tag Fallback** (Limited protection)
-Add this to `<head>` in `index.html` (note: meta tags have limitations):
-```html
-<meta http-equiv="Content-Security-Policy" 
-      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.scryfall.com">
-```
+KAIKATA runs only as a browser extension, so its pages fall under Chrome's Manifest V3 content security policy: no inline or remote scripts. There is no website and no server.
 
 ---
 
@@ -124,8 +69,6 @@ if (state.referenceCheckEnabled) {
 
 ## Deployment Checklist
 
-- [ ] **HTTPS Only**: Ensure deployment URL uses HTTPS (GitHub Pages: automatic)
-- [ ] **CSP Headers**: Configure via Cloudflare or alternative
 - [ ] **SRI (Subresource Integrity)**: If loading any external scripts (currently none)
 - [ ] **CORS**: Not needed (client-side only)
 - [ ] **Session Security**: No user accounts (out of scope)

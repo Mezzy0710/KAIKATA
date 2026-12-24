@@ -13,7 +13,7 @@ import { bestSingleResult, importedResult, otherResults, unshownCopies, withResu
 import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261224g";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
-// Always false on the website and in the app tab. Returns whether it changed.
+// Always false in the app tab. Returns whether it changed.
 let cartOnly = false;
 export function setPlanCartOnly(value) {
   const changed = cartOnly !== Boolean(value);

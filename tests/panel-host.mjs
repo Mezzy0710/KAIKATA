@@ -134,9 +134,9 @@ function fakeChrome({ tabs = [], sendMessage } = {}) {
   off();
   assert.equal(chrome.listeners.activated.size + chrome.listeners.updated.size, 0);
 }
-// Website host: no panel features, and it says so.
+// Without the extension: no panel features, and it says so.
 {
-  const web = createWebHost({ window: undefined, document: undefined });
+  const web = createWebHost();
   assert.equal(web.surface, "web");
   assert.equal((await web.readActiveCart()).code, "unsupported");
   assert.equal((await web.captureActiveSellerStock()).code, "unsupported");

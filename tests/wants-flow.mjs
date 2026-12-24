@@ -80,7 +80,7 @@ for (const name of [
   assert.equal(Flow.normalizeCardKey(name), __testing.normalizeOfferKey(name), `Same key as KAIKATA for "${name}"`);
 }
 
-// --- 2. Transfer filter (background → KAIKATA).
+// --- 2. Transfer filter (captures → KAIKATA).
 const capture = (sellerName, wantsListId, capturedAt, offers = 3) => ({
   sellerName,
   wantsListId,
@@ -105,37 +105,6 @@ assert.deepEqual(fallback.excluded, { stale: 1, otherWantsList: 0 });
 assert.equal(fallback.fallback, true);
 assert.equal(Flow.filterCapturesForTransfer(stored, undefined, NOW).fallback, true);
 assert.equal(Flow.filterCapturesForTransfer(stored, ["25431729"], NOW + 24 * 3600000).sellers.length, 0, "Everything is stale a day later.");
-
-// The background answers CARTFORGE_V3_GET_CANDIDATES with exactly this filter.
-{
-  let listener = null;
-  const context = vm.createContext({
-    URL,
-    Date: class extends Date { static now() { return NOW; } },
-    chrome: {
-      runtime: { onMessage: { addListener: (fn) => { listener = fn; } } },
-      storage: { local: { get: async (keys) => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map((key) => [key, key === "cartforgeCandidatesV1" ? stored : undefined])), set: async () => {}, remove: async () => {} } }
-    }
-  });
-  const flowSource = await readFile(new URL("../extension/cartforge-wants-flow.js", import.meta.url), "utf8");
-  context.importScripts = (file) => {
-    assert.equal(file, "cartforge-wants-flow.js");
-    vm.runInContext(flowSource, context);
-  };
-  vm.runInContext(await readFile(new URL("../extension/background.js", import.meta.url), "utf8"), context);
-  const ask = (message) => new Promise((resolve) => {
-    assert.equal(listener(message, {}, resolve), true, "Async response");
-  });
-  const filtered = plain(await ask({ type: "CARTFORGE_V3_GET_CANDIDATES", wantsListIds: ["25431729"] }));
-  assert.equal(filtered.ok, true);
-  assert.deepEqual(filtered.sellers.map((entry) => [entry.sellerName, entry.offers.length, entry.stale]), [["SampleSeller", 4, false], ["ExtraSeller", 6, false]]);
-  assert.deepEqual(filtered.excluded, { stale: 1, otherWantsList: 1 });
-  assert.equal(filtered.fallback, false);
-  // Older KAIKATA builds send no wantsListIds: 24 h rule only.
-  const legacy = plain(await ask({ type: "CARTFORGE_V3_GET_CANDIDATES" }));
-  assert.equal(legacy.fallback, true);
-  assert.deepEqual(legacy.sellers.map((entry) => entry.sellerName), ["SampleSeller", "OtherList", "ExtraSeller"]);
-}
 
 // Send summary on the cart page counts only what will be transferred.
 const summary = plain(Flow.summarizeTransfer({ payload, captures: stored, now: NOW }));

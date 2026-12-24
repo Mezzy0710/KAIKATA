@@ -1,14 +1,11 @@
-// Where KAIKATA runs: as an extension page (chrome-extension://…/app/index.html, packaged by
-// scripts/package-extension.mjs) or as the website (GitHub Pages, localhost, Node tests).
-// app.mjs talks to the extension only through this module.
+// The one way app code talks to the extension. KAIKATA runs as an extension page
+// (chrome-extension://…/app/, packaged by scripts/package-extension.mjs): the extension host reads
+// and writes chrome.storage.local directly and, on the side panel, also reads the active Cardmarket
+// tab (cart in place) and reports its URL.
 //
-//   extension host → reads and writes chrome.storage.local directly; on the side panel it also
-//                    reads the active Cardmarket tab (cart in place) and reports its URL
-//   web host       → URL hash (cart) + postMessage bridge (src/extension-bridge.mjs)
+// The same page opened without the extension (Node tests, local browser checks) gets an inert host.
 //
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
-import { decodeCartForgeHash } from "./importer.mjs?v=20261224g";
-import { requestCandidatesFromExtension, sendConfirmedPlanToExtension } from "./extension-bridge.mjs?v=20261224g";
 import { CAPTURES_KEY } from "./page-captures.mjs?v=20261224g";
 
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
@@ -16,7 +13,7 @@ export const CANDIDATES_KEY = "cartforgeCandidatesV1";
 export const CONFIRMED_PLAN_KEY = "cartforgeConfirmedPlanV3";
 // Written by the cart page's content script, read by the panel (src/plan-progress.mjs).
 export const CHECK_PROGRESS_KEY = "cartforgeCheckProgressV1";
-// Same values as extension/background.js.
+// Plans expire after a day; extension/background.js reads these envelopes.
 export const PLAN_TTL_MS = 24 * 60 * 60 * 1000;
 export const SUPPORTED_PLAN_SCHEMA_VERSIONS = [1, 2];
 
@@ -45,7 +42,6 @@ export function detectExtensionHost(scope = globalThis) {
   return scope.location?.protocol === "chrome-extension:" && !!scope.chrome?.storage;
 }
 
-// Mirror of validateConfirmedPlan in extension/background.js (tests/host.mjs keeps them in step).
 export function validateConfirmedPlan(plan) {
   if (!plan || typeof plan !== "object") {
     return { ok: false, error: "Confirmed plan is missing." };
@@ -78,7 +74,7 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     return entry.payload && typeof entry.payload === "object" ? entry.payload : null;
   }
 
-  // Same filter and response shape as CARTFORGE_V3_GET_CANDIDATES in background.js.
+  // Captured wants-page offers that pass the 24 h / wants-list rule.
   async function getCandidates({ wantsListIds } = {}) {
     if (!flow?.filterCapturesForTransfer) {
       return { ok: false, error: "Wants-stock helpers are not loaded." };
@@ -110,7 +106,6 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     return { ok: true, sellers, excluded: transfer.excluded, fallback: transfer.fallback };
   }
 
-  // Same envelope and result as storeConfirmedPlan in background.js.
   async function storeConfirmedPlan(plan) {
     const validation = validateConfirmedPlan(plan);
     if (!validation.ok) return validation;
@@ -319,49 +314,18 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
   };
 }
 
-export function createWebHost({ window: win = globalThis.window, document: doc = globalThis.document } = {}) {
-  async function loadIncomingCart() {
-    if (!win?.location) return null;
-    const decoded = decodeCartForgeHash(win.location.hash);
-    if (!decoded.ok) return null;
-    win.history?.replaceState(null, "", win.location.pathname + win.location.search);
-    return decoded.payload;
-  }
-
-  function getCandidates({ wantsListIds } = {}) {
-    return requestCandidatesFromExtension({ wantsListIds: wantsListIds || [] });
-  }
-
-  function storeConfirmedPlan(plan) {
-    return sendConfirmedPlanToExtension(plan);
-  }
-
-  // Captures happen in another tab, so re-check when the user comes back to this one.
-  function onCandidatesChanged(callback) {
-    if (!doc?.addEventListener) return () => {};
-    const listener = () => {
-      if (doc.visibilityState === "visible") callback();
-    };
-    doc.addEventListener("visibilitychange", listener);
-    return () => doc.removeEventListener("visibilitychange", listener);
-  }
-
-  // A new cart on the website arrives as a new tab with a URL hash.
-  function onIncomingCart() {
-    return () => {};
-  }
-
-  // The website cannot see tabs: no panel features.
+// No extension around the page: nothing comes in, and extension features say so.
+export function createWebHost() {
   const unsupported = { ok: false, code: "unsupported", error: "Only available in the KAIKATA extension." };
   return {
     kind: "web",
     surface: "web",
     storage: null,
-    loadIncomingCart,
-    getCandidates,
-    storeConfirmedPlan,
-    onCandidatesChanged,
-    onIncomingCart,
+    loadIncomingCart: async () => null,
+    getCandidates: async () => unsupported,
+    storeConfirmedPlan: async () => unsupported,
+    onCandidatesChanged: () => () => {},
+    onIncomingCart: () => () => {},
     getActivePage: async () => ({ tabId: null, url: "" }),
     readActiveCart: async () => unsupported,
     checkActiveCart: async () => unsupported,
@@ -380,7 +344,7 @@ export function createWebHost({ window: win = globalThis.window, document: doc =
 export function createHost(scope = globalThis) {
   return detectExtensionHost(scope)
     ? createExtensionHost({ chrome: scope.chrome, flow: scope.CartforgeWantsFlow, surface: detectSurface(scope.document) })
-    : createWebHost({ window: scope.window, document: scope.document });
+    : createWebHost();
 }
 
 export const host = createHost();

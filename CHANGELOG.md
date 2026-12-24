@@ -41,6 +41,10 @@ The plan is cheaper more often, mainly for orders with cards above a few euros
 
 - KAIKATA now also finds savings where several cards, or a whole seller, must change together. It never picks a dearer plan than before.
 
+The website is retired
+
+- KAIKATA now runs only as the extension. "Open on website instead" is gone from the cart page, and the extension no longer runs on the website's address.
+
 More sellers for one order
 
 - Read several Shopping Wizard results, for example "Reduce Price" and "Reduce Shipments". The plan can use the offers of all of them. The best single result sets how many copies you want and is what the plan is compared with, so two results never double the order. A result of another list only offers its copies of the cards you want, and only if they fit your list. Results older than 24 hours are not used.

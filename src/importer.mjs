@@ -42,13 +42,6 @@ function readWantsListIds(payload, sellers) {
   return [...new Set(ids.map((id) => cleanupValue(id)).filter(Boolean))];
 }
 
-export function decodeCartForgeHash(hashValue) {
-  const hash = String(hashValue || "").replace(/^#/, "");
-  const params = new URLSearchParams(hash);
-  const payload = params.get("cartforge");
-  return payload ? decodeCartForgePayload(payload) : { ok: false, error: "No cartforge payload found in URL hash." };
-}
-
 export function encodeCartForgePayload(payload) {
   return base64UrlEncode(JSON.stringify(payload));
 }

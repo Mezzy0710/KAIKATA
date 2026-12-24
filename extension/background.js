@@ -1,13 +1,5 @@
-// The module worker preloads these helpers. Classic hosts can still load them directly.
-if (!globalThis.CartforgeWantsFlow) importScripts("cartforge-wants-flow.js");
-
 const PLAN_STORAGE_KEY = "cartforgeConfirmedPlanV3";
 const CHECK_PROGRESS_KEY = "cartforgeCheckProgressV1";
-const PLAN_TTL_MS = 24 * 60 * 60 * 1000;
-// v2 adds "add" rows (wants-page offers); v1 plans from older KAIKATA builds still work.
-const SUPPORTED_PLAN_SCHEMA_VERSIONS = [1, 2];
-const CANDIDATES_STORAGE_KEY = "cartforgeCandidatesV1";
-const PAGE_CAPTURES_STORAGE_KEY = "kaikataPageCapturesV1";
 // KAIKATA itself, packaged into app/ by scripts/package-extension.mjs.
 const APP_PATH = "app/index.html";
 
@@ -29,24 +21,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
-  if (message.type === "CARTFORGE_V3_STORE_CONFIRMED_PLAN") {
-    storeConfirmedPlan(message.plan)
-      .then((result) => sendResponse(result))
-      .catch((error) => sendResponse({ ok: false, error: error.message || "Could not store confirmed plan." }));
-    return true;
-  }
-
   if (message.type === "CARTFORGE_V3_GET_CONFIRMED_PLAN") {
     getConfirmedPlan()
       .then((result) => sendResponse(result))
       .catch((error) => sendResponse({ ok: false, error: error.message || "Could not read confirmed plan." }));
-    return true;
-  }
-
-  if (message.type === "CARTFORGE_V3_GET_CANDIDATES") {
-    getCandidates(message.wantsListIds)
-      .then((result) => sendResponse(result))
-      .catch((error) => sendResponse({ ok: false, error: error.message || "Could not read captured offers." }));
     return true;
   }
 
@@ -75,31 +53,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return false;
 });
 
-async function storeConfirmedPlan(plan) {
-  const validation = validateConfirmedPlan(plan);
-  if (!validation.ok) {
-    return validation;
-  }
-
-  const storedAt = new Date().toISOString();
-  const expiresAt = new Date(Date.now() + PLAN_TTL_MS).toISOString();
-  await chrome.storage.local.remove(CHECK_PROGRESS_KEY); // the check of an older plan
-  await chrome.storage.local.set({
-    [PLAN_STORAGE_KEY]: {
-      plan,
-      storedAt,
-      expiresAt
-    }
-  });
-
-  return {
-    ok: true,
-    optimizationSessionId: plan.optimizationSessionId,
-    storedAt,
-    expiresAt
-  };
-}
-
 async function getConfirmedPlan() {
   const stored = await chrome.storage.local.get(PLAN_STORAGE_KEY);
   const envelope = stored[PLAN_STORAGE_KEY];
@@ -118,55 +71,6 @@ async function getConfirmedPlan() {
     storedAt: envelope.storedAt,
     expiresAt: envelope.expiresAt
   };
-}
-
-function validateConfirmedPlan(plan) {
-  if (!plan || typeof plan !== "object") {
-    return { ok: false, error: "Confirmed plan is missing." };
-  }
-  if (!SUPPORTED_PLAN_SCHEMA_VERSIONS.includes(plan.schemaVersion)) {
-    return { ok: false, error: "Unsupported confirmed-plan schema version." };
-  }
-  if (!plan.optimizationSessionId || typeof plan.optimizationSessionId !== "string") {
-    return { ok: false, error: "Confirmed plan is missing an optimization session ID." };
-  }
-  if (!plan.cartFingerprint || typeof plan.cartFingerprint !== "string") {
-    return { ok: false, error: "Confirmed plan is missing a cart fingerprint." };
-  }
-  if (!Array.isArray(plan.sellers) || !Array.isArray(plan.rows)) {
-    return { ok: false, error: "Confirmed plan seller or row data is invalid." };
-  }
-  return { ok: true };
-}
-
-// Wants-page captures, keyed by normalized seller name (see wants-page.js). Only captures
-// < 24 h old from the imported cart's wants list(s) go to KAIKATA; the rest are counted.
-// Without wantsListIds (older KAIKATA, pasted cart) only the age rule applies.
-async function getCandidates(wantsListIds) {
-  const stored = await chrome.storage.local.get([CANDIDATES_STORAGE_KEY, PAGE_CAPTURES_STORAGE_KEY]);
-  const selectedListId = String(stored[PAGE_CAPTURES_STORAGE_KEY]?.selectedListId || "");
-  const ids = [...new Set([
-    ...(Array.isArray(wantsListIds) ? wantsListIds.map(String) : []),
-    ...(selectedListId ? [selectedListId] : [])
-  ])];
-  const transfer = globalThis.CartforgeWantsFlow.filterCapturesForTransfer(
-    stored[CANDIDATES_STORAGE_KEY] || {},
-    ids
-  );
-  const sellers = transfer.sellers.map((entry) => ({
-    sellerName: entry.sellerName,
-    sellerCountry: entry.sellerCountry || "",
-    wantsListId: entry.wantsListId || "",
-    capturedAt: entry.capturedAt,
-    stale: false,
-    hits: Number.isFinite(entry.hits) ? entry.hits : null,
-    complete: entry.complete === true,
-    filtered: entry.filtered ?? null,
-    cartEmpty: entry.cartEmpty ?? null,
-    stoppedReason: entry.stoppedReason || null,
-    offers: entry.offers
-  }));
-  return { ok: true, sellers, excluded: transfer.excluded, fallback: transfer.fallback };
 }
 
 // Reuses an open KAIKATA tab (it picks up a new cart from storage) or opens one.
