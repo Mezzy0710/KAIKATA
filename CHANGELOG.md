@@ -33,7 +33,9 @@ The plan is cheaper more often, mainly for orders with cards above a few euros
 
 More sellers for one order
 
-- Read several Shopping Wizard results of the same list, for example "Reduce Price" and "Reduce Shipments". The plan can use the offers of all of them. The best single result sets how many copies you want and is what the plan is compared with, so two results never double the order. Results older than 24 hours are not used.
+- Read several Shopping Wizard results, for example "Reduce Price" and "Reduce Shipments". The plan can use the offers of all of them. The best single result sets how many copies you want and is what the plan is compared with, so two results never double the order. A result of another list only offers its copies of the cards you want, and only if they fit your list. Results older than 24 hours are not used.
+- The newest reading always counts: when a card was sold, or its price or shipping changed since an older Wizard result, the plan and the saving use the new state. Shipping for a parcel no Wizard result showed is marked "(estimate)" and never set below what the seller charged for a similar one.
+- Quantities you changed stay when you read another Wizard result.
 - Copies of one card can come from several sellers when that lowers the whole total, shipping included.
 - KAIKATA reads the table "Sellers with the Most Cards" on your wants list, once you have loaded it there. The panel does not show it yet.
 

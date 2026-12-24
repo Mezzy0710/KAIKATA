@@ -25,19 +25,23 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
   const hasOverride = seller.shippingCostOverride !== null && seller.shippingCostOverride !== undefined && Number.isFinite(seller.shippingCostOverride);
   const shipmentChange = seller.shippingCostObserved === true ? observedShipmentChange(seller, offers) : "same";
   const wizardShipmentChanged = shipmentChange !== "same";
-  const tableShipping = (orderValue = articleValue) => calculateShippingCost({
-    // A Map holds calibrated per-seller rows (see shipping-calibration.mjs).
-    shippingRecords: shippingRecords instanceof Map ? shippingRecords.get(sellerIndex) || [] : shippingRecords,
+  // A Map holds calibrated per-seller rows (see shipping-calibration.mjs).
+  const records = shippingRecords instanceof Map ? shippingRecords.get(sellerIndex) : shippingRecords;
+  const tableShipping = (orderValue = articleValue, cardCount = quantity) => calculateShippingCost({
+    shippingRecords: records || [],
     country: seller.sellerCountry,
-    cardCount: quantity,
+    cardCount,
     orderValue
   });
   const repriced = shipmentChange !== "changed" && seller.shippingCostObserved === true ? repricedShipping(offers, tableShipping, seller) : null;
   const wizardShipment = shipmentChange !== "same" || (seller.shippingCostObserved !== true && !hasOverride) ? observedElsewhere(seller, offers, shipmentChange === "removed") : null;
+  // Not a parcel any Wizard result showed: an estimate, never below the charges it did show.
+  const floor = !wizardShipment && (shipmentChange === "changed" || (seller.shippingCostObserved !== true && !hasOverride)) ? lowestCharge(seller, tableShipping, records) : null;
+  const wizardShipmentEstimated = wizardShipmentChanged || floor !== null;
   const shippingResult = wizardShipment
     ? applyShippingOverride({ ...seller, shippingCostOverride: wizardShipment.shipping }, offers)
-    : shipmentChange === "changed"
-    ? changedWizardShipping(seller, quantity, tableShipping())
+    : shipmentChange === "changed" || floor !== null
+    ? changedWizardShipping(seller, quantity, tableShipping(), Math.max(floor ?? 0, shipmentChange === "changed" ? observedShippingOf(seller) : 0))
     : repriced
     ? repriced
     : hasOverride
@@ -92,7 +96,7 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
   return {
     sellerIndex,
     source: hasOverride || wizardShipment ? "manual_override" : "recalculated",
-    sourceLabel: wizardShipment?.exact ? "Read from another Wizard result" : wizardShipmentChanged ? "Estimated: the contents of this Wizard shipment changed" : repriced ? "Estimated: the new article value needs another shipping method" : hasOverride ? "Manual shipping cost override" : "Dynamic shipping from table",
+    sourceLabel: wizardShipment?.exact ? "Read from another Wizard result" : wizardShipmentEstimated ? "Estimated: the contents of this Wizard shipment changed" : repriced ? "Estimated: the new article value needs another shipping method" : hasOverride ? "Manual shipping cost override" : "Dynamic shipping from table",
     articleValue,
     quantity,
     estimatedWeight: shippingResult.estimatedWeight,
@@ -108,7 +112,7 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
     trusteeSourceLabel,
     shippingValue,
     shippingUnknown: false,
-    shippingEstimated: wizardShipment ? !wizardShipment.exact : wizardShipmentChanged || Boolean(repriced),
+    shippingEstimated: wizardShipment ? !wizardShipment.exact : wizardShipmentEstimated || Boolean(repriced),
     shippingReferenceValue: !wizardShipment && (wizardShipmentChanged || repriced) && Number.isFinite(seller.shippingValue) ? seller.shippingValue : null,
     totalCost: roundMoney(shippingValue + trusteeFeeValue),
     shippingDebug: shippingResult,
@@ -119,9 +123,9 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
 // The Wizard priced one exact shipment. With cards added or swapped the price can only be
 // estimated: the table's price for the new contents, but never less than the Wizard saw.
 // Without a valid table row it stays unknown. (Only removing cards keeps the observed price.)
-function changedWizardShipping(seller, quantity, table) {
+function changedWizardShipping(seller, quantity, table, atLeast) {
   if (table.ok) {
-    return { ...table, cost: Math.max(observedShippingOf(seller), table.cost), reason: "Estimated for changed Wizard shipment contents" };
+    return { ...table, cost: Math.max(atLeast, table.cost), reason: "Estimated for changed Wizard shipment contents" };
   }
   return {
     ok: false,
@@ -139,27 +143,50 @@ function changedWizardShipping(seller, quantity, table) {
   };
 }
 
-// Another Wizard result (wizard-results.mjs) may have priced exactly this shipment, or one that holds
-// these articles and more; the lowest price counts. For a shipment with articles removed the imported
-// result knows a price as well, so another one must be lower. Null = no such shipment.
+// A Wizard result (wizard-results.mjs) may have priced exactly this parcel. One that holds these articles
+// and more is an estimate from above, one that holds only some of them an estimate from below; if the two
+// contradict each other, the newer one counts. For a parcel with articles removed the imported result
+// knows a price as well, so another one must be lower. Null = no such parcel.
 function observedElsewhere(seller, offers, removed) {
-  const copies = new Map();
-  for (const offer of offers) copies.set(String(offer.articleId || ""), (copies.get(String(offer.articleId || "")) || 0) + Number(offer.requiredQuantity ?? offer.quantity ?? 1));
-  let best = null;
-  for (const { shipping, articles } of seller.wizardShipments || []) {
-    const known = new Map(articles.map((article) => [article.articleId, article]));
-    const holds = offers.every((offer) => {
-      const article = known.get(String(offer.articleId || ""));
-      return article && copies.get(article.articleId) <= article.quantity && Math.abs(article.price - offer.unitPrice) < 0.005;
-    });
-    if (!holds) continue;
-    const exact = articles.every((article) => copies.get(article.articleId) === article.quantity);
-    if (!best || (exact && !best.exact) || (exact === best.exact && shipping < best.shipping)) best = { shipping, exact };
+  if (!seller.wizardShipments?.length) return null;
+  const parcel = new Map();
+  for (const offer of offers) {
+    const id = String(offer.articleId || "");
+    parcel.set(id, { price: offer.unitPrice, quantity: (parcel.get(id)?.quantity || 0) + Number(offer.requiredQuantity ?? offer.quantity ?? 1) });
   }
-  return best && (best.exact || !removed || best.shipping < observedShippingOf(seller)) ? best : null;
+  const within = (left, right) => [...left].every(([id, { quantity, price }]) => right.has(id) && quantity <= right.get(id).quantity && Math.abs(price - right.get(id).price) < 0.005);
+  let above = null, below = null;
+  for (const shipment of seller.wizardShipments) {
+    const articles = new Map(shipment.articles.map((article) => [article.articleId, article]));
+    const holds = within(parcel, articles), held = within(articles, parcel);
+    if (holds && held) return { shipping: shipment.shipping, exact: true };
+    if (holds && !(above?.shipping <= shipment.shipping)) above = shipment;
+    if (held && !(below?.shipping >= shipment.shipping)) below = shipment;
+  }
+  if (!above) return null;
+  const { shipping } = below?.shipping > above.shipping && Date.parse(below.capturedAt) > Date.parse(above.capturedAt) ? below : above;
+  return !removed || shipping < observedShippingOf(seller) ? { shipping, exact: false } : null;
 }
 
-const observedShippingOf = (seller) => (Number.isFinite(seller.shippingCostOverride) ? seller.shippingCostOverride : Number(seller.shippingValue || 0));
+// What this seller charged in the Wizard results for a parcel that needs, by the table, no dearer method
+// than this one. Null = the results say nothing about it.
+function lowestCharge(seller, tableShipping, records) {
+  const shipments = seller.wizardShipments;
+  if (!shipments?.length) return null;
+  const now = tableShipping();
+  if (!now.ok) return null;
+  let priced = tablePrices.get(shipments);
+  if (priced?.records !== records || priced.country !== seller.sellerCountry) {
+    const seen = ({ articles }) => tableShipping(roundMoney(articles.reduce((sum, { price, quantity }) => sum + price * quantity, 0)), articles.reduce((sum, { quantity }) => sum + quantity, 0));
+    priced = { records, country: seller.sellerCountry, prices: shipments.map(seen) };
+    tablePrices.set(shipments, priced);
+  }
+  const charges = shipments.filter((_, index) => priced.prices[index].ok && priced.prices[index].cost <= now.cost);
+  return charges.length ? Math.max(...charges.map(({ shipping }) => shipping)) : null;
+}
+const tablePrices = new WeakMap(); // a seller's wizardShipments → what the table asks for each: the search needs it thousands of times
+
+export const observedShippingOf = (seller) => (Number.isFinite(seller.shippingCostOverride) ? seller.shippingCostOverride : Number(seller.shippingValue || 0));
 
 // The same articles at new prices are the same shipment, so the Wizard's price stays, unless the
 // table asks for a dearer method at the new value (Cardmarket: tracked from 25 €). Null = stays.

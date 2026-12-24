@@ -26,6 +26,7 @@ export const state = {
   candidateSellers: [],
   // Every Shopping Wizard result read in the last 24 hours (panel only, src/wizard-results.mjs).
   wizardResults: [],
+  wantsLists: {}, // the stored wants lists, id → { capture } (panel only)
   candidateStats: null,
   // "idle" | "checking" | "unavailable" (no extension answer) | "none" | "loaded"
   candidateStatus: "idle",

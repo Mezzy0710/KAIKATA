@@ -2,12 +2,13 @@
 // own: the step views show its `view` (lists, the list in use, every failure) and call its actions.
 import { createCaptureStore, validCapture } from './page-captures.mjs?v=20261224f';
 import { importCartPayload } from './input-flow.mjs?v=20261224f';
-import { applyWantsCapture, loadCandidatesFromExtension } from './candidates-flow.mjs?v=20261224f';
+import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261224f';
 import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261224f';
 import { buildShippingIndex } from './parser.mjs?v=20261224f';
 import { calculateShippingCost } from './shipping.mjs?v=20261224f';
 import { suggestSellers } from './seller-stock-sync.mjs?v=20261224f';
-import { baseResult } from './wizard-results.mjs?v=20261224f';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261224f';
+import { baseResult, sameWishes } from './wizard-results.mjs?v=20261224f';
 import { recognizeWantsList } from './wizard-list-match.mjs?v=20261224f';
 import { state, ui } from './app-context.mjs?v=20261224f';
 
@@ -20,7 +21,7 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
   if (host.surface !== 'panel') return;
   const store = createCaptureStore(host.storage);
   let busy = false;
-  let applied = null; // the capture in use: { parsed, capture, entries }
+  let applied = null; // the capture in use: { parsed, capture, entries, quantities (the list's own) }
   let choosing = false; // the user asked for another list than the one in use
   let recognized = null; // { parsed, kind, ids }: which stored lists fit the Wizard result
   let demandOverrides = { ...(saved?.overrides || {}) };
@@ -28,13 +29,13 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
   const readErrors = new Map(); // tab → why the automatic read of its wants list failed
   const seen = new Map(); // tab → the URL that was read
   let scanQueue = Promise.resolve();
-  const changed = () => { state.wizardResults = store.state.wizards; onChange(api); };
+  const changed = () => { state.wizardResults = store.state.wizards; state.wantsLists = store.state.lists; onChange(api); };
 
   // Entries keep every reason, also the ones the user already accepted.
   function applyCapture(capture, quantities = {}) {
     const entries = applyWantsCapture(capture, {}).ambiguities;
     applyWantsCapture(capture, demandOverrides);
-    applied = { parsed: state.parsed, capture, entries };
+    applied = { parsed: state.parsed, capture, entries, quantities: { ...state.desiredQuantityByCard } };
     choosing = false;
     keepQuantities(quantities);
   }
@@ -43,6 +44,12 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
     const kept = Object.keys(state.desiredQuantityByCard).filter(key => previous[key] !== undefined);
     for (const key of kept) state.desiredQuantityByCard[key] = previous[key];
     if (kept.length) ui.render();
+  }
+  // The quantities that differ from the wants list's, or without a list from the imported result's.
+  function userQuantities() {
+    const own = applied?.parsed === state.parsed ? applied.quantities : state.parsed?.source !== 'wizard-capture' ? null
+      : Object.fromEntries(buildOfferGroups(state.parsed.sellers).map(group => [group.cardName, group.requiredQuantity]));
+    return own ? Object.fromEntries(Object.entries(state.desiredQuantityByCard).filter(([key, quantity]) => quantity !== own[key])) : {};
   }
   function accept(key) {
     if (!applied) return;
@@ -160,13 +167,17 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
       const capture = await readActivePage('wizard');
       if (!capture) return false;
       // Several results of one order: the best one is imported, the others add their offers to the plan.
-      const base = baseResult(capture, store.state.wizards, Object.values(store.state.lists));
-      const before = applied?.parsed === state.parsed ? { capture: applied.capture, quantities: { ...state.desiredQuantityByCard } } : null;
+      const base = baseResult(capture, store.state.wizards, Object.values(store.state.lists), Date.now(), { stock: state.candidateSellers, covers: stockCovers });
+      const before = { list: applied?.parsed === state.parsed ? applied : null, sellers: state.parsed?.sellers || [], quantities: userQuantities() };
       try { importCart(wizardCaptureToCartPayload(base)); }
       catch (error) { manualError = error.message; changed(); return false; }
       await recognizeList();
-      // Another result for the list in use keeps that list and the quantities.
-      if (before && applied?.parsed !== state.parsed && recognized?.ids.includes(before.capture.data.id)) { applyCapture(before.capture, before.quantities); changed(); }
+      // Another result for the list in use keeps that list, as it was read last, and always the quantities
+      // the user changed. Without a list they stay if the result holds the same cards and copies.
+      const listId = before.list?.capture.data.id;
+      if (listId && recognized?.ids.includes(listId)) applyCapture(store.state.lists[listId].capture, before.quantities);
+      else if (!before.list && !(applied?.parsed === state.parsed) && sameWishes(before.sellers, state.parsed.sellers)) keepQuantities(before.quantities);
+      changed();
       return true;
     },
     async retry() {

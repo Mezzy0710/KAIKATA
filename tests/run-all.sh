@@ -102,6 +102,8 @@ TEST_FILES=(
   "tests/top-sellers.mjs"
   "tests/wizard-results.mjs"
   "tests/wizard-results-market.mjs"
+  "tests/wizard-results-evidence.mjs"
+  "tests/wizard-results-random.mjs"
   "tests/wizard-parser.mjs"
   "tests/wizard-import-regressions.mjs"
   "tests/wizard-stock-match.mjs"

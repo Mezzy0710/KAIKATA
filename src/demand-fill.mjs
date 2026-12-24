@@ -19,7 +19,7 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
   const owners = new Map();
   const prepared = offerGroups.map(sourceGroup => {
     const preferences = variantPreferences[sourceGroup.cardName] || {};
-    const eligibleOffers = (sourceGroup.offers || []).filter(preferenceFilter(preferences, makeVariantKey));
+    const eligibleOffers = (sourceGroup.offers || []).filter(preferenceFilter(preferences, makeVariantKey)).filter((offer) => listingQuantity(offer) > 0); // 0: sold since
     const row = { preferences, eligibleOffers, sharesStock: false };
     if (desiredQuantityByCard[sourceGroup.cardName] !== 0) {
       for (const offer of eligibleOffers) {

@@ -83,6 +83,28 @@ panel = await start({ stored: { ...two, lists: { 90000001: two.lists["90000001"]
 await panel.api.readWizard();
 assert.equal(panel.api.view.applied, null);
 
+// The same before Lists was accepted: the list is recognized again, and the changed quantity stays. A list
+// read again in the meantime counts with its new quantities, except where the user chose their own.
+for (const reread of [false, true]) {
+  panel = await start({ stored: { ...two, lists: { 90000001: two.lists["90000001"] } }, answers: { 9: { ok: true, capture: wizardCapture } } });
+  await panel.api.readWizard();
+  assert.equal(panel.api.view.applied?.capture.data.id, "90000001");
+  const names = Object.keys(state.desiredQuantityByCard).filter((name) => state.desiredQuantityByCard[name] > 1);
+  state.desiredQuantityByCard[names[0]] = 1;
+  if (reread) {
+    const newer = listCapture();
+    newer.data = { ...newer.data, wants: newer.data.wants.map((want) => ({ ...want, quantity: want.quantity + 1 })) };
+    panel.pages = [{ tabId: 1, url: "https://www.cardmarket.com/en/Magic/Wants/90000001" }];
+    panel.answers[1] = { ok: true, capture: newer };
+    panel.listener(); await settle();
+  }
+  const listed = state.desiredQuantityByCard[names[1]];
+  panel.answers[9] = { ok: true, capture: { ...plain(wizardCapture), capturedAt: new Date().toISOString() } };
+  await panel.api.readWizard();
+  assert.equal(state.desiredQuantityByCard[names[0]], 1, `changed quantity, list read again: ${reread}`);
+  assert.equal(state.desiredQuantityByCard[names[1]], listed + (reread ? 1 : 0));
+}
+
 // A second, dearer result of the same list: the cheaper one stays imported, list and changed
 // quantities stay, and the new one is ready to add its offers. Lists was already accepted by then.
 let accepted = false;

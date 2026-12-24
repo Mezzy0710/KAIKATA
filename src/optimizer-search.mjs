@@ -447,6 +447,9 @@ function halfMarkets(groups) {
   });
 }
 
+// The parcels whose shipping Wizard results showed (wizard-results.mjs), of every seller.
+const knownParcels = (sellers) => sellers.flatMap(({ wizardShipments = [] }, sellerIndex) => wizardShipments.map(({ articles }) => ({ sellerIndex, articles })));
+
 // Two passes: steps that lower the total at once, then the wider search of optimizer-refine.mjs from
 // there. quick: only the core of the second pass, to rank many sets of sellers (plan-choices.mjs).
 export function optimizeBySellerMoves(initialSelection, groups, sellers, shippingRecords, { quick = false, costs } = {}) {
@@ -465,6 +468,7 @@ export function optimizeBySellerMoves(initialSelection, groups, sellers, shippin
     starts: [first.selection, ...extremeSelections(groups).filter((selection) => allocatedQuantity(selection, groups) === copies)],
     groups,
     sellerCost: (sellerIndex, offers) => estimateCost(sellerIndex, offers).totalCost,
+    parcels: knownParcels(sellers),
     quick
   });
   const refinedScore = score(refined);
@@ -491,7 +495,8 @@ export function splitWhereCheaper(plan, slots, sellers, shippingRecords, { costs
   let selection = refineSelection({
     starts: [start, ...[...extremeSelections(slots), ...halfMarkets(slots)].filter((other) => allocatedQuantity(other, slots) === copies)],
     groups: slots,
-    sellerCost: (sellerIndex, offers) => estimateCost(sellerIndex, offers).totalCost
+    sellerCost: (sellerIndex, offers) => estimateCost(sellerIndex, offers).totalCost,
+    parcels: knownParcels(sellers)
   });
   let best = score(selection);
   if (!isBetterScore(best, plan.score)) return plan;
