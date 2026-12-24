@@ -1,10 +1,11 @@
 // Cart step of the side panel: what it shows (pure model) and its DOM. Reading and importing stay
 // with the app's own controls; see STEP_ACTIONS in panel-flow.mjs.
-import { parseExtractedCartPayload } from './importer.mjs?v=20261224e';
-import { onlyExpectedAdditions } from './cart-change.mjs?v=20261224e';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261224e';
-import { captureAge } from './page-captures.mjs?v=20261224e';
-import { alertBox, badge, button, cardmarketUrl, count, disclosure, el, mountView, pageLink, panelMoney } from './panel-view.mjs?v=20261224e';
+import { parseExtractedCartPayload } from './importer.mjs?v=20261224f';
+import { onlyExpectedAdditions } from './cart-change.mjs?v=20261224f';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261224f';
+import { captureAge, resultPage } from './page-captures.mjs?v=20261224f';
+import { otherResults } from './wizard-results.mjs?v=20261224f';
+import { alertBox, badge, button, cardmarketUrl, count, disclosure, el, mountView, pageLink, panelMoney } from './panel-view.mjs?v=20261224f';
 
 let countryCodes = null;
 export function countryCode(name) {
@@ -40,7 +41,7 @@ export function classifyCartRead({ payload, current, shippingData, confirmedPlan
 }
 
 // notice: { tone, text } from the last read; a changed Cardmarket page arrives here as "danger".
-export function cartStepModel({ parsed, activePage = {}, busy = false, notice = null, storageError = '', editable = true, cartUrl = '', readAt = null, now = Date.now() } = {}) {
+export function cartStepModel({ parsed, activePage = {}, busy = false, notice = null, storageError = '', editable = true, cartUrl = '', readAt = null, wizardResults = [], now = Date.now() } = {}) {
   const sellers = parsed?.sellers || [];
   const type = activePage.type || 'other';
   const readable = type === 'cart' ? { label: 'Read this cart', action: 'read-cart' }
@@ -60,6 +61,10 @@ export function cartStepModel({ parsed, activePage = {}, busy = false, notice = 
   }
   const wizard = parsed.source === 'wizard-capture';
   const cards = sellers.reduce((sum, seller) => sum + copiesOf(seller), 0);
+  // Further Wizard results of the last 24 hours, whose offers join the plan (wizard-results.mjs).
+  const others = wizard ? otherResults(wizardResults, sellers, now).length : 0;
+  const page = resultPage({ sourceUrl: activePage.url });
+  const newResult = wizard && type === 'wizard' && page !== '' && !wizardResults.some(result => resultPage(result) === page);
   const notes = parsed.warnings || [];
   const total = sellers.every(seller => known(seller.total))
     ? panelMoney(sellers.reduce((sum, seller) => sum + Number(seller.total), 0)) : 'Unknown';
@@ -67,6 +72,8 @@ export function cartStepModel({ parsed, activePage = {}, busy = false, notice = 
     mode: 'read', notice, storageError, editable, notes, wizard,
     alert: notes.length
       ? { tone: 'warning', strong: wizard ? 'Wizard result read.' : 'Cart read.', text: `${count(notes.length, 'detail needs', 'details need')} a look below.` }
+      : others > 0
+        ? { tone: 'success', strong: `${others + 1} Wizard results read.`, text: 'The plan can use the offers of all of them. The best one is shown here and is what the plan is compared with.' }
       : wizard
         ? { tone: 'success', strong: 'Wizard result read.', text: `${count(sellers.length, 'seller')} and ${count(cards, 'card')}. Trustee fees are not listed there.` }
         : { tone: 'success', strong: 'Cart read.', text: `All ${count(sellers.length, 'seller block')} and ${count(cards, 'card')} matched the page.` },
@@ -75,7 +82,7 @@ export function cartStepModel({ parsed, activePage = {}, busy = false, notice = 
       code: countryCode(seller.sellerCountry), country: seller.sellerCountry || 'Unknown country',
       name: seller.sellerName, cards: count(copiesOf(seller), 'card'), total: panelMoney(seller.total)
     })),
-    reread: editable && readable ? { action: readable.action, label: busy ? 'Reading…' : 'Refresh', age: readAt ? captureAge({ capturedAt: new Date(readAt).toISOString() }, now).text : '', disabled: busy } : null,
+    reread: editable && readable ? { action: readable.action, label: busy ? 'Reading…' : newResult ? 'Read this result too' : 'Refresh', age: readAt ? captureAge({ capturedAt: new Date(readAt).toISOString() }, now).text : '', disabled: busy } : null,
     primary: { label: 'Use this cart →', action: 'use-cart', disabled: busy, note: '' }
   };
 }

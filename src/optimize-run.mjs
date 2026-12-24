@@ -1,22 +1,22 @@
 // The Optimize action, preview refresh, result views, unresolved-seller handlers.
-import { state, elements, ui } from "./app-context.mjs?v=20261224e";
-import { candidateImpactTemplate } from "./view-review.mjs?v=20261224e";
+import { state, elements, ui } from "./app-context.mjs?v=20261224f";
+import { candidateImpactTemplate } from "./view-review.mjs?v=20261224f";
 import {
   optimizationSummaryTemplate,
   buildResultWarnings,
   warningBannerTemplate,
   recommendationsTemplate,
   advancedDetailsTemplate
-} from "./view-results.mjs?v=20261224e";
-import { handleConfirmPlan } from "./plan-confirm.mjs?v=20261224e";
+} from "./view-results.mjs?v=20261224f";
+import { handleConfirmPlan } from "./plan-confirm.mjs?v=20261224f";
 import {
   offerContext,
   runPlanOptimization,
   candidateCaptureForSeller
-} from "./candidates-flow.mjs?v=20261224e";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224e";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261224e";
-import { renderSummary } from "./view-input.mjs?v=20261224e";
+} from "./candidates-flow.mjs?v=20261224f";
+import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224f";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261224f";
+import { renderSummary } from "./view-input.mjs?v=20261224f";
 
 export function renderOptimizationViews() {
   if (!state.optimizationResult) {

@@ -5,10 +5,10 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 globalThis.window = { addEventListener() {}, dispatchEvent() {}, requestAnimationFrame: (run) => setTimeout(run, 0), setTimeout };
-const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261224e");
-const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261224e");
-const { state, ui } = await import("../src/app-context.mjs?v=20261224e");
-const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261224e");
+const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261224f");
+const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261224f");
+const { state, ui } = await import("../src/app-context.mjs?v=20261224f");
+const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261224f");
 ui.render = () => {};
 const importCart = (payload) => {
   state.parsed = parseExtractedCartPayload(JSON.stringify(payload), state.shippingData).parsed;
@@ -82,6 +82,24 @@ assert.deepEqual([panel.api.view.recognized.kind, panel.api.view.applied?.captur
 panel = await start({ stored: { ...two, lists: { 90000001: two.lists["90000001"] } }, answers: { 9: { ok: true, capture: wizardCapture } }, options: { mayUseList: () => false } });
 await panel.api.readWizard();
 assert.equal(panel.api.view.applied, null);
+
+// A second, dearer result of the same list: the cheaper one stays imported, list and changed
+// quantities stay, and the new one is ready to add its offers. Lists was already accepted by then.
+let accepted = false;
+panel = await start({ stored: { ...two, lists: { 90000001: two.lists["90000001"] } }, answers: { 9: { ok: true, capture: wizardCapture } }, options: { mayUseList: () => !accepted } });
+await panel.api.readWizard();
+accepted = true;
+const [changedCard] = Object.keys(state.desiredQuantityByCard);
+state.desiredQuantityByCard[changedCard] = 1;
+const second = plain({ ...wizardCapture, sourceUrl: "https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard/Results/2" });
+Object.assign(second.data.sellers[0], { sellerName: "Other", shipping: 40, total: second.data.sellers[0].articleValue + 40 });
+panel.answers[9] = { ok: true, capture: second };
+await panel.api.readWizard();
+assert.equal(state.wizardResults.length, 2);
+assert.ok(!state.parsed.sellers.some((seller) => seller.sellerName === "Other"));
+assert.equal(panel.api.view.applied?.capture.data.id, "90000001");
+assert.equal(state.desiredQuantityByCard[changedCard], 1);
+assert.equal(panel.data[CAPTURES_KEY].wizards.length, 2, "both are stored");
 
 // Failures reach the views: a page that could not be read by itself, a full storage, a lost store.
 panel = await start({ pages: [{ tabId: 3, url: "https://www.cardmarket.com/en/Magic/Wants/7" }], answers: { 3: { ok: false, error: "Cardmarket page changed: no rows." } } });

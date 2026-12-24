@@ -1,11 +1,12 @@
 // Reads, stores and applies wants lists and Wizard results for the panel. It has no screen of its
 // own: the step views show its `view` (lists, the list in use, every failure) and call its actions.
-import { createCaptureStore, validCapture } from './page-captures.mjs?v=20261224e';
-import { importCartPayload } from './input-flow.mjs?v=20261224e';
-import { applyWantsCapture, loadCandidatesFromExtension } from './candidates-flow.mjs?v=20261224e';
-import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261224e';
-import { recognizeWantsList } from './wizard-list-match.mjs?v=20261224e';
-import { state, ui } from './app-context.mjs?v=20261224e';
+import { createCaptureStore, validCapture } from './page-captures.mjs?v=20261224f';
+import { importCartPayload } from './input-flow.mjs?v=20261224f';
+import { applyWantsCapture, loadCandidatesFromExtension } from './candidates-flow.mjs?v=20261224f';
+import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261224f';
+import { baseResult } from './wizard-results.mjs?v=20261224f';
+import { recognizeWantsList } from './wizard-list-match.mjs?v=20261224f';
+import { state, ui } from './app-context.mjs?v=20261224f';
 
 const LOAD_ERROR = 'Your saved wants lists could not be loaded. Try again, so nothing saved is overwritten.';
 
@@ -24,7 +25,7 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
   const readErrors = new Map(); // tab → why the automatic read of its wants list failed
   const seen = new Map(); // tab → the URL that was read
   let scanQueue = Promise.resolve();
-  const changed = () => onChange(api);
+  const changed = () => { state.wizardResults = store.state.wizards; onChange(api); };
 
   // Entries keep every reason, also the ones the user already accepted.
   function applyCapture(capture, quantities = {}) {
@@ -145,9 +146,14 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
     async readWizard() {
       const capture = await readActivePage('wizard');
       if (!capture) return false;
-      try { importCart(wizardCaptureToCartPayload(capture)); }
+      // Several results of one order: the best one is imported, the others add their offers to the plan.
+      const base = baseResult(capture, store.state.wizards, Object.values(store.state.lists));
+      const before = applied?.parsed === state.parsed ? { capture: applied.capture, quantities: { ...state.desiredQuantityByCard } } : null;
+      try { importCart(wizardCaptureToCartPayload(base)); }
       catch (error) { manualError = error.message; changed(); return false; }
       await recognizeList();
+      // Another result for the list in use keeps that list and the quantities.
+      if (before && applied?.parsed !== state.parsed && recognized?.ids.includes(before.capture.data.id)) { applyCapture(before.capture, before.quantities); changed(); }
       return true;
     },
     async retry() {

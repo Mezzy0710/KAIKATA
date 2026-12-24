@@ -1,7 +1,7 @@
 // Per-seller shipping + trustee estimate for a set of offers, including the trustee-observed rule (S4.0).
-import { roundMoney, offerSubtotal } from "./format.mjs?v=20261224e";
-import { applyShippingOverride } from "./shipping-override.mjs?v=20261224e";
-import { calculateShippingCost, calculateTrusteeFee } from "./shipping.mjs?v=20261224e";
+import { roundMoney, offerSubtotal } from "./format.mjs?v=20261224f";
+import { applyShippingOverride } from "./shipping-override.mjs?v=20261224f";
+import { calculateShippingCost, calculateTrusteeFee } from "./shipping.mjs?v=20261224f";
 
 export function sellerFixedCost(seller) {
   const explicitFixed = Number(seller.shippingValue || 0) + Number(seller.trusteeValue || 0);
@@ -33,7 +33,10 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
     orderValue
   });
   const repriced = shipmentChange !== "changed" && seller.shippingCostObserved === true ? repricedShipping(offers, tableShipping, seller) : null;
-  const shippingResult = shipmentChange === "changed"
+  const wizardShipment = shipmentChange !== "same" || (seller.shippingCostObserved !== true && !hasOverride) ? observedElsewhere(seller, offers, shipmentChange === "removed") : null;
+  const shippingResult = wizardShipment
+    ? applyShippingOverride({ ...seller, shippingCostOverride: wizardShipment.shipping }, offers)
+    : shipmentChange === "changed"
     ? changedWizardShipping(seller, quantity, tableShipping())
     : repriced
     ? repriced
@@ -88,8 +91,8 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
 
   return {
     sellerIndex,
-    source: hasOverride ? "manual_override" : "recalculated",
-    sourceLabel: wizardShipmentChanged ? "Estimated: the contents of this Wizard shipment changed" : repriced ? "Estimated: the new article value needs another shipping method" : hasOverride ? "Manual shipping cost override" : "Dynamic shipping from table",
+    source: hasOverride || wizardShipment ? "manual_override" : "recalculated",
+    sourceLabel: wizardShipment?.exact ? "Read from another Wizard result" : wizardShipmentChanged ? "Estimated: the contents of this Wizard shipment changed" : repriced ? "Estimated: the new article value needs another shipping method" : hasOverride ? "Manual shipping cost override" : "Dynamic shipping from table",
     articleValue,
     quantity,
     estimatedWeight: shippingResult.estimatedWeight,
@@ -105,8 +108,8 @@ export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords)
     trusteeSourceLabel,
     shippingValue,
     shippingUnknown: false,
-    shippingEstimated: wizardShipmentChanged || Boolean(repriced),
-    shippingReferenceValue: (wizardShipmentChanged || repriced) && Number.isFinite(seller.shippingValue) ? seller.shippingValue : null,
+    shippingEstimated: wizardShipment ? !wizardShipment.exact : wizardShipmentChanged || Boolean(repriced),
+    shippingReferenceValue: !wizardShipment && (wizardShipmentChanged || repriced) && Number.isFinite(seller.shippingValue) ? seller.shippingValue : null,
     totalCost: roundMoney(shippingValue + trusteeFeeValue),
     shippingDebug: shippingResult,
     trusteeDebug: trusteeResult
@@ -134,6 +137,26 @@ function changedWizardShipping(seller, quantity, table) {
     candidateCount: 0,
     reason: "Wizard shipment contents changed; observed shipping cannot be applied to this basket"
   };
+}
+
+// Another Wizard result (wizard-results.mjs) may have priced exactly this shipment, or one that holds
+// these articles and more; the lowest price counts. For a shipment with articles removed the imported
+// result knows a price as well, so another one must be lower. Null = no such shipment.
+function observedElsewhere(seller, offers, removed) {
+  const copies = new Map();
+  for (const offer of offers) copies.set(String(offer.articleId || ""), (copies.get(String(offer.articleId || "")) || 0) + Number(offer.requiredQuantity ?? offer.quantity ?? 1));
+  let best = null;
+  for (const { shipping, articles } of seller.wizardShipments || []) {
+    const known = new Map(articles.map((article) => [article.articleId, article]));
+    const holds = offers.every((offer) => {
+      const article = known.get(String(offer.articleId || ""));
+      return article && copies.get(article.articleId) <= article.quantity && Math.abs(article.price - offer.unitPrice) < 0.005;
+    });
+    if (!holds) continue;
+    const exact = articles.every((article) => copies.get(article.articleId) === article.quantity);
+    if (!best || (exact && !best.exact) || (exact === best.exact && shipping < best.shipping)) best = { shipping, exact };
+  }
+  return best && (best.exact || !removed || best.shipping < observedShippingOf(seller)) ? best : null;
 }
 
 const observedShippingOf = (seller) => (Number.isFinite(seller.shippingCostOverride) ? seller.shippingCostOverride : Number(seller.shippingValue || 0));

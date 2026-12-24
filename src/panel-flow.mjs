@@ -1,19 +1,19 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
-import { state, elements, ui } from "./app-context.mjs?v=20261224e";
-import { host, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261224e";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261224e";
-import { createStore } from "./store.mjs?v=20261224e";
-import { detectPageType } from "./page-type.mjs?v=20261224e";
-import { setMessage } from "./view-helpers.mjs?v=20261224e";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261224e";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261224e";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261224e";
-import { mergeStock, setPlanCartOnly, stockCaptures } from "./candidates-flow.mjs?v=20261224e";
-import { captureNotes } from "./candidate-impact.mjs?v=20261224e";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261224e";
-import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261224e";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261224e";
+import { state, elements, ui } from "./app-context.mjs?v=20261224f";
+import { host, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261224f";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261224f";
+import { createStore } from "./store.mjs?v=20261224f";
+import { detectPageType } from "./page-type.mjs?v=20261224f";
+import { setMessage } from "./view-helpers.mjs?v=20261224f";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261224f";
+import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261224f";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261224f";
+import { mergeStock, setPlanCartOnly, stockCaptures, withOtherResults } from "./candidates-flow.mjs?v=20261224f";
+import { captureNotes } from "./candidate-impact.mjs?v=20261224f";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261224f";
+import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261224f";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261224f";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -30,17 +30,17 @@ import {
   pageTypeOf,
   summarizeConfirmedPlan,
   walkKeyOf
-} from "./panel-steps.mjs?v=20261224e";
-import { planProgress } from "./plan-progress.mjs?v=20261224e";
-import { cardmarketUrl } from "./panel-view.mjs?v=20261224e";
-import { initPanelTheme } from "./panel-theme.mjs?v=20261224e";
-import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261224e";
-import { createStepViews } from "./panel-step-views.mjs?v=20261224e";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261224e";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261224e";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261224e";
+} from "./panel-steps.mjs?v=20261224f";
+import { planProgress } from "./plan-progress.mjs?v=20261224f";
+import { cardmarketUrl } from "./panel-view.mjs?v=20261224f";
+import { initPanelTheme } from "./panel-theme.mjs?v=20261224f";
+import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261224f";
+import { createStepViews } from "./panel-step-views.mjs?v=20261224f";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261224f";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261224f";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261224f";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261224e";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261224f";
 
 let homeVisible = true, watchSummary = {}, guideMeta = null, cartReadAt = null, restoringCart = false;
 let toastTimer;
@@ -75,7 +75,7 @@ const stock = createStockStep({
     parsed: state.parsed, captures: stockCaptures(), activePage,
     storageError: stepViews.captures?.view.saveError || "", excludedNote: captureNotes({ excluded: state.candidateExcluded }).excludedLine
   }),
-  comparer: createStockComparer({ read: stockContext, merge: mergeStock, optimize: optimizeCart, onChange: () => renderPanelSteps() })
+  comparer: createStockComparer({ read: stockContext, merge: mergeStock, planCaptures: withOtherResults, optimize: optimizeCart, onChange: () => renderPanelSteps() })
 });
 // Everything the savings depend on besides the captures. The review edits these objects in place.
 let demandGroups = null, demandRevision = 0;

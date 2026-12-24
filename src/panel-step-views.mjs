@@ -1,16 +1,16 @@
 // Controller of the six step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { state, elements } from './app-context.mjs?v=20261224e';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261224e';
-import { drawListsStep, listsStepModel } from './panel-step-lists.mjs?v=20261224e';
-import { drawStockStep } from './panel-step-stock.mjs?v=20261224e';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261224e';
-import { addStepModel, drawAddStep, groupAdds } from './panel-step-add.mjs?v=20261224e';
-import { checkStepModel, drawCheckStep } from './panel-step-check.mjs?v=20261224e';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261224e';
-import { normalizeSellerName } from './candidates.mjs?v=20261224e';
-import { stockOutcomes } from './candidates-flow.mjs?v=20261224e';
-import { el } from './panel-view.mjs?v=20261224e';
+import { state, elements } from './app-context.mjs?v=20261224f';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261224f';
+import { drawListsStep, listsStepModel } from './panel-step-lists.mjs?v=20261224f';
+import { drawStockStep } from './panel-step-stock.mjs?v=20261224f';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261224f';
+import { addStepModel, drawAddStep, groupAdds } from './panel-step-add.mjs?v=20261224f';
+import { checkStepModel, drawCheckStep } from './panel-step-check.mjs?v=20261224f';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261224f';
+import { normalizeSellerName } from './candidates.mjs?v=20261224f';
+import { stockOutcomes } from './candidates-flow.mjs?v=20261224f';
+import { el } from './panel-view.mjs?v=20261224f';
 
 const q = selector => document.querySelector(selector);
 
@@ -123,7 +123,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
     const common = { parsed: state.parsed, activePage, cartUrl: state.cardmarketCartUrl, editable: !reviewing };
     let model = null;
     if (open === 'cart') {
-      model = cartStepModel({ ...common, readAt: cartReadAt, busy, notice: views.notice, storageError: views.captures?.view.saveError });
+      model = cartStepModel({ ...common, readAt: cartReadAt, wizardResults: state.wizardResults, busy, notice: views.notice, storageError: views.captures?.view.saveError });
       drawCartStep(q('#panelCartView'), model, run);
     } else if (open === 'lists') {
       model = listsStepModel({ ...common, accepted, offerGroups, captures: views.captures?.view, demandGroups: state.activeDemandGroups,

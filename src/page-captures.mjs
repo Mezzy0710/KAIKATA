@@ -1,7 +1,7 @@
 // Separate from cart/plan persistence: capture review must never alter a live seller walk.
 export const CAPTURES_KEY = 'kaikataPageCapturesV1';
 export const CAPTURE_TTL_MS = 24 * 60 * 60 * 1000;
-export const emptyCaptures = () => ({ schemaVersion: 1, selectedListId: '', lists: {}, wizard: null });
+export const emptyCaptures = () => ({ schemaVersion: 1, selectedListId: '', lists: {}, wizard: null, wizards: [] });
 
 export function validCapture(capture, kind = capture?.kind) {
   if (capture?.schemaVersion !== 1 || capture.kind !== kind || !Number.isFinite(Date.parse(capture.capturedAt))) return false;
@@ -21,6 +21,9 @@ export function restoreCaptures(value) {
   }
   if (state.lists[value.selectedListId]) state.selectedListId = value.selectedListId;
   if (validCapture(value.wizard, 'wizard')) state.wizard = value.wizard;
+  // Saved before 2.9.0 kept several results: only the latest one.
+  const wizards = Array.isArray(value.wizards) ? value.wizards.filter(capture => validCapture(capture, 'wizard')) : [];
+  state.wizards = wizards.length || !state.wizard ? wizards : [state.wizard];
   return state;
 }
 
@@ -29,6 +32,8 @@ export function mergeCapture(state, capture) {
   const next = { ...state, lists: { ...state.lists } };
   if (capture.kind === 'wizard') {
     if (!next.wizard || Date.parse(capture.capturedAt) >= Date.parse(next.wizard.capturedAt)) next.wizard = capture;
+    // Every result of the last 24 hours (wizard-results.mjs); `wizard` stays the latest.
+    next.wizards = rememberResult(next.wizards || [], capture);
     return next;
   }
   for (const list of capture.data.lists) {
@@ -73,4 +78,27 @@ export function createCaptureStore(storage) {
     select(id) { if (!state.lists[id]) throw new Error('Unknown wants list.'); return save({ ...state, selectedListId: id }); },
     retry() { return save(state); }
   };
+}
+
+const nameKey = name => String(name || '').trim().toLowerCase();
+const FRESH_MS = 24 * 60 * 60 * 1000;
+export const MAX_WIZARD_RESULTS = 10; // Cardmarket allows ten runs a day
+
+// The same sellers with the same articles and copies. Takes a capture's sellers or a parsed cart's.
+export function resultKey(sellers = []) {
+  return sellers.flatMap(seller => (seller.articles || seller.items || [])
+    .map(article => `${nameKey(seller.sellerName)}|${article.idArticle ?? article.articleId}|${article.quantity}`)).sort().join(';');
+}
+
+export const resultPage = capture => String(capture?.sourceUrl || '').match(/\/ShoppingWizard\/Results\/([^/?#]+)/i)?.[1] || '';
+
+// Adds a Wizard result to those already read; reading the same one again replaces it. Newest first.
+export function rememberResult(results, capture, now = Date.now()) {
+  const timeOf = other => Date.parse(other.capturedAt);
+  const same = other => resultKey(other.data.sellers) === resultKey(capture.data.sellers)
+    || (resultPage(capture) !== '' && resultPage(other) === resultPage(capture));
+  const known = results.find(same);
+  if (known && timeOf(known) > timeOf(capture)) return results;
+  return [capture, ...results.filter(other => !same(other) && now - timeOf(other) <= FRESH_MS)]
+    .sort((a, b) => timeOf(b) - timeOf(a)).slice(0, MAX_WIZARD_RESULTS);
 }
