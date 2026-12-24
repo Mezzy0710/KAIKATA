@@ -1,13 +1,13 @@
 // Seller stock in a confirmed plan, after the cart changed: extra copies of a cart article share
 // its row, Cardmarket may give them a new article ID, and a saving compares at today's prices.
 import assert from "node:assert/strict";
-import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225a";
-import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261225a";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225a";
-import { homeTileStatus } from "../src/panel-home.mjs?v=20261225a";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261225a";
-import { stepSummary, summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261225a";
-import { planProgress } from "../src/plan-progress.mjs?v=20261225a";
+import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225b";
+import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261225b";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225b";
+import { homeTileStatus } from "../src/panel-home.mjs?v=20261225b";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261225b";
+import { stepSummary, summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261225b";
+import { planProgress } from "../src/plan-progress.mjs?v=20261225b";
 import { SOURCES, cartResult, capture, extension, findItem, fullStock, groupsNow, itemsOf, merge, optimizeCart, plain, round, state, stockRow, suite } from "./helpers/december.mjs";
 
 const { test, finish } = suite("stock-after-merge");

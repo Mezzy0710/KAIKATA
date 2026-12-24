@@ -4,6 +4,7 @@
 //
 //  - parcelPlans / parcelSearch: the cheapest plan found for each lower number of parcels.
 //  - cards / switchCard: the other loaded offers of a card, and the whole total after switching.
+//  - swapCard: the cheapest plan found at once around a new choice; planFrom: a plan from its listings.
 //  - locks: plans that keep an offer the user chose.
 //
 // A parcel is one seller shipment, as in "8 sellers" of the plan. A plan is only offered when it holds
@@ -22,6 +23,9 @@ const MAX_ALL_SETS = 3000; // up to this many sets of one size are all ranked
 const UNUSABLE = 1e6; // rough cost of a missing copy or of a seller with unknown shipping
 const TRACKED_FROM = 25; // € per parcel: shipping and fee change here, so rough costs are kept apart
 const TRACKED_SURCHARGE = 2.5; // first guess only, until the optimizer priced such a parcel
+const LEAVABLE_SELLERS = 8; // swapCard: sellers tried as the one to do without
+
+export const listingKey = (offer) => keyOf(offer);
 
 const keyOf = (offer) => `${offer.sellerIndex}:${offer.itemIndex}`;
 const roundMoney = (value) => Math.round(value * 100) / 100;
@@ -37,7 +41,9 @@ function problemOf(result) {
 // optimize(sellers, offerGroups, { allows, quick, costs }) → optimizeCart result; allows(offer, demandIndex);
 // quick: a faster, rougher search; costs: a cache for the runs to share.
 // accepts(offer, demandIndex): the user's variant preferences.
-export function createPlanChoices({ sellers, offerGroups, everyOffer = () => offerGroups, plan, optimize, accepts = () => true }) {
+// heldFrom: demands from this index on are copies already in the user's cart (plan-hold.mjs): they stay in every
+// plan and have no row of their own. settled: names of the cards whose copies are all there.
+export function createPlanChoices({ sellers, offerGroups, everyOffer = () => offerGroups, plan, optimize, accepts = () => true, heldFrom = Infinity, settled = [] }) {
   let every = null;
   const costs = new Map(); // seller costs, shared by all runs below: same sellers, same shipping data
   const allGroups = () => (every ??= everyOffer());
@@ -51,7 +57,8 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
     const found = new Map(); // parcels → cheapest result
     let runs = locks.length ? 1 : 0;
     const steps = problem ? [][Symbol.iterator]() : searchSteps({
-      base, known, found, sellerCount: sellers.length,
+      // A known plan is a bound only if it keeps the chosen offers itself.
+      base, known: known.filter((result) => result.allocations.every((entry) => allows(entry, entry.demandIndex))), found, sellerCount: sellers.length,
       demands: demandsOf(base, groups, (offer, demandIndex) => allows(offer, demandIndex) && accepts(offer, demandIndex)),
       price: (set, quick) => {
         runs += 1;
@@ -76,17 +83,18 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
     };
   }
 
-  return {
-    parcelSearch,
+  const choices = {
+    parcelSearch, settled,
     parcelPlans(options) {
       const search = parcelSearch(options);
       while (search.next());
       return search.outcome();
     },
 
-    // One row per card of the plan: the offers it uses, then the others, cheapest first.
-    cards(from = plan) {
+    // One row per card of the plan: the offers it uses, then the others, cheapest first. held: also the copies in the cart.
+    cards(from = plan, { held = false } = {}) {
       return allGroups().flatMap((group, demandIndex) => {
+        if (!held && demandIndex >= heldFrom) return [];
         const used = new Map(from.allocations.filter((entry) => entry.demandIndex === demandIndex).map((entry) => [keyOf(entry), entry.quantity]));
         const offers = group.offers.filter((offer) => accepts(offer, demandIndex) && Number.isFinite(offer.unitPrice) && offer.quantity > 0);
         const current = offers.filter((offer) => used.has(keyOf(offer))).map((offer) => ({ offer, quantity: used.get(keyOf(offer)) }));
@@ -94,7 +102,7 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
         const wanted = current.reduce((sum, { quantity }) => sum + quantity, 0);
         const unitPrice = current.reduce((sum, { offer, quantity }) => sum + quantity * offer.unitPrice, 0) / wanted;
         return [{
-          demandIndex, cardName: current[0].offer.cardName, wanted, current,
+          demandIndex, demand: group.cardName, cardName: current[0].offer.cardName, wanted, current,
           others: offers.filter((offer) => !used.has(keyOf(offer))).sort((a, b) => a.unitPrice - b.unitPrice)
             .map((offer) => ({ offer, unitDifference: roundMoney(offer.unitPrice - unitPrice) }))
         }];
@@ -127,8 +135,48 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
         estimated: result.estimated || from.estimated,
         result
       };
+    },
+
+    // What choosing an offer does, for the figure beside it: like switchCard, but the other cards may
+    // move too, among the sellers of the plan and the new one. locks: the choices made before.
+    // maxParcels: the number of parcels the user chose; a plan that keeps it is preferred, also when it
+    // is dearer. A search with this lock and this result as `known` is never dearer than the figure.
+    swapCard(card, other, { from = plan, locks = [], maxParcels = Infinity } = {}) {
+      const alone = choices.switchCard(card, other, { from });
+      if (alone.state !== "ready") return alone;
+      const chosen = [...locks.filter((lock) => lock.card.demandIndex !== card.demandIndex), { card, other }];
+      const groups = withLockedOffers(offerGroups, chosen);
+      const lockedKeys = new Map(chosen.map((lock) => [lock.card.demandIndex, keyOf(lock.other.offer)]));
+      const found = [alone.result];
+      const planWith = (set) => {
+        const result = optimize(sellers, groups, { quick: true, costs, allows: (offer, demandIndex) => set.has(offer.sellerIndex)
+          && (!lockedKeys.has(demandIndex) || lockedKeys.get(demandIndex) === keyOf(offer)) });
+        if (!problemOf(result)) found.push(result);
+      };
+      planWith(new Set([...sellersOf(from), other.offer.sellerIndex]));
+      if (found.every((result) => result.usedSellers.length > maxParcels)) {
+        const needed = new Set(chosen.map((lock) => lock.other.offer.sellerIndex));
+        const last = found.at(-1);
+        [...last.sellerCosts].filter(({ sellerIndex }) => !needed.has(sellerIndex)).sort((a, b) => a.articleValue - b.articleValue).slice(0, LEAVABLE_SELLERS)
+          .forEach(({ sellerIndex }) => planWith(without(new Set(sellersOf(last)), sellerIndex)));
+      }
+      const kept = found.filter((result) => result.usedSellers.length <= maxParcels);
+      const result = (kept.length ? kept : found).reduce((low, entry) => (entry.selectedTotal < low.selectedTotal - EPSILON ? entry : low));
+      return {
+        ...alone, result,
+        extra: roundMoney(result.selectedTotal - from.selectedTotal), total: roundMoney(result.selectedTotal),
+        parcels: result.usedSellers.length, parcelChange: result.usedSellers.length - from.usedSellers.length,
+        estimated: result.estimated || from.estimated
+      };
+    },
+
+    // The plan that uses only these listings (listingKey), null when they no longer hold every copy.
+    planFrom(keys) {
+      const result = optimize(sellers, allGroups(), { costs, allows: (offer) => keys.has(keyOf(offer)) });
+      return problemOf(result) ? null : result;
     }
   };
+  return choices;
 }
 
 // A chosen offer may be one that the optimizer did not compare.

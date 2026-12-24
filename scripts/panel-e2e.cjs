@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // CI end-to-end check of the side panel flow in real Chromium:
 //   read cart → Cart screen → Plan with the seller check → use the plan → row marks on the cart tab → Apply: show and
-//   add → remove → cart matches → reload, driven through the step flow (one open step, one primary button).
+//   add → remove → cart matches → reload → choose shipments and offers (panel-choices-steps.cjs), driven through the
+//   step flow (one open step, one primary button).
 //
 //   node scripts/package-extension.mjs --no-zip && node scripts/panel-e2e.cjs
 //
@@ -14,6 +15,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { createShots, editCart, plannedCuts } = require("./panel-e2e-tools.cjs");
+const choiceSteps = require("./panel-choices-steps.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
 const EXT = path.join(ROOT, "dist", "kaikata-extension");
@@ -457,7 +459,7 @@ const shots = createShots(check);
       const beforeChange = await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys);
       const cartBeforeChange = await panel.inputValue('#cartInput');
       await panel.click('#panelBack'); await waitOpen('plan');
-      check('confirmed Back opens Plan read-only', await panel.locator('[data-step-body="plan"]').evaluate(node => node.disabled));
+      check('confirmed Back opens Plan: nothing to adjust, a swap would ask first', await panel.locator('[data-step-body="plan"]').evaluate(node => !node.disabled) && !/Adjust quantities/.test(await planScreen()));
       await panel.click('#panelBack'); await waitOpen('cart');
       check('confirmed Cart quantity is read-only', await listsReadOnly());
       await panel.click('#panelChangePlan');
@@ -516,6 +518,9 @@ const shots = createShots(check);
       check('progress alone also requires confirmation', await panel.evaluate(async () => Boolean((await chrome.storage.local.get('cartforgeAddProgressV1')).cartforgeAddProgressV1)));
       await panel.click('#panelReset'); await panel.click('#panelClearPlan');
       await panel.waitForFunction(async () => !(await chrome.storage.local.get('cartforgeAddProgressV1')).cartforgeAddProgressV1);
+
+      // Price against shipments, Swap and Undo.
+      panel = await choiceSteps({ panel, openPanel: async () => (panel = await openPanel()), waitOpen, check, shots });
 
       // Theme persistence is independent of the confirmed-plan navigation scenarios above.
       await panel.click('#panelThemeButton');

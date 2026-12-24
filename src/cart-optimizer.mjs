@@ -1,18 +1,18 @@
 // One optimization run: sellers + offer groups -> result object. Reads state.shippingData, desiredQuantityByCard and variantPreferences (an explicit context is roadmap step 5).
-import { buildShippingIndex } from "./parser.mjs?v=20261225a";
-import { state } from "./app-context.mjs?v=20261225a";
-import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261225a";
-import { splitCartAdditions, topUpCartCopies } from "./candidates.mjs?v=20261225a";
-import { makeVariantKey } from "./offer-groups.mjs?v=20261225a";
-import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261225a";
+import { buildShippingIndex } from "./parser.mjs?v=20261225b";
+import { state } from "./app-context.mjs?v=20261225b";
+import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261225b";
+import { splitCartAdditions, topUpCartCopies } from "./candidates.mjs?v=20261225b";
+import { makeVariantKey } from "./offer-groups.mjs?v=20261225b";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261225b";
 import {
   buildInitialAssignment,
   optimizeBySellerMoves,
   splitWhereCheaper,
   assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
-} from "./optimizer-search.mjs?v=20261225a";
-import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261225a";
+} from "./optimizer-search.mjs?v=20261225b";
+import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261225b";
 
 // allows(offer, demandIndex): only for the choices beside the plan (plan-choices.mjs), which leave offers
 // out; quick ranks many such trials, costs is their shared cost cache. The cart's prices and the comparison total still come from all offers.

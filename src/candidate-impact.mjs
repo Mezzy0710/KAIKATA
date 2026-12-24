@@ -13,7 +13,7 @@
 // Both runs then use the estimated fee, and the impact (and an improved plan) says "estimate".
 // The side panel always plans with the estimate (estimateTrustee), so a Wizard plan has a total
 // and a saving with and without stock.
-import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261225a";
+import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261225b";
 
 export const SAVINGS_EPSILON = 0.005;
 export const SLOW_CANDIDATE_RUN_MS = 1000;

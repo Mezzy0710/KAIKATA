@@ -1,18 +1,18 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
-import { state, elements, ui } from "./app-context.mjs?v=20261225a";
-import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225a";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261225a";
-import { createStore } from "./store.mjs?v=20261225a";
-import { detectPageType } from "./page-type.mjs?v=20261225a";
-import { setMessage } from "./view-helpers.mjs?v=20261225a";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225a";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261225a";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225a";
-import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225a";
-import { captureNotes } from "./candidate-impact.mjs?v=20261225a";
-import { createStockStep } from "./panel-step-stock.mjs?v=20261225a";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225a";
+import { state, elements, ui } from "./app-context.mjs?v=20261225b";
+import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225b";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261225b";
+import { createStore } from "./store.mjs?v=20261225b";
+import { detectPageType } from "./page-type.mjs?v=20261225b";
+import { setMessage } from "./view-helpers.mjs?v=20261225b";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225b";
+import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261225b";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225b";
+import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225b";
+import { captureNotes } from "./candidate-impact.mjs?v=20261225b";
+import { createStockStep } from "./panel-step-stock.mjs?v=20261225b";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225b";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -30,19 +30,20 @@ import {
   sellerFromOffersUrl,
   summarizeConfirmedPlan,
   walkKeyOf
-} from "./panel-steps.mjs?v=20261225a";
-import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225a";
-import { buildHold, planBase } from "./plan-hold.mjs?v=20261225a";
-import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261225a";
-import { initPanelTheme } from "./panel-theme.mjs?v=20261225a";
-import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225a";
-import { createStepViews } from "./panel-step-views.mjs?v=20261225a";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225a";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225a";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225a";
+} from "./panel-steps.mjs?v=20261225b";
+import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225b";
+import { buildHold, planBase } from "./plan-hold.mjs?v=20261225b";
+import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261225b";
+import { initPanelTheme } from "./panel-theme.mjs?v=20261225b";
+import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225b";
+import { createStepViews } from "./panel-step-views.mjs?v=20261225b";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225b";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225b";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225b";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225a";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225b";
 
+let stockLoaded = false; // the stock and the wants list are back after the start
 let homeVisible = true, watchSummary = {}, guideMeta = null, cartReadAt = null, restoringCart = false;
 function showPanelView(id) {
   homeVisible = id === 'home';
@@ -83,12 +84,18 @@ const stepViews = createStepViews({
     const view = stepView(), missing = unresolvedOfferRows(state.parsed?.sellers || []);
     return {
       activePage, cartReadAt, offerGroups: lastOfferGroups, accepted: flow.listsAccepted, confirmedPlan, storedPlan, progress: view.progress, planCurrent: isPlanCurrent(view),
-      finished: isPlanDone(view), declared: isWalkDone(view), checked: checkRecord?.status === "ok" && checkRecord.carried !== true, planBusy: preparing,
+      finished: isPlanDone(view), declared: isWalkDone(view), checked: checkRecord?.status === "ok" && checkRecord.carried !== true, planBusy: preparing, stockLoaded,
       planBlocked: missing.length ? `The ${missing.map(row => `${row.field} of ${row.context}`).join(', ')} could not be read. Read your cart again.` : ''
     };
   },
-  dispatchFlow: action => dispatchFlow(action), redraw: () => renderPanelSteps(), toast, stock, host,
+  dispatchFlow: action => dispatchFlow(action), redraw: () => { renderPanelSteps(); schedulePanelPersist(); }, toast, stock, host,
   controls: {
+    // A swap in a confirmed plan asks like "Change and re-plan". With cards in the cart there is a new run first.
+    release: async () => {
+      if (!await clearPanelPlan('plan')) return false;
+      if (!state.optimizationResult || state.optimizationStale) await preparePlan(true);
+      return true;
+    },
     makePlan: () => dispatchFlow({ type: 'accept-lists', cartKey: lastCartKey }),
     cartUrl: () => cartUrl(), checkCart: () => checkCart(), planOpenCart: () => planOpenCart(), planWithout: (row, why) => planWithout(row, why), preparePlan: force => preparePlan(force),
     edit: async (step, options) => {
@@ -112,8 +119,6 @@ async function prepareNow(force = false) {
   preparing = true;
   try {
     await runOptimizationPlaceholder();
-    // The stock behind a confirmed plan can be gone (a day later): then the new plan keeps what is in the cart.
-    if (planStored && state.optimizationResult && !isPlanCurrent(stepView()) && keepCartCopies()) await runOptimizationPlaceholder();
   } catch (error) { console.warn('[KAIKATA] Could not prepare the plan.', error); }
   preparing = false;
   failedInputs = state.optimizationResult && !state.optimizationStale ? '' : inputs;
@@ -129,14 +134,14 @@ function holdFor(options) {
   return base && buildHold({ plan: storedPlan, progress, base, previous: planHold(), ...options });
 }
 const planCopies = hold => Boolean(hold?.kept.length);
-// The stored plan is not the one on screen any more. True when there is something new to keep.
+// The plan on screen is not the stored one any more, because its stock is gone or read again (a day later): the
+// next one keeps what is in the cart. A chosen plan that is still being looked up says nothing yet.
 let keptFor = '';
 function keepCartCopies() {
-  if (!storedPlan) return false;
+  if (!storedPlan || preparing || !state.optimizationResult || state.optimizationStale || stepViews.choices.pending() || isPlanCurrent(stepView())) return;
   const hold = holdFor({ all: storedPlan.source === 'wizard-capture' }), key = JSON.stringify([storedPlan.optimizationSessionId, hold?.kept, hold?.inCart, hold?.added]);
-  if (!planCopies(hold) || key === keptFor) return false;
+  if (!planCopies(hold) || key === keptFor) return;
   keptFor = key; setPlanHold(hold);
-  return true;
 }
 // The offer of this plan row was sold or got dearer: everything in the cart stays, the open cards are planned
 // again. The hold is saved first, so a closed panel never forgets what is in the cart.
@@ -149,9 +154,12 @@ async function planWithout(row, why) {
   forgetPlan();
   dispatchFlow({ type: 'close-reopened' });
   await preparePlan(true);
+  await choicesReady(); // the number of shipments and the offers the user chose still count
   const next = (state.optimizationResult?.selectedOffers || []).find(offer => offer.cardName === cardName && offer.sellerIndex !== sellerIndex);
   toast(next ? `${cardName} now comes from ${next.sellerName || 'another seller'}` : `${cardName} from ${sellerDisplayName} is left out`);
 }
+let waitingForChoices = [];
+const choicesReady = () => new Promise(resolve => { waitingForChoices.push(resolve); renderPanelSteps(); });
 function forgetPlan() {
   ++confirmToken; confirmedPlan = null; storedPlan = null; checkRecord = null; addProgress = null; planStored = false;
   cartChangeWarning = false; stepViews.notice = null; stepViews.search.clear();
@@ -285,6 +293,8 @@ export async function initPanel() {
   await initPanelCaptures(host, { saved: savedWants, mayUseList: () => !flow.listsAccepted, onChange: api => { stepViews.captures = api; watchlist?.redraw(); renderPanelSteps(); schedulePanelPersist(); } });
   await refreshHomeData();
   await stock.refresh();
+  stockLoaded = true;
+  renderPanelSteps();
   q("#panelHeader").setAttribute("aria-busy", "false");
   return true;
 }
@@ -438,6 +448,7 @@ function syncCartIdentity() {
   const key = sellers.length ? cartKeyOf(stableStringify(buildCanonicalCartSnapshot(state.parsed))) : "";
   if (key !== lastCartKey) {
     lastCartKey = key;
+    if (!restoringCart) stepViews.choices.clear();
     if (key) {
       if (!restoringCart) cartReadAt = Date.now();
       // A cart that was just read opens the optimizer; a saved one waits behind "Resume" on Home.
@@ -491,8 +502,6 @@ export async function refreshConfirmedPlan() {
   storedPlan = plan;
   checkRecord = record;
   addProgress = added;
-  // Cards that reach the cart while a newer plan is on screen belong into that plan.
-  if (state.optimizationResult && !state.optimizationStale && !isPlanCurrent(stepView())) keepCartCopies();
   ui.render();
 }
 
@@ -502,6 +511,8 @@ let lastRendered = null;
 export function renderPanelSteps() {
   if (!stepsActive) return;
   syncCartIdentity();
+  stepViews.choices.sync(); // first: a restored choice is the plan the confirmed one is compared with
+  keepCartCopies();
   const view = stepView();
   const steps = describeSteps(view, activePage, flow.open);
   const open = steps.find((step) => step.open)?.id || "cart";
@@ -509,6 +520,7 @@ export function renderPanelSteps() {
   if (STEP_IDS.indexOf(open) >= STEP_IDS.indexOf("plan") && (!state.optimizationResult || state.optimizationStale)) void preparePlan();
 
   renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view) }, watchSummary, showPanelView);
+  if (!stepViews.choices.pending()) for (const resolve of waitingForChoices.splice(0)) resolve();
   drawHeader();
   drawStepBar(steps, view, dispatchFlow, () => clearPanelPlan(lastRendered));
   drawActions(steps, view, activePage);
@@ -531,7 +543,7 @@ function drawCard(step, view) {
   card.classList.toggle("is-open", step.open);
   card.classList.toggle("is-done", step.status === "done" && !step.open);
   const body = q('.step-body', card);
-  if (body) { body.hidden = !step.open; body.disabled = step.open && step.status === 'done' && !isEditableReopen(view); }
+  if (body) { body.hidden = !step.open; body.disabled = step.open && step.status === 'done' && !isEditableReopen(view) && step.id !== 'plan'; } // Swap asks by itself
   const primary = q("[data-step-primary]", card);
   if (primary && step.open) {
     const action = primaryAction(step.id, view, activePage);
@@ -587,7 +599,8 @@ export function buildPanelSnapshot() {
     flowCartKey: flow.cartKey,
     planHold: planHold() || undefined,
     planBase: boughtBase || undefined,
-    wantsApplied: wantsApplied()
+    wantsApplied: wantsApplied(),
+    planChoices: stepViews.choices.saved()
   };
 }
 
@@ -633,6 +646,7 @@ async function restorePanelState() {
   cartReadAt = data.cartReadAt || null;
   flow = restoreFlow(data);
   setPlanHold(data.planHold || null); boughtBase = data.planBase || null; heldCart = flow.cartKey;
+  stepViews.choices.restore(data.planChoices);
   syncCartOnly();
   savedWants = data.wantsApplied && { ...data.wantsApplied, quantities: { ...data.desiredQuantityByCard } };
   elements.cartInput.value = data.cartText;

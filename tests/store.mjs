@@ -7,7 +7,7 @@ import {
   PANEL_STATE_KEY,
   STORE_VERSION,
   PANEL_STATE_FIELDS
-} from "../src/store.mjs?v=20261225a";
+} from "../src/store.mjs?v=20261225b";
 import {
   INCOMING_CART_KEY,
   CANDIDATES_KEY,
@@ -114,6 +114,7 @@ for (const schemaVersion of [1, 2]) {
     planDoneFor: "s1",
     flowCartKey: "c1x-10",
     wantsApplied: { listId: "7", overrides: { 1: ["offer language is unknown"] } },
+    planChoices: { parcels: 12, swaps: [{ card: "swamp", seller: "seller01", article: "7", parcels: 0 }], plan: ["seller01|7"] },
     optimizationResult: { huge: "derived data must not be stored" },
     priceReferences: { a: 1 }
   });

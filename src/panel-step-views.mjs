@@ -1,15 +1,17 @@
 // Controller of the step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { state, elements } from './app-context.mjs?v=20261225a';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225a';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225a';
-import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225a';
-import { createOfferSearch } from './offer-search.mjs?v=20261225a';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225a';
-import { normalizeSellerName } from './candidates.mjs?v=20261225a';
-import { stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225a';
-import { svgIcon } from './panel-icons.mjs?v=20261225a';
-import { button, el } from './panel-view.mjs?v=20261225a';
+import { state, elements } from './app-context.mjs?v=20261225b';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225b';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225b';
+import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225b';
+import { createOfferSearch } from './offer-search.mjs?v=20261225b';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225b';
+import { normalizeSellerName } from './candidates.mjs?v=20261225b';
+import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225b';
+import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225b';
+import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225b';
+import { svgIcon } from './panel-icons.mjs?v=20261225b';
+import { button, el } from './panel-view.mjs?v=20261225b';
 
 const q = selector => document.querySelector(selector);
 
@@ -28,7 +30,19 @@ function changeReview(cardName, selector, value) {
 export function createStepViews({ context, dispatchFlow, redraw, toast, stock, host, controls }) {
   let busy = false, confirming = false, planError = { result: null, text: '' };
   const search = createOfferSearch({ host, redraw });
-  const views = { captures: null, notice: null, primary: null, run, draw, mount, search, whileReading, openReadCart, openList };
+  let planOpen = false, pointerDown = false, waitingRedraw = false;
+  // Figures arrive while the user works: a button is never replaced between press and release.
+  const quietRedraw = () => { if (pointerDown) waitingRedraw = true; else redraw(); };
+  const released = () => setTimeout(() => { pointerDown = false; if (waitingRedraw) { waitingRedraw = false; redraw(); } }, 0);
+  const choices = createPlanChoicesPanel({
+    read: () => ({
+      choices: state.optimizationResult && !state.optimizationStale ? currentPlanChoices() : null, base: currentRunPlan(), result: state.optimizationResult,
+      fixed: confirming || context().planCurrent, ready: context().stockLoaded, open: planOpen
+    }),
+    adopt: result => { state.optimizationResult = finishPlan(result); return state.optimizationResult; },
+    release: () => controls.release(), createRunner: createChoiceRunner, input: planChoicesInput, changed: quietRedraw, toast
+  });
+  const views = { choices, captures: null, notice: null, primary: null, run, draw, mount, search, whileReading, openReadCart, openList };
   let listWanted = false;
   // "Adjust quantities or printings": the next Cart screen shows the list open.
   function openList() { listWanted = true; redraw(); }
@@ -70,6 +84,10 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     },
     adjust: () => controls.edit('cart', { listOpen: true }),
     optimize: () => controls.preparePlan(true),
+    swap: ({ id }) => choices.swap(id),
+    'undo-swap': ({ demand }) => choices.undo(demand),
+    'undo-swaps': () => choices.undoAll(),
+    'choose-shipments': ({ parcels }) => choices.choose(parcels),
     'open-cart': () => open(controls.cartUrl()),
     'open-wizard': () => open(wizardAddress(context().storedPlan, context().activePage.url, state.cardmarketCartUrl)),
     show: ({ index }) => show(index),
@@ -117,10 +135,16 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
   }
 
   function mount(body) {
+    document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+    for (const type of ['pointerup', 'pointercancel']) document.addEventListener(type, released, true);
     for (const [step, id] of [['cart', 'panelCartView'], ['plan', 'panelPlanView'], ['apply', 'panelApplyView']]) {
       const node = el('div', 'p-stack');
       node.id = id;
-      if (step === 'plan') body(step)?.prepend(node); else body(step)?.append(node);
+      if (step === 'plan') {
+        body(step)?.prepend(node);
+        // An opened seller gets its figures first.
+        node.addEventListener('toggle', () => choices.setOpened([...node.querySelectorAll('.s-row[open] .s-name')].map(name => name.title)), true);
+      } else body(step)?.append(node);
     }
   }
 
@@ -138,6 +162,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     const { activePage, cartReadAt, offerGroups, accepted, planCurrent, storedPlan, progress, planBusy, planBlocked, finished, checked, declared } = context();
     const common = { parsed: state.parsed, activePage, cartUrl: state.cardmarketCartUrl, editable: !reviewing };
     let model = null;
+    planOpen = open === 'plan';
     if (open === 'cart') {
       model = cartStepModel({ ...common, readAt: cartReadAt, wizardResults: state.wizardResults, busy, notice: views.notice, storageError: views.captures?.view.saveError,
         accepted, offerGroups, captures: views.captures?.view, demandGroups: state.activeDemandGroups, desired: state.desiredQuantityByCard, preferences: state.variantPreferences });
@@ -146,9 +171,10 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
       if (listWanted && list) { list.open = true; listWanted = false; }
     } else if (open === 'plan') {
       const check = stock.model(!reviewing && !planCurrent), waiting = planBusy || check.running || check.ending;
+      choices.sync();
       // While something is being worked out, the plan from before stays on screen.
       const result = state.optimizationStale && !waiting ? null : state.optimizationResult;
-      model = planStepModel({ ...common, result, outcomes: stockOutcomes(), check, countries: stockCountries(), confirmed: planCurrent && check.phase !== 'before', busy: planBusy, confirming, blocked: planBlocked,
+      model = planStepModel({ ...common, result, outcomes: stockOutcomes(), check, countries: stockCountries(), choices: choices.view(), confirmed: planCurrent && check.phase !== 'before', busy: planBusy, confirming, blocked: planBlocked,
         error: planError.result === state.optimizationResult ? planError.text : '' });
       drawPlanStep(q('#panelPlanView'), model, run);
       // The form that fixes a missing country or shipping price is the app's own.

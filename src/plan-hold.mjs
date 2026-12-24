@@ -7,7 +7,7 @@
 //   applyHold()      the offers of a run with those facts; splitHeld() turns them into demands for the optimizer:
 //                    one that can only be filled by the held listing, and one for the copies still open
 //   carryProgress()  the two progress records of the new plan, so that nothing is asked for twice
-import { normalizeSellerName as nameKey } from './candidates.mjs?v=20261225a';
+import { normalizeSellerName as nameKey } from './candidates.mjs?v=20261225b';
 
 const whole = value => Math.max(0, Math.trunc(Number(value)) || 0);
 const articleOf = offer => String(offer.articleId || offer.stockArticleId || '');
@@ -131,6 +131,16 @@ export function splitHeld({ offerGroups, wanted = {}, held }) {
     origin.push(group);
   }
   return { groups, wanted: amounts, origin };
+}
+
+// Allocations of a plan for those demands, as ones of the review again.
+export function joinHeld(allocations, origin) {
+  const byListing = new Map();
+  for (const { demandIndex, quantity, ...listing } of allocations) {
+    const key = `${origin[demandIndex]}|${listingKey(listing)}`;
+    byListing.set(key, { demandIndex: origin[demandIndex], ...listing, quantity: quantity + (byListing.get(key)?.quantity || 0) });
+  }
+  return [...byListing.values()];
 }
 
 // What the new plan starts with. The times are those of the hold, so any later reading of the cart counts.

@@ -1,17 +1,17 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261225a";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225a";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225a";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225a";
-import { preferenceFilter } from "./demand-fill.mjs?v=20261225a";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261225a";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261225a";
-import { isBetterScore } from "./optimizer-search.mjs?v=20261225a";
-import { host } from "./host.mjs?v=20261225a";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261225a";
-import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225a";
-import { applyHold, splitHeld } from "./plan-hold.mjs?v=20261225a";
-import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225a";
+import { state, ui } from "./app-context.mjs?v=20261225b";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225b";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225b";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225b";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261225b";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261225b";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261225b";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261225b";
+import { host } from "./host.mjs?v=20261225b";
+import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261225b";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225b";
+import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225b";
+import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225b";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Always false in the app tab. Returns whether it changed.
@@ -124,6 +124,27 @@ function compareWithResults(result) {
   }
 }
 
+// What only the app knows about a plan: the saving against the best Wizard result, copies the newest
+// reading does not show, wants rows that need review. For the plan of a run and for one the user chose
+// instead (plan-choices.mjs), once each.
+// With a hold the optimizer had more demands than the review (splitHeld): the finished plan is a copy
+// whose allocations name those of the review again. The same plan always gives the same object.
+const finishedPlans = new WeakMap();
+export function finishPlan(plan) {
+  if (finishedPlans.has(plan)) return finishedPlans.get(plan);
+  const result = lastRun?.split ? { ...plan, warnings: [...plan.warnings], costNotes: [...plan.costNotes], allocations: joinHeld(plan.allocations, lastRun.split.origin) } : plan;
+  finishedPlans.set(plan, result).set(result, result);
+  if (isWizard()) {
+    compareWithResults(result);
+    result.unshownCopies = unshownCopies(withoutHeld(result.selectedOffers), [importedResult(state.parsed), ...wizardOffers()], cartOnly ? [] : stockCaptures(),
+      (offer, capture) => !wantsOf(capture) || stockCovers(offer, capture));
+  }
+  if (state.demandAmbiguities.length) {
+    result.warnings.push(`${state.demandAmbiguities.length} want row(s) need review; unresolved restrictions were not relaxed.`);
+  }
+  return result;
+}
+
 // What became of every loaded offer in the last run, for "Checked but not used" in the panel.
 let outcomes = [];
 export const stockOutcomes = () => outcomes;
@@ -138,47 +159,28 @@ export function runPlanOptimization() {
   const captures = planCaptures();
   const merged = captures.length ? offerContext() : null;
   const held = hold && applyHold({ ...(merged || cart), wanted: state.desiredQuantityByCard, hold });
+  const split = held && splitHeld({ ...held, wanted: state.desiredQuantityByCard });
   const { result, impact, inputs } = optimizeWithCandidates({
     // With a hold the stock is no extra any more: part of it may be in the cart already.
     cart: held || cart,
     merged: held ? null : merged,
-    optimize: held ? (all, groups) => optimizeHeld(all, groups, held.held) : optimizeWithResults,
+    optimize: split ? (all) => optimizeWithResults(all, split.groups, split.wanted) : optimizeWithResults,
     captures: held ? [] : captures,
     excluded: { ...state.candidateExcluded, otherWantsList: (state.candidateExcluded?.otherWantsList || 0) + state.candidateSellers.length - stockCaptures().length },
     fallback: state.candidateFallback,
     // The side panel always shows a total: a Wizard result's trustee fees are estimated there.
     estimateTrustee: host.surface === "panel"
   });
-  if (isWizard()) {
-    compareWithResults(result);
-    result.unshownCopies = unshownCopies(withoutHeld(result.selectedOffers), [importedResult(state.parsed), ...wizardOffers()], cartOnly ? [] : stockCaptures(),
-      (offer, capture) => !wantsOf(capture) || stockCovers(offer, capture));
-  }
   state.candidateImpact = impact;
   outcomes = (merged?.outcomes || []).map((one) => {
     const limit = hold?.limits.find((entry) => entry.reason && !entry.quantity && entry.articleId === String(one.offer.idArticle) && normalizeSellerName(entry.sellerName) === normalizeSellerName(one.sellerName));
     return limit ? { ...one, reason: limit.reason } : one;
   });
-  lastRun = { result, inputs, cart, captures, basis: planBasis() };
-  if (state.demandAmbiguities.length) {
-    result.warnings.push(`${state.demandAmbiguities.length} want row(s) need review; unresolved restrictions were not relaxed.`);
-  }
+  lastRun = { result, inputs, cart, captures, hold, split, basis: planBasis() };
   if (impact.timings?.candidateMs !== null) {
     console.info("[KAIKATA] cart-only vs cart + wants stock", impact.state, impact.timings);
   }
-  return result;
-}
-
-// One run with copies that must stay: allocations name the demands of the review again.
-function optimizeHeld(sellers, offerGroups, held) {
-  const { groups, wanted, origin } = splitHeld({ offerGroups, wanted: state.desiredQuantityByCard, held });
-  const result = optimizeWithResults(sellers, groups, wanted);
-  const byListing = new Map();
-  for (const { demandIndex, quantity, ...listing } of result.allocations) {
-    const key = `${origin[demandIndex]}|${listing.sellerIndex}:${listing.itemIndex}`;
-    byListing.set(key, { demandIndex: origin[demandIndex], ...listing, quantity: quantity + (byListing.get(key)?.quantity || 0) });
-  }
-  return { ...result, allocations: [...byListing.values()] };
+  return finishPlan(result);
 }
 
 // Copies in the user's cart are missing from the seller's page: that is no reason to doubt them.
@@ -191,25 +193,58 @@ function withoutHeld(offers) {
   });
 }
 
-// Every offer the last plan was chosen from, for buildHold().
-export const lastInputs = () => lastRun?.inputs || { sellers: [], offerGroups: [] };
+// Every offer a plan of the last run can hold, also one the optimizer did not compare but the user chose: for planBase().
+export function lastInputs() {
+  if (!lastRun) return { sellers: [], offerGroups: [] };
+  const every = everyOffer(lastRun).offerGroups, id = (offer) => `${offer.sellerIndex}:${offer.itemIndex}`;
+  return { sellers: lastRun.inputs.sellers, offerGroups: lastRun.inputs.offerGroups.map((group, index) => {
+    const known = new Set(group.offers.map(id));
+    return { ...group, offers: [...group.offers, ...every[index].offers.filter((offer) => !known.has(id(offer)))] };
+  }) };
+}
 
 // The choices beside the plan of the last run (plan-choices.mjs), also with stock that did not beat
-// the cart. Null while an earlier plan is partly in the cart, and once the cart, the wants, the preferences or the stock are no longer those of the run.
+// the cart. Null once the cart, the wants, the preferences, the stock or the hold are no longer those of the run.
 let lastRun = null;
 const planBasis = () => [state.parsed, state.activeDemandGroups, state.shippingData, JSON.stringify([state.desiredQuantityByCard, state.variantPreferences, cartOnly]), hold, ...stockCaptures(), ...wizardOffers()];
-export function currentPlanChoices() {
+function currentRun() {
   const basis = planBasis();
-  if (!lastRun || hold || basis.length !== lastRun.basis.length || basis.some((value, index) => value !== lastRun.basis[index])) return null;
-  const { result, inputs, cart, captures } = lastRun;
-  const filters = inputs.offerGroups.map((group) => preferenceFilter(state.variantPreferences[group.cardName], makeVariantKey));
-  return createPlanChoices({
-    ...inputs,
-    everyOffer: () => (captures.length ? mergeStock(cart.sellers, cart.offerGroups, captures, { everyOffer: true }).offerGroups : inputs.offerGroups),
-    plan: result,
-    optimize: optimizeCart,
+  return lastRun && basis.length === lastRun.basis.length && basis.every((value, index) => value === lastRun.basis[index]) ? lastRun : null;
+}
+const everyOffer = (run) => (run.every ??= heldOffers(run, run.captures.length ? mergeStock(run.cart.sellers, run.cart.offerGroups, run.captures, { everyOffer: true }) : run.inputs));
+const heldOffers = (run, offers) => (run.hold && run.captures.length ? applyHold({ ...offers, wanted: state.desiredQuantityByCard, hold: run.hold }) : { ...offers, held: null });
+// What the choices calculate with. With a hold these are the demands of splitHeld(): copies in the user's
+// cart are demands of their own behind those of the review, and nothing beside the plan moves them.
+function choiceInput(run) {
+  const { split, inputs } = run, every = everyOffer(run), desired = state.desiredQuantityByCard;
+  return {
+    sellers: inputs.sellers, offerGroups: split?.groups || inputs.offerGroups, plan: run.result,
+    every: split ? (every.held ? splitHeld({ ...every, wanted: desired }).groups : split.groups) : every.offerGroups,
+    heldFrom: split ? inputs.offerGroups.length : Infinity,
+    settled: split ? inputs.offerGroups.map((group) => group.cardName).filter((name) => split.wanted[name] === 0 && desired[name] !== 0) : [],
+    wanted: split?.wanted || desired
+  };
+}
+// The same object until the next run.
+export function currentPlanChoices() {
+  const run = currentRun();
+  if (!run) return null;
+  if (run.choices) return run.choices;
+  const { every, wanted, ...input } = choiceInput(run);
+  const filters = input.offerGroups.map((group) => preferenceFilter(state.variantPreferences[group.cardName], makeVariantKey));
+  return run.choices = createPlanChoices({
+    ...input, everyOffer: () => every,
+    optimize: (sellers, groups, options) => optimizeCart(sellers, groups, { ...options, wanted }),
     accepts: (offer, demandIndex) => filters[demandIndex](offer)
   });
+}
+// The plan of that run, and all that plan-choice-worker.mjs needs to build the same choices.
+export const currentRunPlan = () => currentRun()?.result || null;
+export function planChoicesInput() {
+  const run = currentRun();
+  if (!run) return null;
+  const { wanted, ...input } = choiceInput(run);
+  return { ...input, context: { shippingData: state.shippingData, desiredQuantityByCard: wanted, variantPreferences: state.variantPreferences } };
 }
 
 export function applyWantsCapture(capture, overrides = {}) {

@@ -50,13 +50,14 @@ const second = { id: 556, card: 'Force of Will', sold: false };
 const stockPage = (seller, { copies = 0, only = '' } = {}) => {
   const rows = chosen(seller).map(article => ({ id: article.idArticle, set: article.expansion, card: article.cardName, price: article.unitPrice, count: article.quantity }));
   if (seller === 'Seller01') rows.push({ id: 555, set: 'Ultimate Masters', card: 'Ancient Tomb', price: 70, count: 2 }, ...(second.sold ? [] : [{ id: second.id, set: second.set, card: second.card, price: second.price, count: 1 }]));
+  if (seller === second.dearerAt) rows.push({ id: 557, set: second.set, card: second.card, price: second.dearer, count: 1 }); // never in the plan by itself
   if (only) rows.splice(0, rows.length, ...rows.filter(row => only.toLowerCase() === row.card.replace(/ \(V\.\d+\)$/, '').toLowerCase()));
   return `<html><body><a id="cart"><span class="main-nav-badge">${copies}</span><b>1,00 €</b></a><script>${press}</script><h1>${seller} Singles</h1><span>${rows.length} Hits</span><span>Page 1 of 1</span>${rows.map(stockRow).join('')}</body></html>`;
 };
 { // Taken from the Wizard fixture: the dearest English card in Excellent after Ancient Tomb, of another seller.
   const all = parsers.CartforgeWizardParser.parseWizardResults(wizardHtml).sellers.flatMap(seller => seller.articles.map(article => ({ seller: seller.sellerName, ...article })));
   const pick = all.filter(one => one.seller !== 'Seller01' && one.cardName !== 'Ancient Tomb' && one.quantity === 1).sort((a, b) => b.unitPrice - a.unitPrice)[0];
-  Object.assign(second, { card: pick.cardName, set: pick.expansion, price: Math.round(pick.unitPrice * 60) / 100 });
+  Object.assign(second, { card: pick.cardName, set: pick.expansion, price: Math.round(pick.unitPrice * 60) / 100, dearer: pick.unitPrice + 30, dearerAt: pick.seller === 'Seller03' ? 'Seller05' : 'Seller03' });
 }
 const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '✗'} ${name}${ok ? '' : ` — ${detail}`}`); if (!ok) process.exitCode = 1; });
 
@@ -314,6 +315,44 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     assert.match(await text(again), /^1 \d+ card to add in your cart/, 'only the card that was unticked before');
     await shots(panel, 'step-3-apply-new-plan');
     console.log('✓ a sold card: everything in the cart stays, the open card is planned again, also after a reload');
+
+    // Another offer for an open card while part of the plan is in the cart: asks, keeps the cart, reaches Apply as chosen.
+    const planTotal = async () => (await plan2.locator('.p-key').innerText()).match(/€\d+\.\d\d/)[0], plan2 = panel.locator('#panelPlanView');
+    await panel.click('.seg[data-stage="plan"]');
+    await panel.waitForFunction(() => [...document.querySelectorAll('#panelPlanView .o-choice')].some(row => /Swap|Keep/.test(row.textContent) && /€/.test(row.querySelector('.o-diff').textContent)));
+    const totalBefore = await planTotal(), listed = await plan2.evaluate(root => root.textContent);
+    assert.ok(!/in your cart \d/.test(listed), 'no inner names on the screen');
+    const swapped = await plan2.evaluate(root => {
+      const row = [...root.querySelectorAll('.o-choice')].find(one => /^(Swap|Keep)$/.test(one.querySelector('.o-use')?.textContent.trim()) && /€/.test(one.querySelector('.o-diff').textContent));
+      for (let at = row; at !== root; at = at.parentElement) if (at.matches('details')) at.open = true;
+      row.querySelector('.o-use').dataset.e2e = 'swap';
+      return row.querySelector('.o-name').title;
+    });
+    assert.notEqual(swapped, 'Ancient Tomb', 'a card in the cart has no other offers');
+    await plan2.locator('[data-e2e="swap"]').click();
+    await panel.locator('[role="alertdialog"]').waitFor();
+    await panel.click('#panelClearPlan');
+    await plan2.locator('.p-own').getByText('1 choice of yours').waitFor();
+    await primaryIs(panel, 'Use this plan');
+    const chosenTotal = await planTotal();
+    await panel.click('#panelPrimary');
+    await again.locator('.a-row.done', { hasText: 'Ancient Tomb' }).waitFor({ state: 'attached' });
+    const chosenPlan = (await stored('cartforgeConfirmedPlanV3')).plan;
+    assert.equal(`€${chosenPlan.totals.selectedTotal.toFixed(2)}`, chosenTotal, 'the chosen plan is confirmed as shown');
+    assert.ok(addsOf(chosenPlan).split(',').includes('555'));
+    assert.equal((await stored('cartforgeAddProgressV1')).quantities['555'], 1, 'what is in the cart is not asked for again');
+    // Undone, the plan is the one from before.
+    await panel.click('.seg[data-stage="plan"]');
+    await plan2.locator('.p-own button').click();
+    await panel.locator('[role="alertdialog"]').waitFor();
+    await panel.click('#panelClearPlan');
+    await panel.waitForFunction(total => document.querySelector('#panelPlanView .p-key').textContent.includes(total) && !document.querySelector('#panelPlanView .p-own'), totalBefore);
+    await primaryIs(panel, 'Use this plan');
+    await panel.click('#panelPrimary');
+    await again.locator('.a-row.done', { hasText: 'Ancient Tomb' }).waitFor({ state: 'attached' });
+    confirmed = (await stored('cartforgeConfirmedPlanV3')).plan;
+    assert.equal(addsOf(confirmed), '555');
+    console.log('✓ a swap with cards in the cart: they stay, the chosen plan reaches Apply as shown, and it can be undone');
 
     // The cart now has exactly the new plan.
     await inCart({ ...plannedCuts(confirmed), add: [{ seller: 'Seller01', from: '2226977109', id: '555', price: 70 }] });
