@@ -1,10 +1,10 @@
 // Plan screen of the side panel: the total, the seller check, every shipment with its shipping price,
 // and what the total includes. Before the check it shows the cart or Wizard result as it is.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { cartTotalNow } from './seller-cost.mjs?v=20261224k';
-import { drawStockStatus } from './panel-step-stock.mjs?v=20261224k';
-import { currentSellers, goneRows, planSellers, restFold, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261224k';
-import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261224k';
+import { cartTotalNow } from './seller-cost.mjs?v=20261225s';
+import { drawStockStatus } from './panel-step-stock.mjs?v=20261225s';
+import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225s';
+import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225s';
 
 const EPSILON = 0.005;
 export const MAX_UNSHOWN = 10;
@@ -80,16 +80,16 @@ function currentModel(parsed, check, wizard) {
     mode: 'now', total: panelMoney(total), shipments: rows.length, shipmentsLabel: { text: rows.length === 1 ? 'shipment' : 'shipments', fewer: '' },
     label: wizard ? 'your Wizard result' : 'your cart now', saving: { text: '', tone: '' },
     badge: parsed.sellers.some(seller => seller.trusteeUnknown === true) ? { text: 'Estimate', tip: 'The Wizard does not list trustee fees, so KAIKATA estimates them.' } : null,
-    sellers: { buy: rows, gone: [], rest: [] }, totalNote: '', missing: [], unshown: null, unresolved: 0, costs: [], how: []
+    sellers: { buy: rows, gone: [], save: [], rest: [] }, totalNote: '', missing: [], unshown: null, unresolved: 0, costs: [], how: []
   };
 }
 
 // result: the plan on screen (while a check runs, the one from before it). outcomes: what became of each
 // loaded offer (mergeCandidateOffers). check: stockStepModel, null when nobody can check here.
-// busy: the plan is being worked out. blocked: why no plan can be made.
-export function planStepModel({ parsed, result, outcomes = [], check = null, countries, confirmed = false, busy = false, confirming = false, blocked = '', error = '', editable = true } = {}) {
+// choices: what the user can choose instead (panel-plan-choices.mjs). busy: the plan is being worked out. blocked: why no plan can be made.
+export function planStepModel({ parsed, result, outcomes = [], check = null, countries, confirmed = false, choices = null, busy = false, confirming = false, blocked = '', error = '', editable = true } = {}) {
   const wizard = parsed?.source === 'wizard-capture';
-  const before = check?.phase === 'before' && !check.running && !check.ending, waiting = busy || check?.ending === true;
+  const before = check?.phase === 'before' && !check.running && !check.ending, waiting = busy || check?.ending === true || Boolean(result && choices?.waiting);
   const common = { error, blocked, editable, wizard, check, secondary: editable ? { action: 'adjust', label: 'Adjust quantities or printings' } : null };
   const later = label => ({ label, action: '', disabled: true, note: check?.running ? 'Keep this Cardmarket tab open. You can use another one' : '' });
   if (before || !result) {
@@ -118,7 +118,8 @@ export function planStepModel({ parsed, result, outcomes = [], check = null, cou
     totalNote: result.partialPlan ? 'Only the copies found so far.' : result.shippingIncomplete ? 'Without the unknown shipping.' : '',
     missing: result.insufficientGroups.map(group => `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`),
     unshown, unresolved: result.unresolvedSellers?.length || 0,
-    sellers: planSellers({ result, outcomes, check: check?.phase === 'skipped' ? null : check, countries, wizard }),
+    sellers: planSellers({ result, outcomes, check: check?.phase === 'skipped' ? null : check, countries, wizard, choices }),
+    dial: { rows: choices?.rows || [], searching: Boolean(choices?.searching && !choices.waiting && !result.partialPlan) }, own: choices?.own || null,
     costs: [
       ['Cards', panelMoney(result.cardTotal)], ['Shipping', panelMoney(result.shippingTotal)],
       [`Trustee fees${costs.some(({ cost }) => feeEstimated(cost)) ? ', estimated' : ''}`, panelMoney(result.trusteeTotal)], ['Plan', panelMoney(result.selectedTotal)],
@@ -154,15 +155,33 @@ function costFold({ costs, how }) {
     ...how.map(text => el('p', 'p-note-row', text))]);
 }
 
+// Price against shipments: the plan on screen among the cheapest plans found for fewer shipments.
+function dialNode({ rows, searching }, run) {
+  if (!rows.length) return searching && el('p', 'p-dial-wait', icon('loader'), 'Comparing price and shipments…');
+  const node = el('div', 'p-dial', ...rows.map(({ parcels, text, selected }) => {
+    const choice = button('', '', () => { if (!selected) run('choose-shipments', { parcels }); }, `shipments-${parcels}`);
+    choice.append(el('b', '', icon('package'), String(parcels)), el('span', '', text));
+    choice.setAttribute('aria-pressed', String(selected));
+    choice.setAttribute('aria-label', `${count(parcels, 'shipment')}, ${text === 'cheapest' ? 'cheapest found' : `${text.slice(1)} more than the cheapest found`}`);
+    return choice;
+  }));
+  node.setAttribute('role', 'group');
+  node.setAttribute('aria-label', 'Price against shipments');
+  return node;
+}
+
+const ownNode = (own, run) => own && el('div', 'p-own', icon('hand'), el('span', '', `${count(own.count, 'choice')} of yours${own.above ? `, ${own.above}` : ''}`),
+  button('link-btn', own.count > 1 ? 'Undo all' : 'Undo it', () => run('undo-swaps'), 'undo-swaps'));
+
 const containers = new WeakMap();
-// Three parts that are redrawn on their own, so a running check leaves the list alone.
+// Four parts that are redrawn on their own, so a running check leaves the list alone.
 export function drawPlanStep(root, model, run) {
   if (!containers.has(root)) {
-    const parts = { top: el('div', 'p-stack'), status: el('div', 'p-reading'), body: el('div', 'p-stack') };
+    const parts = { top: el('div', 'p-stack'), dial: el('div', 'p-choices'), status: el('div', 'p-reading'), body: el('div', 'p-stack') };
     containers.set(root, parts);
-    root.replaceChildren(parts.top, parts.status, parts.body);
+    root.replaceChildren(parts.top, parts.dial, parts.status, parts.body);
   }
-  const { top, status, body } = containers.get(root), { check, primary, ...shown } = model;
+  const { top, dial, status, body } = containers.get(root), { check, primary, dial: rows = { rows: [], searching: false }, own = null, ...shown } = model;
   const { total, label, saving, badge, shipments, shipmentsLabel: side, totalNote } = shown;
   mountView(top, { total, label, saving, badge, shipments, side, totalNote }, () => {
     const tone = { good: 'p-save', warn: 'p-doubt' }[saving.tone] || 'p-plain', estimate = badgeNode(badge);
@@ -172,15 +191,17 @@ export function drawPlanStep(root, model, run) {
       sideLabel: [side.text, side.fewer && el('strong', 'p-save', side.fewer)].filter(Boolean)
     }), totalNote && el('p', 'p-hint', totalNote)];
   });
+  dial.hidden = !rows.rows.length && !rows.searching && !own;
+  mountView(dial, { rows, own }, () => [dialNode(rows, run), ownNode(own, run)]);
   status.hidden = !check;
   // Nothing to say before the check: no gap, but the live region stays in the page.
   const quiet = check && !check.status && !check.alerts.length && !check.hints.length && !check.actions.length;
   status.className = `p-reading${quiet ? ' quiet' : ''}`;
   if (check) drawStockStatus(status, check, run);
   mountView(body, shown, () => {
-    const folds = [restFold(shown.sellers), costFold(shown)].filter(Boolean);
+    const folds = [restFold(shown.sellers, run), costFold(shown)].filter(Boolean);
     return [
-      ...warnings(shown), shipmentRows(shown.sellers), goneRows(shown.sellers, shown.wizard),
+      ...warnings(shown), shipmentRows(shown.sellers, run), saveRows(shown.sellers, run), goneRows(shown.sellers, shown.wizard, run),
       folds.length > 0 && el('div', 'p-folds', ...folds),
       shown.secondary && button('link-btn p-start', shown.secondary.label, () => run(shown.secondary.action), 'plan-adjust')
     ];

@@ -27,6 +27,14 @@ for (const file of files) {
   }
 }
 
+// A worker starts its module graph from a URL. It loads a second instance on purpose, but of the same version.
+for (const file of files) {
+  for (const [, spec] of fs.readFileSync(path.join(srcDir, file), "utf8").matchAll(/new URL\(\s*["'](\.[^"']+\.mjs[^"']*)["']/g)) {
+    const versions = new Set([...specifiersByTarget.values()].flatMap((specs) => [...specs.keys()]).map((other) => other.split("?")[1]));
+    assert.ok(versions.has(spec.split("?")[1]) && fs.existsSync(path.join(srcDir, spec.split("?")[0])), `${file}: ${spec} has another version or does not exist`);
+  }
+}
+
 const mismatches = [];
 for (const [target, specs] of specifiersByTarget) {
   if (specs.size > 1) mismatches.push(`${target}: ${[...specs].map(([s, f]) => `${s} (${f.join(", ")})`).join(" vs ")}`);

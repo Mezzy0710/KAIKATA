@@ -1,8 +1,8 @@
 // "Price shock emails" in the panel's Watchlist: which cards the user's own price archive on GitHub
 // watches. Nothing is sent from here; the button opens GitHub with the list filled in.
 import { SHOCK_EMAILS_KEY, parseRepo, restoreShockEmails, shockIssue, shockListText, shockTargets } from './shock-email-list.mjs';
-import { captureAge } from './page-captures.mjs?v=20261224k';
-import { alertBox, badge, button, count, disclosure, el, mountView, pageLink } from './panel-view.mjs?v=20261224k';
+import { captureAge } from './page-captures.mjs?v=20261225s';
+import { alertBox, badge, button, count, disclosure, el, mountView, pageLink } from './panel-view.mjs?v=20261225s';
 
 const day = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 

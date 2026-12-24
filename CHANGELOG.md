@@ -26,6 +26,13 @@ Part 3: one Plan screen
 - Fixed: a newer Wizard result with fewer copies than the plan needs gave no warning.
 - Fixed: a saving that depends on copies which may be gone was shown as certain.
 
+Part 4: your own choices on the Plan screen
+
+- Price against shipments: up to four plans under the total, from the cheapest found to fewer shipments, each with what it costs more. Press one and the whole plan follows.
+- Every offer you can use has a Swap button (Keep for a card from your cart) with what it does to the total, and "Undo" where you chose. Sellers where one swap saves a shipment have their own group, and sellers that leave your cart show what keeping them costs.
+- Your choices stay after a reload. If the offer is gone or its price was read more than a day ago, KAIKATA drops the choice and tells you.
+- Changing a confirmed plan asks first, because the marks on Cardmarket disappear.
+
 ## 2.9.0
 
 Side panel redesign, part 1: theme, shell, stepper, Home
