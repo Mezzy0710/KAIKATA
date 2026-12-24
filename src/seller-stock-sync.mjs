@@ -1,4 +1,4 @@
-import { wantsPageUrl, normalizeSellerName } from "./candidates.mjs?v=20261224h";
+import { wantsPageUrl, normalizeSellerName } from "./candidates.mjs?v=20261224i";
 
 export const DEFAULT_SELLER_STOCK_PAGE_BUDGET = 40;
 export const SELLER_STOCK_CAPTURE_TTL_MS = 24 * 60 * 60 * 1000;

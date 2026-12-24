@@ -1,12 +1,12 @@
 // Several Wizard results for one order: one base, the others only add offers.
 import assert from "node:assert/strict";
 import { LIST, addsOf, capture, copiesOf, listData, plain, round, start, state, stockRow, suite, wizardData } from "./helpers/december.mjs";
-import { applyWantsCapture, currentPlanChoices, runPlanOptimization, setPlanCartOnly } from "../src/candidates-flow.mjs?v=20261224h";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224h";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224h";
-import { emptyCaptures, mergeCapture, restoreCaptures, resultKey } from "../src/page-captures.mjs?v=20261224h";
-import { baseResult, otherResults, withResultOffers } from "../src/wizard-results.mjs?v=20261224h";
-import { cartStepModel } from "../src/panel-step-cart.mjs?v=20261224h";
+import { applyWantsCapture, currentPlanChoices, runPlanOptimization, setPlanCartOnly } from "../src/candidates-flow.mjs?v=20261224i";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224i";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224i";
+import { emptyCaptures, mergeCapture, restoreCaptures, resultKey } from "../src/page-captures.mjs?v=20261224i";
+import { baseResult, otherResults, withResultOffers } from "../src/wizard-results.mjs?v=20261224i";
+import { cartStepModel } from "../src/panel-step-cart.mjs?v=20261224i";
 
 const { test, finish } = suite("wizard-results");
 const now = Date.now();
@@ -141,7 +141,7 @@ await test("the Cart step says how many results are read and offers the next one
   const model = (results, page) => cartStepModel({ parsed, wizardResults: results, activePage: { type: "wizard", url: PAGE + page }, readAt: now, now });
   assert.equal(model([base], "run-10").reread.label, "Refresh");
   assert.equal(model([base], "run-5").reread.label, "Read this result too");
-  assert.match(model([second, base], "run-5").alert.strong, /^2 Wizard results/);
+  assert.match(model([second, base], "run-5").results.text, /^2 Wizard results/);
 });
 
 finish("stored side by side, best one is the base, no doubled copies, observed shipping, rules, seller stock");

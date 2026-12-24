@@ -2,14 +2,14 @@
 // has on the selected wants list and what that does to the total. Pure model + DOM + run control.
 // Requests stay in the content script (extension/stock-sync-content.js); captures never move the
 // flow, only the user's own click does (panel-steps.mjs).
-import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261224h';
-import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261224h';
-import { normalizeSellerName } from './candidates.mjs?v=20261224h';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261224h';
-import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261224h';
-import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261224h';
-import { CAPTURES_KEY } from './page-captures.mjs?v=20261224h';
-import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261224h';
+import { computeSellerSavings, describeSellerSaving, headline } from './seller-savings.mjs?v=20261224i';
+import { optimizeWithCandidates, SAVINGS_EPSILON } from './candidate-impact.mjs?v=20261224i';
+import { normalizeSellerName } from './candidates.mjs?v=20261224i';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261224i';
+import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261224i';
+import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261224i';
+import { CAPTURES_KEY } from './page-captures.mjs?v=20261224i';
+import { alertBox, badge, button, count, disclosure, el, mountView, panelMoney } from './panel-view.mjs?v=20261224i';
 
 const nameKey = normalizeSellerName;
 const LOCK_POLL_MS = 10_000;
@@ -260,7 +260,7 @@ export function stockStepModel({
   }));
 
   const pageOk = isCardmarketUrl(activePage.url);
-  const blockedNote = !listId ? 'Read your wants list in the Lists step first' : !readable.size ? 'No seller names to check' : !pageOk ? 'Open any Cardmarket tab first' : '';
+  const blockedNote = !listId ? 'Read your wants list on the Cart screen first' : !readable.size ? 'No seller names to check' : !pageOk ? 'Open any Cardmarket tab first' : '';
   const checkLabel = checked ? `Check the remaining ${count(remaining, 'seller')}` : stopped ? `Check the remaining ${count(remaining, 'seller')}` : 'Check seller stock';
   const openNote = open ? `${count(open, 'seller')} not ${rows.some(row => row.status === 'partial') ? 'fully ' : ''}checked` : '';
   const prepare = { label: 'Prepare buying plan →', action: 'finish-sync', disabled: false, note: openNote, noteAbove: Boolean(openNote) };
@@ -438,7 +438,7 @@ export function createStockStep({
     refreshing = (async () => {
       do {
         again = false;
-        try { wantsListId = String((await host.storage.get(CAPTURES_KEY))?.[CAPTURES_KEY]?.selectedListId || ''); } catch { /* Lists reports storage errors. */ }
+        try { wantsListId = String((await host.storage.get(CAPTURES_KEY))?.[CAPTURES_KEY]?.selectedListId || ''); } catch { /* Cart reports storage errors. */ }
         try {
           const response = wantsListId && await host.getCandidates?.({ wantsListIds: [wantsListId] });
           listCaptures = response?.ok ? response.sellers || [] : [];
@@ -468,7 +468,7 @@ export function createStockStep({
       const page = await host.getActivePage();
       const { plan } = model();
       if (!isCardmarketUrl(page?.url)) { notice = 'Open any Cardmarket tab, then check seller stock.'; return; }
-      if (!plan.canRun) { notice = plan.wantsListId ? 'Every seller is already checked.' : 'Read your wants list in the Lists step first.'; return; }
+      if (!plan.canRun) { notice = plan.wantsListId ? 'Every seller is already checked.' : 'Read your wants list on the Cart screen first.'; return; }
       const runId = `stock-${Date.now()}-${++sequence}`;
       runParsed = read().parsed;
       apply({ type: 'start', runId, tabId: page.tabId, wantsListId: plan.wantsListId, targets: plan.targets });

@@ -3,17 +3,17 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { __testing } from "../src/app.mjs?v=20261224h";
-import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261224h";
-import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261224h";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261224h";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224h";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224h";
-import { planProgress } from "../src/plan-progress.mjs?v=20261224h";
-import { drawPlanStep, planSentence, planStepModel } from "../src/panel-step-plan.mjs?v=20261224h";
-import { addStepModel, drawAddStep } from "../src/panel-step-add.mjs?v=20261224h";
-import { checkStepModel, drawCheckStep } from "../src/panel-step-check.mjs?v=20261224h";
-import { stepSummary, summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261224h";
+import { __testing } from "../src/app.mjs?v=20261224i";
+import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261224i";
+import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261224i";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261224i";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224i";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224i";
+import { planProgress } from "../src/plan-progress.mjs?v=20261224i";
+import { drawPlanStep, planSentence, planStepModel } from "../src/panel-step-plan.mjs?v=20261224i";
+import { addStepModel, drawAddStep } from "../src/panel-step-add.mjs?v=20261224i";
+import { checkStepModel, drawCheckStep } from "../src/panel-step-check.mjs?v=20261224i";
+import { stepSummary, summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261224i";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const { state, buildOfferGroups, optimizeCart, makeVariantKey, normalizeOfferKey } = __testing;

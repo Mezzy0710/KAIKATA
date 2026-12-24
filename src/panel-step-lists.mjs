@@ -1,8 +1,8 @@
-// Lists step of the side panel. The model reads the applied wants capture and the app's own
+// The wants list part of the Cart screen (panel-step-cart.mjs). The model reads the applied wants capture and the app's own
 // quantities; every action goes back to an existing control (see panel-flow.mjs).
-import { captureAge } from './page-captures.mjs?v=20261224h';
-import { makeVariantKey } from './offer-groups.mjs?v=20261224h';
-import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, icon, mountView, pageLink, panelMoney, select } from './panel-view.mjs?v=20261224h';
+import { captureAge } from './page-captures.mjs?v=20261224i';
+import { makeVariantKey } from './offer-groups.mjs?v=20261224i';
+import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261224i';
 
 const PREFERENCES = [['any', 'Any'], ['prefer', 'Prefer'], ['require', 'Require'], ['exclude', 'Exclude']];
 const REASONS = {
@@ -18,6 +18,10 @@ const REASONS = {
   'condition cannot be compared': 'KAIKATA cannot compare the condition.'
 };
 const ABSENT = ['no required card with this name exists in the cart or Wizard result', 'required printing is absent from the cart or Wizard result'];
+// What KAIKATA could not read, asked in plain words.
+const QUESTIONS = [[/quantity/, 'How many copies?'], [/^foil /, 'Foil or not?'], [/^signed /, 'Signed or not?'], [/^altered /, 'Altered or not?'],
+  [/language/, 'Which language?'], [/condition/, 'Which condition?'], [/printing|expansion/, 'Which printing?']];
+const questionText = reasons => [...new Set(reasons.map(reason => QUESTIONS.find(([pattern]) => pattern.test(reason))?.[1] || reasonText(reason)))].join(' ');
 const reasonText = reason => REASONS[reason] || `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`;
 
 export const wantsListIdOf = url => {
@@ -82,7 +86,7 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
     name: applied?.capture.data.name || entry?.name || (targetId ? `List ${targetId}` : ''),
     href: cardmarketUrl(targetId ? `Wants/${targetId}` : 'Wants', activePage.url, cartUrl)
   };
-  const go = { label: 'Continue to seller stock →', action: 'accept-lists', disabled: false, note: '' };
+  const go = { label: 'Make a plan', action: 'accept-lists', disabled: false, note: '' };
   // Without a wants list a Wizard result fixes its own copy counts (see optimize-run.mjs).
   const canEdit = editable && !(parsed?.source === 'wizard-capture' && !demandGroups);
   const quantity = group => ({ qtyKey: group.cardName, qty: desired[group.cardName] ?? 1, editQty: canEdit, inCart: Number(group.requiredQuantity) || 0, variants: variantsOf(group, preferences) });
@@ -125,6 +129,8 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
         : !group.offers.length ? 'No copy in your cart fits this want, so the plan stays short of it.' : '';
     return {
       key: ambiguity?.key || group?.wantId || `row-${want.row ?? index}`, name: want.cardName || 'Unknown card', details: detailsFor(want, reasons, rule), absent, review,
+      // Without a matching copy, or without a quantity, the row is left out rather than widened.
+      ...(review ? { question: questionText(reasons), answer: group && !reasons.some(reason => /quantity/.test(reason)) ? 'Any is fine' : 'Leave it out' } : {}),
       why: absent ? ambiguity.reasons.includes(ABSENT[1]) ? 'Only another printing is there.' : '' : why,
       ...(group ? quantity(group) : { qtyKey: '', qty: want.quantity ?? '?', editQty: false, inCart: 0, variants: [] })
     };
@@ -138,7 +144,7 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
     found: recognized?.kind === 'one' && recognized.ids[0] === data.id ? `Using ${data.name}, it matches your Wizard result.` : '', canChange: wizard && editable, age: age.text, stale: age.stale, newer: Boolean(newer),
     meta: `${count(all.length, 'want')} · ${data.wants.reduce((sum, want) => sum + (Number(want.quantity) || 0), 0)} copies · ${age.text.replace(/^Read/, 'read')}`,
     short: rows.filter(row => !row.review && row.why).length,
-    primary: review ? { ...go, disabled: true, note: `Review ${count(review, 'card')} to continue` } : go
+    primary: review ? { ...go, disabled: true, note: `Answer the ${review === 1 ? 'question' : 'questions'} first` } : go
   };
 }
 
@@ -188,64 +194,81 @@ function rowNode(row, model, run) {
   return node;
 }
 
-function pickupRow() {
-  const later = badge('muted', 'clock', 'Coming later');
-  later.tabIndex = 0;
-  later.dataset.tip = 'A second list of cards you would take only if they are cheap enough at a seller you already buy from.';
-  return el('div', 'card p-pad p-row p-later', icon('plus'), el('span', 'p-grow', 'Add a pickup list'), later);
+// The rows KAIKATA cannot read for certain, each with its question.
+export function listQuestions(model, run) {
+  const asked = model.mode === 'read' ? model.rows.filter(row => row.review) : [];
+  if (!asked.length) return [];
+  const rows = asked.map(row => {
+    const info = el('span', 'p-min', el('span', 'title', row.name), el('span', 'meta p-block p-ask', row.question));
+    info.title = row.why;
+    let end = '';
+    if (model.editable) {
+      end = button('btn btn-sm btn-outline', row.answer, () => run('accept', { key: row.key }), `accept-${row.key}`);
+      end.dataset.acceptWant = row.key;
+      end.setAttribute('aria-label', `${row.answer}: ${row.name}`);
+    }
+    return el('div', 'item', el('span', 'qty', `${row.qty}×`), info, el('span', 'end', end));
+  });
+  return [el('h2', 'p-group', asked.length === 1 ? 'One question about your cards' : `${asked.length} questions about your cards`, el('span', '', 'could not be read')), el('div', 'list p-questions', ...rows)];
 }
 
-export function drawListsStep(root, model, run) {
-  mountView(root, model, () => {
-    const errors = model.errors.flatMap(error => [alertBox('danger', '', error.text),
-      error.retry && model.editable && button('btn btn-sm btn-outline p-start', 'Try again', () => run('retry'), 'lists-retry')]);
-    const between = (...nodes) => el('div', 'p-between', ...nodes);
-    const openLink = text => pageLink('btn btn-outline', text, model.href);
+const openLink = (className, text, model) => pageLink(className, text, model.href);
 
-    if (model.mode === 'unread') {
-      const why = 'so KAIKATA can read the printing, language and condition you asked for.';
-      const copy = el('p', 'p-text');
-      if (model.fromCart) copy.append("Found in your cart's seller links: ", el('strong', '', model.name), `. Open it once ${why}`);
-      else copy.append(model.name && !model.choices.length ? el('strong', '', `${model.name}. `) : '', `Open the wants list you are buying from once ${why}`);
-      return [...errors, el('div', 'card p-pad p-stack',
-        between(el('h3', 'p-title', 'Your wants list'), badge('muted', 'clock', 'Not read yet')), copy,
-        model.question && el('p', 'p-text', model.question.text),
-        ...(model.question?.options || []).map(option => el('div', 'p-between', el('span', 'p-min', el('strong', '', option.name), el('span', 'p-hint', option.age)),
-          option.usable ? button('btn btn-sm btn-outline', `Use ${option.name}`, () => run('use-stored', { id: option.id }), `lists-use-${option.id}`) : pageLink('btn btn-sm btn-outline', 'Open ↗', option.href))),
-        model.choices.length > 0 && select(model.choices, model.targetId, id => run('select-list', { id }), { key: 'lists-choice', label: 'Wants list' }),
-        model.otherList ? alertBox('warning', 'Another wants list is open.', 'Reading it uses that list for this cart.')
-          : model.onPage ? alertBox('success', '', 'Wants list is open in your Cardmarket tab.') : openLink('Open wants list on Cardmarket ↗'),
-        model.stored && el('div', 'p-stack p-tight', button('btn btn-outline', model.stored.label, () => run('use-stored', { id: model.targetId }), 'lists-stored'), el('span', 'p-hint', model.stored.age)),
-        model.keep && button('link-btn p-start', `Keep ${model.keep}`, () => run('keep-list'), 'lists-keep')),
-      pickupRow(), !model.keep && button('link-btn p-start', 'Continue without a wants list', () => run('skip-list'), 'lists-skip')];
-    }
+// An unknown or ambiguous list, an old one, or none: the choice stands where the questions stand.
+export function listChoices(model, run) {
+  const why = 'so KAIKATA can read the printing, language and condition you asked for.';
+  const copy = el('p', 'p-text');
+  if (model.fromCart) copy.append("Found in your cart's seller links: ", el('strong', '', model.name), `. Open it once ${why}`);
+  else copy.append(model.name && !model.choices.length ? el('strong', '', `${model.name}. `) : '', `Open the wants list you are buying from once ${why}`);
+  return [el('div', 'card p-pad p-stack',
+    el('div', 'p-between', el('h2', 'p-title', 'Your wants list'), badge('muted', 'clock', 'Not read yet')), copy,
+    model.question && el('p', 'p-text', model.question.text),
+    ...(model.question?.options || []).map(option => el('div', 'p-between', el('span', 'p-min', el('strong', '', option.name), el('span', 'p-hint', option.age)),
+      option.usable ? button('btn btn-sm btn-outline', `Use ${option.name}`, () => run('use-stored', { id: option.id }), `lists-use-${option.id}`) : pageLink('btn btn-sm btn-outline', 'Open ↗', option.href))),
+    model.choices.length > 0 && select(model.choices, model.targetId, id => run('select-list', { id }), { key: 'lists-choice', label: 'Wants list' }),
+    model.otherList ? alertBox('warning', 'Another wants list is open.', 'Reading it uses that list for this cart.')
+      : model.onPage ? alertBox('success', '', 'Wants list is open in your Cardmarket tab.') : openLink('btn btn-outline', 'Open wants list on Cardmarket ↗', model),
+    model.stored && el('div', 'p-stack p-tight', button('btn btn-outline', model.stored.label, () => run('use-stored', { id: model.targetId }), 'lists-stored'), el('span', 'p-hint', model.stored.age)),
+    model.keep && button('link-btn p-start', `Keep ${model.keep}`, () => run('keep-list'), 'lists-keep'),
+    !model.keep && button('link-btn p-start', 'Continue without a wants list', () => run('skip-list'), 'lists-skip'))];
+}
 
-    const reread = model.editable && (model.openId
-      ? Object.assign(button('link-btn p-start', model.busy ? 'Reading…' : model.mode === 'read' && model.openId === model.targetId ? 'Refresh' : 'Read the open wants list', () => run('read-list'), 'lists-reread'), { disabled: model.busy })
-      : pageLink('link-btn p-start', model.mode === 'read' ? 'Open this list on Cardmarket ↗' : 'Open wants list on Cardmarket ↗', model.href));
-    if (model.mode === 'cart-only') {
-      return [...errors, el('div', 'card p-pad', el('h3', 'p-title', 'No wants list used'),
-        el('p', 'p-hint', model.wizard ? 'The plan buys the copies in your Wizard result, in any version.' : 'The plan buys the copies below, in any version from your cart.')),
-      disclosure('lists-rows', true, [el('span', '', 'Cards to buy'), el('span', 'p-hint', String(model.rows.length))], model.rows.map(row => rowNode(row, model, run))),
-      pickupRow(), reread];
-    }
-    return [...errors, el('div', 'card p-pad', between(el('span', '', el('h3', 'p-title', model.name), el('span', 'p-hint', model.meta)),
-      model.stale ? badge('warning', 'clock', 'Old') : badge('success', 'check', 'Fresh'))),
+// What must be seen without opening the list: read problems and figures that are not certain.
+export function listAlerts(model, run) {
+  const errors = model.errors.flatMap(error => [alertBox('danger', '', error.text),
+    error.retry && model.editable && button('btn btn-sm btn-outline p-start', 'Try again', () => run('retry'), 'lists-retry')]);
+  if (model.mode !== 'read') return errors;
+  return [...errors,
+    model.stale && el('div', 'p-stack p-tight', alertBox('warning', 'Your wants list is old.', `${model.age}. Open it once so KAIKATA reads it again.`),
+      !model.openId && openLink('btn btn-sm btn-outline p-start', 'Open ↗', model)),
     model.newer && model.editable && button('btn btn-outline', 'Use the newer read of this list', () => run('use-stored', { id: model.targetId }), 'lists-newer'),
-    model.found && alertBox('success', '', model.found),
-    model.canChange && button('btn btn-sm btn-outline p-start', 'Change list', () => run('change-list'), 'lists-change'),
     ...model.notes.map(text => alertBox('warning', 'Read with a gap.', text)),
-    model.review ? alertBox('warning', `${count(model.review, 'card needs', 'cards need')} a look.`, 'KAIKATA could not check every detail. Accept a row to allow any value there, or fix it on Cardmarket and read again.')
-      : model.short ? alertBox('warning', `${count(model.short, 'want is', 'wants are')} not covered by your cart.`, 'See the rows below.')
-        : alertBox('success', `All ${count(model.rows.length, 'want is', 'wants are')} clear.`, ''),
-    model.rule && el('p', 'p-text', 'Your usual rule: ', el('strong', '', model.rule), '. Other rules are shown on the card.'),
-    // Rows that need a look open again, also when the user had closed the finished list.
-    disclosure(model.review ? 'lists-review' : 'lists-rows', model.review + model.short > 0, [el('span', '', 'Wanted cards'), el('span', 'p-hint', model.review ? `${model.review} to review` : `${model.rows.length - model.short} ready`)], model.rows.map(row => rowNode(row, model, run))),
+    model.short > 0 && alertBox('warning', `${count(model.short, 'want is', 'wants are')} not covered by your cart.`, 'Open the list below.')];
+}
+
+// The fold with every card, its quantity and its printings.
+export function listFold(model, run) {
+  if (model.mode === 'unread') return null;
+  const reread = model.editable && (model.openId
+    ? Object.assign(button('link-btn p-start', model.busy ? 'Reading…' : model.mode === 'read' && model.openId === model.targetId ? 'Refresh' : 'Read the open wants list', () => run('read-list'), 'lists-reread'), { disabled: model.busy })
+    : openLink('link-btn p-start', model.mode === 'read' ? 'Open this list on Cardmarket ↗' : 'Open wants list on Cardmarket ↗', model));
+  const rows = list => el('div', 'p-rows', ...list.map(row => rowNode(row, model, run)));
+  if (model.mode === 'cart-only') {
+    return fold('cart-list', { glyph: 'list', label: 'Cards to buy', note: count(model.rows.length, 'card') }, [
+      el('p', 'p-note-row', `No wants list used. ${model.wizard ? 'The plan buys the copies in your Wizard result, in any version.' : 'The plan buys the copies below, in any version from your cart.'}`),
+      rows(model.rows), el('p', 'p-note-row', reread)]);
+  }
+  const ready = model.rows.filter(row => !row.review && !row.why).length;
+  return fold('cart-list', { glyph: 'list', label: model.name, note: `${ready} of ${count(model.rows.length, 'card')} ready` }, [
+    el('div', 'p-note-row p-stack p-tight', el('div', 'p-between', el('span', 'p-hint', model.meta), model.stale ? badge('warning', 'clock', 'Old') : badge('success', 'check', 'Fresh')),
+      model.found && el('p', 'p-hint', model.found),
+      model.rule && el('p', 'p-hint', 'Your usual rule: ', el('strong', '', model.rule), '. Other rules are shown on the card.'),
+      model.canChange && button('btn btn-sm btn-outline p-start', 'Change list', () => run('change-list'), 'lists-change')),
+    rows(model.rows.filter(row => !row.review)),
     model.absent.length > 0 && disclosure('lists-absent', false, [el('span', 'p-min', model.absentTitle), ''], [
       el('p', 'p-note-row', 'They are not part of the plan.'),
       ...model.absent.map(row => el('div', 'item', el('span', 'qty', `${row.qty}×`), el('span', 'p-min', el('span', 'title', row.name), detailLine(row.details), row.why && el('span', 'meta p-block', row.why)), ''))]),
     model.kept.length > 0 && disclosure('lists-kept', true, [el('span', '', 'Not on this list, kept'), el('span', 'p-hint', String(model.kept.length))],
       [el('p', 'p-hint', 'These cards are in your cart, so the plan keeps them. Set 0 to leave one out.'), ...model.kept.map(row => rowNode(row, model, run))]),
-    pickupRow(), reread];
-  });
+    reread && el('p', 'p-note-row', reread)]);
 }

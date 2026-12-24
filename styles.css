@@ -3953,10 +3953,6 @@ input[type="number"] {
   font-size: var(--panel-type-body);
 }
 
-.surface-panel #stepFlow :where(*) {
-  font-size: max(var(--panel-type-smallest), 1em);
-}
-
 .surface-panel #stepFlow :where(.eyebrow, .step-hint, .step-head-action, .step-head-index, .step-meta, .status-pill) {
   font-size: var(--panel-type-smallest);
 }
@@ -4159,10 +4155,6 @@ body.surface-panel .tile.suggested .tile-icon{background:var(--primary);color:va
 body.surface-panel .tile-name{display:block;font-size:16px;font-weight:600}
 body.surface-panel .tile-status{display:flex;align-items:center;gap:5px;font-size:var(--text-sm);color:var(--muted-foreground)}
 body.surface-panel .home-note{margin:auto 0 0;padding:12px 16px;border-top:1px solid var(--border);background:var(--card);text-align:center;font-size:var(--text-xs);color:var(--muted-foreground)}
-body.surface-panel .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--border);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
-body.surface-panel .stat{background:var(--card);padding:10px 12px}
-body.surface-panel .stat .v{font-size:var(--text-lg);font-weight:600;font-variant-numeric:tabular-nums}
-body.surface-panel .stat .k{font-size:var(--text-xs);color:var(--muted-foreground)}
 body.surface-panel .list{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
 body.surface-panel .item{display:grid;grid-template-columns:auto 1fr auto;gap:var(--s2) var(--s3);align-items:center;padding:10px var(--s3);border-top:1px solid var(--border);font-size:var(--text-sm)}
 body.surface-panel .item:first-child{border-top:0}
@@ -4318,15 +4310,14 @@ body.surface-panel .alert{color:var(--foreground)}
 body.surface-panel .alert > span:last-child{min-width:0;overflow-wrap:anywhere}
 body.surface-panel .alert-danger{background:var(--destructive-soft);border-color:var(--destructive-line)}
 body.surface-panel .alert-danger > .icon{color:var(--destructive);font-weight:700}
-body.surface-panel #panelListsView .item{align-items:start}
-body.surface-panel #panelListsView .item .title{display:block;white-space:normal}
+body.surface-panel #panelCartView .item{align-items:start}
+body.surface-panel #panelCartView .item .title{display:block;white-space:normal}
 body.surface-panel .item .p-why{display:block;margin-top:4px;color:var(--foreground)}
 body.surface-panel .item .p-ready{color:var(--success)}
 body.surface-panel .p-variants{grid-column:1/-1;font-size:12px}
 body.surface-panel .p-variants > summary{cursor:pointer;color:var(--foreground)}
 body.surface-panel .p-variant{display:grid;grid-template-columns:minmax(0,1fr) 104px;align-items:center;gap:8px;margin-top:8px}
 body.surface-panel .p-note-row{margin:0;padding:8px 12px;border-top:1px solid var(--border);font-size:12px;overflow-wrap:anywhere}
-body.surface-panel .p-later{font-size:13px}
 body.surface-panel .p-field{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
 body.surface-panel .p-input{width:100%;height:36px;padding:0 10px;border:1px solid var(--input);border-radius:var(--radius);background:var(--card);color:var(--foreground);font-size:13px}
 body.surface-panel .p-input::placeholder{color:var(--muted-foreground);opacity:1}
@@ -4408,8 +4399,8 @@ body.surface-panel .unresolved-sellers-panel :is(.fix-below-link,.panel-descript
 body.surface-panel .unresolved-fix-form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 
 /* Lists rows: long set names wrap, the full text is the row's title. */
-body.surface-panel #panelListsView .item .p-min{min-width:0;overflow-wrap:anywhere}
-body.surface-panel #panelListsView .meta .chip{height:auto;min-height:20px;white-space:normal}
+body.surface-panel #panelCartView .item .p-min{min-width:0;overflow-wrap:anywhere}
+body.surface-panel #panelCartView .meta .chip{height:auto;min-height:20px;white-space:normal}
 
 /* Building blocks of the three-step design (panel-icons.mjs, panel-view.mjs). */
 body.surface-panel .icon{display:inline-flex;flex:none}
@@ -4456,4 +4447,18 @@ body.surface-panel .s-total.quiet{font-weight:400;color:var(--muted-foreground)}
 body.surface-panel .mark{font-size:var(--text-sm);font-weight:600}
 body.surface-panel .mark-shown{display:inline-flex;align-items:center;gap:2px}
 body.surface-panel .mark-warn{color:color-mix(in srgb,var(--warning) 85%,var(--foreground))}
+/* Cart screen */
+body.surface-panel .p-status{display:flex;align-items:center;gap:8px;min-height:32px;font-size:var(--text-sm)}
+body.surface-panel .p-status .p-hint{display:inline;margin-left:8px}
+body.surface-panel .p-end{margin-left:auto}
+body.surface-panel .p-group span{font-weight:400;font-size:var(--text-xs);color:var(--muted-foreground)}
+body.surface-panel .p-est{display:inline-flex;align-items:center;gap:3px;text-decoration:underline dotted;text-underline-offset:3px}
+body.surface-panel .p-group{display:flex;justify-content:space-between;gap:8px;margin:0 0 -6px;font:600 var(--text-sm)/1.4 var(--font);letter-spacing:0;color:var(--foreground)}
+body.surface-panel #panelCartView .item .meta.p-ask{color:color-mix(in srgb,var(--warning) 85%,var(--foreground));font-weight:500}
+body.surface-panel .p-folds{margin:0 -16px}
+body.surface-panel .p-offer{display:grid;grid-template-columns:minmax(0,1fr) 27px auto;gap:8px;align-items:center;padding:6px 16px 6px 43px;font-size:var(--text-sm);border-top:1px solid var(--border)}
+body.surface-panel .p-offer .p-min{overflow-wrap:anywhere}
+body.surface-panel .p-folds :is(.p-note-row,.p-rows .item,.disc .item,.disc > summary){padding-left:16px;padding-right:14px}
+body.surface-panel .p-folds details.disc{border-width:1px 0 0;border-radius:0}
+body.surface-panel .p-price{font-variant-numeric:tabular-nums;text-align:right}
 @media (prefers-reduced-motion:reduce){body.surface-panel *{animation:none!important;transition:none!important}}

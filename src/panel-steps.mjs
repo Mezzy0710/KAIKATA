@@ -1,6 +1,6 @@
 // The side panel's step-by-step flow, as pure functions (side panel flow spec, 19 Dec 2026).
 //
-//   cart → lists → sync → plan → walk → verify
+//   cart → sync → plan → walk → verify
 //
 // The user sees three steps (STAGES): Cart, Plan, Apply. One internal step is open at a time.
 // Nothing here owns data: every answer is derived from the app's existing state, so a
@@ -19,18 +19,15 @@
 //   confirmedPlan             summary of the plan stored for the cart tab (see summarizeConfirmedPlan)
 // Reopening a finished step changes only the open step (reduceFlow), never these.
 
-export const STEP_IDS = ["cart", "lists", "sync", "plan", "walk", "verify"];
+import { cartTotalNow } from "./seller-cost.mjs?v=20261224i";
+
+export const STEP_IDS = ["cart", "sync", "plan", "walk", "verify"];
 
 export const STEP_COPY = {
   "cart": {
     "label": "Cart",
     "title": "Cart",
-    "tip": "KAIKATA reads sellers, cards, prices and shipping from your Cardmarket cart or a Shopping Wizard result. Nothing is changed on Cardmarket."
-  },
-  "lists": {
-    "label": "Lists",
-    "title": "Wants list",
-    "tip": "Your wants list says which printing, language and condition count. Rows KAIKATA cannot verify are marked for review, so a wrong copy is never bought."
+    "tip": "KAIKATA reads sellers, cards, prices and shipping from your Cardmarket cart or a Shopping Wizard result. Your wants list says which printing, language and condition count. Nothing is changed on Cardmarket."
   },
   "sync": {
     "label": "Stock",
@@ -59,7 +56,7 @@ export const STEP_LABELS = Object.fromEntries(Object.entries(STEP_COPY).map(([id
 // The three steps the user sees. Each one holds the internal steps above, in order; those keep
 // their ids, because saved panel states and the flow are built on them.
 export const STAGES = [
-  { id: "cart", label: "Cart", steps: ["cart", "lists"], tip: "What you want: your cart or a Shopping Wizard result, and the wants list that says which copies count." },
+  { id: "cart", label: "Cart", steps: ["cart"], tip: "What you want: your cart or a Shopping Wizard result, and the wants list that says which copies count." },
   { id: "plan", label: "Plan", steps: ["sync", "plan"], tip: "What to do: KAIKATA looks for better offers and works out the lowest total. Your cart does not change here." },
   { id: "apply", label: "Apply", steps: ["walk", "verify"], tip: "Do it: add what is new, remove what is not needed any more. You pay on Cardmarket, not here." }
 ];
@@ -121,7 +118,8 @@ export function isPlanCurrent(state) {
 export function deriveStep(state, pageType) {
   if (!hasCart(state)) return "cart";
   const flow = state.panelFlow || {};
-  if (!flow.listsAccepted) return "lists";
+  // listsAccepted: "Make a plan" was pressed for this cart.
+  if (!flow.listsAccepted) return "cart";
   if (!flow.syncDone && !flow.syncSkipped) return "sync";
   if (!isPlanCurrent(state)) return "plan";
 
@@ -242,6 +240,8 @@ export function restoreFlow(data = {}) {
   const planned = data.wasOptimized === true;
   const legacyPast = data.listsAccepted === undefined && planned; // from before the step flow
   const syncSkipped = data.syncSkipped === true;
+  // "lists" was a step of its own until 3.0.0; its screen is part of Cart now.
+  const open = data.openStep === "lists" ? "cart" : STEP_IDS.includes(data.openStep) ? data.openStep : null;
   return {
     ...INITIAL_FLOW,
     listsAccepted: data.listsAccepted === true || legacyPast,
@@ -250,8 +250,8 @@ export function restoreFlow(data = {}) {
     walkDoneFor: typeof data.walkDoneFor === "string" ? data.walkDoneFor : "",
     planDoneFor: typeof data.planDoneFor === "string" ? data.planDoneFor : "",
     cartKey: typeof data.flowCartKey === "string" ? data.flowCartKey : "",
-    open: STEP_IDS.includes(data.openStep) ? data.openStep : null,
-    editable: data.openStep === "cart" && data.listsAccepted !== true
+    open,
+    editable: open === "cart" && data.listsAccepted !== true
   };
 }
 
@@ -293,10 +293,6 @@ function plural(count, word) {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
-function cartTotal(state) {
-  return (state?.parsed?.sellers || []).reduce((sum, seller) => sum + Number(seller.total || 0), 0);
-}
-
 export function stepSummary(stepId, state) {
   const sellers = state?.parsed?.sellers || [];
   switch (stepId) {
@@ -304,15 +300,8 @@ export function stepSummary(stepId, state) {
       if (!sellers.length) return "Cart · not read yet";
       const cards = Array.isArray(state.offerGroups) ? state.offerGroups.length
         : sellers.reduce((sum, seller) => sum + (seller.items?.length || 0), 0);
-      return `Cart · ${plural(cards, "card")} · ${plural(sellers.length, "seller")} · ${euro(cartTotal(state))}`;
-    }
-    case "lists": {
-      const quantities = Object.values(state?.desiredQuantityByCard || {}).map(Number).filter((qty) => qty > 0);
-      const locked = Object.values(state?.variantPreferences || {}).filter(Boolean).length;
-      const copies = quantities.reduce((sum, qty) => sum + qty, 0);
-      const parts = [plural(quantities.length, "card"), `${copies} ${copies === 1 ? "copy" : "copies"}`];
-      if (locked) parts.push(`${locked} printing${locked === 1 ? "" : "s"} locked`);
-      return `Lists · ${parts.join(" · ")}`;
+      const estimated = sellers.some((seller) => seller.trusteeUnknown === true);
+      return `Cart · ${plural(cards, "card")} · ${plural(sellers.length, "seller")} · ${euro(cartTotalNow(sellers))}${estimated ? " (estimate)" : ""}`;
     }
     case "sync": {
       const count = captureCount(state);
@@ -407,9 +396,9 @@ export function primaryAction(stepId, state, pageType) {
   const type = pageTypeOf(pageType);
   switch (stepId) {
     case "cart":
-      return { label: "Read cart from this page", action: "read-cart", disabled: type !== "cart" };
-    case "lists":
-      return { label: "Continue to seller stock", action: "accept-lists", disabled: !hasCart(state) };
+      return hasCart(state)
+        ? { label: "Make a plan", action: "accept-lists", disabled: false }
+        : { label: "Read cart from this page", action: "read-cart", disabled: type !== "cart" };
     case "sync":
       return captureCount(state)
         ? { label: "Prepare buying plan →", action: "finish-sync", disabled: false }
