@@ -2,6 +2,7 @@
 // and what the total includes. Before the check it shows the cart or Wizard result as it is.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
 import { cartTotalNow } from './seller-cost.mjs?v=20261225z2';
+import { buyBlock } from './panel-plan-buy.mjs?v=20261225z2';
 import { drawStockStatus } from './panel-step-stock.mjs?v=20261225z2';
 import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225z2';
 import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225z2';
@@ -86,7 +87,7 @@ function currentModel(parsed, check, wizard) {
 // result: the plan on screen (while a check runs, the one from before it). outcomes: what became of each
 // loaded offer (mergeCandidateOffers). check: stockStepModel, null when nobody can check here.
 // choices: what the user can choose instead (panel-plan-choices.mjs). busy: the plan is being worked out. blocked: why no plan can be made.
-export function planStepModel({ parsed, result, outcomes = [], check = null, countries, confirmed = false, choices = null, busy = false, confirming = false, blocked = '', error = '', editable = true } = {}) {
+export function planStepModel({ parsed, result, outcomes = [], check = null, countries, confirmed = false, choices = null, busy = false, confirming = false, blocked = '', error = '', editable = true, buy = null } = {}) {
   const wizard = parsed?.source === 'wizard-capture';
   const before = check?.phase === 'before' && !check.running && !check.ending, waiting = busy || check?.ending === true || Boolean(result && choices?.waiting);
   const common = { error, blocked, editable, wizard, check, secondary: editable ? { action: 'adjust', label: 'Adjust quantities or printings' } : null };
@@ -117,7 +118,8 @@ export function planStepModel({ parsed, result, outcomes = [], check = null, cou
     totalNote: result.partialPlan ? 'Only the copies found so far.' : result.shippingIncomplete ? 'Without the unknown shipping.' : '',
     missing: result.insufficientGroups.map(group => `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`),
     unshown, unresolved: result.unresolvedSellers?.length || 0,
-    sellers: planSellers({ result, outcomes, check: check?.phase === 'skipped' ? null : check, countries, wizard, choices }),
+    sellers: planSellers({ result, outcomes, check: check?.phase === 'skipped' ? null : check, countries, wizard, choices, notes: buy?.notes }),
+    buy,
     dial: { rows: choices?.rows || [], searching: Boolean(choices?.searching && !choices.waiting && !result.partialPlan) }, own: choices?.own || null,
     costs: [
       ['Cards', panelMoney(result.cardTotal)], ['Shipping', panelMoney(result.shippingTotal)],
@@ -201,6 +203,7 @@ export function drawPlanStep(root, model, run) {
     const folds = [restFold(shown.sellers, run), costFold(shown)].filter(Boolean);
     return [
       ...warnings(shown), shipmentRows(shown.sellers, run), saveRows(shown.sellers, run), goneRows(shown.sellers, shown.wizard, run),
+      buyBlock(shown.buy, run),
       folds.length > 0 && el('div', 'p-folds', ...folds),
       shown.secondary && button('link-btn p-start', shown.secondary.label, () => run(shown.secondary.action), 'plan-adjust')
     ];

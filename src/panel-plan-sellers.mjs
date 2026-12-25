@@ -3,6 +3,7 @@
 import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261225z2';
 import { normalizeSellerName } from './candidates.mjs?v=20261225z2';
 import { conditionCode, sellerView } from './panel-step-cart.mjs?v=20261225z2';
+import { buyNote } from './panel-plan-buy.mjs?v=20261225z2';
 import { cameraButton } from './panel-card-picture.mjs?v=20261225z2';
 import { conditionPill } from './panel-icons.mjs?v=20261225z2';
 import { offerId, signedMoney } from './panel-plan-choices.mjs?v=20261225z2';
@@ -86,7 +87,14 @@ const cheapestOf = lines => lines.filter(one => one.extra !== null).reduce((low,
 // { buy, gone, save, rest }: the shipments of the plan, the sellers it leaves, sellers where one swap saves
 // a shipment, and the sellers that were read and have nothing better. countries: seller name → country,
 // for sellers outside the cart. choices: view() of panel-plan-choices.mjs, null without any.
-export function planSellers({ result, outcomes = [], check = null, countries = new Map(), wizard = false, choices = null }) {
+export function planSellers({ result, outcomes = [], check = null, countries = new Map(), wizard = false, choices = null, notes = [] }) {
+  // A "before you buy" note stands under the first row of its card, once.
+  const pending = [...notes];
+  const notesFor = offer => {
+    const own = pending.filter(note => note.offers.includes(`${offer.sellerIndex}:${offer.itemIndex}`));
+    for (const note of own) pending.splice(pending.indexOf(note), 1);
+    return own.map(({ offers, ...note }) => note);
+  };
   const swaps = choosable(choices), undoable = new Map((choices?.chosen || []).map(({ id, demand }) => [id, demand]));
   const chosen = groupSelectedOffersBySeller(result.selectedOffers), costs = new Map(result.sellerCosts.map(cost => [cost.sellerIndex, cost]));
   const picked = new Set(result.selectedOffers.filter(offer => offer.source === 'candidate').map(offer => `${nameKey(offer.sellerName)}|${offer.articleId}`));
@@ -106,7 +114,7 @@ export function planSellers({ result, outcomes = [], check = null, countries = n
   };
 
   const row = ({ seller, sellerIndex }) => {
-    const offers = chosen.get(sellerIndex) || [], adds = offers.filter(offer => offer.source === 'candidate'), kept = offers.filter(offer => offer.source !== 'candidate');
+    const offers = chosen.get(sellerIndex) || [], under = new Map(offers.map(offer => [offer, notesFor(offer)])), adds = offers.filter(offer => offer.source === 'candidate'), kept = offers.filter(offer => offer.source !== 'candidate');
     const cost = costs.get(sellerIndex);
     const leaving = (seller.items || []).map((item, itemIndex) => ({
       item, itemIndex, left: Number(item.quantity || 1) - sum(kept.filter(offer => offer.itemIndex === itemIndex), copiesOf)
@@ -117,7 +125,7 @@ export function planSellers({ result, outcomes = [], check = null, countries = n
       added: sum(adds, copiesOf), removed: sum(leaving, ({ left }) => left), ...readState(check, seller.sellerName),
       shipping: !cost ? '' : isKnown(cost.shippingValue) && Number.isFinite(cost.totalCost) ? panelMoney(cost.shippingValue) : '?', estimated: Boolean(cost) && shippingEstimated(cost, seller),
       total: !cost ? '' : panelMoney(total), value: Number.isFinite(total) ? total : 0, heading: offers.length ? 'In your plan' : '',
-      planned: [...adds, ...kept].map(offer => ({ ...line(offer, { key: `plan-${offer.itemIndex}`, quantity: copiesOf(offer), price: offer.unitPrice, tag: offer.source === 'candidate' ? 'New' : 'Kept' }),
+      planned: [...adds, ...kept].map(offer => ({ ...(under.get(offer)?.length ? { notes: under.get(offer) } : {}), ...line(offer, { key: `plan-${offer.itemIndex}`, quantity: copiesOf(offer), price: offer.unitPrice, tag: offer.source === 'candidate' ? 'New' : 'Kept' }),
         ...(undoable.has(offerId(offer)) ? { action: 'undo', demand: undoable.get(offerId(offer)) } : {}) })),
       swaps: swaps.get(nameKey(seller.sellerName))?.lines || [],
       others: [...leaving.filter(({ item, itemIndex }) => !swaps.get(nameKey(seller.sellerName))?.own.has(offerId({ sellerName: seller.sellerName, articleId: item.articleId, itemIndex }))).map(({ item, itemIndex, left }) => line(item, { key: `left-${itemIndex}`, quantity: left, price: item.price, reason: wizard ? 'Not needed any more' : 'Leaves your cart' })), ...unused(seller.sellerName, seller.items)]
@@ -200,7 +208,7 @@ function buildSeller(seller, run) {
     key: `plan-seller-${seller.key}`, name: seller.name, country: seller.country, marks, shipping: seller.shipping, estimated: seller.estimated, total: seller.total, quiet: !seller.shipping,
     body: [
       seller.warning && el('p', `o-note${seller.mark ? ' warn' : ''}`, seller.mark ? icon('alert') : '', el('span', '', seller.warning)),
-      heading(seller.heading), ...seller.planned.map(offer => offerNode(offer, run)),
+      heading(seller.heading), ...seller.planned.flatMap(offer => [offerNode(offer, run), ...(offer.notes || []).map(note => buyNote(note, run, offer.key))]),
       choices.length > 0 && heading(first, Boolean(seller.heading), 'change to total'), ...choices.flatMap(offer => choiceNodes(offer, run)),
       seller.others.length > 0 && heading(choices.length ? 'Cannot be chosen' : first, Boolean(seller.heading || choices.length)), ...seller.others.map(offer => offerNode(offer, run)),
       !seller.planned.length && !choices.length && !seller.others.length && el('p', 'o-note', 'Nothing from your list'),

@@ -83,6 +83,18 @@ function openPricesFromWatch(entry) {
   watchScroll = window.scrollY;
   return priceGuide?.openScope(entry, () => { showWatchlistView(); window.scrollTo(0, watchScroll); }) ?? false;
 }
+// A version named under a card of the plan: its prices, and Back returns to the plan.
+function openVersion({ idProduct, foil, cardName }) {
+  const metacardId = guideMeta && lookupFor(guideMeta)?.productFor(idProduct)?.idMetacard;
+  if (!metacardId) return toast('No daily prices for this version.');
+  const scroll = window.scrollY;
+  priceGuide?.openCard({ metacardId, name: cardName, scope: String(idProduct), finish: foil ? 'foil' : 'nonfoil' }, () => {
+    hideGuide();
+    q('#optimizerView').classList.remove('hidden');
+    renderPanelSteps();
+    window.scrollTo(0, scroll);
+  });
+}
 const seenSetNames = () => {
   const lookup = guideMeta && lookupFor(guideMeta), names = new Map();
   const captures = stepViews.captures?.view;
@@ -138,7 +150,7 @@ const stepViews = createStepViews({
   context: () => {
     const view = stepView(), missing = unresolvedOfferRows(state.parsed?.sellers || []);
     return {
-      activePage, cartReadAt, offerGroups: lastOfferGroups, accepted: flow.listsAccepted, confirmedPlan, storedPlan, progress: view.progress, planCurrent: isPlanCurrent(view),
+      guide: guideMeta, activePage, cartReadAt, offerGroups: lastOfferGroups, accepted: flow.listsAccepted, confirmedPlan, storedPlan, progress: view.progress, planCurrent: isPlanCurrent(view),
       finished: isPlanDone(view), declared: isWalkDone(view), checked: checkRecord?.status === "ok" && checkRecord.carried !== true, planBusy: preparing, stockLoaded,
       planBlocked: missing.length ? `The ${missing.map(row => `${row.field} of ${row.context}`).join(', ')} could not be read. Read your cart again.` : ''
     };
@@ -151,6 +163,7 @@ const stepViews = createStepViews({
       if (!state.optimizationResult || state.optimizationStale) await preparePlan(true);
       return true;
     },
+    openVersion: version => openVersion(version),
     makePlan: () => dispatchFlow({ type: 'accept-lists', cartKey: lastCartKey }),
     // Reading needs the cart page in front; on any other page the press does nothing.
     readCart: () => (activePage.type === 'cart' ? readCartFromActivePage() : null),

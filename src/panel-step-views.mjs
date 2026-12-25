@@ -2,6 +2,7 @@
 // action to the existing control. The flow itself stays in panel-flow.mjs.
 import { state, elements } from './app-context.mjs?v=20261225z2';
 import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225z2';
+import { createBuyCheck } from './panel-plan-buy.mjs?v=20261225z2';
 import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225z2';
 import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225z2';
 import { createOfferSearch } from './offer-search.mjs?v=20261225z2';
@@ -42,6 +43,8 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     adopt: result => { state.optimizationResult = finishPlan(result); return state.optimizationResult; },
     release: () => controls.release(), createRunner: createChoiceRunner, input: planChoicesInput, changed: quietRedraw, toast
   });
+  const buy = createBuyCheck({ host, redraw: quietRedraw, guide: () => context().guide });
+  let buyShown = null;
   const views = { choices, captures: null, notice: null, primary: null, run, draw, mount, search, whileReading, openReadCart, openList };
   let listWanted = false;
   // "Adjust quantities or printings": the next Cart screen shows the list open.
@@ -85,6 +88,8 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     },
     adjust: () => controls.edit('cart', { listOpen: true }),
     optimize: () => controls.preparePlan(true),
+    'check-buy': () => buy.load(buyShown),
+    'open-version': version => controls.openVersion(version),
     swap: ({ id }) => choices.swap(id),
     'undo-swap': ({ demand }) => choices.undo(demand),
     'undo-swaps': () => choices.undoAll(),
@@ -175,7 +180,8 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
       choices.sync();
       // While something is being worked out, the plan from before stays on screen.
       const result = state.optimizationStale && !waiting ? null : state.optimizationResult;
-      model = planStepModel({ ...common, result, outcomes: stockOutcomes(), check, countries: stockCountries(), choices: choices.view(), confirmed: planCurrent && check.phase !== 'before', busy: planBusy, confirming, blocked: planBlocked,
+      buyShown = buy.model(result);
+      model = planStepModel({ ...common, buy: buyShown, result, outcomes: stockOutcomes(), check, countries: stockCountries(), choices: choices.view(), confirmed: planCurrent && check.phase !== 'before', busy: planBusy, confirming, blocked: planBlocked,
         error: planError.result === state.optimizationResult ? planError.text : '' });
       drawPlanStep(q('#panelPlanView'), model, run);
       // The form that fixes a missing country or shipping price is the app's own.
