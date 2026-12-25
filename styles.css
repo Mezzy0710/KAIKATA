@@ -4345,7 +4345,7 @@ body.surface-panel .w-list{background:var(--card)}
 body.surface-panel .w-list:has(.w-row){border-bottom:1px solid var(--border)}
 body.surface-panel .p-watch details.w-row{border:0;border-top:1px solid var(--border);border-radius:0}
 body.surface-panel .p-watch details.w-row:first-of-type{border-top:0}
-body.surface-panel .p-watch details.w-row > summary{grid-template-columns:18px minmax(0,1fr) auto;gap:2px 8px;padding:12px 16px;font-size:var(--text-base)}
+body.surface-panel .p-watch details.w-row > summary{grid-template-columns:28px 18px minmax(0,1fr) auto;gap:2px 8px;padding:12px 16px;font-size:var(--text-base)}
 body.surface-panel .p-watch details.w-row > summary:hover, body.surface-panel .p-watch details.w-row[open] > summary{background:var(--muted)}
 body.surface-panel .w-row > summary > .more{display:none}
 body.surface-panel .w-glyph{display:inline-flex;color:var(--muted-foreground)}
@@ -4359,7 +4359,7 @@ body.surface-panel :is(.w-glyph,.w-low).good{color:color-mix(in srgb,var(--succe
 body.surface-panel :is(.w-glyph,.w-low,.w-gap).warn{color:color-mix(in srgb,var(--warning) 85%,var(--foreground))}
 body.surface-panel .w-gap{font-weight:500}
 body.surface-panel .w-gap.good{color:color-mix(in srgb,var(--success) 85%,var(--foreground))}
-body.surface-panel .w-under{grid-column:2 / -1;display:grid;gap:4px;padding-top:2px}
+body.surface-panel .w-under{grid-column:3 / -1;display:grid;gap:4px;padding-top:2px}
 body.surface-panel .w-gauge{position:relative;display:block;height:5px;border-radius:3px;background:var(--border)}
 body.surface-panel .w-gauge i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--muted-foreground)}
 body.surface-panel .w-gauge.good i{background:var(--success)}
@@ -4557,3 +4557,19 @@ body.surface-panel .p-mini.on{opacity:1;visibility:visible}
 body.surface-panel .p-mini-end{display:flex;align-items:center;gap:5px;margin-left:auto}
 body.surface-panel .p-skip{flex:0 0 100%;min-height:28px;color:var(--foreground)}
 @media (prefers-reduced-motion:reduce){body.surface-panel *{animation:none!important;transition:none!important}}
+
+/* Card pictures: a camera in a column of its own, the picture floats above or below the row. */
+body.surface-panel span.cam{display:block;width:28px}
+body.surface-panel button.cam{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:calc(var(--radius) * .8);background:transparent;color:var(--muted-foreground);cursor:pointer}
+body.surface-panel button.cam:hover, body.surface-panel button.cam[aria-expanded=true]{background:var(--muted);color:var(--foreground)}
+body.surface-panel.pics-off button.cam{visibility:hidden}
+body.surface-panel .item.has-cam{grid-template-columns:28px auto minmax(0,1fr) auto;column-gap:var(--s2)}
+body.surface-panel .o-row{position:relative}
+body.surface-panel .o-row > .cam{position:absolute;left:9px;top:8px}
+body.surface-panel .w-pictures{padding:0 16px 14px}
+body.surface-panel .pic{position:fixed;z-index:80;padding:6px 6px 0;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);box-shadow:0 10px 30px rgb(0 0 0 / .38);pointer-events:none}
+body.surface-panel .pic-frame{display:grid;place-items:center;overflow:hidden;background:var(--muted);text-align:center;font-size:var(--text-sm)}
+body.surface-panel .pic-frame > *{grid-area:1 / 1}
+body.surface-panel .pic-frame img{width:100%;height:100%;object-fit:contain}
+body.surface-panel .pic-frame img[hidden], body.surface-panel .pic-frame span[hidden]{display:none}
+body.surface-panel .pic p{margin:0;height:24px;line-height:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:var(--text-xs)}

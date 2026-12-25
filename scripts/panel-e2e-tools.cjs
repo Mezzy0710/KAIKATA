@@ -114,4 +114,52 @@ function createShots(report) {
   };
 }
 
-module.exports = { createShots, editCart, plannedCuts };
+// Card pictures: Scryfall is answered here, so no run asks the real one. `requests` lists what was
+// asked; an address with `missing` in it gets "not found".
+async function routePictures(context, { missing = '' } = {}) {
+  const requests = [];
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="488" height="680"><rect width="488" height="680" fill="#456"/></svg>';
+  await context.route(/^https:\/\/api\.scryfall\.com\/cards\/cardmarket\//, route => {
+    requests.push(route.request().url());
+    return missing && route.request().url().includes(`/${missing}?`)
+      ? route.fulfill({ status: 404, body: '' }) : route.fulfill({ contentType: 'image/svg+xml', body: svg });
+  });
+  return requests;
+}
+
+// Every camera below `root` at 360 × 860: the picture is at least 220 px wide, inside the panel and
+// not on its own row. Folds are opened for the measurement and closed again. Returns how many.
+async function checkCameras(panel, root) {
+  const size = panel.viewportSize();
+  await panel.setViewportSize({ width: 360, height: 860 });
+  const open = await panel.evaluate(selector => [...document.querySelectorAll(`${selector} details`)].map(node => {
+    const was = node.open;
+    if (!node.matches('.p-variants')) node.open = true;
+    return was;
+  }), root);
+  const cameras = panel.locator(`${root} button.cam:visible`), count = await cameras.count();
+  for (let index = 0; index < count; index += 1) {
+    const camera = cameras.nth(index);
+    await camera.evaluate((node, i) => node.scrollIntoView({ block: i % 2 ? 'center' : 'nearest' }), index);
+    await camera.focus();
+    await panel.keyboard.press('Enter');
+    await panel.locator('.pic img:not([hidden])').waitFor();
+    const found = await camera.evaluate(node => {
+      const box = element => element.getBoundingClientRect().toJSON();
+      return { row: box(node.closest('.o-row, .item, summary')), pic: box(document.querySelector('.pic')), image: box(document.querySelector('.pic-frame')),
+        width: document.documentElement.clientWidth, height: document.documentElement.clientHeight, name: node.getAttribute('aria-label') };
+    });
+    const { row, pic, image } = found, at = `${root} camera ${index}: ${JSON.stringify(found)}`;
+    if (image.width < 220) throw new Error(`picture too small, ${at}`);
+    if (pic.left < 0 || pic.top < 0 || pic.right > found.width || pic.bottom > found.height) throw new Error(`picture leaves the panel, ${at}`);
+    if (pic.bottom > row.top && pic.top < row.bottom) throw new Error(`picture covers its row, ${at}`);
+    if (!/^Show ./.test(found.name)) throw new Error(`button has no name, ${at}`);
+    await panel.keyboard.press('Escape');
+    if (await panel.locator('.pic').count()) throw new Error(`Escape leaves the picture open, ${at}`);
+  }
+  await panel.evaluate(({ selector, open }) => [...document.querySelectorAll(`${selector} details`)].forEach((node, index) => { node.open = open[index]; }), { selector: root, open });
+  await panel.setViewportSize(size);
+  return count;
+}
+
+module.exports = { createShots, editCart, plannedCuts, routePictures, checkCameras };

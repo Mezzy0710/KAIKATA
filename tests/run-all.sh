@@ -56,6 +56,7 @@ TEST_FILES=(
   "tests/parser-mobile-overview-seller-names.mjs"
   "tests/parser-seller-name-mapping.mjs"
   "tests/package-extension.mjs"
+  "tests/panel-card-picture.mjs"
   "tests/page-health.mjs"
   "tests/page-captures.mjs"
   "tests/offer-demand-adapter.mjs"

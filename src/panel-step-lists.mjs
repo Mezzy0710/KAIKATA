@@ -1,9 +1,10 @@
 // The wants list part of the Cart screen (panel-step-cart.mjs). The model reads the applied wants capture and the app's own
 // quantities; every action goes back to an existing control (see panel-flow.mjs).
-import { chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225x';
-import { captureAge } from './page-captures.mjs?v=20261225x';
-import { makeVariantKey } from './offer-groups.mjs?v=20261225x';
-import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261225x';
+import { chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225z';
+import { captureAge } from './page-captures.mjs?v=20261225z';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225z';
+import { makeVariantKey } from './offer-groups.mjs?v=20261225z';
+import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261225z';
 
 // Offered where a list row shows no minimum condition. "Any is fine" stays beside them.
 const CONDITION_CHOICES = ['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'];
@@ -62,6 +63,13 @@ function detailsFor(want, reasons, rule) {
   return parts;
 }
 
+// The printing whose picture a row shows: the one the want names, else the cheapest copy in the cart.
+function pictureOf(group, want) {
+  if (want?.productPath === 'product' && want.idProduct) return { productId: String(want.idProduct), set: want.expansion || '' };
+  const cheapest = (group?.offers || []).filter(offer => offer.productId).sort((a, b) => a.unitPrice - b.unitPrice)[0];
+  return cheapest ? { productId: String(cheapest.productId), set: cheapest.setName || '' } : { productId: String(want?.idProduct || ''), set: '' };
+}
+
 function variantsOf(group, preferences) {
   const variants = new Map();
   for (const offer of group?.offers || []) {
@@ -92,7 +100,7 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
   const go = { label: 'Make a plan', action: 'accept-lists', disabled: false, note: '' };
   // Without a wants list a Wizard result fixes its own copy counts (see optimize-run.mjs).
   const canEdit = editable && !(parsed?.source === 'wizard-capture' && !demandGroups);
-  const quantity = group => ({ qtyKey: group.cardName, qty: desired[group.cardName] ?? 1, editQty: canEdit, inCart: Number(group.requiredQuantity) || 0, variants: variantsOf(group, preferences) });
+  const quantity = (group, want) => ({ picture: pictureOf(group, want), qtyKey: group.cardName, qty: desired[group.cardName] ?? 1, editQty: canEdit, inCart: Number(group.requiredQuantity) || 0, variants: variantsOf(group, preferences) });
 
   if (choosing || (!applied && !accepted)) {
     const age = captureAge(entry?.capture, now);
@@ -139,7 +147,7 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
       // Without a matching copy, or without a quantity, the row is left out rather than widened.
       ...(review ? { question: choosable ? questionText(reasons).replace('Which condition?', 'Lowest condition?') : questionText(reasons), answer: group && !reasons.some(reason => /quantity/.test(reason)) ? 'Any is fine' : 'Leave it out' } : {}),
       why: absent ? ambiguity.reasons.includes(ABSENT[1]) ? 'Only another printing is there.' : '' : why,
-      ...(group ? quantity(group) : { qtyKey: '', qty: want.quantity ?? '?', editQty: false, inCart: 0, variants: [] })
+      ...(group ? quantity(group, want) : { picture: pictureOf(null, want), qtyKey: '', qty: want.quantity ?? '?', editQty: false, inCart: 0, variants: [] })
     };
   });
   const kept = (demandGroups || []).filter(group => group.notOnList).map(group => ({ key: `kept-${group.cardName}`, name: group.displayCardName || group.cardName, ...quantity(group) }));
@@ -178,6 +186,8 @@ function detailLine(details) {
   return line;
 }
 
+const camera = (row, at = 'list') => cameraButton({ ...row.picture, name: row.name, key: `${at}-${row.key}` });
+
 function rowNode(row, model, run) {
   const info = el('span', 'p-min', el('span', 'title', row.name),
     detailLine(row.details),
@@ -188,7 +198,7 @@ function rowNode(row, model, run) {
     ? button('btn btn-sm btn-outline', 'Accept', () => run('accept', { key: row.key }), `accept-${row.key}`)
     : row.review || row.why ? '' : ready;
   if (end?.dataset?.key) { end.dataset.acceptWant = row.key; end.setAttribute('aria-label', `Accept ${row.name}`); }
-  const node = el('div', `item${row.review ? ' warn' : ''}`, quantityNode(row, run), info, el('span', 'end', end));
+  const node = el('div', `item has-cam${row.review ? ' warn' : ''}`, camera(row), quantityNode(row, run), info, el('span', 'end', end));
   if (row.chosen && model.editable) info.append(button('link-btn p-start', 'Change condition', () => run('condition', { key: row.key, code: null }), `condition-change-${row.key}`));
   if (row.variants.length) {
     const body = row.variants.map((variant, index) => el('label', 'p-variant', el('span', '', variant.text),
@@ -215,7 +225,7 @@ export function listQuestions(model, run) {
       end.dataset.acceptWant = row.key;
       end.setAttribute('aria-label', `${row.answer}: ${row.name}`);
     }
-    const item = el('div', 'item', el('span', 'qty', `${row.qty}×`), info, el('span', 'end', end));
+    const item = el('div', 'item has-cam', camera(row, 'ask'), el('span', 'qty', `${row.qty}×`), info, el('span', 'end', end));
     // All seven need the whole width of the row to stay on one line at 360 px.
     if (model.editable && row.conditions.length) item.append(el('div', 'p-choose', ...row.conditions.map(code => {
       const choice = button('btn btn-sm btn-outline', code, () => run('condition', { key: row.key, code }), `condition-${row.key}-${code}`);
@@ -282,7 +292,7 @@ export function listFold(model, run) {
     rows(model.rows.filter(row => !row.review)),
     model.absent.length > 0 && disclosure('lists-absent', false, [el('span', 'p-min', model.absentTitle), ''], [
       el('p', 'p-note-row', 'They are not part of the plan.'),
-      ...model.absent.map(row => el('div', 'item', el('span', 'qty', `${row.qty}×`), el('span', 'p-min', el('span', 'title', row.name), detailLine(row.details), row.why && el('span', 'meta p-block', row.why)), ''))]),
+      ...model.absent.map(row => el('div', 'item has-cam', camera(row), el('span', 'qty', `${row.qty}×`), el('span', 'p-min', el('span', 'title', row.name), detailLine(row.details), row.why && el('span', 'meta p-block', row.why)), ''))]),
     model.kept.length > 0 && disclosure('lists-kept', true, [el('span', '', 'Not on this list, kept'), el('span', 'p-hint', String(model.kept.length))],
       [el('p', 'p-hint', 'These cards are in your cart, so the plan keeps them. Set 0 to leave one out.'), ...model.kept.map(row => rowNode(row, model, run))]),
     reread && el('p', 'p-note-row', reread)]);
