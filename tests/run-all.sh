@@ -71,6 +71,7 @@ TEST_FILES=(
   "tests/seller-page-address.mjs"
   "tests/panel-plan-choices.mjs"
   "tests/panel-plan-swaps.mjs"
+  "tests/panel-plan-reload.mjs"
   "tests/panel-plan-figures.mjs"
   "tests/panel-steps.mjs"
   "tests/panel-step-views.mjs"

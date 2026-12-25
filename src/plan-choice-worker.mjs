@@ -5,7 +5,7 @@ import { state } from "./app-context.mjs?v=20261225b";
 import { optimizeCart } from "./cart-optimizer.mjs?v=20261225b";
 import { preferenceFilter } from "./demand-fill.mjs?v=20261225b";
 import { makeVariantKey } from "./offer-groups.mjs?v=20261225b";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261225b";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261225u";
 import { createChoiceEngine } from "./plan-choice-engine.mjs?v=20261225b";
 
 function createChoices({ offerGroups, every, context, ...input }) {
