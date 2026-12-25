@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261225y2';
-import { stageNumber } from '../src/panel-steps.mjs?v=20261225y2';
+import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261225y4';
+import { stageNumber } from '../src/panel-steps.mjs?v=20261225y4';
 const cart = { parsed: { sellers: [{}] }, activePage: 'cart' };
 const pastLists = { ...cart, panelFlow: { listsAccepted: true } };
 const pastStock = { ...cart, candidateSellers: [{}], panelFlow: { listsAccepted: true, syncDone: true } };
@@ -40,9 +40,9 @@ assert.equal(homeTileStatus({ activePage: 'other' }).optimizer, 'No cart yet');
   const tiles = root.children[1].children;
   assert.match(tiles[0].text, /Cart Optimizer.*Step 2 of 3.*Fits this page/);
   assert.match(tiles[1].text, /Watchlist.*1 price hit/);
-  assert.match(tiles[2].text, /Price Guide.*Coming later/);
-  assert.deepEqual([tiles[2].click, tiles[2].getAttribute('aria-disabled'), tiles[2].children.length], [undefined, 'true', 2], 'no action and no chevron');
-  tiles[0].click(); assert.deepEqual(opened, ['optimizer']);
+  assert.match(tiles[2].text, /Price Guide.*No prices yet/);
+  assert.deepEqual([tiles[2].getAttribute('aria-disabled'), tiles[2].children.length], [null, 3], 'the tile opens');
+  tiles[0].click(); tiles[2].click(); assert.deepEqual(opened, ['optimizer', 'guide']);
   assert.doesNotMatch(root.text, /of 6/);
 }
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
@@ -55,6 +55,10 @@ for (const file of ['captures', 'shell', 'flow', 'home', 'step-cart', 'step-list
 assert.match(css, /surface-panel \.tiles\{[^}]*grid-auto-rows:1fr/, 'all tiles are as high as the highest');
 for (const [hits, watches, text] of [[0, 0, 'No watches yet'], [0, 1, '1 watch, no price hit'], [0, 5, '5 watches, no price hit'], [1, 5, '1 price hit'], [4, 5, '4 price hits']]) assert.equal(homeTileStatus({}, { hits, watches }).watchlist, text);
 assert.equal(homeTileStatus({}, { failed: true }).watchlist, 'Could not be read');
+const day = Date.parse('2026-12-25T08:00Z');
+assert.equal(homeTileStatus({ guideDay: '2026-12-25' }, {}, day).guide, 'Prices from today');
+assert.equal(homeTileStatus({ guideDay: '2026-12-23' }, {}, day).guide, 'Prices from 23 Dec');
+assert.equal(homeTileStatus({ guideDay: '' }, {}, day).guide, 'No prices yet');
 const now = Date.parse('2026-12-21T12:00Z');
 for (const [days, age] of [[0, 'today'], [1, 'yesterday'], [8, '8 days ago']]) {
   const savedAt = now - days * 86400000;

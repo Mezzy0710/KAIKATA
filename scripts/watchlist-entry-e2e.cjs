@@ -2,7 +2,9 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { routePictures, checkCameras } = require("./panel-e2e-tools.cjs");
+const { createShots, routePictures, checkCameras } = require("./panel-e2e-tools.cjs");
+let failed = 0;
+const shots = createShots((name, ok, detail) => { if (!ok) { failed += 1; console.error("✗", name, detail); } else console.log("✓", name); });
 const ext = path.resolve(__dirname, "../dist/kaikata-extension");
 (async () => {
   const context = await chromium.launchPersistentContext("", {
@@ -11,9 +13,19 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
   });
   try {
     context.setDefaultTimeout(8000);
+    // Invented public price files: 100 days of two printings of one card.
+    const { addDays, dayOf, publish } = await import("../tests/helpers/price-files.mjs");
+    const today = new Date().toISOString().slice(0, 10), history = [];
+    for (let back = 99; back >= 0; back -= 1) {
+      const low = 2800 + (99 - back) * 4;
+      history.push(dayOf(addDays(today, -back), { 1: [low + 170, 0, low, 0], 2: [4200, 0, 3900, 0] }));
+    }
+    const files = publish(history, { createdAt: day => `${day}T00:00:01+0000` }).files;
     const wants = "https://www.cardmarket.com/en/Magic/Wants/90000001";
     const product = "https://www.cardmarket.com/en/Magic/Products/Singles/Test/Card";
     await context.route(/^https?:/, route => {
+      const file = route.request().url().split("https://raw.githubusercontent.com/Mezzy0710/kaikata-prices/main/")[1];
+      if (file && files.has(file)) return route.fulfill({ body: files.get(file), headers: { "access-control-allow-origin": "*" } });
       if (route.request().url() === wants) return route.fulfill({
         path: path.resolve(__dirname, "../tests/fixtures/pages-2026-12/wants-list.html")
       });
@@ -43,8 +55,8 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     const { compactPriceGuide } = await import("../src/price-guide-loader.mjs");
     const guide = compactPriceGuide({
       savedAt: Date.now(),
-      priceGuide: { createdAt: new Date().toISOString(), priceGuides: [{ idProduct: 1, low: 29.5, trend: 31.2 }] },
-      productList: { createdAt: new Date().toISOString(), products: [{ idProduct: 1, name: "Fixture Cavern (V.1)", idExpansion: 10, idMetacard: 500 }] }
+      priceGuide: { createdAt: new Date().toISOString(), priceGuides: [{ idProduct: 1, low: 29.5, trend: 31.2 }, { idProduct: 2, low: 39, trend: 42 }] },
+      productList: { createdAt: new Date().toISOString(), products: [{ idProduct: 1, name: "Fixture Cavern (V.1)", idExpansion: 990001, idMetacard: 500 }, { idProduct: 2, name: "Fixture Cavern (V.2)", idExpansion: 990002, idMetacard: 500 }] }
     });
     const panel = await context.newPage();
     await panel.setViewportSize({ width: 360, height: 900 });
@@ -95,15 +107,31 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     await view.getByRole("button", { name: "Back" }).click();
     assert.equal(await checkCameras(panel, "#panelWatchlist"), 1);
     // Switched off: no camera, no request, and the choice survives a reload.
-    await view.getByLabel("Card pictures").uncheck();
+    // The switches are in the Price Guide.
+    const guideView = panel.locator("#panelGuide");
+    const openGuide = async () => {
+      await panel.locator("#panelGoHome").click();
+      await panel.getByRole("button", { name: /^Price Guide/ }).click();
+      await guideView.locator('details[data-key="guide-settings"]').waitFor();
+      if (!(await guideView.locator('details[data-key="guide-settings"]').evaluate(node => node.open))) await guideView.getByText("Pictures and daily prices").click();
+    };
+    const openWatchlist = async () => {
+      await panel.locator("#panelGoHome").click();
+      await panel.getByRole("button", { name: /^Watchlist/ }).click();
+    };
+    await openGuide();
+    await guideView.getByLabel("Card pictures").uncheck();
+    await openWatchlist();
     assert.equal(await camera.count(), 0);
     await panel.reload();
     await panel.waitForSelector("#panelHeader[aria-busy=false]");
     await panel.getByRole("button", { name: /^Watchlist/ }).click();
     await view.getByText("Prices from today").waitFor();
-    assert.equal(await view.getByLabel("Card pictures").isChecked(), false);
     assert.equal(await camera.count(), 0);
-    await view.getByLabel("Card pictures").check();
+    await openGuide();
+    assert.equal(await guideView.getByLabel("Card pictures").isChecked(), false);
+    await guideView.getByLabel("Card pictures").check();
+    await openWatchlist();
     assert.equal(await camera.count(), 1);
     console.log("✓ Card pictures: only on rest, fits at 360 px, keyboard, pin, switch");
     console.log("✓ Panel watchlist: card search, any printing, saved without a product ID");
@@ -144,6 +172,42 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     await opened;
     await shocks.getByText("Up to date").waitFor();
     console.log("✓ Price shock emails: wants list and watch in one prefilled GitHub issue");
+    // The Price Guide: Home → search → card → printing → watch it → Watchlist → Prices → Back.
+    await panel.locator("#panelGoHome").click();
+    const tile = panel.getByRole("button", { name: /^Price Guide/ });
+    assert.match(await tile.innerText(), /Prices from today/);
+    await tile.click();
+    await guideView.getByRole("searchbox", { name: "Search any card" }).fill("cavern");
+    await guideView.getByRole("button", { name: /^Fixture Cavern/ }).press("Enter");
+    await guideView.getByRole("heading", { name: "Fixture Cavern" }).waitFor();
+    await guideView.locator(".chart").waitFor();
+    assert.match(await guideView.innerText(), /€31[.]20\s+[\s\S]*offers from €29[.]50[\s\S]*A week ago[\s\S]*ALL PRINTINGS|€31[.]20[\s\S]*All printings/i);
+    await guideView.locator(".chart").focus();
+    await panel.keyboard.press("ArrowLeft");
+    assert.equal(await guideView.locator(".ctip").isVisible(), true);
+    await shots(panel, "price-view");
+    await guideView.getByRole("button", { name: /print 2/ }).filter({ hasText: "€42" }).press("Enter");
+    await guideView.getByText("€42.00").first().waitFor();
+    assert.equal(await guideView.getByRole("combobox", { name: "Printing" }).inputValue(), "2");
+    await guideView.getByRole("button", { name: "Watch this card" }).click();
+    assert.equal(await view.getByLabel("Tell me at or below").inputValue(), "39.00");
+    await view.getByRole("button", { name: "Back" }).click();
+    await guideView.getByRole("button", { name: "Watch this card" }).click();
+    await panel.getByRole("button", { name: "Save watch" }).click();
+    await guideView.getByRole("button", { name: "Change my price" }).waitFor();
+    await guideView.getByRole("button", { name: "Back" }).click();
+    await shots(panel, "price-guide");
+    await openWatchlist();
+    const row = view.locator("[data-panel-watch]").filter({ hasText: "€39.00" });
+    await row.locator("summary").click();
+    await row.locator(".chart").waitFor();
+    await shots(panel, "watch-open");
+    await row.getByRole("button", { name: "Prices" }).click();
+    await guideView.getByRole("button", { name: "Change my price" }).waitFor();
+    await guideView.getByRole("button", { name: "Back" }).click();
+    assert.equal(await row.evaluate(node => node.open), true, "back to the same open row");
+    assert.equal(failed, 0);
+    console.log("✓ Price Guide: search, card, printing, watch, chart keys, Prices and Back");
     console.log("✓ Wants opens a draft and product reuses the existing app tab");
   } finally { await context.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

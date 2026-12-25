@@ -146,7 +146,7 @@ async function checkCameras(panel, root) {
     await panel.locator('.pic img:not([hidden])').waitFor();
     const found = await camera.evaluate(node => {
       const box = element => element.getBoundingClientRect().toJSON();
-      return { row: box(node.closest('.o-row, .item, summary')), pic: box(document.querySelector('.pic')), image: box(document.querySelector('.pic-frame')),
+      return { row: box(node.closest('.o-row, .item, .pg-line, .pg-picker, summary')), pic: box(document.querySelector('.pic')), image: box(document.querySelector('.pic-frame')),
         width: document.documentElement.clientWidth, height: document.documentElement.clientHeight, name: node.getAttribute('aria-label') };
     });
     const { row, pic, image } = found, at = `${root} camera ${index}: ${JSON.stringify(found)}`;

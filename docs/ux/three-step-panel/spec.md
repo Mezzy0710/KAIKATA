@@ -30,7 +30,7 @@ Widths 360 to 420 px. Contrast at least 4.5:1 in light and dark. Everything work
 
 ## 3. Header and Home
 - Header: K logo, Home, Start over (once something was read), the open Cardmarket page, light/dark. Below it three labeled segments: done with a check mark, current in Vermilion, later ones gray and not clickable.
-- Home: Cart Optimizer (status "Step 2 of 3"), Watchlist (price hits), Price Guide ("Coming later"). Footer: "Never buys. Changes your cart only when you press Add."
+- Home: Cart Optimizer (status "Step 2 of 3"), Watchlist (price hits), Price Guide ("Prices from today", "Prices from 23 Dec" or "No prices yet"). Footer: "Never buys. Changes your cart only when you press Add."
 - The panel opens on Home, as today.
 
 ## 4. Cart
@@ -102,4 +102,4 @@ Decided by the owner on 24 December 2026: KAIKATA may change the real cart, with
 The filter only brings the offer onto the page; article ID, price and condition are still checked. With no hit, open the page once more with the name alone. Only then is the offer sold.
 
 ## 9. Not part of this build
-Suggested sellers, notes on cheaper versions, price jump emails in the new look, a pickup list, keep or avoid a seller, Price Guide. The calculations of the first three exist and must keep working.
+Suggested sellers, notes on cheaper versions, price jump emails in the new look, a pickup list, keep or avoid a seller. The calculations of the first three exist and must keep working.

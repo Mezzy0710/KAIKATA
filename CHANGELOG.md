@@ -3,6 +3,11 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.2.0
+
+- Price Guide: the third tile on Home opens it. Search any card, or pick one you watch or had in your last cart. A card shows its usual price, the lowest offer, whether that is low, normal or high for the last 90 days, the price line, what it cost a week, a month and three months ago, and all printings.
+- Watchlist: an opened row shows a small price line and a "Prices" button. The switches "Card pictures" and "Update prices once a day" moved to the Price Guide.
+
 ## 3.1.0
 
 - Price history: KAIKATA keeps the daily prices of all cards since September 2026, usual price and lowest offer, regular and foil. It loads them from public price files the first time you open the Watchlist (about 7 MB), then once a day only what is new (about 0.1 MB). The same file brings today's prices into the Watchlist and the price alerts, so "Refresh" (47 MB) is only needed for new cards. The switch "Update prices once a day" in the Watchlist turns it off.

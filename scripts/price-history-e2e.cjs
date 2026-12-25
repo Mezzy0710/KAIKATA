@@ -93,7 +93,11 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     await panel.waitForTimeout(300);
     assert.deepEqual(asked, [], "today's prices are there: no question");
     assert.equal((await stored("kaikataWatchAlertsV1")).history.length, 1);
-    await view.getByLabel("Update prices once a day").uncheck();
+    // The switch is in the Price Guide.
+    await panel.locator("#panelGoHome").click();
+    await panel.getByRole("button", { name: /^Price Guide/ }).click();
+    await panel.locator("#panelGuide").getByText("Pictures and daily prices").click();
+    await panel.locator("#panelGuide").getByLabel("Update prices once a day").uncheck();
     await panel.waitForFunction(async () => (await chrome.storage.local.get("kaikataPriceFilesV1")).kaikataPriceFilesV1?.daily === false);
     assert.deepEqual(errors, []);
     console.log("✓ Next day: one small file, one price alert, switch saved");

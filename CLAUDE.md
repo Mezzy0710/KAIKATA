@@ -25,6 +25,10 @@ The panel is for the extension page only, always opens on Home, and Home reads "
 One price everywhere: if the newest public day is newer than the stored guide, `extension/worker.mjs` writes its prices into `kaikataPriceGuideV1` (`withPublicDay`), and the alerts check as after a refresh. Never read the guide again where it is in memory: it has 6 MB.
 Known limits: that one write a day stalls the panel for up to a second (Chrome hands the old and the new guide to every page that listens to storage), like "Refresh" does. The files begin on 22 Sep 2026, lowest offers on 21 Dec, 14 Oct is missing. Tests: `price-files.mjs`, `price-history.mjs`, `scripts/price-history-e2e.cjs` (invented files).
 
+**Price Guide screens (3.2.0):** Home's third tile. `panel-price-model.mjs` (pure) builds the price view, the Price Guide lists and the watch row's line; `panel-price-view.mjs` draws the view and the chart; `panel-price-guide.mjs` is the view `#guideView` with its Back (to the list, or to the Watchlist it was opened from) and the two switches. Today's numbers come from the stored price guide, older days from `price-history.mjs`; `withToday` makes the guide's day the end of the line. `insights.mjs`, `blips.mjs`, `market-stats.mjs` are the statistics: facts only, no advice.
+The cheapest printing here is the one with the lowest usual price; "offers from" is the lowest offer of all usable printings. The Watchlist row instead shows both prices of the printing with the lowest offer (PR 128), so the two "usual" numbers can differ for an any-printing watch.
+Tests: `price-statistics.mjs`, `panel-price-model.mjs`, `panel-price-guide.mjs`, `scripts/watchlist-entry-e2e.cjs`.
+
 **2.9.0 panel redesign, part C1 (Cart, Lists, Watchlist):** each view is a pure model plus a DOM builder (`src/panel-step-cart.mjs`, `panel-step-lists.mjs`, `panel-watchlist.mjs`, shared helpers in `panel-view.mjs`: `textContent` only, redraw only when the model changed). `panel-step-views.mjs` feeds them and sends every action to an existing control; the old sections (`.forge-intro-panel`, `#desiredCardsSection`, `#panelCaptures` on these two steps, `.watchlist-panel`) stay in the DOM as hidden action targets. A read cart stays open until "Use this cart". `initPanelCaptures` reports its state and actions through `onChange(api)`; `wantsApplied` (`{ listId, overrides }`, or null without a list) in the panel state is additive. The price guide cache has an additive `names` map (idMetacard → card name) for the card search, so a guide saved before 2.9.0 must be refreshed once. Panel money is `€324.13` (`panelMoney`). `tests/panel-step-views.mjs` checks 4.5:1 text contrast from the tokens in both modes.
 Known limits: any-printing watches show prices but never raise a price hit (signals and offers match by product ID); the product list has no set names, so printings read "Set no. N" unless a read page names the set; `offer-demand-adapter.mjs` compares the wants list's condition codes ("EX") with full names, so it flags "condition cannot be compared" on most rows. Plan, Add and Check are still to come (part C2b).
 
@@ -267,6 +271,10 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── shock-email-list.mjs        # Cards for price shock emails: list text and prefilled GitHub issue (pure)
 │   ├── panel-shock-emails.mjs      # "Price shock emails" section of the panel Watchlist
 │   ├── panel-watchlist.mjs         # Panel Watchlist: daily prices, watches, name-search form
+│   ├── insights.mjs, blips.mjs, market-stats.mjs  # Price history statistics (pure)
+│   ├── panel-price-model.mjs       # Price of a card, Price Guide lists, watch line (pure)
+│   ├── panel-price-view.mjs        # DOM of the price view and the chart
+│   ├── panel-price-guide.mjs       # Price Guide view: search, card, switches, Back
 │   ├── panel-flow.mjs              # Side panel: page chip, Read cart, step cards/bar, restore/persist panel state (DOM + state)
 │   ├── app.mjs                     # Entry point: boot, render, ui.render wiring, __testing (imports the modules below)
 │   ├── app-context.mjs             # The shared `state`, `elements`, `hasDom`, and the `ui = { render }` bus
@@ -412,6 +420,9 @@ node tests/plan-hold.mjs
 node tests/plan-hold-choices.mjs
 node tests/seller-page-address.mjs
 node tests/panel-captures.mjs
+node tests/price-statistics.mjs
+node tests/panel-price-model.mjs
+node tests/panel-price-guide.mjs
 node tests/wizard-list-match.mjs
 node tests/panel-step-views.mjs
 node tests/panel-step-stock.mjs

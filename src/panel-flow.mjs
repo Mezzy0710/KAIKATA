@@ -1,18 +1,18 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
-import { state, elements, ui } from "./app-context.mjs?v=20261225y2";
-import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225y2";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261225y2";
-import { createStore } from "./store.mjs?v=20261225y2";
-import { detectPageType } from "./page-type.mjs?v=20261225y2";
-import { setMessage } from "./view-helpers.mjs?v=20261225y2";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225y2";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261225y2";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225y2";
-import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225y2";
-import { captureNotes } from "./candidate-impact.mjs?v=20261225y2";
-import { createStockStep } from "./panel-step-stock.mjs?v=20261225y2";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225y2";
+import { state, elements, ui } from "./app-context.mjs?v=20261225y4";
+import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225y4";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261225y4";
+import { createStore } from "./store.mjs?v=20261225y4";
+import { detectPageType } from "./page-type.mjs?v=20261225y4";
+import { setMessage } from "./view-helpers.mjs?v=20261225y4";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225y4";
+import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261225y4";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225y4";
+import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225y4";
+import { captureNotes } from "./candidate-impact.mjs?v=20261225y4";
+import { createStockStep } from "./panel-step-stock.mjs?v=20261225y4";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225y4";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -30,36 +30,76 @@ import {
   sellerFromOffersUrl,
   summarizeConfirmedPlan,
   walkKeyOf
-} from "./panel-steps.mjs?v=20261225y2";
-import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225y2";
-import { buildHold, planBase } from "./plan-hold.mjs?v=20261225y2";
-import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261225y2";
-import { initPanelTheme } from "./panel-theme.mjs?v=20261225y2";
-import { initCardPictures } from "./panel-card-picture.mjs?v=20261225y2";
-import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225y2";
-import { createStepViews } from "./panel-step-views.mjs?v=20261225y2";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225y2";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225y2";
+} from "./panel-steps.mjs?v=20261225y4";
+import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225y4";
+import { buildHold, planBase } from "./plan-hold.mjs?v=20261225y4";
+import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261225y4";
+import { initPanelTheme } from "./panel-theme.mjs?v=20261225y4";
+import { initCardPictures } from "./panel-card-picture.mjs?v=20261225y4";
+import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225y4";
+import { createStepViews } from "./panel-step-views.mjs?v=20261225y4";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225y4";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225y4";
+import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225y4";
+import { guideDay, lookupFor } from "./panel-price-model.mjs?v=20261225y4";
 import { PRICE_GUIDE_STORAGE_KEY } from "./price-guide.mjs";
 import { createPriceHistory } from "./price-history.mjs";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225y2";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225y4";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225y2";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225y4";
 
 let stockLoaded = false; // the stock and the wants list are back after the start
 let homeVisible = true, watchSummary = {}, guideMeta, cartReadAt = null, restoringCart = false;
 function showPanelView(id) {
+  if (id !== 'watchlist') watchlist?.dropForm();
+  if (id === 'guide') { priceGuide?.openStart(); return; }
   homeVisible = id === 'home';
   q('#panelHome').classList.toggle('hidden', !homeVisible);
-  if (homeVisible) { q('#optimizerView').classList.add('hidden'); q('#watchlistView').classList.add('hidden'); }
+  if (homeVisible) { q('#optimizerView').classList.add('hidden'); q('#watchlistView').classList.add('hidden'); hideGuide(); }
   else q(id === 'watchlist' ? '#openWatchlistView' : '#openOptimizerView').click();
   renderPanelSteps();
 }
+// The Price Guide is a view of its own; the other views hide while it is up.
+function showGuideView() {
+  homeVisible = false;
+  for (const id of ['#panelHome', '#optimizerView', '#watchlistView']) q(id).classList.add('hidden');
+  q('#guideView').classList.remove('hidden');
+  drawHeader();
+}
+function hideGuide() {
+  q('#guideView').classList.add('hidden');
+  priceGuide?.hide();
+}
+function showWatchlistView() {
+  hideGuide();
+  q('#watchlistView').classList.remove('hidden');
+}
+// The price view reaches the watch form on the Watchlist and comes back.
+function openWatchForm(prefill, done) {
+  showWatchlistView();
+  watchlist.openForm(prefill, done);
+}
+let watchScroll = 0;
+function openPricesFromWatch(entry) {
+  watchScroll = window.scrollY;
+  return priceGuide?.openScope(entry, () => { showWatchlistView(); window.scrollTo(0, watchScroll); }) ?? false;
+}
+const seenSetNames = () => {
+  const lookup = guideMeta && lookupFor(guideMeta), names = new Map();
+  const captures = stepViews.captures?.view;
+  for (const item of [...(captures?.lists || []).flatMap(list => list.capture?.data.wants || []), ...(captures?.wizard?.data.sellers || []).flatMap(seller => seller.articles || [])]) {
+    const set = lookup?.productFor(item.idProduct)?.idExpansion;
+    if (item.expansion && set != null) names.set(set, item.expansion);
+  }
+  return names;
+};
+const cartCardNames = () => (state.parsed?.sellers || []).flatMap(seller => seller.items.map(item => item.cardName));
 async function refreshHomeData() {
   try {
     const data = await loadHomeData(host.storage, Date.now(), guideMeta);
     ({ watchSummary, guideMeta } = data);
     watchlist?.update({ guide: guideMeta, entries: data.entries, alerts: data.alerts });
+    priceGuide?.update({ guide: guideMeta, entries: data.entries });
   } catch (error) {
     watchSummary = { failed: true };
     watchlist?.update({ guide: guideMeta, error: `Your saved watchlist could not be read: ${error.message}` });
@@ -69,8 +109,8 @@ async function refreshHomeData() {
 }
 // The public price files, the one thing that loads without a press (price-history.mjs decides what is due).
 let prices = null;
-const pricesOpened = () => prices?.open({ view: !q('#watchlistView').classList.contains('hidden'), guide: guideMeta });
-let savedWants, watchlist = null;
+const pricesOpened = () => prices?.open({ view: !q('#watchlistView').classList.contains('hidden') || !q('#guideView').classList.contains('hidden'), guide: guideMeta });
+let savedWants, watchlist = null, priceGuide = null;
 const stock = createStockStep({
   host, dispatchFlow: action => dispatchFlow(action), redraw: () => renderPanelSteps(),
   read: () => ({
@@ -273,13 +313,16 @@ export async function initPanel() {
     else q(`[data-step-primary="${lastRendered}"]`)?.click();
   });
   for (const id of ['#openWatchlistView', '#openOptimizerView']) q(id).addEventListener('click', () => {
-    homeVisible = false; q('#panelHome').classList.add('hidden');
+    homeVisible = false; q('#panelHome').classList.add('hidden'); hideGuide();
   });
   // Watch intents open the existing view directly rather than clicking navigation.
   new MutationObserver(() => {
-    if (!q('#watchlistView').classList.contains('hidden')) { homeVisible = false; q('#panelHome').classList.add('hidden'); pricesOpened(); }
+    if (!q('#watchlistView').classList.contains('hidden')) { homeVisible = false; q('#panelHome').classList.add('hidden'); hideGuide(); pricesOpened(); }
     drawHeader();
   }).observe(q('#watchlistView'), { attributes: true, attributeFilter: ['class'] });
+  // A cart that was just read opens the optimizer over the Price Guide.
+  new MutationObserver(() => { if (!q('#optimizerView').classList.contains('hidden')) hideGuide(); })
+    .observe(q('#optimizerView'), { attributes: true, attributeFilter: ['class'] });
   await stock.init();
   // The plan is confirmed by a button in the plan card, but the cart tab and other panels
   // write it too: follow the stored plan.
@@ -298,7 +341,9 @@ export async function initPanel() {
   await refreshActivePage();
   refreshConfirmedPlan();
   prices = createPriceHistory({ storage: host.storage });
-  watchlist = initPanelWatchlist({ host, prices, view: q('#watchlistView'), toast, pictures: initCardPictures({ storage: host.storage }), captures: () => stepViews.captures?.view, refresh: refreshHomeData });
+  const pictures = initCardPictures({ storage: host.storage });
+  watchlist = initPanelWatchlist({ host, prices, view: q('#watchlistView'), toast, pictures, captures: () => stepViews.captures?.view, refresh: refreshHomeData, openPrices: openPricesFromWatch });
+  priceGuide = initPriceGuide({ host, prices, view: q('#guideView'), toast, pictures, setNames: seenSetNames, cartNames: cartCardNames, openWatch: openWatchForm, leave: back => back(), show: showGuideView });
   await initPanelCaptures(host, { saved: savedWants, mayUseList: () => !flow.listsAccepted, onChange: api => { stepViews.captures = api; watchlist?.redraw(); renderPanelSteps(); schedulePanelPersist(); } });
   await refreshHomeData();
   await stock.refresh();
@@ -528,7 +573,7 @@ export function renderPanelSteps() {
   lastRendered = open;
   if (STEP_IDS.indexOf(open) >= STEP_IDS.indexOf("plan") && (!state.optimizationResult || state.optimizationStale)) void preparePlan();
 
-  renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view) }, watchSummary, showPanelView);
+  renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view), guideDay: guideDay(guideMeta) }, watchSummary, showPanelView);
   if (!stepViews.choices.pending()) for (const resolve of waitingForChoices.splice(0)) resolve();
   drawHeader();
   drawStepBar(steps, view, dispatchFlow, () => clearPanelPlan(lastRendered));
