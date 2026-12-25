@@ -98,7 +98,7 @@ function cardPage(url, { name, from, obeys = true, article }) {
     await shots(panel, 'cards-3-after');
     const found = plan.locator('.s-row', { hasText: 'Cavern of Souls' }).first();
     await found.locator('summary').first().click();
-    assert.match(await words(found), /Found on the card's page\. Read/);
+    assert.match(await words(found), /Found on the card's page\. Read just now\. ([^.]*, )?[\d,]+ sales/);
     await shots(panel, 'cards-4-seller');
     assert.equal(Object.keys(await stored('kaikataCardPagesV1')).length, 5);
     console.log(`✓ one press: 5 card pages, ${sellers.length} sellers, ${before.toFixed(2)} → ${after.toFixed(2)} €`);

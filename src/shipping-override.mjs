@@ -1,4 +1,4 @@
-import { estimateShipmentWeight } from "./shipping.mjs?v=20261225z7";
+import { estimateShipmentWeight } from "./shipping.mjs?v=20261225m5";
 
 /**
  * Returns a shipping cost result shaped like calculateShippingCost's output, but
