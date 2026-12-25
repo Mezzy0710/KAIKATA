@@ -1,9 +1,9 @@
 // The cheapest plan, proven (src/exact-model.mjs, src/exact-plan.mjs), against every possible plan of small orders.
 import assert from "node:assert/strict";
-import { runPlanOptimization, planChoicesInput, setPlanHold } from "../src/candidates-flow.mjs?v=20261225m9";
-import { optimizeCart, planProblem } from "../src/cart-optimizer.mjs?v=20261225m9";
-import { exactPlans } from "../src/exact-plan.mjs?v=20261225m9";
-import { host } from "../src/host.mjs?v=20261225m9";
+import { runPlanOptimization, planChoicesInput, setPlanHold } from "../src/candidates-flow.mjs?v=20261225n1";
+import { optimizeCart, planProblem } from "../src/cart-optimizer.mjs?v=20261225n1";
+import { exactPlans } from "../src/exact-plan.mjs?v=20261225n1";
+import { host } from "../src/host.mjs?v=20261225n1";
 import { buildOfferGroups, round, state, suite } from "./helpers/december.mjs";
 import { everyPlan, highs, lowestOf, order, random } from "./helpers/exact.mjs";
 import { decemberCart, september, stocked } from "./helpers/plan-choices.mjs";

@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { fakeDocument } from './helpers/fake-dom.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
-import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20261225m9';
-import { chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261225m9';
+import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20261225n1';
+import { chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261225n1';
 import { WATCHLIST_KEY } from '../src/watchlist.mjs';
 
 const { Node } = fakeDocument();
@@ -22,12 +22,15 @@ const prices = {
   setDaily: async value => calls.push(['daily', value]), onChange: listener => listeners.push(listener)
 };
 const pictures = { ready: Promise.resolve(), enabled: true, setEnabled: async value => calls.push(['pictures', value]) };
-const storage = { get: async () => ({ [WATCHLIST_KEY]: undefined }), set: async () => {} };
+const stored = {};
+const storage = { get: async () => ({ [WATCHLIST_KEY]: undefined, ...stored }), set: async values => { Object.assign(stored, values); } };
+const asked = [];
+globalThis.fetch = async url => { asked.push(String(url)); return { ok: true, status: 200, json: async () => ({ data: [{ name: 'Invented Cavern', released_at: '2099-02-05', set_name: 'Invented Set', reprint: true }], has_more: false }) }; };
 const view = new Node('section');
 view.clientWidth = 360;
 const opened = [], left = [];
 const guideScreens = initPriceGuide({
-  host: { storage }, view, toast() {}, prices, pictures, cartNames: () => ['Invented Cavern'], show: () => {},
+  host: { storage }, shippingRecords: () => [{ country: 'Germany', method: 'Letter', price: 1.25, tracked: false }, { country: 'Germany', method: 'Registered', price: 3.95, tracked: true }], view, toast() {}, prices, pictures, cartNames: () => ['Invented Cavern'], show: () => {},
   openWatch: (prefill, done) => opened.push([prefill, done]), leave: from => left.push(from)
 });
 const settle = () => new Promise(resolve => setImmediate(resolve));
@@ -50,6 +53,14 @@ assert.deepEqual(calls.splice(0), [['pictures', false], ['daily', false]]);
 await byKey('card-500').fire('click'); await settle();
 assert.match(view.text, /Invented Cavern.*€20\.00.*offers from €15\.50.*A week ago.*All printings/);
 assert.match(view.text, /Watch this card/);
+// The buying facts: nothing about new versions is asked until the button is pressed.
+assert.match(view.text, /New versions have not been checked\..*About €\d+\.\d\d with shipping.*Last 90 days.*Lowest.*Highest/);
+assert.equal(asked.length, 0);
+await byKey('news-check').fire('click'); await settle();
+assert.equal(asked.length, 1);
+assert.ok(!asked[0].includes('Cavern'), 'no card is named');
+assert.match(view.text, /A new version comes out on 5 February 2099 \(Invented Set\)\./);
+assert.equal(byKey('news-check'), undefined);
 await byKey('printing-2').fire('click'); await settle();
 assert.match(view.text, /€30\.00.*offers from €25\.00.*Other printings/);
 await find('button', node => /btn-primary/.test(node.className) && /Watch this card/.test(node.text)).fire('click');

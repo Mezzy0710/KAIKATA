@@ -1,8 +1,8 @@
 // What the price screens show, on invented prices.
 import assert from 'node:assert/strict';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
-import { watchlistModel } from '../src/panel-watchlist.mjs?v=20261225m9';
-import { priceViewModel, watchChart, guideModel, withToday, metacardByName, printingIds, printingNames, watchFor } from '../src/panel-price-model.mjs?v=20261225m9';
+import { watchlistModel } from '../src/panel-watchlist.mjs?v=20261225n1';
+import { priceViewModel, watchChart, guideModel, withToday, metacardByName, printingIds, printingNames, watchFor } from '../src/panel-price-model.mjs?v=20261225n1';
 
 const DAY = 86400000;
 const days = Array.from({ length: 95 }, (_, i) => new Date(Date.parse('2026-09-22') + i * DAY).toISOString().slice(0, 10));
@@ -31,12 +31,14 @@ const historyOf = (ids = [1, 2, 3, 4, 9], change = () => {}) => {
 const status = over => ({ state: 'ready', share: 0, firstDay: days[0], lastDay: today, missing: [], problem: '', daily: true, ...over });
 const view = over => priceViewModel({ guide, metacardId: '500', name: 'Invented Cavern', history: historyOf(), status: status(), ...over });
 
-// Cheapest of the printings: the set-aside ones are neither listed nor the cheapest.
+// Cheapest of the printings: the set-aside ones are never the cheapest, and are listed with the reason.
 let model = view({});
 assert.equal(model.price, '€19.40');
 assert.equal(model.offers, 'offers from €15.52');
-assert.deepEqual(model.printings.map(row => row.id), ['1', '2']);
+assert.deepEqual(model.printings.map(row => [row.id, row.value]).slice(2), [['3', 'no offer now'], ['4', 'offers far dearer']]);
+assert.deepEqual(model.printings.map(row => row.id), ['1', '2', '3', '4']);
 assert.equal(model.options[0][1], 'Cheapest of 4 printings');
+assert.equal(model.options.length, 5, 'every printing can be chosen');
 assert.equal(model.state, 'ok');
 assert.equal(model.chart.values.at(-1), 19.4, 'the large number is the end of the line');
 assert.equal(model.chart.own, null, 'no price of your own without a watch');
@@ -49,7 +51,7 @@ assert.equal(model.sentence.text, 'Rose more than usual over the last three mont
 model = view({ scope: '2' });
 assert.equal(model.price, '€30.10');
 assert.equal(model.printingsTitle, 'Other printings');
-assert.deepEqual(model.printings.map(row => [row.id, row.change]), [['1', '−€10.70']]);
+assert.deepEqual(model.printings.map(row => [row.id, row.change]), [['1', '−€10.70'], ['3', ''], ['4', '']]);
 assert.equal(model.label, 'Normal');
 assert.equal(model.sentence.text, 'Normal ups and downs for this card');
 // A printing that is set aside can still be looked at.
@@ -87,7 +89,7 @@ assert.equal(view({ history: empty, status: status({ ...none, state: 'loading', 
 assert.equal(view({ history: empty, status: status({ ...none, state: 'failed' }) }).state, 'unreachable');
 assert.equal(view({ history: empty, status: status({ ...none, state: 'empty' }) }).state, 'none');
 const without = view({ history: empty, status: status({ ...none, state: 'failed' }) });
-assert.deepEqual([without.price, without.chart, without.label, without.printings.length], ['€19.40', null, '', 2], 'today’s price and all printings stay');
+assert.deepEqual([without.price, without.chart, without.label, without.printings.length], ['€19.40', null, '', 4], 'today’s price and all printings stay');
 assert.equal(view({ history: null }).state, 'reading');
 // Days that could not be loaded: today still comes from the guide.
 const behind = withToday(guide, { days: days.slice(0, -2), cards: {} }, ['1'], 'nonfoil');
@@ -150,6 +152,15 @@ assert.equal(watchFor([{ ...watch, printing: { metacardId: '500' } }], ['1', '2'
   assert.deepEqual([all.price, all.options[0][1], all.options.at(-1)[0], all.printings.map(item => item.id), all.chart.own], ['€10.00', 'Cheapest of 2 printings', '23', ['21', '22'], null]);
   assert.deepEqual([at({}).options.map(([id]) => id), at({}).foil], [['any', '21', '22'], false], 'opened from the search: not offered');
   assert.deepEqual([printingIds(withCollector, '700'), printingIds(withCollector, '700', '23'), printingIds(withCollector, '700', '1')], [[21, 22], [21, 22, 23], [21, 22]], 'its history is read too');
+}
+
+// A printing that only exists in foil is not counted among the others, and the other way round.
+{
+  const foilOnly = view({ guide: guideOf({ 3: { trend: null, low: null, 'trend-foil': 12 } }), history: empty });
+  assert.equal(foilOnly.options[0][1], 'Cheapest of 3 printings');
+  assert.deepEqual(foilOnly.printings.map(row => row.id).sort(), ['1', '2', '4']);
+  const unpriced = view({ guide: guideOf({ 3: { trend: null, low: null } }), history: empty });
+  assert.deepEqual([unpriced.options[0][1], unpriced.printings.find(row => row.id === '3').value], ['Cheapest of 4 printings', 'no price']);
 }
 
 // The small chart of a watch.

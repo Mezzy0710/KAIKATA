@@ -1,15 +1,15 @@
 // "Before you buy" on the Plan screen: a short note under a planned card when another version usually
 // costs less or a new one is coming, and one block that says what could not be checked. The facts come
 // from card-check.mjs; this is their wording, their state and their DOM. Facts only, no advice.
-import { state } from './app-context.mjs?v=20261225m9';
+import { state } from './app-context.mjs?v=20261225n1';
 import { checkPlanCards } from './card-check.mjs';
-import { currentPlanChoices } from './candidates-flow.mjs?v=20261225m9';
+import { currentPlanChoices } from './candidates-flow.mjs?v=20261225n1';
 import { createGuideStore } from './guide-store.mjs';
 import { downloadPriceGuide } from './price-guide-loader.mjs';
 import { downloadUpcomingPrintings, UPCOMING_STORAGE_KEY } from './upcoming-printings.mjs';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225m9';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225m9';
-import { alertBox, button, cardmarketUrl, count, el, fold, icon, pageLink, panelMoney } from './panel-view.mjs?v=20261225m9';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225n1';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225n1';
+import { alertBox, button, cardmarketUrl, count, el, fold, icon, pageLink, panelMoney } from './panel-view.mjs?v=20261225n1';
 
 const CAVEAT = 'Before shipping. Usual price for all conditions and languages.';
 const OLDER_CHEAPER = 'Older versions usually got a little cheaper when a new one came out (13 % in the one set measured).';
@@ -87,6 +87,12 @@ export function createBuyCheck({ host, redraw, guide, guides = createGuideStore(
     try { upcoming = await storage.get(UPCOMING_STORAGE_KEY); } catch { return; }
     redraw();
   })();
+  // The price view of a card checks for new versions too.
+  globalThis.chrome?.storage?.onChanged?.addListener?.((changes, areaName) => {
+    if (areaName !== 'local' || !changes[UPCOMING_STORAGE_KEY]) return;
+    upcoming = changes[UPCOMING_STORAGE_KEY].newValue ?? null;
+    redraw();
+  });
 
   return {
     ready,

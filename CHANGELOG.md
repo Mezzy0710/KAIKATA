@@ -3,6 +3,19 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.9.0
+
+Buying facts on the price view of a card.
+
+- New version coming: the view says when a new version of the card is announced, or when the card comes out. It asks Scryfall one general question, only when you press "Check for new versions", and shares the answer with the Plan screen. "No new version announced" never means that none will come.
+- With shipping: what one copy costs from a German seller who asks the usual price, with shipping and, from €25, tracked shipping and the trustee fee. It is an estimate, because the usual price is for all countries.
+- Last 90 days: the lowest and the highest usual price with their days, and how far today's price is from both.
+- Foil and non-foil: both usual prices and the difference in euros.
+
+Fixed:
+
+- "Cheapest of 3 printings" listed only two when one had no price or no offer. It is listed now, with the reason.
+
 ## 3.8.3
 
 - Wants list on Cardmarket: the "Watch with KAIKATA" buttons stand in one line at the right end of the Card column, also beside long card names. In a narrow window they stand in one line under the names.
