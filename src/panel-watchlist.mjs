@@ -181,7 +181,7 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
   return {
     guide: {
       loaded: info.loaded, stale: info.stale, loading, names: hasCardNames(guide),
-      text: loading ? 'Loading prices' : info.loaded ? `Prices from ${dataAge(guide.savedAt, now)}${now - createdAtMs(guide.productListCreatedAt) > NEW_CARDS_AFTER_MS ? ' · refresh to find new cards' : ''}` : 'No daily prices yet'
+      text: loading ? 'Loading prices' : info.loaded ? `Prices from ${dataAge(createdAtMs(guide.priceGuideCreatedAt), now)}${now - createdAtMs(guide.productListCreatedAt) > NEW_CARDS_AFTER_MS ? ' · refresh to find new cards' : ''}` : 'No daily prices yet'
     },
     error, watches, formOpen,
     title: !formOpen ? 'Watchlist' : editing ? 'Edit watch' : 'New watch',

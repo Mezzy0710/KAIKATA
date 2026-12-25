@@ -247,7 +247,7 @@ assert.ok(lists({ parsed: wizard, offerGroups: buildOfferGroups(wizard.sellers),
 // ── watchlist ──────────────────────────────────────────────────────────────────────────────
 const guide = compactPriceGuide({
   savedAt: NOW - 86400000,
-  priceGuide: { createdAt: '2026-12-22T02:46:53+0100', priceGuides: [{ idProduct: 1, low: 29.5, trend: 31.2 }, { idProduct: 2, low: 40, trend: 45, 'low-foil': 90, 'trend-foil': 99 }, { idProduct: 3, low: 1, trend: 2 }] },
+  priceGuide: { createdAt: '2026-12-21T02:46:53+0100', priceGuides: [{ idProduct: 1, low: 29.5, trend: 31.2 }, { idProduct: 2, low: 40, trend: 45, 'low-foil': 90, 'trend-foil': 99 }, { idProduct: 3, low: 1, trend: 2 }] },
   productList: { createdAt: '2026-12-22T02:46:53+0100', products: [{ idProduct: 1, name: 'Cavern of Souls (V.1)', idExpansion: 10, idMetacard: 500 }, { idProduct: 2, name: 'Cavern of Souls', idExpansion: 11, idMetacard: 500 }, { idProduct: 3, name: 'Soul Cavern', idExpansion: 10, idMetacard: 501 }] }
 });
 assert.deepEqual(searchCards(guide, 'cavern'), [{ metacardId: '500', name: 'Cavern of Souls' }, { metacardId: '501', name: 'Soul Cavern' }]);
@@ -308,6 +308,7 @@ assert.equal(watchlistModel({ formOpen: true, now: NOW }).primary.label, 'Save w
 assert.equal(watchlistModel({ now: NOW }).guide.loaded, false);
 // The product list is only as new as the last download on a press.
 assert.equal(watchlistModel({ guide, now: NOW + 15 * 86400000 }).guide.text, 'Prices from 16 days ago · refresh to find new cards');
+assert.equal(watchlistModel({ guide: { ...guide, savedAt: NOW }, now: NOW }).guide.text, 'Prices from yesterday', 'The day of the prices counts, not when they were written');
 const historyLine = over => { const { text, tone, action } = priceHistoryLine({ state: 'ready', share: 0, firstDay: '2026-09-22', lastDay: '2026-12-20', missing: [], problem: '', daily: true, ...over }, true); return [text, tone, action]; };
 const nothing = { firstDay: '', lastDay: '' };
 assert.deepEqual(historyLine({ ...nothing, state: 'empty' }), ['No price history yet', '', 'Load']);
