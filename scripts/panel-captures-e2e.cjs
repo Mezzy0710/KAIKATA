@@ -269,12 +269,14 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? 'âœ“' : 'â
     // First the Wizard result: which cards to untick, then its page in KAIKATA's one tab.
     const apply = panel.locator('#panelApplyView');
     await primaryIs(panel, 'Check my cart'); // the Wizard result is in front
+    assert.match(await text(apply), /^\d+ cards to add 0 in your cart Untick 2 cards in the Wizard result first\./, 'by hand, two cards have to be unticked');
     await activate(panel, LIST);
-    await primaryIs(panel, 'Open the Wizard result');
-    assert.match(await text(apply), /^\d+ cards to add 0 in your cart Untick 2 cards in the Wizard result first\..*Unchanged from your Wizard result.*New in your plan from the seller.*Seller01 0 of 2/);
+    await panel.waitForFunction(() => /^Add \d+ cards$/.test(document.querySelector('#panelPrimary').textContent));
+    assert.equal(await panel.locator('#panelSkip').innerText(), 'Open the Wizard result');
+    assert.match(await text(apply), /^\d+ cards to add 0 in your cart Unchanged from your Wizard result.*New in your plan from the seller.*Seller01 0 of 2/);
     await shots(panel, 'step-3-apply-wizard');
     const market = () => context.pages().filter(one => one.url().startsWith(ORIGIN)).length, tabsBefore = market();
-    const [own] = await Promise.all([context.waitForEvent('page'), panel.click('#panelPrimary')]);
+    const [own] = await Promise.all([context.waitForEvent('page'), panel.click('#panelSkip')]);
     await follow(panel, /ShoppingWizard/); await own.waitForURL(/ShoppingWizard/);
     assert.equal(market(), tabsBefore + 1, 'one tab of its own');
     await primaryIs(panel, 'Check my cart');

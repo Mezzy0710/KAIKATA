@@ -3,7 +3,7 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
-## 3.7.0
+## 3.8.0
 
 Cheaper copies from sellers the Shopping Wizard did not name.
 
@@ -11,6 +11,28 @@ Cheaper copies from sellers the Shopping Wizard did not name.
 - One press reads the page of each of these cards on Cardmarket, only for countries with cheap shipping and for the language and condition of your wants list. Then it looks for the rest of your list at the best new sellers, because one parcel pays off with several cards. Your plan is worked out again with shipping, tracked shipping from €25 and the trustee fee. It never gets dearer from cheaper offers being found.
 - Shipping of a new seller is an estimate and is marked as one. "Nothing cheaper" is said only when the page proves it.
 - The rules stay: nothing is read without your press, one page at a time with pauses of 2 to 4 seconds, at most 100 pages, a Stop button, and an immediate stop on a login page, a robot check or when Cardmarket asks to slow down. A page that does not use the filter is noticed, and its other offers are left out.
+
+## 3.7.0
+
+KAIKATA fills your cart.
+
+New:
+
+- "Add 11 cards" on the Apply screen: KAIKATA adds the open cards of your plan to your real Cardmarket cart. It first says what will happen, and nothing changes before you say yes. It reads your cart, then adds one card at a time with pauses of 2 to 4 seconds, and checks each one.
+- "Remove 4 cards", once every new card is in: the same for the cards your plan no longer needs, with a question that names them.
+- It stops at a sold or dearer card, a login or security page, or anything it does not understand, and says why. "Stop" or closing the panel ends it after the current card. A press without a visible result is never repeated by itself.
+- It never checks out, never pays and never empties your cart.
+
+Changed:
+
+- After a Shopping Wizard run, KAIKATA adds the unchanged cards one by one, too. Adding the whole result with Cardmarket's own button is faster and still possible: "Open the Wizard result".
+- The last copy of an offer is recognized as added on the seller's page when your cart grew by exactly that copy.
+
+## 3.6.1
+
+Gone:
+
+- The round KAIKATA logo on the cart page and the box behind it ("Transfer to KAIKATA", "Copy to Clipboard", the wants stock list, "Only removals"). The side panel reads the cart by itself. The Keep and Remove marks of your plan stay on the page; "Start over" in the panel clears them.
 
 ## 3.6.0
 

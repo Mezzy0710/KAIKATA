@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Runs the real extension content script (extension/content-script.js) against a saved,
-// anonymized cart page in headless Chromium and writes the CARTFORGE_CART= payload it copies.
+// anonymized cart page in headless Chromium and writes the cart it reads as a CARTFORGE_CART= payload.
 //
 //   node scripts/extract-cart-fixture.cjs tests/fixtures/pages-2026-12/cart.html tests/fixtures/real-cart-2026-12.txt
 //
@@ -44,18 +44,15 @@ const BOOTSTRAP_DISPLAY = [
           local: { get: (keys, callback) => later(callback, {}), set: (items, callback) => later(callback), remove: (keys, callback) => later(callback) },
           onChanged: { addListener() {} }
         },
-        runtime: { onMessage: { addListener() {} }, sendMessage() {}, getURL: (value) => value, id: "fixture" }
+        runtime: { onMessage: { addListener(listener) { window.__ask = listener; } }, sendMessage() {}, getURL: (value) => value, id: "fixture" }
       };
-      Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text) => { window.__copied = text; } } });
     });
     for (const file of ["extension/cartforge-language.js", "extension/cartforge-matching.js", "extension/cartforge-page-health.js", "extension/content-script.js"]) {
       await page.addScriptTag({ content: fs.readFileSync(path.join(ROOT, file), "utf8") });
     }
-    await page.waitForSelector('[data-cartforge-action="copy"]', { state: "attached", timeout: 10000 });
-    await page.evaluate(() => document.querySelector('[data-cartforge-action="copy"]').click());
-    await page.waitForFunction(() => window.__copied, null, { timeout: 10000 });
-    const copied = await page.evaluate(() => window.__copied);
-    const payload = JSON.parse(copied.slice("CARTFORGE_CART=".length));
+    const answer = await page.evaluate(() => new Promise((resolve) => window.__ask({ type: "KAIKATA_READ_CART" }, null, resolve)));
+    if (!answer.ok) throw new Error(answer.error);
+    const { payload } = answer;
     payload.url = "https://www.cardmarket.com/en/Magic/ShoppingCart";
     payload.extractedAt = "2026-12-18T00:00:00.000Z";
     fs.writeFileSync(output, `CARTFORGE_CART=${JSON.stringify(payload, null, 2)}`);

@@ -875,6 +875,16 @@ body.surface-panel .p-label{margin:0;font-size:12px;font-weight:500;color:var(--
 body.surface-panel .p-good{color:var(--success)}
 body.surface-panel .p-note{flex:0 0 100%;margin:0;text-align:center;font-size:12px;color:var(--muted-foreground)}
 body.surface-panel #panelActions{flex-wrap:wrap}
+/* Before KAIKATA changes the real cart: takes the place of the footer's buttons */
+body.surface-panel #panelActions.asking > :not(.press-ask){display:none}
+body.surface-panel .press-ask{flex:1 0 100%;display:grid;gap:8px;max-height:70vh;overflow:auto;font-size:13px;line-height:1.45;color:var(--foreground)}
+body.surface-panel .press-ask > strong{font-size:15px}
+body.surface-panel .press-text{display:grid;gap:8px}
+body.surface-panel .press-text p{margin:0;overflow-wrap:anywhere}
+body.surface-panel .press-text ul{display:grid;gap:4px;margin:0;padding-left:18px}
+body.surface-panel .press-text .press-risk{padding:8px 10px;border-radius:var(--radius);background:var(--warning-soft)}
+body.surface-panel .press-buttons{display:flex;gap:8px;margin-top:4px}
+body.surface-panel .press-buttons .btn-primary{flex:1}
 body.surface-panel .p-option{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg)}
 body.surface-panel .p-option.active{border-color:var(--primary)}
 body.surface-panel a.btn, body.surface-panel a.link-btn{color:var(--foreground)}

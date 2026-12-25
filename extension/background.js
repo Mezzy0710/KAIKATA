@@ -23,9 +23,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  // "Transfer to KAIKATA" on the cart page and "Watch with KAIKATA" on product and wants pages.
-  // The page has stored what it hands over (cartforgeIncomingCartV1, kaikataWatchIntentV1).
-  if (message.type === "CARTFORGE_V3_OPEN_APP" || message.type === "KAIKATA_OPEN_WATCHLIST") {
+  // "Watch with KAIKATA" on product and wants pages: the page has stored the card (kaikataWatchIntentV1).
+  if (message.type === "KAIKATA_OPEN_WATCHLIST") {
     return openPanel(sender, sendResponse);
   }
 

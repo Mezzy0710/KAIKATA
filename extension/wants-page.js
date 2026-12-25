@@ -1,6 +1,6 @@
 // KAIKATA marks planned seller offers on every page of a seller's singles and observes Cardmarket's own
-// DOM after the user adds them. It never submits a cart action or makes a request. The panel's Apply
-// screen asks it for one article at a time (KAIKATA_FIND_OFFER).
+// DOM after a press, by the user or by cart-press-content.js. It presses nothing itself and makes no request.
+// The panel's Apply screen asks it for one article at a time (KAIKATA_FIND_OFFER).
 (() => {
   const PLAN_KEY = "cartforgeConfirmedPlanV3";
   const PROGRESS_KEY = "cartforgeAddProgressV1";

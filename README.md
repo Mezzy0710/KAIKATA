@@ -8,16 +8,16 @@ KAIKATA takes your Cardmarket cart data as input, extracts sellers, shipping met
 
 ## Primary user journey
 
-1. **Cart:** read the Cardmarket cart with the side panel, or press "Transfer to KAIKATA" on the cart page.
+1. **Cart:** read the Cardmarket cart or a Shopping Wizard result with the side panel.
 2. **Plan:** choose which sellers to buy each card from, including shipping and trustee fees.
-3. **Apply:** change the cart on Cardmarket by hand, seller by seller, and check it. KAIKATA never places an order.
+3. **Apply:** KAIKATA first says what will happen. After your yes it adds the plan's cards to your real cart, one at a time with pauses, and later removes the ones you no longer need. You can also do it by hand. KAIKATA never checks out and never pays.
 
 ## The extension
 
 KAIKATA runs in Chrome's side panel:
 
 - The toolbar icon opens it.
-- **Transfer to KAIKATA** on the cart page hands the cart over through extension storage (`cartforgeIncomingCartV1`, read once and removed) and opens the panel.
+- On the cart page it only marks the rows of a confirmed plan (keep, remove). Without a plan it adds nothing to the page.
 - **Watch with KAIKATA** on a product or wants page opens the panel with the watch filled in.
 - Wants stock loaded in a tab appears in the panel straight away.
 
@@ -36,16 +36,9 @@ This writes `dist/kaikata-extension/` (the unpacked extension, with the app unde
 
 The extension page bundles Geist (`extension/app-assets/fonts/`, SIL OFL 1.1).
 
-### Comparing your cart with sellers' wants stock (extension 1.2.0)
+### Offers beyond your cart
 
-KAIKATA can also consider articles that are **not in your cart yet**, from each cart seller's "Seller's Articles on My Wants List" page (`/Users/<seller>/Offers/Singles?idWantslist=<id>`). Cardmarket warns that cart abuse can lead to account suspension, so keep the cart to one Shopping Wizard result and let the wants stock replace adding alternatives by hand:
-
-1. **Fill the cart once.** Run Cardmarket's Shopping Wizard (lowest price) for one wants list and put the result into your cart.
-2. **Cart page → checklist.** Open the KAIKATA panel on the cart page. **Wants stock** lists every cart seller: ✓ loaded (offer count, age) or "not loaded", with **Open wants page**. **Next seller →** opens the first seller that is not loaded yet (same tab, only when you click). Sellers you loaded from elsewhere are listed as "extra sellers".
-3. **Wants page → load.** The panel asks "Load <seller>'s wanted cards for KAIKATA?" with the page count and an estimated time. **Load** reads the pages one at a time with a 2–4 s pause between them, at most 15 pages, and stops at the first error, login redirect, check page or HTTP 429, keeping what it has (**Stop** ends it early; **Capture this page only** reads just the current page). The result card says how many of your cart's cards this seller has and how many of them are cheaper than in your cart, then offers **Next seller →** and **Back to cart**. A seller loaded in the last 24 h shows "Loaded … ago" and **Reload**.
-4. **Side panel → plan.** The Plan step compares your cart with the wants stock loaded in the last 24 h and says per seller what to add. In Apply you press Cardmarket's own buttons; the extension never changes your cart itself.
-
-Captures are stored in the extension (`chrome.storage.local`), one entry per seller (a reload replaces it); the wants-page panel lists them under **Loaded sellers** with **Remove** / **Clear all**. Nothing is crawled in the background. Carts without wants-list info fall back to "captures from the last 24 h", and KAIKATA says so.
+Plan can also consider cards that are not in your cart yet, from each seller's "Seller's Articles on My Wants List" page. Press "Look for better offers" on the Plan screen: KAIKATA reads those pages one at a time with a pause of 2 to 4 seconds, and stops at a login page, a security check or HTTP 429, keeping what it has. What it read is stored in the extension (`chrome.storage.local`), one entry per seller, and counts for 24 hours. Nothing is read in the background.
 
 ## Shipping data
 

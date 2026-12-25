@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // CI end-to-end check of the side panel flow in real Chromium:
 //   read cart → Cart screen → Plan with the seller check → use the plan → row marks on the cart tab → Apply: show and
-//   add → remove → cart matches → reload → choose shipments and offers (panel-choices-steps.cjs), driven through the
+//   add → remove → cart matches → KAIKATA adds and removes itself → reload → choose shipments and offers (panel-choices-steps.cjs), driven through the
 //   step flow (one open step, one primary button).
 //
 //   node scripts/package-extension.mjs --no-zip && node scripts/panel-e2e.cjs
@@ -14,7 +14,7 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { createShots, editCart, plannedCuts } = require("./panel-e2e-tools.cjs");
+const { cartReady, createShots, editCart, plannedCuts } = require("./panel-e2e-tools.cjs");
 const choiceSteps = require("./panel-choices-steps.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -50,18 +50,30 @@ const shots = createShots(check);
     const stockRequests = [];
     // Seller06 also sells the card that this script adds to the plan. The user's press takes one copy of it.
     const solRing = { shown: 0, left: 3 }, press = `document.addEventListener('submit', (event) => { event.preventDefault(); setTimeout(() => {
-      const count = document.querySelector('#stockRow1 .item-count'), badge = document.querySelector('#cart span');
-      count.textContent = Number(count.textContent) - 1; badge.textContent = Number(badge.textContent) + 1; document.querySelector('#cart b').textContent = (Number(badge.textContent) * 10) + ',00 €';
+      const count = document.querySelector('#stockRow1 .item-count'), badge = document.querySelector('#cart span'), copies = Number(document.querySelector('#stockRow1 select').value);
+      fetch('/en/Magic/PressSeen?copies=' + copies);
+      count.textContent = Number(count.textContent) - copies; badge.textContent = Number(badge.textContent) + copies; document.querySelector('#cart b').textContent = (Number(badge.textContent) * 10) + ',00 €';
     }, 30); });`;
     const solRingPage = () => `<html><body><a id="cart"><span class="main-nav-badge">30</span> <b>1,00 €</b></a><script>${press}</script><h1>Seller06 Singles</h1><span>1 Hits</span><span>Page 1 of 1</span>
       <div class="article-row" id="stockRow1"><div class="col-sellerProductInfo"><a href="/en/Magic/Products/Singles/Test/Sol-Ring">Sol Ring</a><a class="article-condition"><span class="badge">EX</span></a></div>
       <div class="col-offer"><span class="color-primary">1,50 €</span><div class="amount-container"><span class="item-count">${solRing.left}</span></div>
-      <form data-ajax-action="ShoppingCart_Add_AddArticlesFromUserOffers"><button type="submit">Put in cart</button></form></div></div></body></html>`;
+      <select name="amount[1]" form="BuyAllForm"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+      <form data-ajax-action="ShoppingCart_Add_AddArticlesFromUserOffers"><button type="submit" data-id-amount="1">Put in cart</button></form></div></div></body></html>`;
     const stockPage = (seller) => `<html><body><h1>${seller}'s Articles on My Wants List</h1><span>2 Hits</span><span>Page 1 of 1</span>${[1, 2].map((n) => {
       const id = Number(seller.replace(/\D/g, "")) * 10 + n;
       return `<div class="article-row" id="stockRow${id}"><div class="col-sellerProductInfo"><a href="/en/Magic/Products/Singles/Test/Stock-Card-${n}">Stock Card ${n}</a></div><div class="col-offer"><span class="color-primary">1,00 €</span><span class="item-count">1</span></div></div>`;
     }).join("")}</body></html>`;
-    await context.route("https://www.cardmarket.com/**", (route) => {
+    // What reached the server: copies added on Seller06's page, articles removed on the cart page. onAdd and onRemove
+    // change the cart that is served next; the page answers a removal by loading again.
+    const changes = { added: [], removed: [] };
+    let onAdd = async () => {}, onRemove = async () => {};
+    await context.route("https://www.cardmarket.com/**", async (route) => {
+      const copies = new URL(route.request().url()).searchParams.get("copies");
+      if (copies) { changes.added.push(Number(copies)); await onAdd(Number(copies)); return route.fulfill({ status: 200, body: "" }); }
+      if (route.request().method() === "POST") {
+        const form = new URLSearchParams(route.request().postData() || ""), id = form.get("idArticle");
+        changes.removed.push(id); await onRemove(id, Number(form.get(`amount-${id}`)) || 1);
+      }
       const single = new URL(route.request().url()).searchParams.get("name");
       if (single) { solRing.shown += 1; return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: solRingPage() }); }
       const seller = decodeURIComponent(new URL(route.request().url()).pathname.match(/\/Users\/([^/]+)\/Offers\/Singles$/)?.[1] || "");
@@ -71,7 +83,8 @@ const shots = createShots(check);
 
     const cart = await context.newPage();
     await cart.goto(CART_URL);
-    await cart.waitForSelector("#cartforge-cardmarket-extractor", { timeout: 15000 });
+    await cartReady(worker);
+    check("nothing is added to the cart page without a plan", await cart.locator('[id^="cartforge"], [data-cartforge-mark], [data-cartforge-badge]').count() === 0);
     const cartTabId = await worker.evaluate(async () => (await chrome.tabs.query({ url: "https://www.cardmarket.com/*" }))[0].id);
 
     const openPanel = async ({ stay = false } = {}) => {
@@ -349,7 +362,7 @@ const shots = createShots(check);
       check("row marks appear on the open cart tab", await cart.locator("[data-cartforge-mark]").count() > 0);
       const applyText = async () => (await applyView.innerText()).replace(/\s+/g, ' ');
       await applyView.getByText('Not needed any more').waitFor();
-      check('nothing to add: the removals are next, and the cart page is open', /^\d+ changes? left 0 done Not needed any more in your cart/.test(await applyText()) && await panel.locator('#panelPrimary').innerText() === 'Read cart again', await applyText());
+      check('nothing to add: the removals are next, and the cart page is open', /^\d+ changes? left 0 done Not needed any more in your cart/.test(await applyText()) && /^Remove \d+ cards?$/.test(await panel.locator('#panelPrimary').innerText()), await applyText());
 
       // A stored plan that adds a card at Seller06 (added to the real plan, same cart fingerprint).
       await worker.evaluate(async () => {
@@ -360,12 +373,12 @@ const shots = createShots(check);
         await chrome.storage.local.set({ [key]: stored });
       });
       const goTo = (url) => panel.evaluate((next) => { window.__activeUrl = next; window.__fireActive(); }, url);
-      await primaryIs('Show Sol Ring');
+      await primaryIs('Add 1 card');
       const show = (name) => applyView.locator('.a-row', { hasText: name }).getByRole('button', { name: /^Show/ });
       const cutNames = confirmedPlan.rows.filter((row) => row.decision !== 'add' && row.selectedQuantity < row.quantity).map((row) => row.cardName);
       check('removals wait for the new card', /New in your plan from the seller.*Not needed any more once the new ones are in/.test(await applyText()) && await applyView.locator('.a-row button:enabled').count() === 1, await applyText());
       await shots(panel, 'step-3-apply-cart');
-      const [own] = await Promise.all([context.waitForEvent('page'), panel.click('#panelPrimary')]);
+      const [own] = await Promise.all([context.waitForEvent('page'), show('Sol Ring').click()]);
       await applyView.getByText('Page open').waitFor();
       check('Show opens the filtered page in one new tab', /\/Users\/Seller06\/Offers\/Singles\?name=Sol%20Ring&idLanguages=1&condition=3&sortBy=name_asc$/.test(own.url()) && market() === 2, own.url());
       check('the row is marked, KAIKATA pressed nothing', await own.getByText('ADD ×2').count() === 1 && await own.locator('#cart span').innerText() === '30');
@@ -378,7 +391,8 @@ const shots = createShots(check);
       await own.waitForTimeout(100);
       await own.locator('button[type=submit]').click();
       await applyView.getByText('In cart').waitFor({ state: 'attached' });
-      await primaryIs('Open your cart');
+      const removeLabel = (count) => (count ? `Remove ${count} ${count === 1 ? 'card' : 'cards'}` : 'Read cart again');
+      await primaryIs(removeLabel(cutNames.length));
       check('all new cards are in: now the removals', await applyView.locator('.a-row button:enabled').count() === cutNames.length, await applyText());
       check('one tab was used again', market() === 2 && solRing.shown === 1, `${market()} ${solRing.shown}`);
 
@@ -386,14 +400,14 @@ const shots = createShots(check);
       const cuts = plannedCuts(confirmedPlan), added = { seller: 'Seller06', from: '2226977109', id: '1', name: 'Sol Ring', price: 1.5, amount: 2 };
       const first = [...cuts.remove, ...Object.keys(cuts.amount)][0];
       const setCart = async (edit) => { health = await editCart(cart, html, edit); };
-      const cartIs = async (edit) => { await setCart(edit); await own.reload(); await own.waitForSelector('#cartforge-cardmarket-extractor'); };
+      const cartIs = async (edit) => { await setCart(edit); await own.reload(); await cartReady(worker); };
       await setCart({ remove: cuts.remove.filter((id) => id === first), amount: first in cuts.amount ? { [first]: cuts.amount[first] } : {},
         add: [added, { seller: 'Seller01', from: '2226977109', id: '777', name: 'Black Lotus', price: 3 }] });
-      await panel.click('#panelPrimary');
+      await panel.click('#panelSkip'); // "Open your cart, I remove them myself"
       await applyView.getByText('Not in this plan').waitFor();
       check('the cart opens in the same tab', own.url() === CART_URL && market() === 2);
       await goTo(CART_URL);
-      await primaryIs('Read cart again');
+      await primaryIs(removeLabel(cutNames.length - 1));
       const partial = await applyText();
       check('an unknown card is named, and nothing matches yet', /Black Lotus/.test(partial) && !/Your cart matches the plan/.test(partial) && await applyView.getByRole('button', { name: 'Use this cart for a new plan' }).count() === 1, partial);
       check('reading the cart kept the plan', (await storedPlan()).optimizationSessionId === confirmedPlan.optimizationSessionId);
@@ -425,11 +439,45 @@ const shots = createShots(check);
       await applyView.getByText('You finished this plan.').waitFor({ timeout: 10000 });
       check('a cart that changes afterwards is not done any more', !/matches the plan/.test(await applyText()));
       await own.close();
-      await primaryIs('Show Sol Ring');
+      await primaryIs('Add 1 card');
       check('the cart page is newer than the seller page: the card is asked for again', (await panel.evaluate(async () => (await chrome.storage.local.get('cartforgeAddProgressV1')).cartforgeAddProgressV1.quantities['1'])) === 0);
-      const [fresh] = await Promise.all([context.waitForEvent('page'), panel.click('#panelPrimary')]);
-      await applyView.getByText('Page open').waitFor();
+
+      // KAIKATA adds the open card itself. First the question; "Not now" changes nothing and opens nothing.
+      const ask = panel.locator('.press-ask'), idle = () => panel.waitForFunction(() => !['Stop', 'Stopping…'].includes(document.querySelector('#panelPrimary').textContent), null, { timeout: 90000 });
+      const consent = () => worker.evaluate(async () => (await chrome.storage.local.get('kaikataCartPressV1')).kaikataCartPressV1);
+      changes.added.length = 0;
+      await panel.click('#panelPrimary'); await ask.waitFor();
+      const question = (await ask.innerText()).replace(/\s+/g, ' ');
+      check('before anything changes, the panel says what will happen', /This changes your real cart KAIKATA adds 1 card \(2 copies\) from 1 seller/.test(question) && /never checks out and never pays/.test(question) && /may suspend accounts/.test(question), question);
+      check('the focus is on "Not now", and the other buttons are gone', await panel.evaluate(() => document.activeElement.textContent) === 'Not now' && !await panel.locator('#panelPrimary').isVisible());
+      await shots(panel, 'step-3-apply-question');
+      await panel.keyboard.press('Escape');
+      check('Escape changes nothing', await ask.count() === 0 && market() === 1 && changes.added.length === 0 && await consent() === undefined);
+      health = html;
+      onAdd = async (copies) => { health = await editCart(cart, html, { add: [{ ...added, amount: copies }] }); };
+      await panel.click('#panelPrimary'); await ask.waitFor();
+      const [fresh] = await Promise.all([context.waitForEvent('page'), ask.getByRole('button', { name: 'Add 1 card' }).click()]);
+      await primaryIs('Stop');
+      await shots(panel, 'step-3-apply-adding');
+      await idle();
       check('a closed tab is opened anew', market() === 2);
+      check('one press put both copies into the cart', JSON.stringify(changes.added) === '[2]' && fresh.url() === CART_URL && await consent() === undefined, JSON.stringify([changes.added, fresh.url(), await applyText()]));
+      await primaryIs(removeLabel(cutNames.length));
+
+      // Then the removals, after a question of their own. This page loads again after every press.
+      onRemove = async (id, copies) => {
+        const now = Number(health.match(new RegExp(`data-article-id="${id}"[^>]*data-amount="(\\d+)"`))[1]);
+        health = await editCart(cart, health, copies < now ? { amount: { [id]: now - copies } } : { remove: [id] });
+      };
+      await panel.click('#panelPrimary'); await ask.waitFor();
+      check('removing names the cards first', (await ask.innerText()).includes(cutNames[0]), await ask.innerText());
+      await ask.getByRole('button', { name: removeLabel(cutNames.length) }).click();
+      await primaryIs('Stop');
+      await idle();
+      check('exactly the planned cart, each article pressed once', /Your cart matches the plan/.test(await applyText()) && new Set(changes.removed).size === changes.removed.length
+        && JSON.stringify([...changes.removed].sort()) === JSON.stringify([...cuts.remove, ...Object.keys(cuts.amount)].sort()), JSON.stringify([changes.removed, await applyText()]));
+      check('no page KAIKATA opened was a checkout', fresh.url() === CART_URL);
+      health = html; await fresh.reload(); await primaryIs('Add 1 card');
       await fresh.close();
 
       // Reopen the plan step, then go back to the flow: the stored plan is untouched.
@@ -482,7 +530,7 @@ const shots = createShots(check);
       // The existing Cardmarket content script observes plan replacement, but not deletion.
       // Verify persisted removal after reload; live overlay cleanup is outside this panel-only change.
       await cart.reload();
-      await cart.waitForSelector('#cartforge-cardmarket-extractor');
+      await cartReady(worker);
       check('cleared plan has no marks after cart reload', await cart.locator('[data-cartforge-mark]').count() === 0);
       check('Clear plan removes both wire keys and keeps the cart',
         Object.keys(await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys)).length === 0

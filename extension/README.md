@@ -4,10 +4,10 @@ Experimental browser-extension scaffold for extracting structured shopping-cart 
 
 ## What It Does
 
-- Injects a small CartForge panel on Cardmarket shopping-cart pages.
+- Marks the rows of a confirmed plan on the cart page (keep, remove). Without a plan it adds nothing there.
 - Reads seller and item information from the page DOM.
-- Hands the structured cart to the KAIKATA extension page.
-- Can also copy the payload as `CARTFORGE_CART={...}` for manual import.
+- Answers the side panel with the structured cart.
+- After the user said yes in the side panel, presses Cardmarket's own buttons to add or remove one planned card at a time (`cart-press-content.js`). Never on a checkout page.
 
 ## Extracted Fields
 
@@ -37,8 +37,8 @@ Item-level:
 1. Run `node scripts/package-extension.mjs` in the repository root. It builds `dist/kaikata-extension/` (this folder plus the KAIKATA app under `app/`) and `dist/kaikata-extension-<version>.zip`.
 2. Open Chrome or another Chromium browser and go to `chrome://extensions`.
 3. Enable Developer mode.
-4. Choose "Load unpacked" and select `dist/kaikata-extension/` (loading `extension/` directly works for the cart and wants pages, but the toolbar icon and "Transfer to KAIKATA" need the packaged `app/`).
-5. Open a Cardmarket shopping cart page and click the toolbar icon: KAIKATA opens in the side panel, shows "Cart" as the current page, and "Read cart from this page" imports the cart without leaving the page. ("Transfer to KAIKATA" on the page and "Copy to Clipboard" still work.)
+4. Choose "Load unpacked" and select `dist/kaikata-extension/` (loading `extension/` directly works for the cart and wants pages, but the toolbar icon needs the packaged `app/`).
+5. Open a Cardmarket shopping cart page and click the toolbar icon: KAIKATA opens in the side panel, shows "Cart" as the current page, and "Read cart from this page" imports the cart without leaving the page.
 6. Changing `extension/` or `src/` needs a new `node scripts/package-extension.mjs` and a reload of the extension in `chrome://extensions`; open Cardmarket tabs must be reloaded to get the new content script.
 
 ## Development Notes
@@ -49,7 +49,7 @@ The next hardening step is to save a sanitized cart DOM sample and add extractor
 
 ## Privacy
 
-The extension does not send data to a server. "Transfer to KAIKATA" hands the cart to the KAIKATA extension page through `chrome.storage.local`.
+The extension does not send data to a server. The side panel asks the open cart page for the cart; it stays in `chrome.storage.local`.
 
 ## Seller walk additions (2.3.0)
 
