@@ -1,5 +1,6 @@
 // User-initiated download of Cardmarket's public price guide, stored under kaikataPriceGuideV1.
-// Nothing here runs by itself: the caller invokes downloadPriceGuide() from a button click.
+// The download never runs by itself: the caller invokes downloadPriceGuide() from a button click.
+// Between downloads the public price files keep the prices current (withPublicDay).
 //
 // Why two files: price_guide_1.json holds prices per idProduct but no idMetacard. The metacard
 // id (what an "Any expansion" watch is identified by) is only in products_singles_1.json on the
@@ -8,6 +9,7 @@
 import {
   PRICE_GUIDE_STORAGE_KEY, PRICE_GUIDE_URL, PRODUCT_LIST_URL, PRICE_GUIDE_MAX_AGE_MS
 } from "./price-guide.mjs";
+import { FIELDS } from "./price-files.mjs";
 
 export const PRICE_GUIDE_COLUMNS = Object.freeze(["idProduct", "idMetacard", "idExpansion", "low", "trend", "low-foil", "trend-foil"]);
 
@@ -58,6 +60,25 @@ export function compactPriceGuide({ priceGuide, productList, savedAt = Date.now(
   };
 }
 
+/**
+ * The stored guide with the prices of a newer day from the public price files ({ createdAt, ids, prices }
+ * in cents, 0 = no price), or null if that day is not newer. Card names and the product list stay.
+ */
+export function withPublicDay(guide, day, savedAt = Date.now()) {
+  const created = guideDateMs(day?.createdAt), known = guideDateMs(guide?.priceGuideCreatedAt);
+  if (created === null || known === null || created <= known || !Array.isArray(guide.rows) || String(guide.columns) !== String(PRICE_GUIDE_COLUMNS)) return null;
+  const at = new Map(Array.from(day.ids, (id, i) => [id, i]));
+  const columns = PRICE_GUIDE_COLUMNS.slice(3).map((name) => day.prices[FIELDS.indexOf(name)]);
+  const rows = guide.rows.map((row) => {
+    const i = at.get(row[0]);
+    return [row[0], row[1], row[2], ...columns.map((cents) => (i === undefined || !cents[i] ? null : cents[i] / 100))];
+  });
+  return { ...guide, savedAt: Number(savedAt), priceGuideCreatedAt: day.createdAt, rows };
+}
+
+// The stored guide has two writers: this download and the public price files.
+export const withGuideLock = (run) => (globalThis.navigator?.locks ? navigator.locks.request("kaikata-price-guide", run) : run());
+
 /** Adapt the chrome.storage.local shape ({get(key) -> {key: value}, set({key: value})}) to get/set by key. */
 export function createRawStorageAdapter(area) {
   return {
@@ -90,7 +111,7 @@ export async function downloadPriceGuide({ storage, fetchImpl = globalThis.fetch
     return { ok: false, error: error?.message || "The price guide could not be loaded." };
   }
   try {
-    await storage.set(PRICE_GUIDE_STORAGE_KEY, cache);
+    await withGuideLock(() => storage.set(PRICE_GUIDE_STORAGE_KEY, cache));
   } catch (error) {
     return { ok: false, error: `The price guide could not be saved to extension storage (${error?.message || "storage error"}). Nothing was changed.` };
   }

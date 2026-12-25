@@ -4369,6 +4369,9 @@ body.surface-panel .w-meta{display:flex;justify-content:space-between;gap:8px;fo
 body.surface-panel .w-meta > :last-child{margin-left:auto;text-align:right}
 body.surface-panel .w-guide{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:var(--text-sm);color:var(--muted-foreground)}
 body.surface-panel .w-refresh{display:inline-flex;align-items:center;gap:5px;margin-left:auto;min-height:32px;text-decoration:none;color:var(--foreground);font-weight:500}
+body.surface-panel .w-guide > :nth-child(2){min-width:0}
+body.surface-panel .w-guide .w-refresh{flex:none}
+body.surface-panel .w-daily{padding:0 16px 14px}
 body.surface-panel .w-shocks{padding:0 16px 16px}
 body.surface-panel .w-form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;flex:1;padding:16px}
 body.surface-panel .w-form .p-label{font-size:var(--text-sm)}

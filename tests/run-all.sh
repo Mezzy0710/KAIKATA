@@ -84,6 +84,8 @@ TEST_FILES=(
   "tests/price-verdict.mjs"
   "tests/price-guide.mjs"
   "tests/price-guide-loader.mjs"
+  "tests/price-files.mjs"
+  "tests/price-history.mjs"
   "tests/upcoming-printings.mjs"
   "tests/card-check.mjs"
   "tests/real-cart.mjs"

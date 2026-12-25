@@ -21,6 +21,10 @@ Known limits (Apply): when the last copy of an offer goes into the cart, its row
 Parts for the next steps: `src/panel-icons.mjs` (Lucide icons, condition pills, seller flags from `extension/app-assets/flags/`), and in `panel-view.mjs` `fold`, `keyNumber`, `rowMark`, `sellerRow`, `showToast(text, undo)`. Never use text symbols as icons. The Watchlist and New watch screens of step 07 are built (`panel-watchlist.mjs`); the rest of 07 (old sections, unused code, this file) is still open. The Home footer says "Never changes your cart"; change that with step 06, when KAIKATA first does.
 The panel is for the extension page only, always opens on Home, and Home reads "done" only from the Check screen (`planDone`), never from a confirmation. "Start over" appears once there is a cart or a stored plan and asks before it clears a confirmed plan.
 
+**Price history (3.1.0, 25 Dec 2026):** public price files (`PRICE_FILES_URL`, format in `src/price-files.mjs`) → `price-history-worker.mjs` runs `runPriceUpdate` (`price-history-store.mjs`) → IndexedDB `kaikata-prices`. Screens use only `src/price-history.mjs`: `historyFor(ids)` (last 120 days, euros, null = no price), `status()`, `update({ force })`, `open({ view, guide })`, `onChange`. It is the one thing that loads without a press: the first time when the Watchlist is open and card names are stored, then at most once an hour while today's file is not there; switch in `kaikataPriceFilesV1`. A whole month or day batch is one transaction.
+One price everywhere: if the newest public day is newer than the stored guide, `extension/worker.mjs` writes its prices into `kaikataPriceGuideV1` (`withPublicDay`), and the alerts check as after a refresh. Never read the guide again where it is in memory: it has 6 MB.
+Known limits: that one write a day stalls the panel for up to a second (Chrome hands the old and the new guide to every page that listens to storage), like "Refresh" does. The files begin on 22 Sep 2026, lowest offers on 21 Dec, 14 Oct is missing. Tests: `price-files.mjs`, `price-history.mjs`, `scripts/price-history-e2e.cjs` (invented files).
+
 **2.9.0 panel redesign, part C1 (Cart, Lists, Watchlist):** each view is a pure model plus a DOM builder (`src/panel-step-cart.mjs`, `panel-step-lists.mjs`, `panel-watchlist.mjs`, shared helpers in `panel-view.mjs`: `textContent` only, redraw only when the model changed). `panel-step-views.mjs` feeds them and sends every action to an existing control; the old sections (`.forge-intro-panel`, `#desiredCardsSection`, `#panelCaptures` on these two steps, `.watchlist-panel`) stay in the DOM as hidden action targets. A read cart stays open until "Use this cart". `initPanelCaptures` reports its state and actions through `onChange(api)`; `wantsApplied` (`{ listId, overrides }`, or null without a list) in the panel state is additive. The price guide cache has an additive `names` map (idMetacard → card name) for the card search, so a guide saved before 2.9.0 must be refreshed once. Panel money is `€324.13` (`panelMoney`). `tests/panel-step-views.mjs` checks 4.5:1 text contrast from the tokens in both modes.
 Known limits: any-printing watches show prices but never raise a price hit (signals and offers match by product ID); the product list has no set names, so printings read "Set no. N" unless a read page names the set; `offer-demand-adapter.mjs` compares the wants list's condition codes ("EX") with full names, so it flags "condition cannot be compared" on most rows. Plan, Add and Check are still to come (part C2b).
 
@@ -269,6 +273,10 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── demand-fill.mjs             # Demands → search groups (single offer or unit slots), slot merge (pure)
 │   ├── price-guide.mjs             # Cardmarket low/trend ingestion, compact cache, printing-specific lookup (step 9)
 │   ├── watchlist-signals.mjs       # Exact-printing daily low/trend market signals for E9/A2
+│   ├── price-files.mjs             # Public price files: address, strict index, format, which files are needed (pure)
+│   ├── price-history-store.mjs     # Loads the files, IndexedDB records, writes the newest day into the stored guide
+│   ├── price-history-worker.mjs    # Worker entry of the loading
+│   ├── price-history.mjs           # Price history for the screens: historyFor, status, update, when it loads
 │   ├── price-guide-loader.mjs      # User-clicked download of price guide + product list → compact rows in kaikataPriceGuideV1 (pure, storage/fetch injected)
 │   ├── price-guide-control.mjs     # "Load / Refresh price guide" row in the watchlist view (extension pages only)
 │   ├── reference-prices.mjs        # Scryfall reference price lookups and formatting
@@ -390,6 +398,8 @@ node tests/panel-plan-swaps.mjs
 node tests/panel-plan-figures.mjs
 node tests/card-check.mjs
 node tests/upcoming-printings.mjs
+node tests/price-files.mjs
+node tests/price-history.mjs
 node tests/optimizer-refine.mjs
 node tests/plan-progress.mjs
 node tests/panel-plan-add-check.mjs
@@ -450,6 +460,7 @@ node tests/scryfall-lookup.mjs   # mocked fetch, no network
 # later, remove continue-on-error from that job and require the "browser" check in main branch
 # protection.
 # node scripts/watchlist-entry-e2e.cjs
+# node scripts/price-history-e2e.cjs
 
 # Local development
 open index.html

@@ -78,6 +78,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/watchlist-entry-e2e.cjs
 
+      - name: Price history
+        if: ${{ !cancelled() }}
+        run: node scripts/price-history-e2e.cjs
+
       # Home and the six steps at 360 and 420 px, light and dark (anonymized fixtures only).
       - name: Upload panel screenshots
         if: ${{ !cancelled() }}

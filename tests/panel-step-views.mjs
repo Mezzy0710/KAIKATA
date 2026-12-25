@@ -17,7 +17,7 @@ import { withEstimatedTrustee } from '../src/seller-cost.mjs?v=20261225b';
 import { __testing } from '../src/app.mjs';
 import { state, ui } from '../src/app-context.mjs?v=20261225b';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225c';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225d';
 
 const { optimizeCart } = __testing;
 ui.render = () => {};
@@ -289,6 +289,19 @@ assert.equal(watchlistModel({ guide, entries: [{ ...saved[0], targetCents: 100 }
 assert.equal(watchlistModel({ guide, now: NOW + 2 * 86400000 }).guide.stale, true, 'Old after 2 days');
 assert.equal(watchlistModel({ formOpen: true, now: NOW }).primary.label, 'Save watch');
 assert.equal(watchlistModel({ now: NOW }).guide.loaded, false);
+// The product list is only as new as the last download on a press.
+assert.equal(watchlistModel({ guide, now: NOW + 15 * 86400000 }).guide.text, 'Prices from 16 days ago · refresh to find new cards');
+const historyLine = over => { const { text, tone, action } = priceHistoryLine({ state: 'ready', share: 0, firstDay: '2026-09-22', lastDay: '2026-12-20', missing: [], problem: '', daily: true, ...over }, true); return [text, tone, action]; };
+const nothing = { firstDay: '', lastDay: '' };
+assert.deepEqual(historyLine({ ...nothing, state: 'empty' }), ['No price history yet', '', 'Load']);
+assert.equal(priceHistoryLine({ ...nothing, state: 'empty', missing: [], daily: true }, false).action, '', 'the card names come first');
+assert.deepEqual(historyLine({ state: 'loading', share: 0.424 }), ['Loading price history · 42%', '', '']);
+assert.match(historyLine({}).join('|'), /^Price history from 22 Sept? to 20 Dec\|good\|$/);
+assert.deepEqual(historyLine({ missing: ['2026-12-21'] }), ['Price history up to 20 Dec. 21 Dec is missing.', 'warn', 'Try again']);
+assert.deepEqual(historyLine({ state: 'failed', problem: 'offline', missing: ['2026-12-21', '2026-12-22', '2026-12-23'] }), ['Newer prices could not be loaded. 21 Dec to 23 Dec are missing.', 'warn', 'Try again']);
+assert.deepEqual(historyLine({ ...nothing, state: 'failed', problem: 'damaged' }), ['The price history could not be loaded.', 'warn', 'Try again']);
+assert.match(historyLine({ state: 'failed', problem: 'version' })[0], /KAIKATA needs an update/);
+assert.match(historyLine({ ...nothing, state: 'failed', problem: 'storage' })[0], /Chrome could not save the price history/);
 
 // ── DOM smoke run (no browser): every state draws, text stays text ──────────────────────────
 const { Node } = fakeDocument();
@@ -332,9 +345,21 @@ assert.equal(byText(root, 'button', 'Try again'), undefined, 'no dead retry butt
 const holder = new Node('main'), toasts = [];
 let watchView = null;
 const refresh = async () => watchView.update({ guide, entries: (await storage.get(WATCHLIST_KEY))[WATCHLIST_KEY].entries, alerts });
-watchView = initPanelWatchlist({ host: { storage }, view: holder, onHome() {}, toast: text => toasts.push(text), refresh });
+const priceCalls = [], priceListeners = [], prices = {
+  now: { state: 'empty', share: 0, firstDay: '', lastDay: '', missing: [], problem: '', daily: true },
+  status: () => prices.now, update: async options => { priceCalls.push(options); }, setDaily: async value => { priceCalls.push(value); }, onChange: listener => priceListeners.push(listener)
+};
+watchView = initPanelWatchlist({ host: { storage }, prices, view: holder, onHome() {}, toast: text => toasts.push(text), refresh });
 await refresh();
 assert.match(holder.text, /^Watchlist.*Your watches.*Price hit.*Offer seen.*Lowest in price guide.*Pause.*Watching.*above.*Paused.*Resume.*Prices from.*Refresh/);
+await byText(holder, 'button', 'Load').fire('click');
+const daily = holder.querySelectorAll('input').find(node => node.id === 'panelPricesDaily');
+assert.equal(daily.checked, true);
+daily.checked = false; await daily.fire('change');
+assert.deepEqual(priceCalls, [{ force: true }, false]);
+prices.now = { ...prices.now, state: 'loading', share: 0.5 };
+priceListeners[0]();
+assert.match(holder.text, /Loading price history · 50%.*Update prices once a day.*MTGJSON/);
 await byText(holder, 'button', 'New watch').fire('click');
 const title = () => holder.querySelector('h2').text;
 assert.deepEqual([title(), holder.querySelector('h2').tagName], ['New watch', 'H2']);

@@ -47,7 +47,7 @@ import {
 } from "./view-input.mjs?v=20261225b";
 import { desiredCardsTableTemplate } from "./view-review.mjs?v=20261225b";
 import { renderOptimizationViews } from "./optimize-run.mjs?v=20261225b";
-import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261225b";
+import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261225d";
 import {
   renderDesiredCards,
   handleReviewChange,

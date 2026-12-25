@@ -3,9 +3,10 @@
 import { createWatchlistStore } from './watchlist.mjs';
 import { alertText } from './watchlist-alerts.mjs';
 import { parseCents } from './watchlist-ui.mjs?v=20261225b';
-import { createPriceGuideLookup } from './price-guide.mjs';
+import { createPriceGuideLookup, hasCardNames } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
-import { dataAge } from './panel-home.mjs?v=20261225c';
+import { createdAtMs } from './price-files.mjs';
+import { dataAge } from './panel-home.mjs?v=20261225d';
 import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225b';
 import { initShockEmails } from './panel-shock-emails.mjs';
 import { conditionPill } from './panel-icons.mjs?v=20261225b';
@@ -29,7 +30,6 @@ function lookupFor(guide) {
   if (!lookups.has(guide)) lookups.set(guide, createPriceGuideLookup(guide));
   return lookups.get(guide);
 }
-export const hasCardNames = guide => Boolean(guide?.names && Object.keys(guide.names).length);
 
 export function searchCards(guide, query) {
   const wanted = String(query || '').trim().toLowerCase();
@@ -151,6 +151,23 @@ export function priceGap(price, targetCents) {
   return `${panelMoney(Math.abs(cents) / 100)} (${percent || '<1'}%) ${cents < 0 ? 'below' : 'above'}`;
 }
 
+// The product list, with new cards and sets, only comes with a download on a press.
+const NEW_CARDS_AFTER_MS = 14 * 86400000;
+const shortDay = day => new Date(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+// One line about the price history, from the status in price-history.mjs.
+export function priceHistoryLine({ state, share, firstDay, lastDay, missing, problem, daily }, names) {
+  const gap = !missing.length ? '' : missing.length === 1 ? ` ${shortDay(missing[0])} is missing.` : ` ${shortDay(missing[0])} to ${shortDay(missing.at(-1))} are missing.`;
+  const problems = {
+    version: 'KAIKATA needs an update to read newer prices.', storage: 'Chrome could not save the price history.'
+  };
+  if (state === 'loading') return { text: `Loading price history · ${Math.round(share * 100)}%`, icon: 'loader', tone: '', action: '', daily };
+  if (state === 'empty') return { text: 'No price history yet', icon: 'clock', tone: '', action: names ? 'Load' : '', daily };
+  if (state === 'failed') return { text: (problems[problem] || (lastDay ? 'Newer prices could not be loaded.' : 'The price history could not be loaded.')) + gap, icon: 'clock', tone: 'warn', action: 'Try again', daily };
+  return gap ? { text: `Price history up to ${shortDay(lastDay)}.${gap}`, icon: 'clock', tone: 'warn', action: 'Try again', daily }
+    : { text: `Price history from ${shortDay(firstDay)} to ${shortDay(lastDay)}`, icon: 'check', tone: 'good', action: '', daily };
+}
+
 export function watchlistModel({ guide = null, entries = [], alerts = null, loading = false, error = '', deleting = '', formOpen = false, editing = '', now = Date.now() } = {}) {
   const info = describePriceGuide(guide, now);
   const order = { hit: 0, possible: 1, watching: 2, paused: 3 };
@@ -187,7 +204,7 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
   return {
     guide: {
       loaded: info.loaded, stale: info.stale, loading, names: hasCardNames(guide),
-      text: loading ? 'Loading prices' : info.loaded ? `Prices from ${dataAge(guide.savedAt, now)}` : 'No daily prices yet'
+      text: loading ? 'Loading prices' : info.loaded ? `Prices from ${dataAge(guide.savedAt, now)}${now - createdAtMs(guide.productListCreatedAt) > NEW_CARDS_AFTER_MS ? ' · refresh to find new cards' : ''}` : 'No daily prices yet'
     },
     error, watches, formOpen,
     title: !formOpen ? 'Watchlist' : editing ? 'Edit watch' : 'New watch',
@@ -244,19 +261,19 @@ function watchNode(watch, act) {
   return node;
 }
 
-export function initPanelWatchlist({ host, view, toast, captures = () => null, refresh = async () => {} }) {
+export function initPanelWatchlist({ host, view, toast, captures = () => null, refresh = async () => {}, prices = null }) {
   const store = createWatchlistStore({ storage: host.storage });
   const data = { guide: null, entries: [], alerts: null, loading: false, error: '', deleting: '', formOpen: false, editing: '' };
   let form = { ...WATCH_FORM_DEFAULTS };
 
-  const guideBox = el('div'), formBox = el('div'), listBox = el('div', 'w-list'), errorBox = el('div', 'p-pad');
+  const guideBox = el('div'), historyBox = el('div'), formBox = el('div'), listBox = el('div', 'w-list'), errorBox = el('div', 'p-pad');
   const shocks = initShockEmails({ storage: host.storage, toast, captures });
   const title = el('h2', 'step-title', 'Watchlist');
   const back = button('btn btn-outline', '', () => act('close'));
   back.append(icon('left'), 'Back');
   const primary = button('btn btn-primary btn-block', '', () => act(watchlistModel(data).primary.action));
   primary.id = 'panelWatchPrimary';
-  const listScreen = el('div', 'w-screen', listBox, guideBox, el('div', 'w-shocks', shocks.root));
+  const listScreen = el('div', 'w-screen', listBox, guideBox, historyBox, el('div', 'w-shocks', shocks.root));
   const root = el('section', 'p-watch', title, errorBox, listScreen, formBox, el('footer', 'panel-actions', back, primary));
   root.id = 'panelWatchlist';
   root.setAttribute('aria-label', 'Watchlist');
@@ -405,6 +422,7 @@ export function initPanelWatchlist({ host, view, toast, captures = () => null, r
       const [glyph, tone] = guide.loading ? ['loader', ''] : !guide.loaded ? ['clock', ''] : guide.stale ? ['clock', ' warn'] : ['check', ' good'];
       return [el('div', 'w-guide', el('span', `w-glyph${tone}`, icon(glyph)), el('span', '', guide.text), load)];
     });
+    drawHistory();
     mountView(listBox, model.watches, watches => (watches.length
       ? [el('h3', 'sr-only', 'Your watches'), ...watches.map(watch => watchNode(watch, act))]
       : [el('p', 'p-hint p-pad', 'No watches yet. Add a card and the price you want to pay. The Watch button on a Cardmarket product or wants-list page fills in the card for you, in the KAIKATA tab.')]));
@@ -412,6 +430,20 @@ export function initPanelWatchlist({ host, view, toast, captures = () => null, r
     primary.replaceChildren(...(model.formOpen ? [] : [icon('plus')]), model.primary.label);
     if (data.formOpen) refreshForm();
   }
+  // On its own, because it changes often while the history loads.
+  function drawHistory() {
+    if (prices) mountView(historyBox, priceHistoryLine(prices.status(), hasCardNames(data.guide)), line => {
+      const load = line.action && button('link-btn w-refresh', '', () => prices.update({ force: true }), 'load-history');
+      if (load) load.append(icon('refresh'), line.action);
+      const daily = el('input');
+      daily.type = 'checkbox'; daily.id = 'panelPricesDaily'; daily.checked = line.daily; daily.dataset.key = 'prices-daily';
+      daily.addEventListener('change', () => prices.setDaily(daily.checked).catch(() => toast('Your choice could not be saved. Try again.')));
+      return [el('div', 'w-guide', el('span', `w-glyph ${line.tone}`.trim(), icon(line.icon)), el('span', '', line.text), load),
+        el('label', 'p-check w-daily', daily, el('span', '', el('span', 'p-block', 'Update prices once a day'),
+          el('span', 'p-hint', 'About 0.1 MB a day, 7 MB the first time. Prices from Cardmarket, before 21 December 2026 through MTGJSON.')))];
+    });
+  }
+  prices?.onChange(drawHistory);
   draw();
   return {
     redraw: draw,

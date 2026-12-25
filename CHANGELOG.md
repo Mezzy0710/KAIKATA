@@ -3,6 +3,10 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.1.0
+
+- Price history: KAIKATA keeps the daily prices of all cards since September 2026, usual price and lowest offer, regular and foil. It loads them from public price files the first time you open the Watchlist (about 7 MB), then once a day only what is new (about 0.1 MB). The same file brings today's prices into the Watchlist and the price alerts, so "Refresh" (47 MB) is only needed for new cards. The switch "Update prices once a day" in the Watchlist turns it off.
+
 ## 3.0.0
 
 The side panel in three steps, part 1: new look and frame

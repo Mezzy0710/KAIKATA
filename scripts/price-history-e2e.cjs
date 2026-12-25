@@ -1,0 +1,101 @@
+// The public price files in the packaged extension: real IndexedDB, workers and alerts, invented files.
+// node scripts/package-extension.mjs --no-zip && node scripts/price-history-e2e.cjs
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const ext = path.resolve(__dirname, "../dist/kaikata-extension");
+(async () => {
+  const { addDays, dayOf, publish } = await import("../tests/helpers/price-files.mjs");
+  const { compactPriceGuide } = await import("../src/price-guide-loader.mjs");
+  const today = new Date().toISOString().slice(0, 10), before = (count) => addDays(today, -count);
+  const lately = new Date(Date.now() - 60000).toISOString();
+  const pricesOn = (day) => ({ 7: [day === today ? 150 : 200, 300, day === today ? 90 : 180, 0], 2400: [1000, 0, 900, 0] });
+  const site = (last) => {
+    const days = [];
+    for (let day = before(100); day <= last; day = addDays(day, 1)) days.push(dayOf(day, pricesOn(day)));
+    return publish(days, { createdAt: (day) => (day === today ? lately : `${day}T00:00:01+0000`) }).files;
+  };
+  const context = await chromium.launchPersistentContext("", {
+    channel: "chromium", headless: true, deviceScaleFactor: 2,
+    args: ["--disable-extensions-except=" + ext, "--load-extension=" + ext, "--host-resolver-rules=MAP * ~NOTFOUND"]
+  });
+  try {
+    context.setDefaultTimeout(8000);
+    let files = site(before(1)), asked = [];
+    await context.route(/^https?:/, (route) => {
+      const file = route.request().url().split("https://raw.githubusercontent.com/Mezzy0710/kaikata-prices/main/")[1];
+      if (file) asked.push(file);
+      const body = files?.get(file);
+      return body ? route.fulfill({ body, headers: { "access-control-allow-origin": "*" } }) : route.abort();
+    });
+    const worker = context.serviceWorkers()[0] || await context.waitForEvent("serviceworker");
+    const panel = await context.newPage(), errors = [];
+    panel.on("pageerror", (error) => errors.push(error.message));
+    await panel.setViewportSize({ width: 360, height: 900 });
+    const open = async () => {
+      await panel.goto(new URL("app/panel.html", worker.url()).href);
+      await panel.waitForSelector("#panelHeader[aria-busy=false]");
+    };
+    const watchlist = () => panel.getByRole("button", { name: /^Watchlist/ }).click();
+    const view = panel.locator("#panelWatchlist");
+    const stored = (key) => panel.evaluate(async (name) => (await chrome.storage.local.get(name))[name], key);
+    const history = () => panel.evaluate(async () => (await import("./src/price-history.mjs")).createPriceHistory({ storage: chrome.storage.local }).historyFor([7, 2400]));
+    // The panel asks once an hour; the test does not wait for it.
+    const anHourLater = () => panel.evaluate(async () => {
+      const database = await (await import("./src/price-history-store.mjs")).openPriceDatabase(), [about] = await database.read(["about"]);
+      await database.write([["about", { ...about, checkedAt: 0 }]]);
+    });
+    await open();
+    const createdAt = `${before(3)}T02:42:01+0100`;
+    await panel.evaluate((values) => chrome.storage.local.set(values), {
+      kaikataPriceGuideV1: compactPriceGuide({
+        savedAt: Date.now() - 3 * 86400000, priceGuide: { createdAt, priceGuides: [{ idProduct: 7, low: 5, trend: 6 }] },
+        productList: { createdAt, products: [{ idProduct: 7, name: "Fixture Cavern", idExpansion: 10, idMetacard: 500 }] }
+      }),
+      kaikataWatchlistV1: { schemaVersion: 1, entries: [{ id: "demo", cardName: "Fixture Cavern", printing: { productId: "7" }, finish: "nonfoil", quantity: 1,
+        targetCents: 100, targetBasis: "unit", filters: {}, createdAt: lately, updatedAt: lately, paused: false }] }
+    });
+    await open();
+    await panel.waitForTimeout(300);
+    assert.deepEqual(asked, [], "Home alone loads nothing the first time");
+
+    await watchlist();
+    await view.getByText(/^Price history from /).waitFor();
+    assert.equal(asked[0], "index.json");
+    await view.getByText("€1.80").first().waitFor({ state: "attached" });
+    let data = await history();
+    assert.deepEqual([data.days.at(-1), data.cards[7].normal.trend.at(-1), data.cards[7].foil.trend.at(-1), data.cards[7].foil.low.at(-1), data.cards[2400].normal.low[5]], [before(1), 2, 3, null, 9]);
+    assert.equal((await stored("kaikataPriceGuideV1")).names[500], "Fixture Cavern");
+    assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "price-history.png") });
+    console.log("✓ First load: history in IndexedDB, newest day in the stored guide");
+
+    files = null; asked = [];
+    await anHourLater();
+    await open();
+    assert.doesNotMatch(await panel.locator("#panelHome").innerText(), /could not/);
+    await watchlist();
+    await view.getByText(/^Newer prices could not be loaded/).waitFor();
+    assert.deepEqual(asked, ["index.json"]);
+    assert.equal((await history()).days.at(-1), before(1));
+    console.log("✓ Offline: only the Watchlist says so, the saved history stays");
+
+    files = site(today); asked = [];
+    await view.getByRole("button", { name: "Try again" }).click();
+    await view.getByText(/^Price history from /).waitFor();
+    assert.equal(asked[0], "index.json");
+    assert.ok(asked.length <= 3 && asked.at(-1) === `days/${today}.bin.gz`, "one day later: only what is new");
+    await panel.waitForFunction(async () => (await chrome.storage.local.get("kaikataWatchAlertsV1")).kaikataWatchAlertsV1?.history.length === 1);
+    assert.equal((await stored("kaikataPriceGuideV1")).priceGuideCreatedAt, lately);
+    asked = [];
+    await open();
+    await watchlist();
+    await panel.waitForTimeout(300);
+    assert.deepEqual(asked, [], "today's prices are there: no question");
+    assert.equal((await stored("kaikataWatchAlertsV1")).history.length, 1);
+    await view.getByLabel("Update prices once a day").uncheck();
+    await panel.waitForFunction(async () => (await chrome.storage.local.get("kaikataPriceFilesV1")).kaikataPriceFilesV1?.daily === false);
+    assert.deepEqual(errors, []);
+    console.log("✓ Next day: one small file, one price alert, switch saved");
+  } finally { await context.close(); }
+})().catch((error) => { console.error(error); process.exitCode = 1; });

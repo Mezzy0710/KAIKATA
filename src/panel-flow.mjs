@@ -38,13 +38,15 @@ import { initPanelTheme } from "./panel-theme.mjs?v=20261225b";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225b";
 import { createStepViews } from "./panel-step-views.mjs?v=20261225b";
 import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225b";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225c";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225c";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225d";
+import { PRICE_GUIDE_STORAGE_KEY } from "./price-guide.mjs";
+import { createPriceHistory } from "./price-history.mjs";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225d";
 
 import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225b";
 
 let stockLoaded = false; // the stock and the wants list are back after the start
-let homeVisible = true, watchSummary = {}, guideMeta = null, cartReadAt = null, restoringCart = false;
+let homeVisible = true, watchSummary = {}, guideMeta, cartReadAt = null, restoringCart = false;
 function showPanelView(id) {
   homeVisible = id === 'home';
   q('#panelHome').classList.toggle('hidden', !homeVisible);
@@ -54,7 +56,7 @@ function showPanelView(id) {
 }
 async function refreshHomeData() {
   try {
-    const data = await loadHomeData(host.storage);
+    const data = await loadHomeData(host.storage, Date.now(), guideMeta);
     ({ watchSummary, guideMeta } = data);
     watchlist?.update({ guide: guideMeta, entries: data.entries, alerts: data.alerts });
   } catch (error) {
@@ -62,7 +64,11 @@ async function refreshHomeData() {
     watchlist?.update({ guide: guideMeta, error: `Your saved watchlist could not be read: ${error.message}` });
   }
   renderPanelSteps();
+  pricesOpened();
 }
+// The public price files, the one thing that loads without a press (price-history.mjs decides what is due).
+let prices = null;
+const pricesOpened = () => prices?.open({ view: !q('#watchlistView').classList.contains('hidden'), guide: guideMeta });
 let savedWants, watchlist = null;
 const stock = createStockStep({
   host, dispatchFlow: action => dispatchFlow(action), redraw: () => renderPanelSteps(),
@@ -270,13 +276,14 @@ export async function initPanel() {
   });
   // Watch intents open the existing view directly rather than clicking navigation.
   new MutationObserver(() => {
-    if (!q('#watchlistView').classList.contains('hidden')) { homeVisible = false; q('#panelHome').classList.add('hidden'); }
+    if (!q('#watchlistView').classList.contains('hidden')) { homeVisible = false; q('#panelHome').classList.add('hidden'); pricesOpened(); }
     drawHeader();
   }).observe(q('#watchlistView'), { attributes: true, attributeFilter: ['class'] });
   await stock.init();
   // The plan is confirmed by a button in the plan card, but the cart tab and other panels
   // write it too: follow the stored plan.
   globalThis.chrome?.storage?.onChanged?.addListener?.((changes, areaName) => {
+    if (areaName === 'local' && changes[PRICE_GUIDE_STORAGE_KEY]) guideMeta = changes[PRICE_GUIDE_STORAGE_KEY].newValue ?? null;
     if (areaName === 'local' && HOME_STORAGE_KEYS.some(key => changes[key])) refreshHomeData();
     if (areaName === "local" && PLAN_KEYS.some(key => changes?.[key])) refreshConfirmedPlan();
   });
@@ -289,7 +296,8 @@ export async function initPanel() {
   showPanelView('home');
   await refreshActivePage();
   refreshConfirmedPlan();
-  watchlist = initPanelWatchlist({ host, view: q('#watchlistView'), toast, captures: () => stepViews.captures?.view, refresh: refreshHomeData });
+  prices = createPriceHistory({ storage: host.storage });
+  watchlist = initPanelWatchlist({ host, prices, view: q('#watchlistView'), toast, captures: () => stepViews.captures?.view, refresh: refreshHomeData });
   await initPanelCaptures(host, { saved: savedWants, mayUseList: () => !flow.listsAccepted, onChange: api => { stepViews.captures = api; watchlist?.redraw(); renderPanelSteps(); schedulePanelPersist(); } });
   await refreshHomeData();
   await stock.refresh();
