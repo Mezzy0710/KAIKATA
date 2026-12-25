@@ -1,19 +1,19 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
-import { state, elements, ui } from "./app-context.mjs?v=20261224h";
-import { host, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261224h";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261224h";
-import { createStore } from "./store.mjs?v=20261224h";
-import { detectPageType } from "./page-type.mjs?v=20261224h";
-import { setMessage } from "./view-helpers.mjs?v=20261224h";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261224h";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261224h";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261224h";
-import { mergeStock, setPlanCartOnly, stockCaptures, withOtherResults } from "./candidates-flow.mjs?v=20261224h";
-import { captureNotes } from "./candidate-impact.mjs?v=20261224h";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261224h";
-import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261224h";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261224h";
+import { state, elements, ui } from "./app-context.mjs?v=20261224j";
+import { host, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261224j";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261224j";
+import { createStore } from "./store.mjs?v=20261224j";
+import { detectPageType } from "./page-type.mjs?v=20261224j";
+import { setMessage } from "./view-helpers.mjs?v=20261224j";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261224j";
+import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261224j";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261224j";
+import { mergeStock, setPlanCartOnly, stockCaptures, withOtherResults } from "./candidates-flow.mjs?v=20261224j";
+import { captureNotes } from "./candidate-impact.mjs?v=20261224j";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261224j";
+import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261224j";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261224j";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -30,17 +30,17 @@ import {
   pageTypeOf,
   summarizeConfirmedPlan,
   walkKeyOf
-} from "./panel-steps.mjs?v=20261224h";
-import { planProgress } from "./plan-progress.mjs?v=20261224h";
-import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261224h";
-import { initPanelTheme } from "./panel-theme.mjs?v=20261224h";
-import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261224h";
-import { createStepViews } from "./panel-step-views.mjs?v=20261224h";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261224h";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261224i";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261224h";
+} from "./panel-steps.mjs?v=20261224j";
+import { planProgress } from "./plan-progress.mjs?v=20261224j";
+import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261224j";
+import { initPanelTheme } from "./panel-theme.mjs?v=20261224j";
+import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261224j";
+import { createStepViews } from "./panel-step-views.mjs?v=20261224j";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261224j";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261224j";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261224j";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261224h";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261224j";
 
 let homeVisible = true, watchSummary = {}, guideMeta = null, cartReadAt = null, restoringCart = false;
 function showPanelView(id) {
@@ -93,8 +93,13 @@ const stepViews = createStepViews({
   },
   dispatchFlow: action => dispatchFlow(action), redraw: () => renderPanelSteps(), toast, stock,
   controls: {
+    makePlan: () => dispatchFlow({ type: 'accept-lists', cartKey: lastCartKey }),
     openCart: () => openCart(), checkCart: () => checkCart(), planOpenCart: () => planOpenCart(), preparePlan: force => preparePlan(force),
-    edit: step => isPlanCurrent(stepView()) ? clearPanelPlan(step) : openPanelStepForEditing(step),
+    edit: async (step, options) => {
+      if (!isPlanCurrent(stepView())) openPanelStepForEditing(step);
+      else if (!await clearPanelPlan(step)) return;
+      if (options?.listOpen) stepViews.openList();
+    },
     walkDone: () => finishWalk(),
     planDone: () => { dispatchFlow({ type: 'plan-done', walkKey: walkKeyOf(confirmedPlan) }); showPanelView('home'); }
   }
@@ -114,11 +119,11 @@ async function preparePlan(force = false) {
 let clearingPlan = false;
 // step: reopen it for editing. payload: a cart that was just read and starts a new plan.
 async function clearPanelPlan(step = null, payload = null) {
-  if (clearingPlan) return;
+  if (clearingPlan) return false;
   clearingPlan = true;
   try {
     const stored = await host.storage.get(PLAN_KEYS);
-    if ((step || payload || PLAN_KEYS.some(key => stored?.[key])) && !await confirmPanelPlanClear()) return;
+    if ((step || payload || PLAN_KEYS.some(key => stored?.[key])) && !await confirmPanelPlanClear()) return false;
     // Shared storage must succeed before the UI claims the plan is cleared.
     await host.storage.remove(PLAN_KEYS);
     await store.clearPanelState();
@@ -133,11 +138,12 @@ async function clearPanelPlan(step = null, payload = null) {
       else { clearInput(); showPanelView('optimizer'); }
     }
     toast('Old plan cleared');
-  } catch { toast('Could not clear the old plan. Try again.'); }
+    return true;
+  } catch { toast('Could not clear the old plan. Try again.'); return false; }
   finally { clearingPlan = false; }
 }
 // “Adjust quantities or printings”; confirmed plans stay read-only.
-export function openPanelStepForEditing(step = 'lists') {
+export function openPanelStepForEditing(step = 'cart') {
   if (isPanel()) dispatchFlow({ type: 'reopen', step, editable: !isPlanCurrent(stepView()) });
 }
 
@@ -333,7 +339,7 @@ function buildStepFlow() {
     if (node && body(id)) body(id).appendChild(node);
   };
   move(".forge-intro-panel", "cart");
-  move("#desiredCardsSection", "lists");
+  move("#desiredCardsSection", "cart");
   stepViews.mount(body);
   for (const selector of [".forge-intro-panel", "#desiredCardsSection"]) if (q(selector)) q(selector).hidden = true;
   for (const selector of ["#summarySection", "#notesPanel", "#recommendationSection", "#advancedSection"]) move(selector, "plan");
@@ -495,9 +501,6 @@ function performPrimary(stepId) {
   const action = primaryAction(stepId, stepView(), activePage).action;
   flow = reduceFlow(flow, { type: "close-reopened" });
   switch (action) {
-    case "accept-lists":
-      dispatchFlow({ type: "accept-lists", cartKey: lastCartKey });
-      return;
     case "skip-sync":
     case "finish-sync":
       dispatchFlow({ type: action });

@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { __testing } from '../src/app.mjs';
-import { mergeCandidateOffers } from '../src/candidates.mjs?v=20261224h';
-import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261224h';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261224h';
-import { wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261224h';
-import { createStockComparer, createStockStep, drawStockStep, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261224h';
+import { mergeCandidateOffers } from '../src/candidates.mjs?v=20261224j';
+import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261224j';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261224j';
+import { wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261224j';
+import { createStockComparer, createStockStep, drawStockStep, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261224j';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const LIST = '90000001', NOW = Date.parse('2026-12-23T12:00:00Z');
@@ -49,7 +49,7 @@ assert.equal(model({ captures: [capture('Shop01', { complete: false, hits: 40, s
 view = model({ parsed: { ...wizard, sellers: [...wizard.sellers, { sellerName: 'Wizard seller 14', items: [] }] } });
 assert.deepEqual([view.total, view.remaining, view.rows[13].status], [14, 13, 'skipped']);
 assert.match(view.rows[13].detail, /name/);
-assert.deepEqual([model({ wantsListId: '' }).primary.disabled, model({ wantsListId: '' }).primary.note], [true, 'Read your wants list in the Lists step first']);
+assert.deepEqual([model({ wantsListId: '' }).primary.disabled, model({ wantsListId: '' }).primary.note], [true, 'Read your wants list on the Cart screen first']);
 assert.deepEqual([model({ activePage: { url: 'https://example.com' } }).primary.disabled, model({ activePage: { url: '' } }).primary.note], [true, 'Open any Cardmarket tab first']);
 assert.deepEqual(model({ editable: false }).actions, [], 'a finished step has no actions');
 view = model({ captures: names.map(name => capture(name)) });

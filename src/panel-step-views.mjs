@@ -1,16 +1,15 @@
 // Controller of the six step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { state, elements } from './app-context.mjs?v=20261224h';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261224h';
-import { drawListsStep, listsStepModel } from './panel-step-lists.mjs?v=20261224h';
-import { drawStockStep } from './panel-step-stock.mjs?v=20261224h';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261224h';
-import { addStepModel, drawAddStep, groupAdds } from './panel-step-add.mjs?v=20261224h';
-import { checkStepModel, drawCheckStep } from './panel-step-check.mjs?v=20261224h';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261224h';
-import { normalizeSellerName } from './candidates.mjs?v=20261224h';
-import { stockOutcomes } from './candidates-flow.mjs?v=20261224h';
-import { el } from './panel-view.mjs?v=20261224h';
+import { state, elements } from './app-context.mjs?v=20261224j';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261224j';
+import { drawStockStep } from './panel-step-stock.mjs?v=20261224j';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261224j';
+import { addStepModel, drawAddStep, groupAdds } from './panel-step-add.mjs?v=20261224j';
+import { checkStepModel, drawCheckStep } from './panel-step-check.mjs?v=20261224j';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261224j';
+import { normalizeSellerName } from './candidates.mjs?v=20261224j';
+import { stockOutcomes } from './candidates-flow.mjs?v=20261224j';
+import { el } from './panel-view.mjs?v=20261224j';
 
 const q = selector => document.querySelector(selector);
 
@@ -29,7 +28,10 @@ function changeReview(cardName, selector, value) {
 export function createStepViews({ context, dispatchFlow, redraw, toast, stock, controls }) {
   let busy = false, confirming = false, planError = { result: null, text: '' };
   let addSeller = '', addPlan = '', addPage = '';
-  const views = { captures: null, notice: null, primary: null, run, draw, mount, whileReading, openReadCart };
+  const views = { captures: null, notice: null, primary: null, run, draw, mount, whileReading, openReadCart, openList };
+  let listWanted = false;
+  // "Adjust quantities or printings": the next Cart screen shows the list open.
+  function openList() { listWanted = true; redraw(); }
 
   const actions = {
     'read-cart': () => elements.panelReadCartButton?.click(),
@@ -40,8 +42,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
       views.notice = { tone: 'danger', text: views.captures?.view.error || read.error || 'Could not read the Wizard result.' };
       redraw();
     },
-    'use-cart': () => { views.notice = null; dispatchFlow({ type: 'close-reopened' }); },
-    'accept-lists': () => q('[data-step-primary="lists"]')?.click(),
+    'accept-lists': () => { views.notice = null; controls.makePlan(); },
     'read-list': () => views.captures?.readList(),
     'use-stored': ({ id }) => views.captures?.useStored(id),
     'change-list': () => views.captures?.choose(true),
@@ -50,7 +51,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
     'skip-list': () => {
       const fewer = context().offerGroups.some(group => (state.desiredQuantityByCard[group.cardName] ?? 1) < group.requiredQuantity);
       actions['accept-lists']();
-      if (fewer) toast('The plan buys fewer copies of some cards than your cart holds. Go back to Lists to change that.');
+      if (fewer) toast('The plan buys fewer copies of some cards than your cart holds. Go back to Cart to change that.');
     },
     accept: ({ key }) => views.captures?.accept(key),
     retry: () => views.captures?.retry(),
@@ -66,7 +67,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
       if (!sent.ok) planError = { result, text: `The plan could not be confirmed. ${sent.error || 'Try again.'}` };
       redraw();
     },
-    adjust: () => controls.edit('lists'),
+    adjust: () => controls.edit('cart', { listOpen: true }),
     'open-stock': () => controls.edit('sync'),
     optimize: () => controls.preparePlan(true),
     'open-cart': () => controls.openCart(),
@@ -96,7 +97,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
   }
 
   function mount(body) {
-    for (const [step, id] of [['cart', 'panelCartView'], ['lists', 'panelListsView'], ['sync', 'panelStockView'],
+    for (const [step, id] of [['cart', 'panelCartView'], ['sync', 'panelStockView'],
       ['plan', 'panelPlanView'], ['walk', 'panelAddView'], ['verify', 'panelCheckView']]) {
       const node = el('div', 'p-stack');
       node.id = id;
@@ -123,12 +124,11 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, c
     const common = { parsed: state.parsed, activePage, cartUrl: state.cardmarketCartUrl, editable: !reviewing };
     let model = null;
     if (open === 'cart') {
-      model = cartStepModel({ ...common, readAt: cartReadAt, wizardResults: state.wizardResults, busy, notice: views.notice, storageError: views.captures?.view.saveError });
+      model = cartStepModel({ ...common, readAt: cartReadAt, wizardResults: state.wizardResults, busy, notice: views.notice, storageError: views.captures?.view.saveError,
+        accepted, offerGroups, captures: views.captures?.view, demandGroups: state.activeDemandGroups, desired: state.desiredQuantityByCard, preferences: state.variantPreferences });
       drawCartStep(q('#panelCartView'), model, run);
-    } else if (open === 'lists') {
-      model = listsStepModel({ ...common, accepted, offerGroups, captures: views.captures?.view, demandGroups: state.activeDemandGroups,
-        desired: state.desiredQuantityByCard, preferences: state.variantPreferences });
-      drawListsStep(q('#panelListsView'), model, run);
+      const list = q('#panelCartView [data-key="cart-list"]');
+      if (listWanted && list) { list.open = true; listWanted = false; }
     } else if (open === 'sync') {
       model = stock.model(!reviewing);
       drawStockStep(q('#panelStockView'), model, run);

@@ -1,7 +1,7 @@
 // Per-seller shipping + trustee estimate for a set of offers, including the trustee-observed rule (S4.0).
-import { roundMoney, offerSubtotal } from "./format.mjs?v=20261224h";
-import { applyShippingOverride } from "./shipping-override.mjs?v=20261224h";
-import { calculateShippingCost, calculateTrusteeFee } from "./shipping.mjs?v=20261224h";
+import { roundMoney, offerSubtotal } from "./format.mjs?v=20261224j";
+import { applyShippingOverride } from "./shipping-override.mjs?v=20261224j";
+import { calculateShippingCost, calculateTrusteeFee } from "./shipping.mjs?v=20261224j";
 
 export function sellerFixedCost(seller) {
   const explicitFixed = Number(seller.shippingValue || 0) + Number(seller.trusteeValue || 0);
@@ -224,6 +224,9 @@ export function estimateCurrentTotal(sellers) {
   }
   return cartSellers.reduce((sum, seller) => sum + Number(seller.total) + missingTrusteeFee(seller), 0);
 }
+
+// The "now" a plan compares with, before any seller stock: a Wizard result gets the estimated trustee fee.
+export const cartTotalNow = (sellers) => estimateCurrentTotal(withEstimatedTrustee(sellers));
 
 // The same cart at the prices the seller stock shows today, so a saving never counts a price that
 // moved. A new article value can also move the trustee fee or need another shipping method; the

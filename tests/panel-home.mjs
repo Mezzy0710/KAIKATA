@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261224h';
-import { stageNumber } from '../src/panel-steps.mjs?v=20261224h';
+import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261224j';
+import { stageNumber } from '../src/panel-steps.mjs?v=20261224j';
 const cart = { parsed: { sellers: [{}] }, activePage: 'cart' };
 const pastLists = { ...cart, panelFlow: { listsAccepted: true } };
 const pastStock = { ...cart, candidateSellers: [{}], panelFlow: { listsAccepted: true, syncDone: true } };
 const plan = { ...pastStock, optimizationResult: { selectedTotal: 10 }, confirmedPlan: { selectedTotal: 10, addRows: [{ quantity: 1 }] } };
 const cases = [
-  ['cart', {}], ['lists', cart], ['sync', pastLists], ['plan', pastStock], ['walk', plan],
+  ['cart', {}], ['cart', cart], ['sync', pastLists], ['plan', pastStock], ['walk', plan],
   ['verify', { ...plan, confirmedPlan: { selectedTotal: 10, addRows: [] } }]
 ];
 assert.equal(homeTileStatus({ ...pastLists, candidateSellers: [{}] }).optimizer, 'Step 2 of 3', 'saved stock alone does not finish the step');

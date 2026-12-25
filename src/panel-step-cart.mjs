@@ -1,12 +1,15 @@
-// Cart step of the side panel: what it shows (pure model) and its DOM. Reading and importing stay
-// with the app's own controls; see STEP_ACTIONS in panel-flow.mjs.
-import { parseExtractedCartPayload } from './importer.mjs?v=20261224h';
-import { onlyExpectedAdditions } from './cart-change.mjs?v=20261224h';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261224h';
-import { captureAge, resultPage } from './page-captures.mjs?v=20261224h';
-import { otherResults } from './wizard-results.mjs?v=20261224h';
-import { flag } from './panel-icons.mjs?v=20261224h';
-import { alertBox, badge, button, cardmarketUrl, count, disclosure, el, mountView, pageLink, panelMoney } from './panel-view.mjs?v=20261224h';
+// Cart screen of the side panel: what it shows (pure model) and its DOM. It joins the cart or Wizard
+// result with its wants list (panel-step-lists.mjs). Reading and importing stay with the app's own
+// controls; see STEP_ACTIONS in panel-flow.mjs.
+import { parseExtractedCartPayload } from './importer.mjs?v=20261224j';
+import { onlyExpectedAdditions } from './cart-change.mjs?v=20261224j';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261224j';
+import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261224j';
+import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261224j';
+import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261224j';
+import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261224j';
+import { conditionPill } from './panel-icons.mjs?v=20261224j';
+import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261224j';
 
 let countryCodes = null;
 export function countryCode(name) {
@@ -24,7 +27,8 @@ export function countryCode(name) {
   return countryCodes.get(String(name || '').trim().toLowerCase()) || '?';
 }
 
-const copiesOf = seller => (seller.items || []).reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
+const CONDITION_CODES = { mint: 'MT', 'near mint': 'NM', excellent: 'EX', good: 'GD', 'light played': 'LP', played: 'PL', poor: 'PO' };
+const conditionCode = item => item.conditionCode || CONDITION_CODES[String(item.condition || '').toLowerCase()] || item.condition;
 const known = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
 
 // What re-reading the cart means while a plan is confirmed for it. In Check the cart is compared
@@ -41,14 +45,26 @@ export function classifyCartRead({ payload, current, shippingData, confirmedPlan
     && onlyExpectedAdditions(current, read.parsed, confirmedPlan.addRows, progress) ? 'additions' : 'changed';
 }
 
+function sellerView(seller, index) {
+  const shipping = known(seller.shippingCostOverride) ? Number(seller.shippingCostOverride) : observedShippingOf(seller);
+  return {
+    key: `seller-${index}`, name: seller.sellerName, country: seller.sellerCountry,
+    shipping: known(shipping) ? panelMoney(shipping) : '',
+    total: panelMoney(known(seller.total) ? cartTotalNow([seller]) : null),
+    items: (seller.items || []).map(item => ({ name: item.cardName, quantity: Number(item.quantity) || 1, condition: conditionCode(item), price: panelMoney(item.price) }))
+  };
+}
+
 // notice: { tone, text } from the last read; a changed Cardmarket page arrives here as "danger".
-export function cartStepModel({ parsed, activePage = {}, busy = false, notice = null, storageError = '', editable = true, cartUrl = '', readAt = null, wizardResults = [], now = Date.now() } = {}) {
+// The rest after `now` is what the wants list needs (see listsStepModel).
+export function cartStepModel({ parsed, activePage = {}, busy = false, notice = null, storageError = '', editable = true, cartUrl = '', readAt = null, wizardResults = [], now = Date.now(),
+  offerGroups = [], demandGroups = null, desired = {}, preferences = {}, captures = null, accepted = false } = {}) {
   const sellers = parsed?.sellers || [];
   const type = activePage.type || 'other';
   const readable = type === 'cart' ? { label: 'Read this cart', action: 'read-cart' }
     : type === 'wizard' ? { label: 'Read this Wizard result', action: 'read-wizard' } : null;
+  const link = path => cardmarketUrl(path, activePage.url, cartUrl);
   if (!sellers.length) {
-    const link = path => cardmarketUrl(path, activePage.url, cartUrl);
     return {
       mode: 'empty', notice, storageError, editable, hint: !readable && !notice,
       options: [
@@ -61,31 +77,50 @@ export function cartStepModel({ parsed, activePage = {}, busy = false, notice = 
     };
   }
   const wizard = parsed.source === 'wizard-capture';
-  const cards = sellers.reduce((sum, seller) => sum + copiesOf(seller), 0);
   // Further Wizard results of the last 24 hours, whose offers join the plan (wizard-results.mjs).
   const others = wizard ? otherResults(wizardResults, sellers, now).length : 0;
+  const imported = resultKey(sellers);
+  const dropped = wizard ? wizardResults.filter(result => !isFreshResult(result, now) && resultKey(result.data.sellers) !== imported).length : 0;
   const page = resultPage({ sourceUrl: activePage.url });
   const newResult = wizard && type === 'wizard' && page !== '' && !wizardResults.some(result => resultPage(result) === page);
-  const notes = parsed.warnings || [];
-  const total = sellers.every(seller => known(seller.total))
-    ? panelMoney(sellers.reduce((sum, seller) => sum + Number(seller.total), 0)) : 'Unknown';
+  const age = readAt ? captureAge({ capturedAt: new Date(readAt).toISOString() }, now).text : '';
+  const reread = editable && readable ? { action: readable.action, label: busy ? 'Reading…' : newResult ? 'Read this result too' : 'Refresh', disabled: busy } : null;
+  const lists = listsStepModel({ parsed, offerGroups, demandGroups, desired, preferences, captures, accepted, editable, activePage, cartUrl, now });
+  // While the list is open in the tab the footer reads it; otherwise it waits for the user's choice.
+  const primary = lists.mode !== 'unread' ? lists.primary
+    : lists.openId ? lists.primary : { label: 'Make a plan', action: '', disabled: true, note: 'Choose a wants list first' };
+  const total = sellers.every(seller => known(seller.total)) ? panelMoney(cartTotalNow(sellers)) : 'Unknown';
   return {
-    mode: 'read', notice, storageError, editable, notes, wizard,
-    alert: notes.length
-      ? { tone: 'warning', strong: wizard ? 'Wizard result read.' : 'Cart read.', text: `${count(notes.length, 'detail needs', 'details need')} a look below.` }
-      : others > 0
-        ? { tone: 'success', strong: `${others + 1} Wizard results read.`, text: 'The plan can use the offers of all of them. The best one is shown here and is what the plan is compared with.' }
-      : wizard
-        ? { tone: 'success', strong: 'Wizard result read.', text: `${count(sellers.length, 'seller')} and ${count(cards, 'card')}. Trustee fees are not listed there.` }
-        : { tone: 'success', strong: 'Cart read.', text: `All ${count(sellers.length, 'seller block')} and ${count(cards, 'card')} matched the page.` },
-    stats: [[String(cards), 'cards'], [String(sellers.length), 'sellers'], [total, wizard ? 'Wizard total' : 'cart total']],
-    sellers: sellers.map(seller => ({
-      code: countryCode(seller.sellerCountry), country: seller.sellerCountry || 'Unknown country',
-      name: seller.sellerName, cards: count(copiesOf(seller), 'card'), total: panelMoney(seller.total)
-    })),
-    reread: editable && readable ? { action: readable.action, label: busy ? 'Reading…' : newResult ? 'Read this result too' : 'Refresh', age: readAt ? captureAge({ capturedAt: new Date(readAt).toISOString() }, now).text : '', disabled: busy } : null,
-    primary: { label: 'Use this cart →', action: 'use-cart', disabled: busy, note: '' }
+    // A failed save is also one of the list's errors: said once.
+    mode: 'read', notice, storageError: lists.errors.some(error => error.text === storageError) ? '' : storageError, editable, wizard, lists, reread,
+    total, label: wizard ? 'your Wizard result' : 'your cart now', estimate: sellers.some(seller => seller.trusteeUnknown === true),
+    shipments: sellers.length,
+    results: {
+      text: wizard ? `${count(others + 1, 'Wizard result')} read` : 'Cart read', age,
+      add: wizard && editable && !reread ? link('Wants/ShoppingWizard') : '',
+      dropped: dropped ? `${count(dropped, 'result is', 'results are')} over 24 hours old and no longer used.` : ''
+    },
+    notes: parsed.warnings || [],
+    sellers: sellers.map(sellerView),
+    primary: { ...primary, disabled: primary.disabled || busy }
   };
+}
+
+function emptyScreen(model, notice) {
+  return [notice, el('p', 'p-text', 'Start from either one. KAIKATA reads the page you have open.'),
+    ...model.options.map(option => {
+      const node = el('div', `p-option${option.open ? ' active' : ''}`,
+        el('span', '', el('h3', 'p-title', option.title), el('span', 'p-hint', option.text)),
+        option.open ? badge('success', 'check', 'Open') : pageLink('btn btn-sm btn-outline', 'Open ↗', option.href));
+      node.dataset.source = option.id;
+      return node;
+    }),
+    model.hint && alertBox('info', '', 'Open your cart or a Wizard result in the Cardmarket tab. This panel updates by itself.')];
+}
+
+function sellerNode(seller) {
+  return sellerRow({ key: seller.key, name: seller.name, country: seller.country, shipping: seller.shipping, total: seller.total,
+    body: seller.items.map(item => el('div', 'p-offer', el('span', 'p-min', `${item.quantity}× ${item.name}`), conditionPill(item.condition), el('span', 'p-price', item.price))) });
 }
 
 export function drawCartStep(root, model, run) {
@@ -95,25 +130,26 @@ export function drawCartStep(root, model, run) {
       model.storageError && model.editable && button('btn btn-sm btn-outline p-start', 'Try again', () => run('retry'), 'cart-retry'),
       model.notice && alertBox(model.notice.tone, '', model.notice.text));
     notice.hidden = !model.storageError && !model.notice;
-    if (model.mode === 'empty') {
-      return [notice, el('p', 'p-text', 'Start from either one. KAIKATA reads the page you have open.'),
-        ...model.options.map(option => {
-          const node = el('div', `p-option${option.open ? ' active' : ''}`,
-            el('span', '', el('h3', 'p-title', option.title), el('span', 'p-hint', option.text)),
-            option.open ? badge('success', 'check', 'Open') : pageLink('btn btn-sm btn-outline', 'Open ↗', option.href));
-          node.dataset.source = option.id;
-          return node;
-        }),
-        model.hint && alertBox('info', '', 'Open your cart or a Wizard result in the Cardmarket tab. This panel updates by itself.')];
+    if (model.mode === 'empty') return emptyScreen(model, notice);
+    let estimate = '';
+    if (model.estimate) {
+      estimate = el('span', 'p-est', 'estimate', icon('info'));
+      estimate.tabIndex = 0;
+      estimate.dataset.tip = 'The Wizard does not list trustee fees, so KAIKATA estimates them.';
     }
-    const list = model.sellers.map(seller => {
-      return el('div', 'item', flag(seller.country), el('span', 'p-min', el('span', 'title', seller.name), el('span', 'meta', ` · ${seller.cards}`)), el('span', 'end', seller.total));
-    });
-    return [notice, alertBox(model.alert.tone, model.alert.strong, model.alert.text),
-      el('div', 'stats', ...model.stats.map(([value, label]) => el('div', 'stat', el('div', 'v', value), el('div', 'k', label)))),
-      disclosure('cart-sellers', false, [el('span', '', `Sellers in this ${model.wizard ? 'result' : 'cart'}`), el('span', 'p-hint', String(model.sellers.length))], list),
-      model.notes.length > 0 && disclosure('cart-notes', false, [el('span', '', 'Details to check'), el('span', 'p-hint', String(model.notes.length))],
-        model.notes.map(note => el('p', 'p-note-row', note))),
-      model.reread && el('div', 'p-row', Object.assign(button('btn btn-sm btn-outline', model.reread.label, () => run(model.reread.action), 'cart-reread'), { disabled: model.reread.disabled }), model.reread.age && el('span', 'p-hint', model.reread.age))];
+    const { results, lists } = model;
+    const reread = model.reread && Object.assign(button('link-btn p-end', model.reread.label, () => run(model.reread.action), 'cart-reread'), { disabled: model.reread.disabled });
+    return [notice,
+      keyNumber({ value: model.total, label: estimate ? [`${model.label},`, estimate] : model.label, side: model.shipments, sideLabel: model.shipments === 1 ? 'shipment' : 'shipments' }),
+      el('div', 'p-status', icon(model.wizard ? 'wand' : 'cart'), el('span', 'p-min', results.text, results.age && el('span', 'p-hint', results.age)),
+        reread || (results.add && pageLink('link-btn p-end', 'Add another ↗', results.add))),
+      results.dropped && el('p', 'p-hint', results.dropped),
+      ...listAlerts(lists, run),
+      ...listQuestions(lists, run),
+      ...(lists.mode === 'unread' ? listChoices(lists, run) : []),
+      el('div', 'p-folds',
+        listFold(lists, run),
+        model.notes.length > 0 && fold('cart-notes', { glyph: 'alert', label: 'Details to check', note: String(model.notes.length) }, model.notes.map(note => el('p', 'p-note-row', note))),
+        fold('cart-sellers', { glyph: 'store', label: count(model.sellers.length, 'seller'), note: 'with shipping' }, model.sellers.map(sellerNode)))];
   });
 }

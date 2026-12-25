@@ -1,7 +1,7 @@
 // Add step of the side panel: one seller at a time, with the copies that already reached the cart
 // (cartforgeAddProgressV1, written by extension/wants-page.js). Pure model + DOM.
-import { normalizeSellerName } from './candidates.mjs?v=20261224h';
-import { alertBox, badge, button, cardmarketUrl, count, el, mountView, pageLink, panelMoney } from './panel-view.mjs?v=20261224h';
+import { normalizeSellerName } from './candidates.mjs?v=20261224j';
+import { alertBox, badge, button, cardmarketUrl, count, el, mountView, pageLink, panelMoney } from './panel-view.mjs?v=20261224j';
 
 const added = row => Math.min(row.quantity, Number(row.addedQuantity) || 0);
 const complete = rows => rows.every(row => added(row) >= row.quantity);

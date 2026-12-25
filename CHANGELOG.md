@@ -13,6 +13,11 @@ The side panel in three steps, part 1: new look and frame
 - Icons instead of text symbols, country flags at sellers, and calmer colors with better contrast.
 - Watchlist: each watch shows today's price against your price as a bar; press a row to edit, pause or delete it. New watch is its own screen. Printings are named by their set.
 
+Part 2: one Cart screen
+
+- Cart and wants list are one screen: the total, the number of shipments, only the cards KAIKATA could not read as questions, and two folds (cards, sellers). "Make a plan" goes on.
+- Fixed: for a Shopping Wizard result the Cart screen showed a total without trustee fees, lower than the one the plan compares with.
+
 ## 2.9.0
 
 Side panel redesign, part 1: theme, shell, stepper, Home
