@@ -7,7 +7,7 @@ import { scopeFacts } from './insights.mjs';
 import { cardStatistics } from './market-stats.mjs';
 import { withoutBlips } from './blips.mjs';
 import { RECENT_DAYS, jumpDetails, jumpHeadline, jumpIn } from './price-jumps.mjs';
-import { panelMoney } from './panel-view.mjs?v=20261225m9';
+import { panelMoney } from './panel-view.mjs?v=20261225p1';
 
 const MAX_RESULTS = 8;
 const HISTORY_WINDOW = 94;   // days in the line of the cheapest of several printings
@@ -111,7 +111,16 @@ export function scopeData(guide, metacardId, scope, finish, history) {
     const others = days.map((_, i) => facts.history.series[i] ?? null);
     if (observed(others) >= MIN_LINE_DAYS) { series = others; lead = true; }
   }
-  return { days, series, priced, trend: own.trend.at(-1) ?? null, low: own.low.at(-1) ?? null, productId, lead };
+  // The rest is listed too, with why it is not compared, so the list is as long as the choice says.
+  const listed = new Set(priced.map(row => row.id));
+  const offerNow = id => positive(lookupFor(guide).productFor(id)?.[column('low', finish)]);
+  // A printing that only exists in the other finish is no printing of this one.
+  const other = finish === 'foil' ? 'trend' : 'trend-foil';
+  const exists = id => cards[id][key].trend.at(-1) || !positive(lookupFor(guide).productFor(id)?.[other]);
+  const unpriced = ids.filter(id => !listed.has(id) && exists(id)).map(id => ({
+    id, why: !cards[id][key].trend.at(-1) ? 'no price' : offerNow(id) === null ? 'no offer now' : 'offers far dearer'
+  }));
+  return { days, series, priced, unpriced, trend: own.trend.at(-1) ?? null, low: own.low.at(-1) ?? null, productId, lead };
 }
 
 const signed = value => (Math.abs(value) < 0.005 ? 'same' : `${value > 0 ? '+' : '−'}${panelMoney(Math.abs(value))}`);
@@ -156,8 +165,9 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', opened 
   const n = observed(series);
   const stored = Boolean(status?.lastDay);
   const own = ownPrice(entries, ids, metacardId, picked, finish);
-  const options = [['any', ids.length === 1 ? names.get(ids[0]) : `Cheapest of ${ids.length} printings`]]
-    .concat(ids.length === 1 ? [] : data.priced.map(row => [row.id, names.get(row.id)]));
+  const count = data.priced.length + data.unpriced.length;
+  const options = [['any', ids.length === 1 || !count ? names.get(data.productId || ids[0]) : count === 1 ? names.get((data.priced[0] || data.unpriced[0]).id) : `Cheapest of ${count} printings`]]
+    .concat(ids.length === 1 ? [] : [...data.priced, ...data.unpriced].map(row => [row.id, names.get(row.id)]));
   if (picked !== 'any' && ids.length > 1 && !options.some(([id]) => id === picked)) options.push([picked, names.get(picked)]);
   for (const [id, name] of names) if (!ids.includes(id) && !options.some(([other]) => other === id)) options.push([id, name]);
 
@@ -195,7 +205,7 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', opened 
   const printings = data.priced.filter(row => picked === 'any' || row.id !== picked).map(row => ({
     id: row.id, ...parts.get(row.id), value: panelMoney(row.trend),
     change: data.trend === null || (picked === 'any' && row.id === data.productId) ? '' : signed(Math.round((row.trend - data.trend) * 100) / 100)
-  }));
+  })).concat(ids.length === 1 ? [] : data.unpriced.filter(row => row.id !== picked).map(row => ({ id: row.id, ...parts.get(row.id), value: row.why, change: '' })));
   const watched = watchFor(entries, ids, metacardId, picked, finish);
 
   return {
@@ -203,7 +213,7 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', opened 
     options, camera: { productId: data.productId, set: names.get(data.productId) || '' },
     price: panelMoney(data.trend), offers: data.low === null ? 'no offer now' : `offers from ${panelMoney(data.low)}`,
     label: label ? LABELS[label] : '', labelTip: label ? `${tips[label]} This says nothing about tomorrow: in our test, cards marked low, normal or high all came close to a coin flip afterwards.` : '',
-    state, share: status?.share ?? 0,
+    state, lead, share: status?.share ?? 0,
     note: picked !== 'any' || ids.length < 2 || !data.productId ? ''
       : lead ? `Lowest offer today: ${names.get(data.productId)}. It is new here, so the line shows the cheapest of the others.`
         : `Lowest offer today: ${names.get(data.productId)}.`,

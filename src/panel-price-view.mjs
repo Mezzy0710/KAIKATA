@@ -1,7 +1,7 @@
 // The price of a card and the small price line: DOM only, the model comes from panel-price-model.mjs.
-import { heading3, button, el, icon, panelMoney, select } from './panel-view.mjs?v=20261225m9';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225m9';
-import { shortDay } from './panel-price-model.mjs?v=20261225m9';
+import { heading3, alertBox, button, el, icon, panelMoney, select } from './panel-view.mjs?v=20261225p1';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225p1';
+import { shortDay } from './panel-price-model.mjs?v=20261225p1';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HEIGHT = 148, RIGHT = 44, TOP = 12, BOTTOM = 22;
@@ -130,6 +130,24 @@ function historyBox(model, act) {
   return null;
 }
 
+function newsRow(news, act) {
+  if (!news) return null;
+  const check = news.action && button('link-btn', news.action.label, () => act('news'), 'news-check');
+  if (check) { check.disabled = news.action.disabled; check.dataset.tip = 'Asks Scryfall one general question about announced cards.'; }
+  return el('div', 'pg-news',
+    statusRow(news.found ? 'sparkles' : 'clock', news.found ? 'warn' : '', news.text),
+    ...news.more.map(line => el('p', 'pg-note', line)),
+    news.found && news.stale && el('p', 'pg-note', `Checked ${news.checked}.`),
+    news.error && el('div', 'pg-pad', alertBox('danger', '', news.error)),
+    check && el('div', 'pg-check', check));
+}
+const costBox = cost => cost && el('div', 'pg-cost', el('b', '', cost.total), el('p', '', cost.parts), el('p', '', cost.caveat));
+const factRow = (label, small, value) => el('div', 'pg-row', el('span', '', label, small && el('small', '', small)), el('span', 'pg-value', value), el('span', 'pg-change', ''));
+const rangeSection = range => range && el('section', '', headRow(range.title, 'usual price'),
+  ...range.rows.map(row => factRow(row.label, row.day, row.value)), el('p', 'pg-fact', range.sentence));
+const finishSection = finishes => finishes && el('section', '', headRow('Foil and non-foil', 'usual price'),
+  ...finishes.rows.map(row => factRow(row.label, row.set, row.value)), el('p', 'pg-fact', finishes.sentence));
+
 // missing: the history line of the Watchlist when days could not be loaded, or null.
 // whyOpen: the details of the sudden move are shown.
 export function buildPriceView(model, { act, width, allPrintings, missing, whyOpen = false }) {
@@ -161,14 +179,19 @@ export function buildPriceView(model, { act, width, allPrintings, missing, whyOp
   const rest = model.printings.length - FIRST_PRINTINGS;
   const more = rest > 0 && button('pg-more', allPrintings ? 'Show fewer' : `${rest} more ${rest === 1 ? 'printing' : 'printings'}`, () => act('more'), 'more-printings');
   if (more) more.setAttribute('aria-expanded', String(allPrintings));
+  const facts = model.facts || {};
   return [picker, hero,
-    history && el('div', 'pg-pad', history),
     model.note && el('p', 'pg-note', model.note),
+    newsRow(facts.news, act),
+    costBox(facts.cost),
+    history && el('div', 'pg-pad', history),
     model.chart && el('div', 'pg-pad', chartNode(model.chart, width, 'chart')),
     missing && statusRow('alert', 'warn', missing.text, retry(missing.action, () => act('history'), 'history-missing')),
     model.jump && statusRow('alert', 'warn', model.jump.text, why),
     model.jump && whyOpen && el('div', 'pg-reason', ...model.jump.details.map(line => el('p', '', line))),
     model.sentence && statusRow(model.sentence.glyph, model.sentence.tone, model.sentence.text),
     rows.length && el('section', '', headRow('Before', 'change since then'), ...rows),
+    rangeSection(facts.range),
+    finishSection(facts.finishes),
     model.printings.length && el('section', '', headRow(model.printingsTitle, 'usual price'), ...shown.map(printing), more)];
 }
