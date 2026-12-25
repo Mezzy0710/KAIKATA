@@ -5,10 +5,10 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 globalThis.window = { addEventListener() {}, dispatchEvent() {}, requestAnimationFrame: (run) => setTimeout(run, 0), setTimeout };
-const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261225z4");
-const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261225z4");
-const { state, ui } = await import("../src/app-context.mjs?v=20261225z4");
-const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261225z4");
+const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261225z5");
+const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261225z5");
+const { state, ui } = await import("../src/app-context.mjs?v=20261225z5");
+const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261225z5");
 ui.render = () => {};
 const importCart = (payload) => {
   state.parsed = parseExtractedCartPayload(JSON.stringify(payload), state.shippingData).parsed;
@@ -176,7 +176,21 @@ const topSellers = { loaded: true, unreadRows: 0, sellers: [seller(inOrder.selle
 const withTable = listCapture();
 panel.answers[9] = { ok: true, capture: { ...withTable, data: { ...withTable.data, topSellers } } };
 await panel.api.readList();
-assert.deepEqual(panel.api.suggestedSellers(3).map(({ sellerName }) => sellerName), ["Near", "Far", "Few"]);
+const listId = withTable.data.id;
+assert.deepEqual(panel.api.topSellers(listId).sellers.map(({ sellerName }) => sellerName), ["Near", "Far", "Few"]);
+assert.deepEqual([panel.api.topSellers(listId).found, panel.api.topSellers("1").state], [4, "missing"]);
+// Reading that table again changes neither the list in use nor the user's quantities.
+const [ownCard] = Object.keys(state.desiredQuantityByCard);
+state.desiredQuantityByCard[ownCard] = 7;
+const inUse = panel.api.view.applied;
+assert.equal(await panel.api.readTopSellers(listId), "");
+assert.deepEqual([panel.api.view.applied, state.desiredQuantityByCard[ownCard]], [inUse, 7]);
+assert.match(await panel.api.readTopSellers("1"), /another wants list/);
+panel.answers[9] = { ok: true, capture: { ...listCapture(), data: { ...listCapture().data, topSellers: { loaded: false, sellers: [], unreadRows: 0 } } } };
+assert.equal(await panel.api.readTopSellers(listId), "", "the table read before still counts");
+panel.answers[9] = { ok: false, error: "Cardmarket page changed." };
+assert.equal(await panel.api.readTopSellers(listId), "Cardmarket page changed.");
+assert.equal(panel.api.view.error, "", "not said a second time in Cart");
 
 // Failures reach the views: a page that could not be read by itself, a full storage, a lost store.
 panel = await start({ pages: [{ tabId: 3, url: "https://www.cardmarket.com/en/Magic/Wants/7" }], answers: { 3: { ok: false, error: "Cardmarket page changed: no rows." } } });

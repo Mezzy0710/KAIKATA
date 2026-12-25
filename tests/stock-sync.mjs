@@ -144,14 +144,14 @@ for (const mode of ["login", "challenge"]) {
 // The cap applies to the whole multi-seller run, not once per seller.
 {
   const store = storageWith();
-  const fake = site({ totalPages: 50, hits: 500 });
-  const result = await sync.run({ parser, capture, targets: [target("Seller01"), target("Seller02")], maxPages: 99,
+  const fake = site({ totalPages: 80, hits: 500 });
+  const result = await sync.run({ parser, capture, targets: [target("Seller01"), target("Seller02")], maxPages: 199,
     fetchPage: fake.fetchPage, sleep: async () => {}, random: () => 0, storage: store, now });
-  assert.equal(result.pageBudget, 40, "caller cannot raise the fixed 40-page maximum");
-  assert.equal(result.pagesFetched, 40);
-  assert.equal(fake.requests.length, 40);
+  assert.equal(result.pageBudget, 100, "caller cannot raise the fixed 100-page maximum");
+  assert.equal(result.pagesFetched, 100);
+  assert.equal(fake.requests.length, 100);
   assert.equal(fake.maxInFlight(), 1);
-  assert.match(result.stoppedReason, /partial captures/);
+  assert.equal(result.stoppedReason, "One check reads at most 100 pages. 2 sellers are not finished, with 60 more pages.");
 }
 
 // A page that announces 5 offers of which 4 can be read is partial for that reason, not for the budget.
@@ -181,9 +181,51 @@ for (const mode of ["login", "challenge"]) {
     fetchPage: async url => ({ status: 200, url, text: async () => /Seller01/.test(url) ? makeHtml(1, 1, [11, 12], 3) : makeHtml(1, 4, [21, 22, 23], 12) }),
     sleep: async () => {}, storage: store, now });
   assert.equal(result.partialSellers.length, 2);
-  assert.equal(result.stoppedReason, "The 2-page budget left partial captures for 1 seller(s).");
+  assert.equal(result.stoppedReason, "One check reads at most 2 pages. 1 seller is not finished, with 3 more pages.");
   assert.match(store.data.cartforgeCandidatesV1.seller01.stoppedReason, /lists 3 offers, KAIKATA could read 2/);
   assert.match(store.data.cartforgeCandidatesV1.seller02.stoppedReason, /1-page limit \(4 pages\)/);
+}
+
+// Pages that some sellers do not need finish the ones that were cut short, from where they stopped.
+{
+  const store = storageWith(), waits = [], requests = [], progress = [];
+  const pagesOf = { Seller01: 6, Seller02: 1, Seller03: 1, Seller04: 9 };
+  const nameOf = url => new URL(url).pathname.split("/")[4];
+  const result = await sync.run({ parser, capture, targets: Object.keys(pagesOf).map(name => target(name)), maxPages: 14,
+    fetchPage: async url => {
+      const name = nameOf(url), page = Number(new URL(url).searchParams.get("site")), base = Number(name.slice(-1)) * 1000 + page * 10;
+      requests.push(`${name}/${page}`);
+      return { status: 200, url, text: async () => makeHtml(page, pagesOf[name], [base + 1, base + 2], pagesOf[name] * 2) };
+    },
+    sleep: async ms => waits.push(ms), storage: store, now, onProgress: item => progress.push(item) });
+  const saved = store.data.cartforgeCandidatesV1;
+  // Shares: 3 of 14, 1, 1, then the 9 that are left; so the last one is whole. Nobody is left out.
+  assert.deepEqual(requests, ["Seller01/1", "Seller01/2", "Seller01/3", "Seller02/1", "Seller03/1", ...Array.from({ length: 9 }, (_, index) => `Seller04/${index + 1}`)]);
+  assert.deepEqual([result.sellersLeft, result.pagesLeft, saved.seller04.complete], [1, 3, true]);
+  assert.equal(waits.length, 13);
+  requests.length = 0; waits.length = 0; progress.length = 0; pagesOf.Seller04 = 2;
+  const store2 = storageWith();
+  const second = await sync.run({ parser, capture, targets: Object.keys(pagesOf).map(name => target(name)), maxPages: 14,
+    fetchPage: async url => {
+      const name = nameOf(url), page = Number(new URL(url).searchParams.get("site")), base = Number(name.slice(-1)) * 1000 + page * 10;
+      requests.push(`${name}/${page}`);
+      return { status: 200, url, text: async () => makeHtml(page, pagesOf[name], [base + 1, base + 2], pagesOf[name] * 2) };
+    },
+    sleep: async ms => waits.push(ms), storage: store2, now, onProgress: item => progress.push(item) });
+  assert.deepEqual(requests.slice(-3), ["Seller01/4", "Seller01/5", "Seller01/6"]);
+  assert.deepEqual([second.pagesFetched, second.offersSaved, second.completedSellers, second.partialSellers.length, second.stoppedReason], [10, 20, 4, 0, null]);
+  assert.deepEqual([store2.data.cartforgeCandidatesV1.seller01.complete, store2.data.cartforgeCandidatesV1.seller01.offers.length], [true, 12]);
+  assert.equal(waits.length, 9, "one pause between any two requests");
+  assert.deepEqual(progress.filter(item => item.phase === "page").map(item => item.pagesFetched), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+}
+
+// More sellers than pages: the ones that got no page are counted.
+{
+  const store = storageWith(), fake = site({ totalPages: 1 });
+  const result = await sync.run({ parser, capture, targets: ["Seller01", "Seller02", "Seller03"].map(name => target(name)), maxPages: 2,
+    fetchPage: fake.fetchPage, sleep: async () => {}, storage: store, now });
+  assert.deepEqual([result.sellersLeft, result.skippedSellers], [1, 1]);
+  assert.match(result.stoppedReason, /1 seller is not finished, with at least 1 more page\.$/);
 }
 
 // Invalid domains, list mismatches and unvalidated stock rows never enter the candidate store.

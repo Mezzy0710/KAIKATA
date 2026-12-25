@@ -143,7 +143,7 @@ site = fakeSite({ totalPages: 5, failAt: { 2: 500 } });
 walk = await walkWantsPages({ startUrl: PAGE_URL, fetchPage: site.fetchPage, sleep: recorder().sleep });
 assert.match(walk.stoppedReason, /HTTP 500/);
 
-// Manual capture defaults to 15 pages; the multi-seller sync can request up to 40.
+// Manual capture defaults to 15 pages; the multi-seller sync can request up to 100.
 site = fakeSite({ totalPages: 50 });
 timing = recorder([0.3]);
 walk = await walkWantsPages({ startUrl: PAGE_URL, fetchPage: site.fetchPage, sleep: timing.sleep, random: timing.random });
@@ -154,13 +154,22 @@ assert.match(walk.stoppedReason, /15-page limit/);
 assert.equal(site.maxInFlight(), 1);
 assert.ok(timing.sleeps.every((ms) => ms >= 2000 && ms <= 4000));
 
-site = fakeSite({ totalPages: 50 });
+site = fakeSite({ totalPages: 120 });
 timing = recorder([0.3]);
-walk = await walkWantsPages({ startUrl: PAGE_URL, fetchPage: site.fetchPage, sleep: timing.sleep, random: timing.random, maxPages: 100 });
-assert.equal(MAX_SYNC_PAGES, 40);
-assert.equal(site.calls.length, 40, "an explicit sync allowance is clamped at 40 pages");
-assert.equal(walk.pagesFetched, 40);
-assert.match(walk.stoppedReason, /40-page limit/);
+walk = await walkWantsPages({ startUrl: PAGE_URL, fetchPage: site.fetchPage, sleep: timing.sleep, random: timing.random, maxPages: 130 });
+assert.equal(MAX_SYNC_PAGES, 100);
+assert.equal(site.calls.length, 100, "an explicit sync allowance is clamped at 100 pages");
+assert.equal(walk.pagesFetched, 100);
+assert.match(walk.stoppedReason, /100-page limit/);
+
+// A walk that was cut short goes on after its last page, with a pause before the first request.
+site = fakeSite({ totalPages: 5 });
+timing = recorder([0]);
+const part = await walkWantsPages({ startUrl: PAGE_URL, fetchPage: site.fetchPage, sleep: timing.sleep, random: timing.random, maxPages: 2 });
+walk = await walkWantsPages({ startUrl: PAGE_URL, fetchPage: site.fetchPage, sleep: timing.sleep, random: timing.random, maxPages: 3, resume: part });
+assert.deepEqual(site.calls.map((url) => new URL(url).searchParams.get("site")), ["1", "2", "3", "4", "5"], "no page twice");
+assert.deepEqual([walk.pagesFetched, walk.offers.length, walk.totalPages, walk.stoppedReason], [5, 15, 5, null]);
+assert.equal(timing.sleeps.length, 4);
 
 // Stop button: cancellation is checked before each request.
 site = fakeSite({ totalPages: 5 });

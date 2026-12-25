@@ -27,7 +27,7 @@
   const RARITY = /^(common|uncommon|rare|mythic|mythic rare|special|land|token|time shifted|masterpiece|tip card|code card)$/i;
   const SPECIAL = /^(foil|signed|altered|first edition|reverse holo)$/i;
   const MAX_PAGES = 15;
-  const MAX_SYNC_PAGES = 40;
+  const MAX_SYNC_PAGES = 100;
 
   // ── Tiny HTML tree parser ────────────────────────────────────────────────
 
@@ -327,19 +327,21 @@
 
   // Walks pages 1…Y strictly one request at a time, with a random 2–4 s pause between
   // requests. Manual capture keeps its 15-page default; a multi-seller run may pass a
-  // shared budget up to 40 pages. Stops at the first sign of trouble and keeps what it has.
+  // shared budget up to 100 pages. Stops at the first sign of trouble and keeps what it has.
+  // resume: the result of an earlier walk of the same seller in the same run. The walk goes on after its
+  // last page, after the same pause; maxPages then counts further pages, and the result covers all of them.
   //   fetchPage(url) → Promise<{ status, url, text() }>  (fetch with credentials in the page)
   //   sleep(ms) → Promise
-  async function walkWantsPages({ startUrl, fetchPage, sleep, random = Math.random, maxPages = MAX_PAGES, onProgress = () => {}, isCancelled = () => false, capturedAt = new Date().toISOString() }) {
+  async function walkWantsPages({ startUrl, fetchPage, sleep, random = Math.random, maxPages = MAX_PAGES, onProgress = () => {}, isCancelled = () => false, capturedAt = new Date().toISOString(), resume = null }) {
     const requestedLimit = Number.isFinite(Number(maxPages)) ? Math.floor(Number(maxPages)) : MAX_PAGES;
-    const limit = Math.max(0, Math.min(requestedLimit, MAX_SYNC_PAGES));
-    const offersById = new Map();
-    let meta = null;
-    let totalPages = 1;
-    let pagesFetched = 0;
+    const offersById = new Map((resume?.offers || []).map((offer) => [offer.idArticle, offer]));
+    let meta = resume?.meta || null;
+    let totalPages = resume?.totalPages || 1;
+    let pagesFetched = resume?.pagesFetched || 0;
     let stoppedReason = null;
+    const limit = Math.max(0, Math.min(pagesFetched + requestedLimit, MAX_SYNC_PAGES));
 
-    for (let page = 1; page <= Math.min(totalPages, limit); page += 1) {
+    for (let page = pagesFetched + 1; page <= Math.min(totalPages, limit); page += 1) {
       if (page > 1) {
         const delay = 2000 + Math.floor(random() * 2001);
         onProgress({ page: page - 1, totalPages: Math.min(totalPages, limit), offers: offersById.size, waitingMs: delay });

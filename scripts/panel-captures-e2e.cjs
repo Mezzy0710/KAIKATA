@@ -234,7 +234,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await panel.click('#panelPrimary');
     await primaryIs(panel, 'Look for better offers');
     const plan = panel.locator('#panelPlanView');
-    assert.match(await text(plan), /^€336[.]28 your Wizard result 10 shipments Your 10 shipments/);
+    assert.match(await text(plan), /^€336[.]28 your Wizard result 10 shipments More sellers On your wants list page, press “Load sellers with most cards” .* Your 10 shipments/);
     await panel.click('#panelPrimary');
     await panel.waitForFunction(() => { const node = document.querySelector('#panelPrimary'); return node.textContent === 'Use this plan' && !node.disabled; }, null, { timeout: 90000 });
     const planText = await text(plan);
