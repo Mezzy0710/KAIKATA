@@ -219,4 +219,28 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
   assert.equal(calls.pop()[0], "new-plan");
   for (const one of [applyStepModel({}), model(cartPlan, null, seen([], 1, { status: "unreadable", message: "x" }), page("cart"))]) assert.ok(drawn(one).text.length > 10);
 }
+
+// ── "Show" on a kept card of a plan built by buildConfirmedPlan (audit of 25 Dec 2026) ─────
+// The rows above are made by hand. A real plan's kept rows had no seller name, so "Show" opened
+// /Users/undefined/Offers/Singles and the seller's page answered "wrong page".
+{
+  const { SOURCES, state, plain, optimizeCart, buildOfferGroups } = await import("./helpers/december.mjs");
+  const { buildConfirmedPlan } = await import("../src/confirmed-plan.mjs?v=20261225y4");
+  for (const [source, load] of SOURCES) {
+    load();
+    const plan = plain(await buildConfirmedPlan(state.parsed, optimizeCart(state.parsed.sellers, buildOfferGroups(state.parsed.sellers)), { confirmedAt: "2026-12-25T00:00:00Z" }));
+    const index = plan.rows.findIndex((row) => row.decision === "selected");
+    const seller = plan.sellers.find((one) => one.sellerIndex === plan.rows[index].sellerIndex).sellerDisplayName;
+    assert.ok(plan.rows.every((row) => row.sellerDisplayName === plan.sellers.find((one) => one.sellerIndex === row.sellerIndex).sellerDisplayName), `${source}: every row names its seller`);
+    // Everything the plan keeps is in the cart, except that one card.
+    const record = { schemaVersion: 1, sessionId: plan.optimizationSessionId, status: "ok", message: "", rows: plan.rows.flatMap((row, i) => (i !== index && row.selectedQuantity ? [{ row: i, quantity: row.selectedQuantity }] : [])) };
+    const next = applyStepModel({ plan, progress: planProgress(plan, record), checked: true, activePage: { type: "other" } }).primary;
+    assert.deepEqual([next.action, next.index], ["show", index], source);
+    const opened = [], asked = [];
+    const search = createOfferSearch({ redraw() {}, host: { openPage: async (url) => { opened.push(url); return { ok: true, tabId: 1 }; }, findOffer: async (_tab, message) => { asked.push(message); return { ok: true, offer: null, pages: 1, cartCopies: 0 }; } } });
+    await search.show({ ...plan.rows[index], index }, { sessionId: plan.optimizationSessionId, inCart: 0, left: 1, copies: 0 });
+    assert.ok(opened.length > 0 && opened.every((url) => url.includes(`/Users/${encodeURIComponent(seller)}/Offers/Singles?`)), `${source}: ${opened[0]}`);
+    assert.ok(asked.every((message) => message.sellerName === seller), `${source}: seller sent to the page`);
+  }
+}
 console.log("✓ panel-step-apply: order, states, records, search and DOM");
