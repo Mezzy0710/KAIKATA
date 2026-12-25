@@ -179,8 +179,9 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     if (read().fixed) return;
     if (effect.state !== 'ready') return toast('This offer cannot be used in your plan.');
     notice = { before, said: '' };
-    const [seller, article] = offerId(offer).split(/\|(?=[^|]*$)/), most = limit();
+    const [seller, article] = offerId(offer).split(/\|(?=[^|]*$)/);
     swaps.delete(card.demand);
+    const most = limit(); // without the card's earlier swap, which may have raised it
     swaps.set(card.demand, { card: card.demand, seller, article, parcels: most !== null && effect.parcels > most ? effect.parcels : 0,
       lock: { card: { demandIndex: card.demandIndex, wanted: card.wanted }, other: { offer } } });
     show(effect.result);

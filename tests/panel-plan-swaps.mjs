@@ -138,4 +138,27 @@ await test("a chosen number of shipments that newly read stock cannot reach is g
   }
 });
 
+await test("a second swap of the same card keeps the extra shipment it needs, and Undo goes back to the chosen number", async () => {
+  madeCart([
+    madeSeller("S0", [["Card A", 12.95], ["Card B", 0.52], ["Card C", 3.13]], "Austria"),
+    madeSeller("S1", [["Card A", 10.18], ["Card C", 4.03]]),
+    madeSeller("S2", [["Card A", 13.81], ["Card B", 0.68]], "Netherlands"),
+    madeSeller("S3", [["Card A", 11.04], ["Card C", 2.91]])
+  ]);
+  const one = panel();
+  one.settle();
+  await one.done(one.choices.choose(1));
+  assert.equal(state.optimizationResult.usedSellers.length, 1);
+  await one.done(one.choices.swap("0|1:0"));
+  one.settle();
+  await one.done(one.choices.swap("0|2:0"));
+  const view = settled(one), saved = one.choices.saved();
+  assert.deepEqual([view.waiting, one.choices.pending()], [false, false]);
+  assert.deepEqual([saved.parcels, saved.swaps.map((swap) => [swap.card, swap.seller, swap.parcels])], [1, [["Card A", "s2", 2]]], "one shipment stays the wish, the swap carries the second");
+  assert.equal(state.optimizationResult.usedSellers.length, 2);
+  await one.done(one.choices.undo("Card A"));
+  settled(one);
+  assert.deepEqual([state.optimizationResult.usedSellers.length, one.choices.saved().parcels, one.choices.pending()], [1, 1, false]);
+});
+
 finish("choose, swap, undo, reload, confirm");
