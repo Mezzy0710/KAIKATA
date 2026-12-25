@@ -1,7 +1,7 @@
 // The address of a seller's page, filtered for one planned card (docs/ux/three-step-panel/spec.md, 8). Pure.
 // The filter only brings the offer onto the page: extension/wants-page.js still looks for the article ID.
-import { conditionRank } from './offer-check.mjs?v=20261225b';
-import { cardmarketUrl } from './panel-view.mjs?v=20261225b';
+import { conditionRank } from './offer-check.mjs?v=20261225x';
+import { cardmarketUrl } from './panel-view.mjs?v=20261225x';
 
 // Cardmarket's numbers. A language that is not listed here is left out of the address.
 const LANGUAGE_IDS = {

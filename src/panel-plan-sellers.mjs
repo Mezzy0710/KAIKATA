@@ -1,11 +1,11 @@
 // The seller rows of the Plan screen: what each seller sends now or in the plan, what it costs and,
 // opened, every offer that was read there with the reason why it is not used. Pure model + DOM.
-import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261225b';
-import { normalizeSellerName } from './candidates.mjs?v=20261225b';
-import { conditionCode, sellerView } from './panel-step-cart.mjs?v=20261225b';
-import { conditionPill } from './panel-icons.mjs?v=20261225b';
-import { offerId, signedMoney } from './panel-plan-choices.mjs?v=20261225b';
-import { button, count, el, fold, icon, panelMoney, rowMark, sellerRow } from './panel-view.mjs?v=20261225b';
+import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261225x';
+import { normalizeSellerName } from './candidates.mjs?v=20261225x';
+import { conditionCode, sellerView } from './panel-step-cart.mjs?v=20261225x';
+import { conditionPill } from './panel-icons.mjs?v=20261225x';
+import { offerId, signedMoney } from './panel-plan-choices.mjs?v=20261225x';
+import { button, count, el, fold, icon, panelMoney, rowMark, sellerRow } from './panel-view.mjs?v=20261225x';
 
 const nameKey = normalizeSellerName;
 const EPSILON = 0.005;

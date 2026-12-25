@@ -1,16 +1,16 @@
 // Reads, stores and applies wants lists and Wizard results for the panel. It has no screen of its
 // own: the step views show its `view` (lists, the list in use, every failure) and call its actions.
-import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261225b';
-import { importCartPayload } from './input-flow.mjs?v=20261225b';
-import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261225b';
-import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225b';
-import { buildShippingIndex } from './parser.mjs?v=20261225b';
-import { calculateShippingCost } from './shipping.mjs?v=20261225b';
-import { suggestSellers } from './seller-stock-sync.mjs?v=20261225b';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225b';
-import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225b';
-import { recognizeWantsList } from './wizard-list-match.mjs?v=20261225b';
-import { state, ui } from './app-context.mjs?v=20261225b';
+import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261225x';
+import { importCartPayload } from './input-flow.mjs?v=20261225x';
+import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261225x';
+import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225x';
+import { buildShippingIndex } from './parser.mjs?v=20261225x';
+import { calculateShippingCost } from './shipping.mjs?v=20261225x';
+import { suggestSellers } from './seller-stock-sync.mjs?v=20261225x';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225x';
+import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225x';
+import { recognizeWantsList } from './wizard-list-match.mjs?v=20261225x';
+import { state, ui } from './app-context.mjs?v=20261225x';
 
 const LOAD_ERROR = 'Your saved wants lists could not be loaded. Try again, so nothing saved is overwritten.';
 
@@ -33,7 +33,7 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
 
   // Entries keep every reason, also the ones the user already accepted.
   function applyCapture(capture, quantities = {}) {
-    const entries = applyWantsCapture(capture, {}).ambiguities;
+    const entries = applyWantsCapture(capture, chosenOnly(demandOverrides)).ambiguities;
     applyWantsCapture(capture, demandOverrides);
     applied = { parsed: state.parsed, capture, entries, quantities: { ...state.desiredQuantityByCard } };
     choosing = false;
@@ -59,10 +59,22 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
   }
   function accept(key) {
     if (!applied) return;
-    demandOverrides[key] = applied.entries.find(entry => entry.key === key)?.reasons || [];
+    const code = chosenCondition(demandOverrides[key]);
+    demandOverrides[key] = [...(code ? [conditionChoice(code)] : []), ...(applied.entries.find(entry => entry.key === key)?.reasons || [])];
     const quantities = { ...state.desiredQuantityByCard };
     applyWantsCapture(applied.capture, demandOverrides);
     keepQuantities(quantities);
+    changed();
+  }
+  // The user's minimum condition for a row whose list shows none; null asks again. What was accepted
+  // for that row before is asked again, because the rule it was accepted under changed.
+  function chooseCondition(key, code) {
+    if (!applied) return;
+    if (code) demandOverrides[key] = [conditionChoice(code)];
+    else delete demandOverrides[key];
+    const quantities = { ...state.desiredQuantityByCard }, preferences = state.variantPreferences || {};
+    applyCapture(applied.capture, quantities);
+    keepPreferences(preferences);
     changed();
   }
   async function selectList(id) {
@@ -197,7 +209,7 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
       return scheduleScan();
     },
     choose(on) { choosing = on; changed(); },
-    accept, selectList, useStored
+    accept, chooseCondition, selectList, useStored
   };
 
   await load();
