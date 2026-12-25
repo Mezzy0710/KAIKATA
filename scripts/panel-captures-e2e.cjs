@@ -214,6 +214,11 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? 'âœ“' : 'â
     await lists.getByRole('button', { name: 'Use the newer read of this list' }).click();
     const accept = lists.locator('[data-accept-want]');
     await accept.first().waitFor();
+    await lists.getByRole('button', { name: /: Good or better$/ }).first().click();
+    await panel.waitForFunction(() => !document.querySelector('#panelCartView [data-accept-want]'));
+    await lists.locator('[data-key="cart-list"]').evaluate(fold => { fold.open = true; });
+    await lists.getByRole('button', { name: 'Change condition' }).click();
+    await accept.first().waitFor();
     for (let open = await accept.count(); open > 0; open -= 1) {
       assert.equal(await panel.locator('#panelPrimary').isDisabled(), true);
       assert.equal(await panel.locator('#panelPrimaryNote').innerText(), `Answer the ${open === 1 ? 'question' : 'questions'} first`);

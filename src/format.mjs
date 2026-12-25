@@ -1,5 +1,5 @@
 // Money, country and field formatting and coercion. Pure: no DOM, no state.
-import { formatMoney, parseMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20261225x";
+import { formatMoney, parseMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20261225z";
 
 export function formatExtractedAtClock(iso) {
   if (!iso || typeof iso !== "string") {

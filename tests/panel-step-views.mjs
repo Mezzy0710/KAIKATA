@@ -3,21 +3,21 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225x';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225x';
-import { adaptSelectedWants, wizardCaptureToCartPayload } from '../src/offer-demand-adapter.mjs?v=20261225x';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225z';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225z';
+import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225z';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
-import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225x';
-import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225x';
-import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225x';
-import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225x';
-import { stepSummary } from '../src/panel-steps.mjs?v=20261225x';
-import { withEstimatedTrustee } from '../src/seller-cost.mjs?v=20261225x';
+import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225z';
+import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225z';
+import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225z';
+import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225z';
+import { stepSummary } from '../src/panel-steps.mjs?v=20261225z';
+import { withEstimatedTrustee } from '../src/seller-cost.mjs?v=20261225z';
 import { __testing } from '../src/app.mjs';
-import { state, ui } from '../src/app-context.mjs?v=20261225x';
+import { state, ui } from '../src/app-context.mjs?v=20261225z';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225x';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225z';
 
 const { optimizeCart } = __testing;
 ui.render = () => {};
@@ -107,7 +107,7 @@ assert.equal(lists({ captures: view({ error: 'Cardmarket page changed.' }) }).er
 // Blank two minimum conditions so the review states still have rows to show.
 const reviewData = { ...listData, wants: listData.wants.map((want, index) => index < 2 ? { ...want, minCondition: null } : want) };
 const applyWith = (overrides, data = reviewData) => {
-  const all = adaptSelectedWants({ capture: { data }, offerGroups, overrides: {} });
+  const all = adaptSelectedWants({ capture: { data }, offerGroups, overrides: chosenOnly(overrides) });
   const result = adaptSelectedWants({ capture: { data }, offerGroups, overrides });
   return { demandGroups: result.groups, desired: result.desiredQuantityByCard,
     captures: view({ overrides, applied: { capture: { ...capture, data }, entries: all.ambiguities } }) };
@@ -122,7 +122,7 @@ const flagged = list.rows.filter(row => row.review);
 assert.ok(flagged.length > 1);
 assert.equal(list.review, flagged.length);
 assert.deepEqual([list.primary.disabled, list.primary.note], [true, 'Answer the questions first']);
-assert.ok(flagged.every(row => row.question === 'Which condition?' && row.answer === 'Any is fine'), 'asked in plain words');
+assert.ok(flagged.every(row => row.question === 'Lowest condition?' && row.answer === 'Any is fine'), 'asked in plain words');
 assert.ok(flagged.every(row => row.why && row.details.some(part => part.unknown)), 'each flagged row names its reason and marks the unknown detail');
 // The usual rule is said once, in words; a row only shows what differs from it.
 {
@@ -133,6 +133,23 @@ assert.ok(flagged.every(row => row.why && row.details.some(part => part.unknown)
   assert.deepEqual(calm.rows.find(row => row.name === 'Hardened Scales').details.map(part => part.text), ['Secret Lair Drop Series: Totally TubuLair Superdrop']);
   assert.doesNotMatch(JSON.stringify(calm), /EX\+|NM\+/);
   assert.equal(calm.absent.length, 0);
+}
+// A missing minimum condition can be chosen instead of accepting any copy.
+{
+  const [first, second] = flagged;
+  assert.deepEqual([first.conditions, first.chosen], [['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'], '']);
+  const groupOf = (overrides) => applyWith(overrides).demandGroups.find(group => group.wantId === first.key);
+  const chosen = lists(applyWith({ [first.key]: [conditionChoice('EX')] })), row = chosen.rows.find(item => item.key === first.key);
+  assert.deepEqual([row.review, row.chosen, chosen.review], [false, 'EX', flagged.length - 1]);
+  assert.match(row.details.map(part => part.text).join(), /^$|Excellent/, 'the chosen rule, not "Condition unknown"');
+  assert.equal(groupOf({ [first.key]: [conditionChoice('EX')] }).selectedWant.minCondition, 'EX', 'the plan and seller stock follow the choice');
+  // A minimum above every copy leaves them out and says so.
+  const strict = applyWith({ [second.key]: [conditionChoice('MT')] });
+  assert.equal(strict.demandGroups.find(group => group.wantId === second.key).offers.length, 0);
+  assert.match(lists(strict).rows.find(item => item.key === second.key).why, /No copy in your cart fits/);
+  // A condition read from the list is never replaced.
+  const read = adaptSelectedWants({ capture: { data: listData }, offerGroups, overrides: { [first.key]: [conditionChoice('GD')] } });
+  assert.equal(read.groups.find(group => group.wantId === first.key).selectedWant.minCondition, listData.wants.find(want => String(want.idWant) === first.key).minCondition);
 }
 // Accepting row by row: disabled until the very last one.
 const entries = applyWith({}).captures.applied.entries, overrides = {};
@@ -312,10 +329,15 @@ root = drawnText(drawCartStep, screen({ parsed: linked, captures: view() }));
 assert.match(root.text, /€336\.53.*Cart read.*Your wants list.*Not read yet.*Found in your cart's seller links.*Open wants list on Cardmarket.*Continue without a wants list/);
 assert.doesNotMatch(root.text, /pickup/i);
 root = drawnText(drawCartStep, screen(applyWith({})));
-assert.match(root.text, new RegExp(`${flagged.length} questions about your cards.*Which condition\\?.*Any is fine.*${listData.name}.*cards ready`));
+assert.match(root.text, new RegExp(`${flagged.length} questions about your cards.*Lowest condition\\?.*Any is fine.*${listData.name}.*cards ready`));
 assert.equal(root.querySelector('details').open, false, 'the folds are closed at first');
 await byText(root, 'button', 'Any is fine').fire('click');
 assert.deepEqual(calls.pop(), ['accept', { key: flagged[0].key }]);
+await byText(root, 'button', 'GD').fire('click');
+assert.deepEqual(calls.pop(), ['condition', { key: flagged[0].key, code: 'GD' }]);
+await byText(drawnText(drawCartStep, screen(applyWith({ [flagged[0].key]: [conditionChoice('GD')] }))), 'button', 'Change condition').fire('click');
+assert.deepEqual(calls.pop(), ['condition', { key: flagged[0].key, code: null }]);
+root = drawnText(drawCartStep, screen(applyWith({})));
 const input = root.querySelector('input'); input.value = '4'; await input.fire('change');
 assert.equal(calls.pop()[0], 'quantity');
 const keptRow = { ...list.rows.find(row => row.editQty), key: 'kept-x', name: 'Only in the cart' };

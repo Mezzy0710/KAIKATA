@@ -12,6 +12,7 @@ package a version without an entry here.
 The side panel in three steps, part 1: new look and frame
 
 - Watchlist rows say how far the lowest price is from yours, in euros and percent, and show the condition label. The card name opens its offers on Cardmarket. Lowest price and trend price are now of the same printing.
+- Fixed: after closing and reopening the panel, "Undo all" could leave a dearer plan than the one found before for the same number of shipments.
 - Three steps on top instead of six: Cart, Plan, Apply. The screens inside them follow each other as before, and a saved cart or confirmed plan opens where you left it. Press a finished step to look at it again.
 - New header: Home, Start over, the Cardmarket page you are on, light or dark. It stays on top while you scroll, and explanations moved behind the info button.
 - Home is shorter: "Step 2 of 3" for a saved cart, price hits for the Watchlist.
@@ -21,6 +22,7 @@ The side panel in three steps, part 1: new look and frame
 Part 2: one Cart screen
 
 - Cart and wants list are one screen: the total, the number of shipments, only the cards KAIKATA could not read as questions, and two folds (cards, sellers). "Make a plan" goes on.
+- Where your wants list shows no minimum condition, the question offers every Cardmarket condition (MT to PO) beside "Any is fine". "Change condition" in the card list asks again.
 - Fixed: for a Shopping Wizard result the Cart screen showed a total without trustee fees, lower than the one the plan compares with.
 
 Part 3: one Plan screen

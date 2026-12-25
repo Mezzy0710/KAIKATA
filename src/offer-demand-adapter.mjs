@@ -1,10 +1,23 @@
 // Explicit boundary between 6B page captures and the existing cart offer groups.
 // Every unresolved field remains a blocking ambiguity until the user records an override.
-import { conditionRank } from './offer-check.mjs?v=20261225x';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261225x';
+import { conditionRank } from './offer-check.mjs?v=20261225z';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261225z';
 
 const norm = value => String(value ?? '').trim().toLocaleLowerCase();
 const has = value => value !== null && value !== undefined && value !== '';
+
+// A minimum condition the user chose for a want whose list row shows none. It is kept with that
+// row's accepted reasons, so it is saved and restored like them.
+const CHOICE = 'choice:minCondition:';
+export const conditionChoice = code => `${CHOICE}${code}`;
+const isChoice = value => String(value).startsWith(CHOICE);
+export const chosenOnly = overrides => Object.fromEntries(Object.entries(overrides)
+  .map(([key, values]) => [key, values.filter(isChoice)]).filter(([, values]) => values.length));
+export const chosenCondition = accepted => (accepted || []).find(isChoice)?.slice(CHOICE.length) || '';
+export function withChosenCondition(want, accepted) {
+  const code = chosenCondition(accepted);
+  return has(want.minCondition) || !code ? want : { ...want, minCondition: code };
+}
 
 function offerFlag(offer, field) {
   if (typeof offer[field] === 'boolean') return { known: true, value: offer[field] };
@@ -82,8 +95,9 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }
   const desiredQuantityByCard = {};
   const ambiguities = [];
   const warnings = [...(data.warnings || [])];
-  for (const want of data.wants) {
-    const key = String(want.idWant || `row-${want.row || groups.length + 1}`);
+  for (const listed of data.wants) {
+    const key = String(listed.idWant || `row-${listed.row || groups.length + 1}`);
+    const want = withChosenCondition(listed, overrides[key]);
     let sourceGroups = offerGroups.filter(group => group.offers.some(offer => normalizeOfferKey(offer.cardName) === normalizeOfferKey(want.cardName)));
     if (!sourceGroups.length) {
       ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: ['no required card with this name exists in the cart or Wizard result'] });

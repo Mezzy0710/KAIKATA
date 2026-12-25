@@ -2,9 +2,9 @@
 // page type, the one-line summaries, reopening, the primary button, and the stored-plan summary.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
-import { createStore, PANEL_STATE_KEY } from "../src/store.mjs?v=20261225x";
+import { createStore, PANEL_STATE_KEY } from "../src/store.mjs?v=20261225z";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
-import { isEditableReopen } from "../src/panel-shell.mjs?v=20261225x";
+import { isEditableReopen } from "../src/panel-shell.mjs?v=20261225z";
 import { buildOfferGroups } from "../src/offer-groups.mjs";
 import {
   STEP_IDS, STEP_COPY, STEP_LABELS,
@@ -27,7 +27,7 @@ import {
   restoreFlow,
   isCartOnly,
   checkPhase
-} from "../src/panel-steps.mjs?v=20261225x";
+} from "../src/panel-steps.mjs?v=20261225z";
 
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
 const styles = await readFile(new URL("../styles.css", import.meta.url), "utf8");
