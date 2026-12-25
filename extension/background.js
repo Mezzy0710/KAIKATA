@@ -1,11 +1,6 @@
 const PLAN_STORAGE_KEY = "cartforgeConfirmedPlanV3";
 const CHECK_PROGRESS_KEY = "cartforgeCheckProgressV1";
-// KAIKATA itself, packaged into app/ by scripts/package-extension.mjs.
-const APP_PATH = "app/index.html";
-
 // Toolbar icon: open the KAIKATA side panel (app/panel.html, declared as side_panel.default_path).
-// With openPanelOnActionClick the click never reaches action.onClicked, so "open in a tab"
-// is a button inside the panel (CARTFORGE_V3_OPEN_APP below).
 chrome.runtime.onInstalled?.addListener(configureSidePanel);
 chrome.runtime.onStartup?.addListener(configureSidePanel);
 configureSidePanel();
@@ -28,19 +23,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
-  // Cart page "Transfer to KAIKATA": the cart is already in cartforgeIncomingCartV1.
-  if (message.type === "KAIKATA_OPEN_WATCHLIST") {
-    openOrFocusApp()
-      .then((result) => sendResponse(result))
-      .catch((error) => sendResponse({ ok: false, error: error.message || "Could not open KAIKATA." }));
-    return true;
-  }
-
-  if (message.type === "CARTFORGE_V3_OPEN_APP") {
-    openOrFocusApp()
-      .then((result) => sendResponse(result))
-      .catch((error) => sendResponse({ ok: false, error: error.message || "Could not open KAIKATA." }));
-    return true;
+  // "Transfer to KAIKATA" on the cart page and "Watch with KAIKATA" on product and wants pages.
+  // The page has stored what it hands over (cartforgeIncomingCartV1, kaikataWatchIntentV1).
+  if (message.type === "CARTFORGE_V3_OPEN_APP" || message.type === "KAIKATA_OPEN_WATCHLIST") {
+    return openPanel(sender, sendResponse);
   }
 
   if (message.type === "CARTFORGE_V3_CLEAR_CONFIRMED_PLAN") {
@@ -73,25 +59,15 @@ async function getConfirmedPlan() {
   };
 }
 
-// Reuses an open KAIKATA tab (it picks up a new cart from storage) or opens one.
-async function openOrFocusApp() {
-  const appUrl = chrome.runtime.getURL(APP_PATH);
-  const existing = await findAppTab(appUrl);
-  if (existing) {
-    await chrome.tabs.update(existing.tabId, { active: true });
-    if (existing.windowId !== undefined && existing.windowId >= 0) {
-      await chrome.windows.update(existing.windowId, { focused: true });
-    }
-    return { ok: true, tabId: existing.tabId, reused: true };
+// Chrome opens a side panel only as the direct answer to a press: nothing is awaited before open().
+function openPanel(sender, sendResponse) {
+  const windowId = sender?.tab?.windowId;
+  if (!chrome.sidePanel?.open || windowId === undefined) {
+    sendResponse({ ok: false, error: "Could not open the side panel." });
+    return false;
   }
-  const tab = await chrome.tabs.create({ url: appUrl });
-  return { ok: true, tabId: tab.id, reused: false };
-}
-
-// runtime.getContexts lists this extension's own pages without the "tabs" permission.
-async function findAppTab(appUrl) {
-  if (!chrome.runtime.getContexts) return null;
-  const contexts = await chrome.runtime.getContexts({ contextTypes: ["TAB"] });
-  const match = contexts.find((context) => context.tabId >= 0 && String(context.documentUrl || "").startsWith(appUrl));
-  return match ? { tabId: match.tabId, windowId: match.windowId } : null;
+  chrome.sidePanel.open({ windowId })
+    .then(() => sendResponse({ ok: true }))
+    .catch((error) => sendResponse({ ok: false, error: error.message || "Could not open the side panel." }));
+  return true;
 }

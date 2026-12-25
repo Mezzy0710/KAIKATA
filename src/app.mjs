@@ -1,7 +1,6 @@
 import { initScryallCache } from "./scryfall.mjs?v=20261225z1";
 import { host } from "./host.mjs?v=20261225z1";
 import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261225z1";
-import { initWatchlistUi } from "./watchlist-ui.mjs?v=20261225z1";
 import {
   buildOfferGroups,
   makeVariantKey,
@@ -33,7 +32,6 @@ import {
 } from "./plan-confirm.mjs?v=20261225z1";
 import { offerContext, loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261225z1";
 import {
-  loadIncomingCart,
   loadShippingData,
   loadSampleCart,
   parseCurrentInput,
@@ -75,9 +73,8 @@ async function boot() {
   }
 
   elements.parseButton.addEventListener("click", () => parseCurrentInput({ autoReveal: true }));
-  // Extension page: storage change events. Website: coming back to this tab.
+  // Stock captured on a Cardmarket page while the panel is open.
   host.onCandidatesChanged(() => loadCandidatesFromExtension({ onReturn: true }));
-  host.onIncomingCart(() => loadIncomingCart());
   if (elements.loadSampleButton) {
     elements.loadSampleButton.addEventListener("click", loadSampleCart);
   }
@@ -89,8 +86,6 @@ async function boot() {
 
   await loadShippingData();
   await initPanel();
-  await initWatchlistUi();
-  await loadIncomingCart();
   render();
 }
 

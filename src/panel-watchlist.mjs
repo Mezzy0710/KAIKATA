@@ -2,7 +2,6 @@
 // watchlist, alert and price-guide modules; this file only shows them.
 import { createWatchlistStore } from './watchlist.mjs';
 import { alertText } from './watchlist-alerts.mjs';
-import { parseCents } from './watchlist-ui.mjs?v=20261225z1';
 import { hasCardNames } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { createdAtMs } from './price-files.mjs';
@@ -27,6 +26,31 @@ export const WATCH_FORM_DEFAULTS = Object.freeze({
 
 export { searchCards, guidePrices };
 
+export function parseCents(value) {
+  const clean = String(value || '').trim().replace(/\s|€/g, '');
+  if (!/^\d+(?:[,.]\d{1,2})?$/.test(clean)) return null;
+  const cents = Math.round(Number(clean.replace(',', '.')) * 100);
+  return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
+}
+
+// "Watch with KAIKATA" on a product page names one printing (productId), on a wants list a printing,
+// a card (metacardId) or, for "Any expansion", only one of its printings (lookupProductId).
+export function watchPrefill(intent) {
+  const { productId = '', metacardId = '', expansion = '' } = intent?.printing || {};
+  const lookupProductId = String(intent?.lookupProductId || '');
+  if (!intent?.cardName || !(productId || metacardId || lookupProductId)) return null;
+  return {
+    metacardId: String(metacardId), name: String(intent.cardName), productId: String(productId), lookupProductId, expansion,
+    finish: intent.finish === 'foil' ? 'foil' : 'nonfoil', price: '', source: intent.source === 'wants' ? 'wants' : 'product'
+  };
+}
+
+// The card of a printing, once the daily prices know it. An id is never guessed.
+export function cardFor(guide, { metacardId = '', productId = '', lookupProductId = '' }) {
+  const card = metacardId || lookupFor(guide)?.productFor(productId || lookupProductId)?.idMetacard;
+  return card ? String(card) : '';
+}
+
 // The product list has set numbers but no set names. A set newer than the bundled list can still
 // be named by a page the user already read.
 const setName = (idExpansion, seen = '') => editionName(idExpansion) || seen;
@@ -48,15 +72,17 @@ export function printingOptions(guide, metacardId, foil = false, captures = null
 }
 
 export function watchFromForm(form) {
-  if (!form.metacardId) throw new Error('Choose a card from the search results.');
+  // One printing from a page button is complete without its card.
+  if (!form.metacardId && !(form.printing === 'one' && form.productId)) throw new Error('Choose a card from the search results.');
   if (form.printing === 'one' && !form.productId) throw new Error('Choose a printing.');
   const targetCents = parseCents(form.price);
   if (!targetCents) throw new Error('Enter a price above €0, for example 28.00.');
   return {
     cardName: form.name,
-    printing: form.printing === 'one' ? { productId: form.productId } : { metacardId: form.metacardId, name: form.name },
+    printing: form.printing === 'one' ? { productId: form.productId, ...(form.expansion ? { expansion: form.expansion } : {}) }
+      : { metacardId: form.metacardId, name: form.name },
     finish: form.finish, quantity: 1, targetCents, targetBasis: 'unit',
-    filters: { condition: form.condition, ...(form.language ? { language: form.language } : {}) }, source: 'product'
+    filters: { condition: form.condition, ...(form.language ? { language: form.language } : {}) }, source: form.source || 'product'
   };
 }
 
@@ -248,7 +274,7 @@ function pricesButton(watch, act) {
 export function initPanelWatchlist({ host, view, toast, pictures, captures = () => null, refresh = async () => {}, prices = null, openPrices = () => false }) {
   const store = createWatchlistStore({ storage: host.storage });
   const data = { guide: null, entries: [], alerts: null, loading: false, error: '', deleting: '', formOpen: false, editing: '', history: null };
-  let done = null, historyKey = '';
+  let done = null, historyKey = '', given = null; // the card a page or screen filled in
   let form = { ...WATCH_FORM_DEFAULTS };
 
   const guideBox = el('div'), historyBox = el('div'), formBox = el('div'), listBox = el('div', 'w-list'), errorBox = el('div', 'p-pad');
@@ -273,10 +299,10 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
         const result = await downloadPriceGuide({ storage: createRawStorageAdapter(host.storage) });
         data.loading = false;
         if (result.ok) { data.guide = result.cache; toast('Daily prices updated'); } else data.error = result.error;
-      } else if (action === 'open') { form = { ...WATCH_FORM_DEFAULTS }; data.formOpen = true; data.editing = ''; buildForm(); }
+      } else if (action === 'open') { given = null; form = { ...WATCH_FORM_DEFAULTS }; data.formOpen = true; data.editing = ''; buildForm(); }
       else if (action === 'edit') {
         const entry = data.entries.find(item => item.id === id);
-        form = formFromWatch(entry, data.guide); data.formOpen = true; data.editing = id; data.deleting = ''; buildForm(entry);
+        given = null; form = formFromWatch(entry, data.guide); data.formOpen = true; data.editing = id; data.deleting = ''; buildForm(entry);
       }
       else if (action === 'close') closeForm();
       else if (action === 'save') { formBox.querySelector('form').requestSubmit(); return; }
@@ -326,12 +352,14 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
       choose(exact, false);
     });
     function choose(card, fill = true) {
+      given = null; delete form.expansion; delete form.source;
       Object.assign(form, { metacardId: card?.metacardId || '', name: card?.name || '', productId: '' });
       if (fill) { form.query = query.value = card.name; query.focus(); }
       refreshForm();
     }
     refreshForm = () => {
       if (entry && !form.metacardId) form.metacardId = formFromWatch(entry, data.guide).metacardId;
+      if (given && !form.metacardId) form.metacardId = cardFor(data.guide, given);
       const names = entry ? Boolean(data.guide) : hasCardNames(data.guide), found = entry || form.metacardId ? [] : searchCards(data.guide, form.query);
       query.disabled = !names;
       load.replaceChildren(...(names ? [] : [alertBox('info', '', entry ? 'Load daily prices to choose another printing.' : 'Load daily prices to search cards by name.'),
@@ -348,12 +376,12 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
       cardHint.hidden = !cardHint.textContent;
       kind.value = form.printing;
       // Without the daily prices, a watch on one printing does not know the card's other printings.
-      kind.children[0].disabled = Boolean(entry) && !form.metacardId;
+      kind.children[0].disabled = Boolean(entry || given?.productId) && !form.metacardId;
       if (form.printing === 'any') printing.replaceChildren();
       else {
         const options = printingOptions(data.guide, form.metacardId, form.finish === 'foil', captures());
-        const own = entry?.printing.productId;
-        if (own && !options.some(([id]) => id === own)) options.unshift([own, entry.printing.expansion || 'Saved printing']);
+        const own = entry?.printing.productId || given?.productId;
+        if (own && !options.some(([id]) => id === own)) options.unshift([own, entry ? entry.printing.expansion || 'Saved printing' : given.expansion || 'This printing']);
         if (!options.some(([id]) => id === form.productId)) form.productId = options[0]?.[0] || '';
         printing.replaceChildren(options.length ? select(options, form.productId, value => { form.productId = value; refreshForm(); }, { label: 'Which printing' })
           : el('span', 'p-hint', entry ? 'No printings found in the daily prices.' : 'Choose a card first.'));
@@ -392,7 +420,7 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
     });
     formBox.replaceChildren(node);
     draw();
-    (entry ? price : query.disabled ? primary : query).focus();
+    (entry || (given && (form.metacardId || form.productId)) ? price : query.disabled ? primary : query).focus();
   }
 
   function draw() {
@@ -416,7 +444,7 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
     const width = view.clientWidth - 58;
     mountView(listBox, model.watches, watches => (watches.length
       ? [el('h3', 'sr-only', 'Your watches'), ...watches.map(watch => watchNode(watch, act, width))]
-      : [el('p', 'p-hint p-pad', 'No watches yet. Add a card and the price you want to pay. The Watch button on a Cardmarket product or wants-list page fills in the card for you, in the KAIKATA tab.')]));
+      : [el('p', 'p-hint p-pad', 'No watches yet. Add a card and the price you want to pay. The Watch button on a Cardmarket product or wants-list page fills in the card for you.')]));
     shocks.draw(data);
     primary.replaceChildren(...(model.formOpen ? [] : [icon('plus')]), model.primary.label);
     if (data.formOpen) refreshForm();
@@ -450,8 +478,10 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
       done = onDone;
       data.deleting = '';
       if (prefill.id) { act('edit', prefill.id); return; }
-      const { metacardId, name, productId, finish, price } = prefill;
-      form = { ...WATCH_FORM_DEFAULTS, query: name, metacardId, name, printing: productId ? 'one' : 'any', productId, finish, price };
+      const { metacardId, name, productId, finish, price, expansion, source } = prefill;
+      given = prefill;
+      form = { ...WATCH_FORM_DEFAULTS, query: name, metacardId, name, printing: productId ? 'one' : 'any', productId, finish, price,
+        ...(expansion ? { expansion } : {}), ...(source ? { source } : {}) };
       data.formOpen = true; data.editing = '';
       buildForm();
     },

@@ -1,6 +1,5 @@
 // Getting a cart in and resetting: incoming cart, sample, shipping data, parse, clear, Scryfall enrichment.
 import { state, ui, elements } from "./app-context.mjs?v=20261225z1";
-import { host } from "./host.mjs?v=20261225z1";
 import { setMessage, updateWorkflowStatus } from "./view-helpers.mjs?v=20261225z1";
 import { parseExtractedCartPayload, decodeCartForgePayload } from "./importer.mjs?v=20261225z1";
 import { parseCart, buildShippingIndex, inferSellerCountry } from "./parser.mjs?v=20261225z1";
@@ -14,25 +13,7 @@ import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261225z1"
 import { enrichCardsWithReferencePrices } from "./scryfall.mjs?v=20261225z1";
 import { updateReferenceTooltips } from "./reference-prices.mjs?v=20261225z1";
 
-// Cart sent by the extension through chrome.storage.
-export async function loadIncomingCart() {
-  const sourceParam = new URLSearchParams(window.location.search).get("source");
-  state.extensionHintFromUrl = sourceParam === "cardmarket-extension";
-  const payload = await host.loadIncomingCart();
-  if (!payload) {
-    if (state.extensionHintFromUrl) {
-      state.inputSource = "extension";
-      setMessage("Extension opened Kaikata, but no cart payload was found. Try importing again.");
-      updateWorkflowStatus("Waiting for cart", "warning", "Use the extension import again, or paste your cart manually.");
-      ui.render();
-    }
-    return;
-  }
-
-  importCartPayload(payload);
-}
-
-// A cart payload from the extension (storage hand-off or the panel reading the cart tab).
+// A cart payload from the extension (handed over by the cart page, or read by the panel).
 export function importCartPayload(payload) {
   elements.cartInput.value = JSON.stringify(payload, null, 2);
   if (payload?.url && typeof payload.url === "string") {

@@ -38,7 +38,7 @@ import { initCardPictures } from "./panel-card-picture.mjs?v=20261225z1";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225z1";
 import { createStepViews } from "./panel-step-views.mjs?v=20261225z1";
 import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z1";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225z1";
+import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261225z1";
 import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225z1";
 import { lookupFor } from "./panel-price-model.mjs?v=20261225z1";
 import { PRICE_GUIDE_STORAGE_KEY } from "./price-guide.mjs";
@@ -55,7 +55,11 @@ function showPanelView(id) {
   homeVisible = id === 'home';
   q('#panelHome').classList.toggle('hidden', !homeVisible);
   if (homeVisible) { q('#optimizerView').classList.add('hidden'); q('#watchlistView').classList.add('hidden'); hideGuide(); }
-  else q(id === 'watchlist' ? '#openWatchlistView' : '#openOptimizerView').click();
+  else {
+    q('#watchlistView').classList.toggle('hidden', id !== 'watchlist');
+    q('#optimizerView').classList.toggle('hidden', id === 'watchlist');
+    hideGuide();
+  }
   renderPanelSteps();
 }
 // The Price Guide is a view of its own; the other views hide while it is up.
@@ -311,10 +315,7 @@ export async function initPanel() {
     if (flow.open && !isEditableReopen(stepView()) && flow.open !== describeSteps(stepView(), activePage).find(step => step.status === 'current').id) dispatchFlow({ type: 'close-reopened' });
     else if (stepViews.primary) stepViews.run(stepViews.primary.action, stepViews.primary);
   });
-  for (const id of ['#openWatchlistView', '#openOptimizerView']) q(id).addEventListener('click', () => {
-    homeVisible = false; q('#panelHome').classList.add('hidden'); hideGuide();
-  });
-  // Watch intents open the existing view directly rather than clicking navigation.
+  // The price view reaches the Watchlist without showPanelView.
   new MutationObserver(() => {
     if (!q('#watchlistView').classList.contains('hidden')) { homeVisible = false; q('#panelHome').classList.add('hidden'); hideGuide(); pricesOpened(); }
     drawHeader();
@@ -348,8 +349,29 @@ export async function initPanel() {
   await stock.refresh();
   stockLoaded = true;
   renderPanelSteps();
+  // The two buttons on Cardmarket: what they handed over before the panel was open, and from now on.
+  host.onIncomingCart(takeCart);
+  host.onWatchIntent(takeWatch);
+  await takeCart();
+  await takeWatch();
   q("#panelHeader").setAttribute("aria-busy", "false");
   return true;
+}
+
+// "Transfer to KAIKATA": the cart counts like one read with "Read my cart".
+async function takeCart() {
+  const payload = await host.loadIncomingCart();
+  if (!payload) return;
+  await refreshConfirmedPlan();
+  showPanelView('optimizer');
+  await useCart(payload);
+}
+
+async function takeWatch() {
+  const prefill = watchPrefill(await host.loadWatchIntent());
+  if (!prefill) return;
+  showPanelView('watchlist');
+  watchlist.openForm(prefill);
 }
 
 export async function refreshActivePage() {
@@ -399,20 +421,26 @@ export async function readCartFromActivePage() {
     renderPanelSteps();
     return result;
   }
-  const progress = addProgress, outcome = classifyCartRead({ payload: result.payload, current: state.parsed, shippingData: state.shippingData, confirmedPlan, progress });
+  useCart(result.payload);
+  return result;
+}
+
+// A cart from the cart page. With a confirmed plan it is compared first; in Apply it is never imported.
+function useCart(payload) {
+  if (classifyCartRead({ confirmedPlan, step: lastRendered }) === "check") return checkCart();
+  const progress = addProgress, outcome = classifyCartRead({ payload, current: state.parsed, shippingData: state.shippingData, confirmedPlan, progress });
   cartChangeWarning = outcome === "changed";
   setPanelMessage(cartChangeWarning ? "Your cart has changes beyond the confirmed additions. Review and optimize it again." : "");
   if (outcome === "same" || outcome === "additions") {
     stepViews.notice = { tone: "info", text: outcome === "same" ? "This cart matches your confirmed plan's original cart."
       : "Cart additions match your confirmed plan. The original plan is preserved." };
     renderPanelSteps();
-    return result;
+    return;
   }
   if (cartChangeWarning) stepViews.notice = { tone: "warning", text: elements.panelMessage?.textContent || "" };
   flow = reduceFlow(flow, { type: "close-reopened" });
-  importCartPayload(result.payload);
+  importCartPayload(payload);
   stepViews.openReadCart();
-  return result;
 }
 
 function setPanelMessage(text) {

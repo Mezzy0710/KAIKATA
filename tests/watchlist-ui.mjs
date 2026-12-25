@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 import { WATCHLIST_KEY, createWatchlistStore } from "../src/watchlist.mjs";
-import { UNRESOLVED_LOOKUP_NOTE, assertWatchIdentity, resolveWatchIntent, setLanguageSelect } from "../src/watchlist-ui.mjs";
+import { cardFor, watchFromForm, watchPrefill, WATCH_FORM_DEFAULTS } from "../src/panel-watchlist.mjs?v=20261225z1";
 import { matchWatchOffers } from "../src/watchlist-offers.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -14,15 +14,6 @@ const wantsFixture = await readFile(new URL("tests/fixtures/pages-2026-12/wants-
 const singlesFixture = await readFile(new URL("tests/fixtures/watchlist-2.7.2/singles-page.html", root), "utf8");
 
 assert.match(html, /id="watchlistView"/);
-assert.match(html, /name="targetBasis" value="unit"/);
-assert.match(html, /name="targetBasis" value="delivered"/);
-assert.match(html, /name="productId"[^>]+required/);
-assert.match(html, /<select id="watchLanguage" name="language">/);
-assert.match(html, /<option>Japanese<\/option>/);
-const languageOptions = [...html.match(/<select id="watchLanguage" name="language">([\s\S]*?)<\/select>/)[1].matchAll(/<option(?: value="([^"]*)")?>([^<]*)<\/option>/g)].map(([, value, label]) => value ?? label);
-assert.deepEqual(languageOptions, ["", "English", "French", "German", "Spanish", "Italian", "Simplified Chinese", "Japanese", "Portuguese", "Russian", "Korean", "Traditional Chinese"]);
-assert.match(html, /id="watchlistEmpty"/);
-assert.match(html, /aria-label="Saved watch rules"/);
 assert.match(contentScript, /Wants/);
 assert.match(contentScript, /Watch with KAIKATA/);
 const contentContext = { URL, console, setTimeout, clearTimeout };
@@ -85,45 +76,26 @@ const expectedMetacards = {
   "Talon Gates of Madara": ["772950", "435717"]
 };
 for (const [cardName, [lookupProductId, metacardId]] of Object.entries(expectedMetacards)) {
-  const resolved = resolveWatchIntent(anyExpansionIntent(cardName, lookupProductId), priceGuide);
-  assert.equal(resolved.unresolved, false, cardName);
-  assert.equal(resolved.intent.printing.metacardId, metacardId, cardName);
-  assert.equal(resolved.intent.printing.productId, undefined, cardName);
-  assert.equal("lookupProductId" in resolved.intent, false, `${cardName}: lookupProductId is not carried into the form`);
+  const prefill = watchPrefill(anyExpansionIntent(cardName, lookupProductId));
+  assert.equal(prefill.productId, "", `${cardName}: the lookup printing is not the watched printing`);
+  assert.equal(cardFor(priceGuide, prefill), metacardId, cardName);
 }
 
-// Without a price guide (or without an entry) the intent stays unresolved and saving is refused.
+// Without a price guide (or without an entry) no id is guessed and the form cannot be saved.
 for (const guide of [null, { products: [] }]) {
-  const unresolved = resolveWatchIntent(anyExpansionIntent("Ancient Tomb", "9040"), guide);
-  assert.equal(unresolved.unresolved, true);
-  assert.equal(unresolved.note, UNRESOLVED_LOOKUP_NOTE);
-  assert.equal(unresolved.intent.printing.metacardId, undefined);
-  assert.equal(unresolved.intent.printing.productId, undefined);
+  assert.equal(cardFor(guide, watchPrefill(anyExpansionIntent("Ancient Tomb", "9040"))), "");
 }
-const refusedValues = new Map();
-const refusedStorage = {
-  async get(key) { return refusedValues.has(key) ? { [key]: structuredClone(refusedValues.get(key)) } : {}; },
-  async set(data) { for (const [key, value] of Object.entries(data)) refusedValues.set(key, structuredClone(value)); }
+const formFor = (intent, guide = null) => {
+  const prefill = watchPrefill(intent);
+  return { ...WATCH_FORM_DEFAULTS, ...prefill, metacardId: cardFor(guide, prefill), printing: prefill.productId ? "one" : "any", price: "90" };
 };
-const refusedStore = createWatchlistStore({ storage: refusedStorage, idFactory: () => "refused" });
-const pendingValues = { cardName: "Ancient Tomb", printing: { name: "Ancient Tomb" }, finish: "nonfoil", quantity: 1, targetCents: 9000, targetBasis: "unit", filters: {} };
-await assert.rejects(async () => {
-  assertWatchIdentity(pendingValues, { lookupPending: true });
-  await refusedStore.add({ ...pendingValues, source: "wants" });
-}, new RegExp(UNRESOLVED_LOOKUP_NOTE.replace(/\./g, "\\.")));
-assert.equal(refusedValues.has(WATCHLIST_KEY), false, "nothing is stored for an unresolved lookup");
-// An id the user typed in is not a guess and passes the guard.
-assert.doesNotThrow(() => assertWatchIdentity({ ...pendingValues, printing: { productId: "9040" } }, { lookupPending: true }));
-// Exact-printing intents pass through unchanged.
-const exact = resolveWatchIntent({ cardName: "Trouble in Pairs", printing: { productId: "873433", name: "Trouble in Pairs" } }, null);
-assert.deepEqual(exact, { intent: { cardName: "Trouble in Pairs", printing: { productId: "873433", name: "Trouble in Pairs" } }, unresolved: false, note: null });
-
-const fakeDoc = { createElement: () => ({}) };
-const fakeSelect = { options: [{ value: "", textContent: "Any language" }, { value: "English", textContent: "English" }], value: "",
-  append(option) { this.options.push(option); } };
-setLanguageSelect(fakeSelect, "Esperanto", fakeDoc);
-assert.equal(fakeSelect.options.at(-1).textContent, "Esperanto (saved)");
-assert.equal(fakeSelect.value, "Esperanto", "saved free-text languages remain selectable");
+assert.throws(() => watchFromForm(formFor(anyExpansionIntent("Ancient Tomb", "9040"))), /Choose a card/);
+// One printing from a product page is saved without the daily prices.
+const exact = watchFromForm(formFor({ cardName: "Trouble in Pairs", printing: { productId: "873433", expansion: "Commander" }, finish: "foil", source: "product" }));
+assert.deepEqual(exact.printing, { productId: "873433", expansion: "Commander" });
+assert.equal(exact.finish, "foil");
+assert.equal(exact.source, "product");
+for (const broken of [null, {}, { cardName: "No ids", printing: {} }]) assert.equal(watchPrefill(broken), null);
 
 // Two "Any expansion" wants from the same expansion (image /1/19/...) get different watch keys.
 const sameExpansionGuide = { products: [{ idProduct: 9040, idExpansion: 19, idMetacard: 172 }, { idProduct: 9041, idExpansion: 19, idMetacard: 90410 }] };
@@ -135,10 +107,9 @@ const keyStorage = {
 let nextId = 0;
 const keyStore = createWatchlistStore({ storage: keyStorage, idFactory: () => `same-expansion-${++nextId}` });
 for (const [cardName, lookupProductId] of [["Ancient Tomb", "9040"], ["Synthetic Card", "9041"]]) {
-  const { intent } = resolveWatchIntent(anyExpansionIntent(cardName, lookupProductId), sameExpansionGuide);
-  const result = await keyStore.add({ cardName: intent.cardName, printing: intent.printing, finish: intent.finish, quantity: 1, targetCents: 1000, targetBasis: "unit", filters: {}, source: "wants" });
+  const result = await keyStore.add(watchFromForm(formFor(anyExpansionIntent(cardName, lookupProductId), sameExpansionGuide)));
   assert.equal(result.added, true, `${cardName} is a separate watch`);
 }
 assert.deepEqual(keyValues.get(WATCHLIST_KEY).entries.map((entry) => entry.printing.metacardId), ["172", "90410"]);
 
-console.log("✓ watchlist UI entry points, target semantics, Wants fixture, persistent rule adapter, price-guide metacard lookup and unresolved-save refusal");
+console.log("✓ watch buttons on Cardmarket, target semantics, Wants fixture, persistent rule adapter, price-guide metacard lookup and unresolved-save refusal");

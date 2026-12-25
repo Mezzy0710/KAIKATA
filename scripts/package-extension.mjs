@@ -6,10 +6,10 @@
 // → <out>/kaikata-extension/            (load unpacked in chrome://extensions)
 // → <out>/kaikata-extension-<version>.zip (manifest.json at the root; share with friends)
 //
-// <out> defaults to dist/. The web app has no build step; only this copy is changed:
-// index.html gets local Geist (extension pages allow no remote CSS) and loads
-// ../cartforge-wants-flow.js for src/host.mjs; app/panel.html (the side panel page) is that
-// same page plus a surface marker. Node built-ins + the system `zip` CLI only.
+// <out> defaults to dist/. The app has no build step; only its page is changed: the repo's
+// index.html becomes app/panel.html (the side panel page), with local Geist (extension pages
+// allow no remote CSS), ../cartforge-wants-flow.js for src/host.mjs and a surface marker.
+// Node built-ins + the system `zip` CLI only.
 import { spawnSync } from "node:child_process";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BUILD_NAME = "kaikata-extension";
 const APP_DIR = "app";
-const APP_FILES = ["index.html", "styles.css", "shipping_data.json", "sample-cart-mobile.txt"];
+const APP_FILES = ["styles.css", "shipping_data.json"];
 const SKIPPED_NAMES = new Set([".DS_Store"]);
 
 // "## 2.0.0", "## [2.0.0] — 2026-09-24", …
@@ -42,8 +42,7 @@ export function transformIndexHtml(html) {
   return out;
 }
 
-// The side panel is the same app page with one marker: src/host.mjs reads
-// <meta name="kaikata-surface"> to tell "panel" from "tab". One source of truth, no copy to maintain.
+// src/host.mjs reads <meta name="kaikata-surface">: the panel marker turns the side panel on.
 export function transformPanelHtml(packagedIndexHtml) {
   const head = /<head>[ \t]*\r?\n?/i;
   if (!head.test(packagedIndexHtml)) throw new Error("index.html: <head> not found; update transformPanelHtml.");
@@ -96,10 +95,8 @@ export async function packageExtension({ root = DEFAULT_ROOT, outDir = path.join
     await mkdir(path.dirname(path.join(appDir, "src", file)), { recursive: true });
     await cp(path.join(root, "src", file), path.join(appDir, "src", file));
   }
-  const indexPath = path.join(appDir, "index.html");
-  const packagedIndex = transformIndexHtml(await readFile(indexPath, "utf8"));
-  await writeFile(indexPath, packagedIndex);
-  await writeFile(path.join(appDir, "panel.html"), transformPanelHtml(packagedIndex));
+  const page = transformPanelHtml(transformIndexHtml(await readFile(path.join(root, "index.html"), "utf8")));
+  await writeFile(path.join(appDir, "panel.html"), page);
 
   const files = (await listFiles(buildDir)).map((file) => file.split(path.sep).join("/")).sort();
   const result = { version, buildDir, files, zipPath: null, zipBytes: 0 };

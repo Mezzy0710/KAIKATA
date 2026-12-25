@@ -50,15 +50,13 @@ try {
     "app-assets/licenses/lucide.txt",
     "app-assets/licenses/circle-flags.txt",
     "app-assets/flags/de.svg",
-    "app/index.html",
     "app/panel.html",
     "cartforge-page-health.js",
     "app/styles.css",
     "app/shipping_data.json",
-    "app/sample-cart-mobile.txt",
     "app/src/app.mjs",
     "app/src/host.mjs",
-    "app/src/watchlist-ui.mjs"
+    "app/src/panel-flow.mjs"
   ]) {
     assert.ok(files.has(required), `${required} is packaged`);
   }
@@ -78,7 +76,8 @@ try {
   }
 
   // Extension pages run under script-src 'self': no inline scripts, handlers or remote CSS.
-  const html = await readFile(path.join(result.buildDir, "app", "index.html"), "utf8");
+  assert.ok(!files.has("app/index.html"), "No tab page: the side panel is the only app page.");
+  const html = await readFile(path.join(result.buildDir, "app", "panel.html"), "utf8");
   assert.doesNotMatch(html, /\son[a-z]+\s*=/i, "No on*= attributes.");
   for (const [tag] of html.matchAll(/<script\b[^>]*>/gi)) {
     assert.match(tag, /\ssrc=/, `Inline script not allowed: ${tag}`);
@@ -90,7 +89,7 @@ try {
     "Wants-flow helpers load before app.mjs."
   );
   assert.match(html, /src="\.\/src\/app\.mjs\?v=/, "The app module entry is unchanged.");
-  // The website's index.html is untouched.
+  // The repo's index.html, the source of the page, is untouched.
   assert.match(await readFile(path.join(root, "index.html"), "utf8"), /fonts\.googleapis\.com/);
 
   const packagedManifest = JSON.parse(await readFile(path.join(result.buildDir, "manifest.json"), "utf8"));
@@ -109,11 +108,7 @@ try {
   assert.equal(packagedManifest.side_panel?.default_path, "app/panel.html");
   assert.ok(files.has(packagedManifest.side_panel.default_path), "side_panel.default_path is packaged");
 
-  // The panel page is the packaged index.html plus the surface marker, nothing else.
-  const panelHtml = await readFile(path.join(result.buildDir, "app", "panel.html"), "utf8");
-  assert.match(panelHtml, /<meta name="kaikata-surface" content="panel">/);
-  assert.equal(panelHtml.replace('    <meta name="kaikata-surface" content="panel">\n', ""), html, "panel.html differs from index.html only by the marker");
-  assert.doesNotMatch(html, /kaikata-surface/, "The tab page carries no panel marker.");
+  assert.match(html, /<meta name="kaikata-surface" content="panel">/);
   assert.ok(
     packagedManifest.content_scripts.find((entry) => entry.js.includes("content-script.js")).js.indexOf("cartforge-page-health.js")
       < packagedManifest.content_scripts.find((entry) => entry.js.includes("content-script.js")).js.indexOf("content-script.js"),
@@ -126,7 +121,7 @@ try {
     assert.equal(listing.status, 0, listing.stderr);
     const entries = listing.stdout.split("\n").filter(Boolean);
     assert.ok(entries.includes("manifest.json"), "manifest.json at the zip root");
-    assert.ok(entries.includes("app/index.html"));
+    assert.ok(entries.includes("app/panel.html"));
     assert.ok(!entries.some((entry) => /(^|\/)(tests|_private|\.claude)\//.test(entry)));
     assert.equal(entries.filter((entry) => !entry.endsWith("/")).length, result.files.length);
 

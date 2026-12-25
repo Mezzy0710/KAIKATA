@@ -5,7 +5,7 @@ import { PRICE_GUIDE_STORAGE_KEY, createPriceGuideLookup } from "../src/price-gu
 import {
   compactPriceGuide, describePriceGuide, downloadPriceGuide, createRawStorageAdapter
 } from "../src/price-guide-loader.mjs";
-import { UNRESOLVED_LOOKUP_NOTE, resolvePendingForm, resolveWatchIntent } from "../src/watchlist-ui.mjs";
+import { cardFor, watchPrefill } from "../src/panel-watchlist.mjs?v=20261225z1";
 import { evaluateWatchlistSignals } from "../src/watchlist-signals.mjs";
 import { updateAlerts } from "../src/watchlist-alerts.mjs";
 
@@ -119,26 +119,13 @@ assert.match(age.text, /^Price guide from 21 Dec 2026/);
 assert.equal(age.stale, false);
 assert.equal(describePriceGuide(cache, NOW + 3 * 86400000).stale, true);
 
-// open Ancient Tomb form: load resolves metacardId immediately
+// an "Any expansion" want: the loaded guide names the card of the printing it was seen as
 {
-  const intent = { cardName: "Ancient Tomb", printing: { name: "Ancient Tomb" }, finish: "nonfoil", quantity: 1, source: "wants", lookupProductId: "9040" };
-  const form = { dataset: { lookupPending: "1" }, elements: { metacardId: { value: "" }, productId: { required: true, value: "" } } };
-  assert.equal(resolveWatchIntent(intent, null).note, UNRESOLVED_LOOKUP_NOTE);
-  const storage = mockStorage();
-  assert.equal(resolvePendingForm(form, intent, null), false, "no guide: stays pending");
-  assert.equal(form.dataset.lookupPending, "1");
-  const loaded = await downloadPriceGuide({ storage, fetchImpl: mockFetch(), now: NOW });
-  assert.equal(resolvePendingForm(form, intent, storage.map.get(PRICE_GUIDE_STORAGE_KEY)), true);
-  assert.equal(form.elements.metacardId.value, "172");
-  assert.equal(form.elements.productId.required, false);
-  assert.equal(form.elements.productId.value, "");
-  assert.equal(form.dataset.lookupPending, "");
-  // a guide without that product leaves it pending
-  const other = { ...intent, lookupProductId: "123456" };
-  const form2 = { dataset: { lookupPending: "1" }, elements: { metacardId: { value: "" }, productId: { required: true, value: "" } } };
-  assert.equal(resolvePendingForm(form2, other, loaded.cache), false);
-  assert.equal(form2.elements.metacardId.value, "");
-  assert.equal(form2.dataset.lookupPending, "1");
+  const want = watchPrefill({ cardName: "Ancient Tomb", printing: { name: "Ancient Tomb" }, finish: "nonfoil", source: "wants", lookupProductId: "9040" });
+  assert.equal(cardFor(null, want), "", "no guide: no id is guessed");
+  const loaded = await downloadPriceGuide({ storage: mockStorage(), fetchImpl: mockFetch(), now: NOW });
+  assert.equal(cardFor(loaded.cache, want), "172");
+  assert.equal(cardFor(loaded.cache, { ...want, lookupProductId: "123456" }), "", "a printing the guide lacks");
 }
 
 // the compact guide also drives price signals and alerts (not just the lookup)

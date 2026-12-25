@@ -9,6 +9,7 @@
 import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225z1";
 
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
+export const WATCH_INTENT_KEY = "kaikataWatchIntentV1";
 export const CANDIDATES_KEY = "cartforgeCandidatesV1";
 export const CONFIRMED_PLAN_KEY = "cartforgeConfirmedPlanV3";
 // Written by seller pages (extension/wants-page.js): copies that reached the cart.
@@ -99,6 +100,15 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     return entry.payload && typeof entry.payload === "object" ? entry.payload : null;
   }
 
+  // "Watch with KAIKATA" on a product or wants page: read once, then removed.
+  async function loadWatchIntent() {
+    const stored = await storage.get(WATCH_INTENT_KEY);
+    const intent = stored?.[WATCH_INTENT_KEY];
+    if (!intent) return null;
+    await storage.remove(WATCH_INTENT_KEY);
+    return intent;
+  }
+
   // Captured wants-page offers that pass the 24 h / wants-list rule.
   async function getCandidates({ wantsListIds } = {}) {
     if (!flow?.filterCapturesForTransfer) {
@@ -170,10 +180,16 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     });
   }
 
-  // "Transfer to KAIKATA" while this tab is already open. Our own remove() also fires a
+  // "Transfer to KAIKATA" while the panel is already open. Our own remove() also fires a
   // change (without newValue); that one is ignored.
   function onIncomingCart(callback) {
     return onStorageKey(INCOMING_CART_KEY, (change) => {
+      if (change.newValue) callback();
+    });
+  }
+
+  function onWatchIntent(callback) {
+    return onStorageKey(WATCH_INTENT_KEY, (change) => {
       if (change.newValue) callback();
     });
   }
@@ -378,23 +394,17 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     };
   }
 
-  async function openInTab() {
-    try {
-      return (await chrome.runtime.sendMessage({ type: "CARTFORGE_V3_OPEN_APP" })) || { ok: false, error: "no answer" };
-    } catch (error) {
-      return { ok: false, error: error?.message || "extension unavailable" };
-    }
-  }
-
   return {
     kind: "extension",
     surface,
     storage,
     loadIncomingCart,
+    loadWatchIntent,
     getCandidates,
     storeConfirmedPlan,
     onCandidatesChanged,
     onIncomingCart,
+    onWatchIntent,
     getActivePage,
     readActiveCart,
     checkActiveCart,
@@ -407,8 +417,7 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     getSellerStockSyncLock,
     onSellerStockSyncLockChanged: (callback) => onStorageKey(SELLER_STOCK_SYNC_LOCK_KEY, callback),
     cancelSellerStockSync,
-    onActivePageChanged,
-    openInTab
+    onActivePageChanged
   };
 }
 
@@ -420,10 +429,12 @@ export function createWebHost() {
     surface: "web",
     storage: null,
     loadIncomingCart: async () => null,
+    loadWatchIntent: async () => null,
     getCandidates: async () => unsupported,
     storeConfirmedPlan: async () => unsupported,
     onCandidatesChanged: () => () => {},
     onIncomingCart: () => () => {},
+    onWatchIntent: () => () => {},
     getActivePage: async () => ({ tabId: null, url: "" }),
     readActiveCart: async () => unsupported,
     checkActiveCart: async () => unsupported,
@@ -436,8 +447,7 @@ export function createWebHost() {
     getSellerStockSyncLock: async () => null,
     onSellerStockSyncLockChanged: () => () => {},
     cancelSellerStockSync: async () => unsupported,
-    onActivePageChanged: () => () => {},
-    openInTab: async () => unsupported
+    onActivePageChanged: () => () => {}
   };
 }
 
