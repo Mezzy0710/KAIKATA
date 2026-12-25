@@ -39,13 +39,19 @@ export function homeTileStatus(state = {}, watchSummary = {}, now = Date.now()) 
   };
 }
 
+const drawnHome = new WeakMap();
 export function renderPanelHome(root, state, watchSummary, onOpen) {
   const doc = root.ownerDocument;
   const el = (tag, cls, ...children) => { const n = doc.createElement(tag); n.className = cls; n.append(...children); return n; };
   const statuses = homeTileStatus(state, watchSummary), suggested = suggestedTile(state.activePage);
+  // Runs with every drawing of the panel: the tiles, and the keyboard focus on one, stay as long as they say the same.
+  const signature = JSON.stringify([statuses, suggested]);
+  if (drawnHome.get(root) === signature) return;
+  drawnHome.set(root, signature);
+  const focused = root.contains?.(doc.activeElement) ? doc.activeElement.dataset.tile : '';
   const tiles = el('div', 'tiles');
   for (const [id, name, icon] of [['optimizer', 'Cart Optimizer', 'cart'], ['watchlist', 'Watchlist', 'eye'], ['guide', 'Price Guide', 'chart']]) {
-    const tile = el('button', `tile${suggested === id ? ' suggested' : ''}`); tile.type = 'button';
+    const tile = el('button', `tile${suggested === id ? ' suggested' : ''}`); tile.type = 'button'; tile.dataset.tile = id;
     const status = el('span', 'tile-status', statuses[id]);
     if (id === 'watchlist' && statuses.hits) { status.className += ' p-save'; status.replaceChildren(svgIcon('bell', 'small'), statuses.watchlist); }
     const copy = el('span', '', el('span', 'tile-name', name), status);
@@ -55,7 +61,10 @@ export function renderPanelHome(root, state, watchSummary, onOpen) {
     tile.addEventListener('click', () => onOpen(id));
     tiles.append(tile);
   }
-  root.replaceChildren(el('h1', 'sr-only', 'Home'), tiles, el('p', 'home-note', 'Never buys. Never changes your cart.'));
+  const heading = el('h1', 'sr-only', 'Home');
+  heading.dataset.screen = '';
+  root.replaceChildren(heading, tiles, el('p', 'home-note', 'Never buys. Never changes your cart.'));
+  if (focused) [...tiles.children].find(tile => tile.dataset.tile === focused)?.focus({ preventScroll: true });
 }
 
 // The trend is an average of past sales, not a price anyone asks: alone it is no hit here.

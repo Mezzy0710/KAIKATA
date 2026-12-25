@@ -83,7 +83,7 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     assert.match(await view.innerText(), /EX\s+or better · Below €28[.]00 · English · Any printing/);
     // Card pictures: nothing is asked while the pointer only passes; resting on the camera asks once.
     await view.locator("[data-panel-watch] summary").click();
-    const camera = view.getByRole("button", { name: "Show Fixture Cavern" });
+    const camera = view.getByRole("button", { name: "Show picture of Fixture Cavern" });
     for (let pass = 0; pass < 10; pass += 1) { await camera.hover(); await panel.mouse.move(350, 880); }
     await panel.waitForTimeout(300);
     assert.deepEqual(pictures, [], "no request while the pointer passes");

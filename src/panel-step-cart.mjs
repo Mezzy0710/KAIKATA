@@ -10,6 +10,7 @@ import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225z2
 import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225z2';
 import { conditionPill } from './panel-icons.mjs?v=20261225z2';
 import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z2';
+import { announceSummary } from './panel-a11y.mjs';
 
 let countryCodes = null;
 export function countryCode(name) {
@@ -111,7 +112,7 @@ function emptyScreen(model, notice) {
     ...model.options.map(option => {
       const node = el('div', `p-option${option.open ? ' active' : ''}`,
         el('span', '', el('h3', 'p-title', option.title), el('span', 'p-hint', option.text)),
-        option.open ? badge('success', 'check', 'Open') : pageLink('btn btn-sm btn-outline', 'Open ↗', option.href));
+        option.open ? badge('success', 'check', 'Open') : pageLink('btn btn-sm btn-outline', 'Open ↗', option.href, option.title));
       node.dataset.source = option.id;
       return node;
     }),
@@ -124,6 +125,7 @@ function sellerNode(seller) {
 }
 
 export function drawCartStep(root, model, run) {
+  announceSummary(root, model.mode === 'read' ? `${model.results.text}: ${model.total}, ${count(model.shipments, 'shipment')}` : '');
   mountView(root, model, () => {
     const notice = el('div', 'p-stack',
       model.storageError && alertBox('danger', '', model.storageError),
@@ -136,7 +138,7 @@ export function drawCartStep(root, model, run) {
     return [notice,
       keyNumber({ value: model.total, label: model.label, side: model.shipments, sideLabel: model.shipments === 1 ? 'shipment' : 'shipments' }),
       el('div', 'p-status', icon(model.wizard ? 'wand' : 'cart'), el('span', 'p-min', results.text, results.age && el('span', 'p-hint', results.age)),
-        reread || (results.add && pageLink('link-btn p-end', 'Add another ↗', results.add))),
+        reread || (results.add && pageLink('link-btn p-end', 'Add another ↗', results.add, 'Wizard result'))),
       results.dropped && el('p', 'p-hint', results.dropped),
       ...listAlerts(lists, run),
       ...listQuestions(lists, run),

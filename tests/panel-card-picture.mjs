@@ -10,7 +10,7 @@ for (const none of ['', null, undefined, 0, '12a', '../1', -4]) assert.equal(pic
 fakeDocument();
 const cam = cameraButton({ productId: 12, name: 'Sol Ring', set: 'Commander', key: 'a' });
 assert.equal(cam.tagName, 'BUTTON');
-assert.equal(cam.attributes['aria-label'], 'Show Sol Ring');
+assert.equal(cam.attributes['aria-label'], 'Show picture of Sol Ring');
 assert.deepEqual([cam.dataset.pic, cam.dataset.name, cam.dataset.set, cam.dataset.key], ['12', 'Sol Ring', 'Commander', 'pic-a']);
 const none = cameraButton({ productId: '', name: 'Sol Ring' });
 assert.equal(none.tagName, 'SPAN', 'without a product ID the column stays empty');

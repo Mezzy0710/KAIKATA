@@ -37,6 +37,8 @@ Known limits (Apply): when the last copy of an offer goes into the cart, its row
 Parts for the next steps: `src/panel-icons.mjs` (Lucide icons, condition pills, seller flags from `extension/app-assets/flags/`), and in `panel-view.mjs` `fold`, `keyNumber`, `rowMark`, `sellerRow`, `showToast(text, undo)`. Never use text symbols as icons. The Watchlist and New watch screens of step 07 are built (`panel-watchlist.mjs`); the rest of 07 (old sections, unused code, this file) is still open. The Home footer says "Never changes your cart"; change that with step 06, when KAIKATA first does.
 The panel is for the extension page only, always opens on Home, and Home reads "done" only from the Check screen (`planDone`), never from a confirmation. "Start over" appears once there is a cart or a stored plan and asks before it clears a confirmed plan.
 
+**Accessibility (25 Dec 2026, no version number yet):** `docs/accessibility.md` has the audit, the open browser checks and the rules for new screens. `src/panel-a11y.mjs` holds the two permanent live regions and the focus helpers: never put `role="status"`, `role="alert"` or `aria-live` on something that is drawn; `alertBox` in a `mountView` is announced by itself, anything else through `announce()`. Field borders use `--field`, not `--input`. Tests: `panel-a11y.mjs`.
+
 **Price history (3.1.0, 25 Dec 2026):** public price files (`PRICE_FILES_URL`, format in `src/price-files.mjs`) → `price-history-worker.mjs` runs `runPriceUpdate` (`price-history-store.mjs`) → IndexedDB `kaikata-prices`. Screens use only `src/price-history.mjs`: `historyFor(ids)` (last 120 days, euros, null = no price), `status()`, `update({ force })`, `open({ view, guide })`, `onChange`. It is the one thing that loads without a press: the first time when the Watchlist is open and card names are stored, then at most once an hour while today's file is not there; switch in `kaikataPriceFilesV1`. A whole month or day batch is one transaction; in the same one `storeDays` deletes the months that end before the first of the 120 shown days and moves `about.firstDay` on, so the history stays below about 17 MB.
 **Today's price guide (since the storage clean-up, version number open):** one record in the same database (`price-database.mjs`), only through `createGuideStore({ storage })` (`guide-store.mjs`): `load()`, `update(change)`, `move()`. Never read or write the old key `kaikataPriceGuideV1` in chrome.storage.local: `load`, `update` and every start of the extension's worker move what an older version left there and delete it only once it is stored (until then it stays in use). After each write the small note `kaikataPriceGuideDayV1` changes; the panel and the alerts read the guide again on it. `unlimitedStorage` in the manifest shows no warning and keeps Chrome from clearing IndexedDB when the disk is full. Seller stock (`cartforgeCandidatesV1`) counts for 24 hours; `storeResult` in `cartforge-stock-capture.js` deletes captures older than a week when it stores a new one, never at another time.
 One price everywhere: if the newest public day is newer than the stored guide, `extension/worker.mjs` writes its prices into the stored guide (`withPublicDay`), and the alerts check as after a refresh. Never read the guide again where it is in memory: it has 6 MB.
@@ -280,6 +282,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── wizard-list-match.mjs       # Which stored wants list a Wizard result fits (pure)
 │   ├── panel-icons.mjs             # Inline SVG icons, condition pills, seller flags
 │   ├── panel-shell.mjs             # Three-step bar and footer renderer, injected navigation (keeps flow under 800 lines)
+│   ├── panel-a11y.mjs              # Screen reader messages and keyboard focus of the panel
 │   ├── panel-view.mjs              # Panel DOM helpers: el, money, badge, alert, disclosure, mountView (2.9)
 │   ├── panel-step-cart.mjs         # Cart step: model + DOM, cart re-read classification
 │   ├── panel-step-lists.mjs        # Lists step: model + DOM (unread / read / without a list)
@@ -411,6 +414,7 @@ node tests/host.mjs
 node tests/package-extension.mjs
 node tests/offer-demand-adapter.mjs
 node tests/price-guide.mjs
+node tests/panel-a11y.mjs
 node tests/panel-card-picture.mjs
 node tests/watchlist.mjs
 node tests/watchlist-offers.mjs

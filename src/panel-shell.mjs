@@ -1,6 +1,7 @@
 // Panel shell rendering only. Flow data and navigation are supplied by the controller.
 import { STEP_COPY, describeStages, primaryAction, isPlanCurrent } from './panel-steps.mjs?v=20261225z2';
 import { svgIcon } from './panel-icons.mjs?v=20261225z2';
+import { announce, focusHeading, focusLost, isShown, setDisabled } from './panel-a11y.mjs';
 const q = selector => document.querySelector(selector);
 function el(tag, className = '', text) {
   const node = document.createElement(tag); node.className = className;
@@ -12,7 +13,9 @@ export function isEditableReopen(view) {
 }
 export function drawStepBar(steps, view, dispatchFlow, changeAndReplan) {
   const open = steps.find(step => step.open), current = steps.find(step => step.status === 'current');
-  drawStages(describeStages(steps), dispatchFlow);
+  const stages = describeStages(steps);
+  drawStages(stages, dispatchFlow);
+  drawHeading(stages);
   q('#panelViewing').hidden = open.id === current.id || isEditableReopen(view);
   let change = q('#panelChangePlan');
   if (!change) {
@@ -23,6 +26,20 @@ export function drawStepBar(steps, view, dispatchFlow, changeAndReplan) {
   }
   change.hidden = !isPlanCurrent(view);
   q('#panelReturn').textContent = `Back to ${STEP_COPY[current.id].title}`;
+}
+
+// The heading of the open step. Screen readers find it, and hear it when the step changes.
+function drawHeading(stages) {
+  let node = q('#panelStepHeading');
+  if (!node) {
+    node = el('h1', 'sr-only'); node.id = 'panelStepHeading'; node.dataset.screen = '';
+    q('#optimizerView').prepend(node);
+  }
+  const at = stages.findIndex(stage => stage.open), text = `Cart Optimizer, step ${at + 1} of ${stages.length}: ${stages[at].label}`;
+  if (node.textContent === text) return;
+  const first = !node.textContent;
+  node.textContent = text;
+  if (!first && isShown(q('#optimizerView')) && document.activeElement !== node) announce(`Step ${at + 1} of ${stages.length}: ${stages[at].label}`, { topic: 'step' });
 }
 
 function drawStages(stages, dispatchFlow) {
@@ -66,7 +83,7 @@ export function drawActions(steps, view, activePage) {
   q('#panelActions').classList.remove('hidden');
   q('#panelBack').hidden = open.id === 'cart';
   q('#panelPrimary').textContent = reviewing ? `Back to ${STEP_COPY[current.id].title}` : action.label;
-  q('#panelPrimary').disabled = !reviewing && action.disabled;
+  setDisabled(q('#panelPrimary'), !reviewing && action.disabled);
 }
 
 let pendingClear = false;
@@ -92,6 +109,8 @@ export function confirmPanelPlanClear() {
       dialog.remove(); pendingClear = false;
       if (trigger?.isConnected) trigger.focus();
       resolve(approved);
+      // A button that only made sense with the old plan is gone after "Clear plan".
+      if (approved) setTimeout(() => { if (focusLost()) focusHeading(); }, 0);
     };
     const onKey = event => {
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(false); }

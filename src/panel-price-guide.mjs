@@ -4,7 +4,8 @@ import { createWatchlistStore } from './watchlist.mjs';
 import { hasCardNames } from './price-guide.mjs';
 import { createGuideStore } from './guide-store.mjs';
 import { downloadPriceGuide } from './price-guide-loader.mjs';
-import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261225z2';
+import { heading3, alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261225z2';
+import { announce, announceTyped, focusHeading } from './panel-a11y.mjs';
 import { cameraButton } from './panel-card-picture.mjs?v=20261225z2';
 import { guideCards, guideDay, guideModel, lookupFor, printingIds, priceViewModel, hasFoil, watchFor } from './panel-price-model.mjs?v=20261225z2';
 import { buildPriceView } from './panel-price-view.mjs?v=20261225z2';
@@ -16,13 +17,15 @@ import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=202612
  */
 export function initPriceGuide({ host, view, toast, prices, pictures, setNames = () => null, cartNames = () => [], openWatch, leave, show }) {
   const data = { guide: null, entries: [], history: null, error: '', loading: false, query: '' };
+  let found = null; // cards of the current search, null without one
   let screen = 'guide', card = null, origin = null, allPrintings = false, guideScroll = 0, historyKey = '', token = 0, visible = false;
 
   const title = el('h2', 'step-title', 'Price Guide');
+  title.dataset.screen = '';
   const search = el('input', 'p-input');
   search.type = 'search'; search.autocomplete = 'off'; search.placeholder = 'Search any card'; search.dataset.key = 'guide-search';
   search.setAttribute('aria-label', 'Search any card');
-  search.addEventListener('input', () => { data.query = search.value; load(); draw(); });
+  search.addEventListener('input', () => { data.query = search.value; load(); draw(); announceTyped(found === null ? '' : found ? `${found} ${found === 1 ? 'card' : 'cards'}` : 'No card with this name'); });
   const searchBox = el('div', 'pg-search', search), listBox = el('div'), guideFoot = el('div'), startBox = el('div', '', searchBox, listBox, guideFoot);
   const priceBox = el('div'), errorBox = el('div', 'p-pad');
   const back = button('btn btn-outline', '', () => goBack());
@@ -59,7 +62,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
 
   async function refresh() {
     if (data.loading) return;
-    data.loading = true; data.error = ''; draw();
+    data.loading = true; data.error = ''; draw(); announce('Loading prices');
     const result = await downloadPriceGuide({ guides: createGuideStore({ storage: host.storage }) });
     data.loading = false;
     if (result.ok) { data.guide = result.cache; toast('Daily prices updated'); } else data.error = result.error;
@@ -84,6 +87,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
       show();
       visible = true;
       draw();
+      watchButton.focus({ preventScroll: true });
     });
   }
 
@@ -104,14 +108,18 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     show();
     load(); draw();
     win()?.scrollTo(0, 0);
+    focusHeading(title);
     prices.open({ view: true, guide: data.guide });
   }
 
   function goBack() {
+    const from = card && `card-${card.metacardId}`;
     screen = 'guide'; card = null; historyKey = '';
     if (origin) { const done = origin; origin = null; visible = false; leave(done); return; }
     load(); draw();
     win()?.scrollTo(0, guideScroll);
+    const pressed = [...listBox.querySelectorAll('[data-key]')].find(node => node.dataset.key === from);
+    if (pressed) pressed.focus({ preventScroll: true }); else focusHeading(title);
   }
 
   function row(one) {
@@ -157,9 +165,10 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     searchBox.hidden = !names;
     const model = guideModel({ guide: data.guide, entries: data.entries, cartNames: cartNames(), query: data.query, history: data.history });
     const load = () => Object.assign(button('btn btn-outline', data.loading ? 'Loading…' : 'Load daily prices', refresh, 'guide-load'), { disabled: data.loading });
+    found = model.searching ? model.results.length : null;
     mountView(listBox, { model, loading: data.loading }, () => {
       if (!model.names) return [el('div', 'p-pad p-stack', alertBox('info', '', 'Load daily prices to search cards by name.'), load())];
-      const group = (heading, rows) => rows.length && el('section', '', el('div', 'pg-head', el('span', '', heading), el('span', '', '30 days')), ...rows.map(row));
+      const group = (heading, rows) => rows.length && el('section', '', el('div', 'pg-head', heading3('', heading), el('span', '', '30 days')), ...rows.map(row));
       if (model.searching) {
         return [group(`${model.results.length} ${model.results.length === 1 ? 'card' : 'cards'}`, model.results) || el('p', 'p-hint p-pad', 'No card with this name.')];
       }

@@ -9,6 +9,7 @@ import { describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs
 import { createdAtMs } from './price-files.mjs';
 import { dataAge } from './panel-home.mjs?v=20261225z2';
 import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225z2';
+import { announce, announceTyped, focusHeading } from './panel-a11y.mjs';
 import { initShockEmails } from './panel-shock-emails.mjs';
 import { conditionPill } from './panel-icons.mjs?v=20261225z2';
 import { productPageAddress } from './seller-page-address.mjs?v=20261225z2';
@@ -257,6 +258,7 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
   const guideBox = el('div'), historyBox = el('div'), formBox = el('div'), listBox = el('div', 'w-list'), errorBox = el('div', 'p-pad');
   const shocks = initShockEmails({ storage: host.storage, toast, captures });
   const title = el('h2', 'step-title', 'Watchlist');
+  title.dataset.screen = '';
   const back = button('btn btn-outline', '', () => act('close'));
   back.append(icon('left'), 'Back');
   const primary = button('btn btn-primary btn-block', '', () => act(watchlistModel(data).primary.action));
@@ -268,11 +270,12 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
   view.append(root);
 
   async function act(action, id) {
+    const asked = data.deleting;
     data.error = '';
     try {
       if (action === 'load-guide') {
         if (data.loading) return;
-        data.loading = true; draw();
+        data.loading = true; draw(); announce('Loading prices');
         const result = await downloadPriceGuide({ guides: createGuideStore({ storage: host.storage }) });
         data.loading = false;
         if (result.ok) { data.guide = result.cache; toast('Daily prices updated'); } else data.error = result.error;
@@ -290,7 +293,11 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
       if (action === 'toggle' || action === 'delete') await refresh();
     } catch (error) { data.error = error.message || 'Could not update the watchlist.'; }
     draw();
+    // The question and its answers take each other's place.
+    if (action === 'ask-delete') focusKey(id ? `keep-${id}` : `delete-${asked}`);
   }
+
+  const focusKey = key => [...listBox.querySelectorAll('button')].find(node => node.dataset.key === key)?.focus({ preventScroll: true });
 
   function closeForm() {
     const wasOpen = data.formOpen;
@@ -327,6 +334,8 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
       form.query = query.value;
       const exact = searchCards(data.guide, form.query).find(card => card.name.toLowerCase() === form.query.trim().toLowerCase());
       choose(exact, false);
+      const found = results.children.length;
+      announceTyped(form.metacardId ? `${form.name} chosen` : found ? `${found} ${found === 1 ? 'card' : 'cards'} to choose from` : cardHint.textContent);
     });
     function choose(card, fill = true) {
       Object.assign(form, { metacardId: card?.metacardId || '', name: card?.name || '', productId: '' });
@@ -390,7 +399,10 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
         toast(entry ? 'Changes saved' : 'Watch saved');
         await act('close');
         await refresh();
-      } catch (error) { problem.replaceChildren(alertBox('danger', '', error.message || 'Could not save this watch.')); }
+      } catch (error) {
+        const words = error.message || 'Could not save this watch.';
+        problem.replaceChildren(alertBox('danger', '', words)); announce(words, { urgent: true });
+      }
       finally { saving = false; }
     });
     formBox.replaceChildren(node);

@@ -241,7 +241,7 @@ export function listQuestions(model, run) {
     // All seven need the whole width of the row to stay on one line at 360 px.
     if (model.editable && row.conditions.length) item.append(el('div', 'p-choose', ...row.conditions.map(code => {
       const choice = button('btn btn-sm btn-outline', code, () => run('condition', { key: row.key, code }), `condition-${row.key}-${code}`);
-      choice.setAttribute('aria-label', `${row.name}: ${conditionText(code)}`);
+      choice.setAttribute('aria-label', `${code} for ${row.name}: ${conditionText(code)}`);
       return choice;
     })));
     return item;
@@ -249,7 +249,7 @@ export function listQuestions(model, run) {
   return [el('h2', 'p-group', asked.length === 1 ? 'One question about your cards' : `${asked.length} questions about your cards`, el('span', '', 'could not be read')), el('div', 'list p-questions', ...rows)];
 }
 
-const openLink = (className, text, model) => pageLink(className, text, model.href);
+const openLink = (className, text, model, about = '') => pageLink(className, text, model.href, about);
 
 // An unknown or ambiguous list, an old one, or none: the choice stands where the questions stand.
 export function listChoices(model, run) {
@@ -261,7 +261,7 @@ export function listChoices(model, run) {
     el('div', 'p-between', el('h2', 'p-title', 'Your wants list'), badge('muted', 'clock', 'Not read yet')), copy,
     model.question && el('p', 'p-text', model.question.text),
     ...(model.question?.options || []).map(option => el('div', 'p-between', el('span', 'p-min', el('strong', '', option.name), el('span', 'p-hint', option.age)),
-      option.usable ? button('btn btn-sm btn-outline', `Use ${option.name}`, () => run('use-stored', { id: option.id }), `lists-use-${option.id}`) : pageLink('btn btn-sm btn-outline', 'Open ↗', option.href))),
+      option.usable ? button('btn btn-sm btn-outline', `Use ${option.name}`, () => run('use-stored', { id: option.id }), `lists-use-${option.id}`) : pageLink('btn btn-sm btn-outline', 'Open ↗', option.href, option.name))),
     model.choices.length > 0 && select(model.choices, model.targetId, id => run('select-list', { id }), { key: 'lists-choice', label: 'Wants list' }),
     model.otherList ? alertBox('warning', 'Another wants list is open.', 'Reading it uses that list for this cart.')
       : model.onPage ? alertBox('success', '', 'Wants list is open in your Cardmarket tab.') : openLink('btn btn-outline', 'Open wants list on Cardmarket ↗', model),
@@ -277,7 +277,7 @@ export function listAlerts(model, run) {
   if (model.mode !== 'read') return errors;
   return [...errors,
     model.stale && el('div', 'p-stack p-tight', alertBox('warning', 'Your wants list is old.', `${model.age}. Open it once so KAIKATA reads it again.`),
-      !model.openId && openLink('btn btn-sm btn-outline p-start', 'Open ↗', model)),
+      !model.openId && openLink('btn btn-sm btn-outline p-start', 'Open ↗', model, 'your wants list')),
     model.newer && model.editable && button('btn btn-outline', 'Use the newer read of this list', () => run('use-stored', { id: model.targetId }), 'lists-newer'),
     ...model.notes.map(text => alertBox('warning', 'Read with a gap.', text)),
     model.short > 0 && alertBox('warning', `${count(model.short, 'want is', 'wants are')} not covered by your cart.`, 'Open the list below.')];

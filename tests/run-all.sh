@@ -82,6 +82,7 @@ TEST_FILES=(
   "tests/panel-step-stock.mjs"
   "tests/panel-theme.mjs"
   "tests/panel-home.mjs"
+  "tests/panel-a11y.mjs"
   "tests/shock-emails.mjs"
   "tests/panel-captures.mjs"
   "tests/panel-host.mjs"

@@ -12,6 +12,7 @@ import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225z2';
 import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225z2';
 import { svgIcon } from './panel-icons.mjs?v=20261225z2';
 import { button, el } from './panel-view.mjs?v=20261225z2';
+import { announce, isShown, setDisabled } from './panel-a11y.mjs';
 
 const q = selector => document.querySelector(selector);
 
@@ -189,10 +190,20 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     views.primary = model && !reviewing ? model.primary : null;
     const outline = views.primary?.outline === true;
     q('#panelPrimary').classList.toggle('btn-primary', !outline); q('#panelPrimary').classList.toggle('btn-outline', outline);
-    if (views.primary) { q('#panelPrimary').replaceChildren(...(views.primary.glyph ? [svgIcon(views.primary.glyph)] : []), views.primary.label); q('#panelPrimary').disabled = views.primary.disabled; }
+    if (views.primary) { q('#panelPrimary').replaceChildren(...(views.primary.glyph ? [svgIcon(views.primary.glyph)] : []), views.primary.label); setDisabled(q('#panelPrimary'), views.primary.disabled); }
+    sayFooter(views.primary);
     drawNote(views.primary?.note || '', views.primary?.noteAbove === true);
     drawSkip(views.primary?.skip || null);
     drawMini(open === 'plan' ? model : null);
+  }
+
+  // What the footer says changes far away from where the user is: work that began, and the line below.
+  const footerSaid = {};
+  function sayFooter(primary) {
+    for (const [topic, words] of Object.entries({ work: primary?.label.endsWith('…') ? primary.label : '', note: primary?.note || '' })) {
+      if (words !== footerSaid[topic] && isShown(q('#panelActions'))) announce(words, { topic });
+      footerSaid[topic] = words;
+    }
   }
 
   // The second, quiet choice of the footer ("Skip, take it as it is").

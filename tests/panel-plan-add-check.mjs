@@ -244,7 +244,7 @@ assert.match(drawn(drawPlanStep, planOf(wizard, { ...plan(wizard), unshownCopies
   const result = plan(cart, { captures: [cheap] });
   const check = checkOf(cart, { captures: [read("Seller02")], planNames: new Set(["seller02"]) });
   const root = drawn(drawPlanStep, planOf(cart, result, { check }));
-  assert.match(root.text, /^€\d+\.\d\d9€\d+\.\d\d savedestimateshipments,1 fewer.*1 of 10 sellers fully read.*Read the other 9.*Your 9 shipments\+1.*−1.*shippingtotal.*shipping €\d+\.\d\d€\d+\.\d\dIn your plan.*New.*Other offers.*Does not lower the total.*Leaving your cart.*Not in your plan.*What the total includesCards.*Adjust quantities/);
+  assert.match(root.text, /^€\d+\.\d\d€\d+\.\d\d savedestimate9shipments,1 fewer.*1 of 10 sellers fully read.*Read the other 9.*Your 9 shipments\+1.*−1.*shippingtotal.*shipping €\d+\.\d\d€\d+\.\d\dIn your plan.*New.*Other offers.*Does not lower the total.*Leaving your cart.*Not in your plan.*What the total includesCards.*Adjust quantities/);
   assert.ok(root.querySelectorAll("details").every((node) => node.open === false), "every seller and fold is closed at first");
   assert.doesNotMatch(root.text, /null|undefined|NaN|Seller\d+[+−]0/);
   await click(root, "Adjust quantities"); assert.equal(calls.pop()[0], "adjust");

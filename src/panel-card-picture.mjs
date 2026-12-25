@@ -35,7 +35,7 @@ export function cameraButton({ productId, name, set = '', key = '' }) {
   node.type = 'button';
   Object.assign(node.dataset, { pic: String(productId), name, set: set || '' });
   if (key) node.dataset.key = `pic-${key}`;
-  node.setAttribute('aria-label', `Show ${name}`);
+  node.setAttribute('aria-label', `Show picture of ${name}`);
   return node;
 }
 

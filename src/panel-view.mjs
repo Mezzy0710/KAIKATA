@@ -1,5 +1,6 @@
 // Shared DOM helpers of the panel views. Text goes in through textContent only.
 import { flag, svgIcon } from './panel-icons.mjs?v=20261225z2';
+import { announce, announceNew, focusHeading, focusLost, keepFocus, wordsIn } from './panel-a11y.mjs';
 
 export function el(tag, className = '', ...children) {
   const node = document.createElement(tag);
@@ -27,11 +28,13 @@ export function icon(name) {
 
 export const badge = (tone, glyph, text) => el('span', `badge b-${tone}`, icon(glyph), text);
 
+// Read aloud when it is new on a screen (mountView). Outside one, announce() its words.
 export function alertBox(tone, strong, text) {
   const node = el('div', `alert alert-${tone}`,
     icon(tone === 'success' ? 'check' : tone === 'info' ? 'info' : 'alert'),
     el('span', '', strong ? el('strong', '', strong) : '', strong && text ? ' ' : '', text || ''));
-  node.setAttribute('role', tone === 'danger' ? 'alert' : 'status');
+  node.dataset.say = [strong, text].filter(Boolean).join(' ');
+  if (tone === 'danger') node.dataset.urgent = 'true';
   return node;
 }
 
@@ -43,9 +46,11 @@ export function button(className, text, onClick, key = '') {
   return node;
 }
 
-// A page is only ever opened by the user's own click.
-export function pageLink(className, text, href) {
-  const node = el('a', className, text);
+// A page is only ever opened by the user's own click. about: what a bare "Open" opens, for screen readers.
+export function pageLink(className, text, href, about = '') {
+  const [words, arrow] = text.split(/(?= ↗$)/), glyph = arrow && el('span', '', arrow);
+  if (glyph) glyph.setAttribute('aria-hidden', 'true');
+  const node = el('a', className, words, glyph, srText(`${about && ` ${about}`} (new tab)`));
   node.href = href; node.target = '_blank'; node.rel = 'noopener noreferrer';
   return node;
 }
@@ -75,6 +80,13 @@ export const disclosure = (key, open, summary, body) => details('disc', key, ope
 
 const srText = text => el('span', 'sr-only', text);
 
+// A title inside a line: a heading for screen readers, without the look of one.
+export function heading3(className, ...children) {
+  const node = el('span', className, ...children);
+  node.setAttribute('role', 'heading'); node.setAttribute('aria-level', '3');
+  return node;
+}
+
 // One line with label, count and chevron; closed at first.
 export const fold = (key, { glyph = '', label, note = '', open = false }, body) => details('p-fold', key, open,
   el('summary', '', glyph && icon(glyph), el('span', 'p-fold-label', label), note && el('span', 'p-fold-note', note), el('span', 'more', icon('down'))), body);
@@ -83,9 +95,9 @@ export const fold = (key, { glyph = '', label, note = '', open = false }, body) 
 // label and sideLabel: a text or a list of nodes.
 export function keyNumber({ value, label = '', side = '', sideLabel = '', sideIcon = 'package' }) {
   const parts = content => (Array.isArray(content) ? content : [content]);
-  return el('div', 'p-key', el('div', 'p-key-value', value),
-    side !== '' && el('div', 'p-key-side', svgIcon(sideIcon), String(side)),
-    el('div', 'p-key-label', ...parts(label)), side !== '' && el('div', 'p-key-label p-key-end', ...parts(sideLabel)));
+  // In reading order: each number, then its words. The columns come from the style sheet.
+  return el('div', 'p-key', el('div', 'p-key-value', value), el('div', 'p-key-label', ...parts(label)),
+    side !== '' && el('div', 'p-key-side', svgIcon(sideIcon), String(side)), side !== '' && el('div', 'p-key-label p-key-end', ...parts(sideLabel)));
 }
 
 // What changes at a seller. The sign or the icon carries the meaning, the color only repeats it.
@@ -119,18 +131,23 @@ export function sellerRow({ key, name, country, sign = flag(country), marks = []
 }
 
 // Result of the last action, for 6 seconds. undo: what the Undo button does (none: no button).
-let toastTimer;
+// It stays as long as the pointer or the keyboard is on it.
+let toastTimer, hideToast = () => {};
+const holdToast = () => clearTimeout(toastTimer), releaseToast = () => { holdToast(); toastTimer = setTimeout(() => hideToast(), 6000); };
 export function showToast(text, undo = null) {
   let node = document.querySelector('#panelToast');
   if (!node) {
     node = el('div', 'toast');
-    node.id = 'panelToast'; node.setAttribute('role', 'status');
+    node.id = 'panelToast';
+    for (const type of ['pointerenter', 'focusin']) node.addEventListener(type, holdToast);
+    for (const type of ['pointerleave', 'focusout']) node.addEventListener(type, releaseToast);
     document.body.append(node);
   }
-  const hide = () => { clearTimeout(toastTimer); node.hidden = true; };
-  node.replaceChildren(el('span', '', text), ...(undo ? [button('toast-undo', 'Undo', () => { hide(); undo(); })] : []));
+  hideToast = () => { holdToast(); node.hidden = true; };
+  node.replaceChildren(el('span', '', text), ...(undo ? [button('toast-undo', 'Undo', () => { hideToast(); undo(); if (focusLost()) focusHeading(); })] : []));
   node.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(hide, 6000);
+  announce(text);
+  releaseToast();
 }
 
 const signatures = new WeakMap();
@@ -139,13 +156,14 @@ export function mountView(root, model, build) {
   const signature = JSON.stringify(model);
   if (signatures.get(root) === signature) return false;
   const open = new Map([...root.querySelectorAll('details[data-key]')].map(node => [node.dataset.key, node.open]));
-  const focused = root.contains(document.activeElement) ? document.activeElement.dataset.key : '';
+  const refocus = keepFocus(root), said = wordsIn(root);
   root.replaceChildren(...build(model).filter(Boolean));
   signatures.set(root, signature);
   for (const node of root.querySelectorAll('details[data-key]')) {
     if (open.has(node.dataset.key)) node.open = open.get(node.dataset.key);
   }
-  if (focused) [...root.querySelectorAll('[data-key]')].find(node => node.dataset.key === focused && node.tagName !== 'DETAILS')?.focus();
+  refocus();
+  announceNew(root, said);
   return true;
 }
 

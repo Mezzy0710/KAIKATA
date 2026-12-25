@@ -37,6 +37,7 @@ import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=2026
 import { initPanelTheme } from "./panel-theme.mjs?v=20261225z2";
 import { initCardPictures } from "./panel-card-picture.mjs?v=20261225z2";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225z2";
+import { announce, focusHeading, initAnnouncer, leaveHidden } from "./panel-a11y.mjs";
 import { createStepViews } from "./panel-step-views.mjs?v=20261225z2";
 import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z2";
 import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225z2";
@@ -50,6 +51,7 @@ import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } fro
 
 let stockLoaded = false; // the stock and the wants list are back after the start
 let homeVisible = true, watchSummary = {}, guideMeta, cartReadAt = null, restoringCart = false;
+function openFromHome(id) { showPanelView(id); focusHeading(); }
 function showPanelView(id) {
   if (id !== 'watchlist') watchlist?.dropForm();
   if (id === 'guide') { priceGuide?.openStart(); return; }
@@ -82,7 +84,7 @@ function openWatchForm(prefill, done) {
 let watchScroll = 0;
 function openPricesFromWatch(entry) {
   watchScroll = window.scrollY;
-  return priceGuide?.openScope(entry, () => { showWatchlistView(); window.scrollTo(0, watchScroll); }) ?? false;
+  return priceGuide?.openScope(entry, () => { showWatchlistView(); window.scrollTo(0, watchScroll); q(`[data-key="prices-${CSS.escape(entry.id)}"]`)?.focus({ preventScroll: true }); }) ?? false;
 }
 const seenSetNames = () => {
   const lookup = guideMeta && lookupFor(guideMeta), names = new Map();
@@ -308,8 +310,9 @@ export async function initPanel() {
   q('#panelHeader').classList.remove('hidden');
   await initPanelTheme({ store, button: q('#panelThemeButton'), onError: toast, drawIcon: name => q('#panelThemeButton').replaceChildren(icon(name)) });
   initPanelTooltip();
+  initAnnouncer();
   for (const [id, name] of [['#panelGoHome', 'home'], ['#panelReset', 'restart'], ['#panelBack', 'left']]) q(id).prepend(icon(name));
-  q('#panelGoHome').addEventListener('click', () => showPanelView('home'));
+  q('#panelGoHome').addEventListener('click', () => { showPanelView('home'); announce('Home'); });
   q('#panelReset').addEventListener('click', () => clearPanelPlan());
   q('#panelReturn').addEventListener('click', () => dispatchFlow({ type: 'close-reopened' }));
   q('#panelBack').addEventListener('click', () => {
@@ -582,13 +585,14 @@ export function renderPanelSteps() {
   lastRendered = open;
   if (STEP_IDS.indexOf(open) >= STEP_IDS.indexOf("plan") && (!state.optimizationResult || state.optimizationStale)) void preparePlan();
 
-  renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view), pricesCreatedAt: guideMeta?.priceGuideCreatedAt }, watchSummary, showPanelView);
+  renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view), pricesCreatedAt: guideMeta?.priceGuideCreatedAt }, watchSummary, openFromHome);
   if (!stepViews.choices.pending()) for (const resolve of waitingForChoices.splice(0)) resolve();
   drawHeader();
   drawStepBar(steps, view, dispatchFlow, () => clearPanelPlan(lastRendered));
   drawActions(steps, view, activePage);
   for (const step of steps) drawCard(step, view);
   stepViews.draw(open, open !== steps.find((step) => step.status === "current").id && !isEditableReopen(view));
+  leaveHidden(q('#optimizerView'));
   if (elements.panelMessage) elements.panelMessage.hidden = open === "cart" || !cartChangeWarning;
 }
 
