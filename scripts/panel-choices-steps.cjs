@@ -39,10 +39,14 @@ module.exports = async function choiceSteps({ panel, openPanel, waitOpen, check,
   await waitOpen('plan');
   await panel.click('#panelSkip');
   await view.locator('.p-dial').waitFor({ timeout: 30000 });
+  // The exact calculation can bring the first rows before the search has them all.
+  await panel.waitForFunction(() => document.querySelectorAll('#panelPlanView .p-dial button').length >= 3, null, { timeout: 30000 }).catch(() => {});
   check('price against shipments: the three plans of the September cart', JSON.stringify(await dial()) === '["13 cheapest *","12 +€3.00","11 +€24.24"]', JSON.stringify(await dial()));
   check('the search runs beside the panel', panel.workers().length >= 1, String(panel.workers().length));
   check('the figures are read out in words, never as "the best"', await view.locator('.p-dial button').nth(1).getAttribute('aria-label') === '12 shipments, €3.00 more than the cheapest found' && !/\bbest\b/i.test(await view.innerText()));
   await view.getByText('Checked: no cheaper plan with these offers').waitFor({ timeout: 30000 });
+  // The proof of the plan on screen can come before the other shipment counts are worked out.
+  for (let left = 60; left && panel.workers().length > 1; left -= 1) await panel.waitForTimeout(500);
   check('the exact calculation runs in the extension and ends', panel.workers().length === 1, String(panel.workers().length));
   const cheapest = await total();
   await shots(panel, 'step-2-plan-choices');
