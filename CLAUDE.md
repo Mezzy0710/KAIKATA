@@ -21,7 +21,7 @@ A browser extension that lowers the total of a Cardmarket order: it reads the ca
 - **Icons:** Lucide (`panel-icons.mjs`), never text symbols. Text contrast 4.5:1 in light and dark; widths 360 to 420 px.
 
 ## One surface
-The side panel (`app/panel.html`, packaged from `index.html` plus a surface marker) is the only app page; the old tab page went with 3.3.0 (before that: `docs/history.md`). "Transfer to KAIKATA" on the cart page and "Watch with KAIKATA" on product and wants pages store what they hand over (`cartforgeIncomingCartV1`, `kaikataWatchIntentV1`), then the worker opens the panel (`chrome.sidePanel.open`, which Chrome allows only if nothing is awaited before it). The panel reads each once, when it starts and while open. A handed-over cart counts like "Read my cart", so a confirmed plan is compared, not replaced.
+The side panel (`app/panel.html`, packaged from `index.html` plus a surface marker) is the only app page; the old tab page went with 3.5.0 (before that: `docs/history.md`). "Transfer to KAIKATA" on the cart page and "Watch with KAIKATA" on product and wants pages store what they hand over (`cartforgeIncomingCartV1`, `kaikataWatchIntentV1`), then the worker opens the panel (`chrome.sidePanel.open`, which Chrome allows only if nothing is awaited before it). The panel reads each once, when it starts and while open. A handed-over cart counts like "Read my cart", so a confirmed plan is compared, not replaced.
 
 `index.html` also holds two hidden parts: `#cartInput` (the cart JSON as saved) and the form for unknown shipping (`plan-unresolved.mjs`), which moves into Plan.
 
