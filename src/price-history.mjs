@@ -2,7 +2,8 @@
 // files is behind this module (price-files.mjs, price-history-store.mjs).
 import { addDays, createdAtMs } from "./price-files.mjs";
 import { hasCardNames } from "./price-guide.mjs";
-import { isDue, openPriceDatabase, readAbout, readHistory, runPriceUpdate, utcDay } from "./price-history-store.mjs";
+import { openPriceDatabase } from "./price-database.mjs";
+import { isDue, readAbout, readHistory, runPriceUpdate, utcDay } from "./price-history-store.mjs";
 
 // { schemaVersion: 1, daily }: may KAIKATA load the public price files by itself?
 export const PRICE_SETTINGS_KEY = "kaikataPriceFilesV1";

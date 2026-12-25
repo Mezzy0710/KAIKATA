@@ -2,7 +2,8 @@
 // card, and its settings. The numbers come from panel-price-model.mjs.
 import { createWatchlistStore } from './watchlist.mjs';
 import { hasCardNames } from './price-guide.mjs';
-import { createRawStorageAdapter, downloadPriceGuide } from './price-guide-loader.mjs';
+import { createGuideStore } from './guide-store.mjs';
+import { downloadPriceGuide } from './price-guide-loader.mjs';
 import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261225z1';
 import { cameraButton } from './panel-card-picture.mjs?v=20261225z1';
 import { guideCards, guideDay, guideModel, lookupFor, printingIds, priceViewModel, hasFoil, watchFor } from './panel-price-model.mjs?v=20261225z1';
@@ -59,7 +60,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   async function refresh() {
     if (data.loading) return;
     data.loading = true; data.error = ''; draw();
-    const result = await downloadPriceGuide({ storage: createRawStorageAdapter(host.storage) });
+    const result = await downloadPriceGuide({ guides: createGuideStore({ storage: host.storage }) });
     data.loading = false;
     if (result.ok) { data.guide = result.cache; toast('Daily prices updated'); } else data.error = result.error;
     await load(); draw();

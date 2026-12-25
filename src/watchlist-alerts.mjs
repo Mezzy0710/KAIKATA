@@ -1,5 +1,6 @@
 // A3 consumes local observations only. Browser delivery is deliberately separate from history.
-import { PRICE_GUIDE_STORAGE_KEY, cacheProducts, createPriceGuideLookup } from "./price-guide.mjs";
+import { createGuideStore } from "./guide-store.mjs";
+import { cacheProducts, createPriceGuideLookup } from "./price-guide.mjs";
 import { evaluateWatchlistSignals } from "./watchlist-signals.mjs";
 import { matchWatchOffers } from "./watchlist-offers.mjs";
 import { createWatchlistStore } from "./watchlist.mjs";
@@ -72,7 +73,7 @@ export function updateAlerts(state, entries, guide, captures, now) {
 }
 
 // One writer in the extension worker. Persist before delivery so a restart cannot repeat a toast.
-export function createAlertService({ storage, notify, now = Date.now }) {
+export function createAlertService({ storage, notify, now = Date.now, guides = createGuideStore({ storage }) }) {
   const watchlist = createWatchlistStore({ storage });
   let queue = Promise.resolve();
   async function run(action) {
@@ -98,9 +99,9 @@ export function createAlertService({ storage, notify, now = Date.now }) {
         break;
       case "check": {
         const entries = await watchlist.load();
-        const data = await storage.get([PRICE_GUIDE_STORAGE_KEY, OFFERS_KEY]);
-        const guide = action.guide === undefined ? data[PRICE_GUIDE_STORAGE_KEY] : action.guide;
-        const captures = action.captures === undefined ? data[OFFERS_KEY] : action.captures;
+        // Without readable daily prices the offers of the sellers are still checked.
+        const guide = await guides.load().catch(error => { console.warn("Price alerts: the daily prices could not be read.", error?.message); return null; });
+        const captures = action.captures === undefined ? (await storage.get(OFFERS_KEY))[OFFERS_KEY] : action.captures;
         ({ next, added } = updateAlerts(state, entries, guide, captures, now()));
         break;
       }

@@ -30,9 +30,10 @@ Known limits (Apply): when the last copy of an offer goes into the cart, its row
 Parts for the next steps: `src/panel-icons.mjs` (Lucide icons, condition pills, seller flags from `extension/app-assets/flags/`), and in `panel-view.mjs` `fold`, `keyNumber`, `rowMark`, `sellerRow`, `showToast(text, undo)`. Never use text symbols as icons. The Watchlist and New watch screens of step 07 are built (`panel-watchlist.mjs`); the rest of 07 (old sections, unused code, this file) is still open. The Home footer says "Never changes your cart"; change that with step 06, when KAIKATA first does.
 The panel is for the extension page only, always opens on Home, and Home reads "done" only from the Check screen (`planDone`), never from a confirmation. "Start over" appears once there is a cart or a stored plan and asks before it clears a confirmed plan.
 
-**Price history (3.1.0, 25 Dec 2026):** public price files (`PRICE_FILES_URL`, format in `src/price-files.mjs`) → `price-history-worker.mjs` runs `runPriceUpdate` (`price-history-store.mjs`) → IndexedDB `kaikata-prices`. Screens use only `src/price-history.mjs`: `historyFor(ids)` (last 120 days, euros, null = no price), `status()`, `update({ force })`, `open({ view, guide })`, `onChange`. It is the one thing that loads without a press: the first time when the Watchlist is open and card names are stored, then at most once an hour while today's file is not there; switch in `kaikataPriceFilesV1`. A whole month or day batch is one transaction.
-One price everywhere: if the newest public day is newer than the stored guide, `extension/worker.mjs` writes its prices into `kaikataPriceGuideV1` (`withPublicDay`), and the alerts check as after a refresh. Never read the guide again where it is in memory: it has 6 MB.
-Known limits: that one write a day stalls the panel for up to a second (Chrome hands the old and the new guide to every page that listens to storage), like "Refresh" does. The files begin on 22 Sep 2026, lowest offers on 21 Dec, 14 Oct is missing. Tests: `price-files.mjs`, `price-history.mjs`, `scripts/price-history-e2e.cjs` (invented files).
+**Price history (3.1.0, 25 Dec 2026):** public price files (`PRICE_FILES_URL`, format in `src/price-files.mjs`) → `price-history-worker.mjs` runs `runPriceUpdate` (`price-history-store.mjs`) → IndexedDB `kaikata-prices`. Screens use only `src/price-history.mjs`: `historyFor(ids)` (last 120 days, euros, null = no price), `status()`, `update({ force })`, `open({ view, guide })`, `onChange`. It is the one thing that loads without a press: the first time when the Watchlist is open and card names are stored, then at most once an hour while today's file is not there; switch in `kaikataPriceFilesV1`. A whole month or day batch is one transaction; in the same one `storeDays` deletes the months that end before the first of the 120 shown days and moves `about.firstDay` on, so the history stays below about 17 MB.
+**Today's price guide (since the storage clean-up, version number open):** one record in the same database (`price-database.mjs`), only through `createGuideStore({ storage })` (`guide-store.mjs`): `load()`, `update(change)`, `move()`. Never read or write the old key `kaikataPriceGuideV1` in chrome.storage.local: `load`, `update` and every start of the extension's worker move what an older version left there and delete it only once it is stored (until then it stays in use). After each write the small note `kaikataPriceGuideDayV1` changes; the panel and the alerts read the guide again on it. `unlimitedStorage` in the manifest shows no warning and keeps Chrome from clearing IndexedDB when the disk is full.
+One price everywhere: if the newest public day is newer than the stored guide, `extension/worker.mjs` writes its prices into the stored guide (`withPublicDay`), and the alerts check as after a refresh. Never read the guide again where it is in memory: it has 6 MB.
+Known limits: the files begin on 22 Sep 2026, lowest offers on 21 Dec, 14 Oct is missing. Tests: `price-files.mjs`, `price-history.mjs`, `guide-store.mjs`, `scripts/price-history-e2e.cjs` (invented files).
 
 **Price Guide screens (3.2.0):** Home's third tile. `panel-price-model.mjs` (pure) builds the price view, the Price Guide lists and the watch row's line; `panel-price-view.mjs` draws the view and the chart; `panel-price-guide.mjs` is the view `#guideView` with its Back (to the list, or to the Watchlist it was opened from) and the two switches. Today's numbers come from the stored price guide, older days from `price-history.mjs`; `withToday` makes the guide's day the end of the line. `insights.mjs`, `blips.mjs`, `market-stats.mjs` are the statistics: facts only, no advice.
 For "any printing" the view, the Price Guide and the Watchlist row all use `guidePrices` (panel-price-model.mjs): the printing with the lowest offer, its usual price and its line; an offer above twice its trend only counts when there is no other. A printing without 30 days of history shows the cheapest of the others as its line and says so.
@@ -293,10 +294,12 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── price-guide.mjs             # Cardmarket low/trend ingestion, compact cache, printing-specific lookup (step 9)
 │   ├── watchlist-signals.mjs       # Exact-printing daily low/trend market signals for E9/A2
 │   ├── price-files.mjs             # Public price files: address, strict index, format, which files are needed (pure)
-│   ├── price-history-store.mjs     # Loads the files, IndexedDB records, writes the newest day into the stored guide
+│   ├── price-database.mjs          # The one IndexedDB database (history and today's guide)
+│   ├── guide-store.mjs             # Today's price guide: load, update, move from the old place
+│   ├── price-history-store.mjs     # Loads the files, history records, deletes months nobody can see, writes the newest day into the stored guide
 │   ├── price-history-worker.mjs    # Worker entry of the loading
 │   ├── price-history.mjs           # Price history for the screens: historyFor, status, update, when it loads
-│   ├── price-guide-loader.mjs      # User-clicked download of price guide + product list → compact rows in kaikataPriceGuideV1 (pure, storage/fetch injected)
+│   ├── price-guide-loader.mjs      # User-clicked download of price guide + product list → compact rows (pure, guide store/fetch injected)
 │   ├── price-guide-control.mjs     # "Load / Refresh price guide" row in the watchlist view (extension pages only)
 │   ├── reference-prices.mjs        # Scryfall reference price lookups and formatting
 │   ├── seller-cost.mjs             # Per-seller shipping + trustee estimate (S4.0 trustee rule)
@@ -421,6 +424,7 @@ node tests/card-check.mjs
 node tests/upcoming-printings.mjs
 node tests/price-files.mjs
 node tests/price-history.mjs
+node tests/guide-store.mjs
 node tests/optimizer-refine.mjs
 node tests/plan-progress.mjs
 node tests/panel-plan-add-check.mjs

@@ -4,7 +4,8 @@ import { createWatchlistStore } from './watchlist.mjs';
 import { alertText } from './watchlist-alerts.mjs';
 import { parseCents } from './watchlist-ui.mjs?v=20261225z1';
 import { hasCardNames } from './price-guide.mjs';
-import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
+import { createGuideStore } from './guide-store.mjs';
+import { describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { createdAtMs } from './price-files.mjs';
 import { dataAge } from './panel-home.mjs?v=20261225z1';
 import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225z1';
@@ -272,7 +273,7 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
       if (action === 'load-guide') {
         if (data.loading) return;
         data.loading = true; draw();
-        const result = await downloadPriceGuide({ storage: createRawStorageAdapter(host.storage) });
+        const result = await downloadPriceGuide({ guides: createGuideStore({ storage: host.storage }) });
         data.loading = false;
         if (result.ok) { data.guide = result.cache; toast('Daily prices updated'); } else data.error = result.error;
       } else if (action === 'open') { form = { ...WATCH_FORM_DEFAULTS }; data.formOpen = true; data.editing = ''; buildForm(); }

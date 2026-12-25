@@ -1,5 +1,6 @@
 import { createWatchlistStore } from "./watchlist.mjs";
-import { PRICE_GUIDE_STORAGE_KEY, createPriceGuideLookup } from "./price-guide.mjs";
+import { createPriceGuideLookup } from "./price-guide.mjs";
+import { createGuideStore } from "./guide-store.mjs";
 import { initPriceGuideControl } from "./price-guide-control.mjs";
 
 export const WATCH_INTENT_KEY = "kaikataWatchIntentV1";
@@ -254,8 +255,7 @@ export async function initWatchlistUi({ document: doc = globalThis.document, sto
         await storage.set({ [WATCH_INTENT_KEY]: null });
         let guide = null;
         if (intent.lookupProductId && !intent.printing.productId && !intent.printing.metacardId) {
-          guide = await Promise.resolve().then(() => storage.get(PRICE_GUIDE_STORAGE_KEY))
-            .then((data) => data?.[PRICE_GUIDE_STORAGE_KEY] || null).catch(() => null);
+          guide = await createGuideStore({ storage }).load().catch(() => null);
         }
         const resolved = resolveWatchIntent(intent, guide);
         showWatchlist(); startAdd(resolved.intent); form.dataset.source = intent.source === "wants" ? "wants" : "product";

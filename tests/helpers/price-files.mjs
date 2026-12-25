@@ -71,8 +71,10 @@ export function memoryDatabase() {
   const map = new Map();
   const db = {
     map, writes: 0, failWrite: 0,
+    close() {},
     async read(keys) { return keys.map((key) => structuredClone(map.get(key))); },
     async list(prefix) { return [...map].filter(([key]) => key.startsWith(prefix)).map((entry) => structuredClone(entry)); },
+    async keys(prefix) { return [...map.keys()].filter((key) => key.startsWith(prefix)); },
     async write(puts, deletes = []) {
       if (++db.writes === db.failWrite) throw new Error("QuotaExceededError");
       for (const key of deletes) map.delete(key);

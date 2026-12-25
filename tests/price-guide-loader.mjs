@@ -1,9 +1,9 @@
 // User-initiated price guide download: validate, compact, store, resolve "Any expansion" watches.
-// fetch and storage are mocked; nothing here touches the network.
+// fetch and the guide store are mocked; nothing here touches the network.
 import assert from "node:assert/strict";
-import { PRICE_GUIDE_STORAGE_KEY, createPriceGuideLookup } from "../src/price-guide.mjs";
+import { createPriceGuideLookup } from "../src/price-guide.mjs";
 import {
-  compactPriceGuide, describePriceGuide, downloadPriceGuide, createRawStorageAdapter
+  compactPriceGuide, describePriceGuide, downloadPriceGuide
 } from "../src/price-guide-loader.mjs";
 import { UNRESOLVED_LOOKUP_NOTE, resolvePendingForm, resolveWatchIntent } from "../src/watchlist-ui.mjs";
 import { evaluateWatchlistSignals } from "../src/watchlist-signals.mjs";
@@ -38,10 +38,13 @@ function mockFetch(overrides = {}) {
   impl.calls = calls;
   return impl;
 }
-function mockStorage({ failSet = null } = {}) {
-  const map = new Map();
-  return { map, async get(key) { return map.has(key) ? structuredClone(map.get(key)) : null; },
-    async set(key, value) { if (failSet) throw new Error(failSet); map.set(key, structuredClone(value)); } };
+// Like createGuideStore(): only a stored guide replaces the one before.
+function mockGuides({ failSet = null } = {}) {
+  return { guide: null, async update(change) {
+    if (failSet) throw new Error(failSet);
+    this.guide = structuredClone(change(this.guide));
+    return true;
+  } };
 }
 
 // compact: only the fields the app uses, as compact rows, still readable through the lookup
@@ -72,42 +75,35 @@ for (const [label, pg, pl] of [
 
 // download + store (success)
 {
-  const storage = mockStorage(); const fetchImpl = mockFetch();
-  const result = await downloadPriceGuide({ storage, fetchImpl, now: NOW });
+  const guides = mockGuides(); const fetchImpl = mockFetch();
+  const result = await downloadPriceGuide({ guides, fetchImpl, now: NOW });
   assert.equal(result.ok, true);
   assert.deepEqual(fetchImpl.calls, [
     "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json",
     "https://downloads.s3.cardmarket.com/productCatalog/productList/products_singles_1.json"], "only the two public S3 files");
-  assert.deepEqual(storage.map.get(PRICE_GUIDE_STORAGE_KEY), result.cache);
+  assert.deepEqual(guides.guide, result.cache);
   assert.ok(result.bytes > 0 && result.bytes === JSON.stringify(result.cache).length);
 }
 // failures store nothing
-for (const [label, fetchImpl, storage, pattern] of [
-  ["http error", mockFetch({ "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json": { ok: false, status: 503 } }), mockStorage(), /503/],
-  ["network error", async () => { throw new TypeError("Failed to fetch"); }, mockStorage(), /Failed to fetch|connection/i],
-  ["invalid json", mockFetch({ "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json": { ok: true, status: 200, json: async () => { throw new SyntaxError("bad"); } } }), mockStorage(), /valid/i],
-  ["invalid shape", mockFetch({ "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json": { ok: true, status: 200, json: async () => ({ hello: 1 }) } }), mockStorage(), /priceGuides/],
-  ["quota", mockFetch(), mockStorage({ failSet: "QUOTA_BYTES quota exceeded" }), /storage/i]
+for (const [label, fetchImpl, guides, pattern] of [
+  ["http error", mockFetch({ "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json": { ok: false, status: 503 } }), mockGuides(), /503/],
+  ["network error", async () => { throw new TypeError("Failed to fetch"); }, mockGuides(), /Failed to fetch|connection/i],
+  ["invalid json", mockFetch({ "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json": { ok: true, status: 200, json: async () => { throw new SyntaxError("bad"); } } }), mockGuides(), /valid/i],
+  ["invalid shape", mockFetch({ "https://downloads.s3.cardmarket.com/productCatalog/priceGuide/price_guide_1.json": { ok: true, status: 200, json: async () => ({ hello: 1 }) } }), mockGuides(), /priceGuides/],
+  ["quota", mockFetch(), mockGuides({ failSet: "QUOTA_BYTES quota exceeded" }), /could not be saved.*quota/i]
 ]) {
-  const result = await downloadPriceGuide({ storage, fetchImpl, now: NOW });
+  const result = await downloadPriceGuide({ guides, fetchImpl, now: NOW });
   assert.equal(result.ok, false, label);
   assert.match(result.error, pattern, label);
-  assert.equal(storage.map.size, 0, `${label}: nothing stored`);
+  assert.equal(guides.guide, null, `${label}: nothing stored`);
 }
 // a failed refresh keeps the previously stored guide
 {
-  const storage = mockStorage(); await downloadPriceGuide({ storage, fetchImpl: mockFetch(), now: NOW });
-  const before = structuredClone(storage.map.get(PRICE_GUIDE_STORAGE_KEY));
-  const failed = await downloadPriceGuide({ storage, fetchImpl: async () => ({ ok: false, status: 500 }), now: NOW + 1 });
+  const guides = mockGuides(); await downloadPriceGuide({ guides, fetchImpl: mockFetch(), now: NOW });
+  const before = structuredClone(guides.guide);
+  const failed = await downloadPriceGuide({ guides, fetchImpl: async () => ({ ok: false, status: 500 }), now: NOW + 1 });
   assert.equal(failed.ok, false);
-  assert.deepEqual(storage.map.get(PRICE_GUIDE_STORAGE_KEY), before);
-}
-
-// raw chrome.storage-style adapter
-{
-  const raw = new Map();
-  const adapter = createRawStorageAdapter({ async get(k) { return raw.has(k) ? { [k]: raw.get(k) } : {}; }, async set(o) { for (const [k, v] of Object.entries(o)) raw.set(k, v); } });
-  await adapter.set("k", { a: 1 }); assert.deepEqual(await adapter.get("k"), { a: 1 }); assert.equal(await adapter.get("none"), null);
+  assert.deepEqual(guides.guide, before);
 }
 
 // age text
@@ -124,11 +120,11 @@ assert.equal(describePriceGuide(cache, NOW + 3 * 86400000).stale, true);
   const intent = { cardName: "Ancient Tomb", printing: { name: "Ancient Tomb" }, finish: "nonfoil", quantity: 1, source: "wants", lookupProductId: "9040" };
   const form = { dataset: { lookupPending: "1" }, elements: { metacardId: { value: "" }, productId: { required: true, value: "" } } };
   assert.equal(resolveWatchIntent(intent, null).note, UNRESOLVED_LOOKUP_NOTE);
-  const storage = mockStorage();
+  const guides = mockGuides();
   assert.equal(resolvePendingForm(form, intent, null), false, "no guide: stays pending");
   assert.equal(form.dataset.lookupPending, "1");
-  const loaded = await downloadPriceGuide({ storage, fetchImpl: mockFetch(), now: NOW });
-  assert.equal(resolvePendingForm(form, intent, storage.map.get(PRICE_GUIDE_STORAGE_KEY)), true);
+  const loaded = await downloadPriceGuide({ guides, fetchImpl: mockFetch(), now: NOW });
+  assert.equal(resolvePendingForm(form, intent, guides.guide), true);
   assert.equal(form.elements.metacardId.value, "172");
   assert.equal(form.elements.productId.required, false);
   assert.equal(form.elements.productId.value, "");
@@ -150,7 +146,7 @@ assert.equal(describePriceGuide(cache, NOW + 3 * 86400000).stale, true);
   assert.ok(added.length > 0, "alerts read the compact guide");
 }
 
-// size on a realistic scale: 125k printings must stay far below chrome.storage.local's 10 MB
+// size on a realistic scale: 125k printings must stay a few MB
 {
   const priceGuides = []; const products = [];
   for (let i = 1; i <= 125000; i += 1) {

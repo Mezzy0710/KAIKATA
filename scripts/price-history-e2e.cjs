@@ -39,13 +39,16 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     const watchlist = () => panel.getByRole("button", { name: /^Watchlist/ }).click();
     const view = panel.locator("#panelWatchlist");
     const stored = (key) => panel.evaluate(async (name) => (await chrome.storage.local.get(name))[name], key);
+    const guide = () => panel.evaluate(async () => (await import("./src/guide-store.mjs")).createGuideStore({ storage: chrome.storage.local }).load());
+    const months = () => panel.evaluate(async () => { const database = await (await import("./src/price-database.mjs")).openPriceDatabase(); return database.keys("m/"); });
     const history = () => panel.evaluate(async () => (await import("./src/price-history.mjs")).createPriceHistory({ storage: chrome.storage.local }).historyFor([7, 2400]));
     // The panel asks once an hour; the test does not wait for it.
     const anHourLater = () => panel.evaluate(async () => {
-      const database = await (await import("./src/price-history-store.mjs")).openPriceDatabase(), [about] = await database.read(["about"]);
-      await database.write([["about", { ...about, checkedAt: 0 }]]);
+      const database = await (await import("./src/price-database.mjs")).openPriceDatabase(), [about] = await database.read(["about"]);
+      await database.write([["about", { ...about, checkedAt: 0 }], ["m/2020-01/000000", new Uint8Array(1)]]); // and a month nobody can see any more
     });
     await open();
+    // As an older KAIKATA left it: the guide in chrome.storage.local.
     const createdAt = `${before(3)}T02:42:01+0100`;
     await panel.evaluate((values) => chrome.storage.local.set(values), {
       kaikataPriceGuideV1: compactPriceGuide({
@@ -65,7 +68,8 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     await view.getByText("€1.80").first().waitFor({ state: "attached" });
     let data = await history();
     assert.deepEqual([data.days.at(-1), data.cards[7].normal.trend.at(-1), data.cards[7].foil.trend.at(-1), data.cards[7].foil.low.at(-1), data.cards[2400].normal.low[5]], [before(1), 2, 3, null, 9]);
-    assert.equal((await stored("kaikataPriceGuideV1")).names[500], "Fixture Cavern");
+    assert.equal((await guide()).names[500], "Fixture Cavern");
+    assert.equal(await stored("kaikataPriceGuideV1"), undefined, "moved to IndexedDB");
     assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
     if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "price-history.png") });
     console.log("✓ First load: history in IndexedDB, newest day in the stored guide");
@@ -78,6 +82,7 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     await view.getByText(/^Newer prices could not be loaded/).waitFor();
     assert.deepEqual(asked, ["index.json"]);
     assert.equal((await history()).days.at(-1), before(1));
+    assert.ok((await months()).includes("m/2020-01/000000"), "nothing new: nothing deleted");
     console.log("✓ Offline: only the Watchlist says so, the saved history stays");
 
     files = site(today); asked = [];
@@ -86,7 +91,8 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     assert.equal(asked[0], "index.json");
     assert.ok(asked.length <= 3 && asked.at(-1) === `days/${today}.bin.gz`, "one day later: only what is new");
     await panel.waitForFunction(async () => (await chrome.storage.local.get("kaikataWatchAlertsV1")).kaikataWatchAlertsV1?.history.length === 1);
-    assert.equal((await stored("kaikataPriceGuideV1")).priceGuideCreatedAt, lately);
+    assert.equal((await guide()).priceGuideCreatedAt, lately);
+    assert.ok(!(await months()).includes("m/2020-01/000000"), "the old month went with the new day");
     asked = [];
     await open();
     await watchlist();

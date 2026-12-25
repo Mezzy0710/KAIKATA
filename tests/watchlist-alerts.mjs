@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { createAlertService, updateAlerts, ALERTS_KEY, OFFERS_KEY } from "../src/watchlist-alerts.mjs";
 import { requestDesktopAlerts, desktopAlert, registerAlertClicks } from "../src/watchlist-desktop.mjs";
 import { WATCHLIST_KEY } from "../src/watchlist.mjs";
-import { PRICE_GUIDE_STORAGE_KEY } from "../src/price-guide.mjs";
+import { createGuideStore } from "../src/guide-store.mjs";
+import { memoryDatabase } from "./helpers/price-files.mjs";
 
 let time = Date.parse("2026-12-20T12:00:00Z");
 const iso = () => new Date(time).toISOString();
@@ -27,13 +28,15 @@ const api = {
   tabs: { create({ url }) { opened = url; } }
 };
 registerAlertClicks(api);
-const restart = () => createAlertService({ storage, now: () => time, notify: item => desktopAlert(api, item) });
+const database = memoryDatabase(), guides = createGuideStore({ storage, open: async () => database });
+const storeGuide = value => guides.update(() => value);
+const restart = () => createAlertService({ storage, guides, now: () => time, notify: item => desktopAlert(api, item) });
 let run = restart();
 const check = () => run({ type: "check" });
-const guide = (low, trend = 0) => {
+const guide = async (low, trend = 0) => {
   time += 1000;
-  data[PRICE_GUIDE_STORAGE_KEY] = { schemaVersion: 1, savedAt: time, priceGuideCreatedAt: iso(),
-    products: [{ idProduct: 123, low, trend }] };
+  await storeGuide({ schemaVersion: 1, savedAt: time, priceGuideCreatedAt: iso(),
+    products: [{ idProduct: 123, low, trend }] });
   return check();
 };
 assert.equal(await requestDesktopAlerts(api), false);
@@ -47,10 +50,11 @@ assert.equal(sent.length, 0);
 await guide(0);
 await guide(4);
 assert.equal(sent.length, 0, "missing data cannot re-arm");
-const stale = structuredClone(data[PRICE_GUIDE_STORAGE_KEY]);
+const stale = await guides.load();
 stale.priceGuideCreatedAt = new Date(time - 86400000).toISOString();
 stale.products[0].low = 6;
-await run({ type: "check", guide: stale });
+await storeGuide(stale);
+await check();
 await guide(5);
 assert.equal(sent.length, 0);
 await guide(5.01);

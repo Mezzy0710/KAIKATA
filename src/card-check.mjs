@@ -32,7 +32,7 @@ const setKey = (name) => String(name ?? "").toLowerCase().replace(/[^a-z0-9]+/g,
 /**
  * rows:     `cards()` of the plan choices (plan-choices.mjs): per card { demandIndex, cardName, wanted, current, others }.
  * groups:   the offer groups of the plan, in the same order as `demandIndex`.
- * guide:    stored price guide (kaikataPriceGuideV1) or null. upcoming: stored kaikataUpcomingPrintingsV1 or null.
+ * guide:    stored price guide (guide-store.mjs) or null. upcoming: stored kaikataUpcomingPrintingsV1 or null.
  * narrowed: (group) → true when the user picked versions by hand; then only those are allowed.
  */
 export function checkPlanCards({ rows = [], groups = [], guide = null, upcoming = null, narrowed = () => false, now = Date.now() } = {}) {

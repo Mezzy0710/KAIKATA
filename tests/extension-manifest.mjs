@@ -8,6 +8,8 @@ assert.ok(
   "Manifest permits the public Cardmarket price-guide and product-list downloads."
 );
 
+assert.ok(manifest.permissions.includes("unlimitedStorage"), "Chrome never clears the price history or today's prices to win space.");
+
 const cartScript = manifest.content_scripts.find((entry) =>
   Array.isArray(entry.js) && entry.js.includes("content-script.js")
 );
