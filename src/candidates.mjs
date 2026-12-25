@@ -15,7 +15,8 @@
 // row keeps `cartQuantity` and, after a price change, `cartUnitPrice`; copies above cartQuantity
 // become an "add" of their own after the optimization (splitCartAdditions). A cart article that is
 // missing from the stock is left alone: a page does not prove that it was sold.
-import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261225z3";
+import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261225z4";
+import { versionOf } from "./offer-groups.mjs?v=20261225z4";
 
 const PRICE_EPSILON = 0.005;
 export const MAX_CANDIDATES_PER_CARD_SELLER = 3;
@@ -209,7 +210,6 @@ function takeCartRows(rows = [], captured, cardKey) {
   return [alike];
 }
 
-const versionOf = (name) => String(name || "").match(/\(V\.\d+\)\s*$/i)?.[0].trim().toLowerCase() || "";
 const text = (value) => String(value ?? "").trim().toLowerCase();
 
 // Known on both sides and different = another article. Set names are not compared: a cart names
@@ -308,15 +308,17 @@ function demandsForPrinting(groups, captured) {
     if ("foil" in rule) {
       return Boolean(productId) && rule.productIds.includes(productId) && typeof rule.foil === "boolean" && rule.foil === captured.foil;
     }
-    // A cart version and an offer without a product ID (no picture on the page): the version
-    // cannot be told, so the offer stays with the last one, as before printing rules existed.
-    return productId ? rule.productIds.includes(productId) : group === versions.at(-1);
+    // A cart version. The product ID decides; without one on either side the version in the offer's name
+    // does. An offer that has neither cannot be told apart and stays with the last version.
+    if (productId && rule.productIds.length) return rule.productIds.includes(productId);
+    return versionOf(captured.cardName) ? versionOf(captured.cardName) === rule.version : group === versions.at(-1);
   });
 }
 
 // Per (card, seller): apply the user's variant preferences, then keep for each of the cheapest
 // `maxVersions` versions the cheapest listings that together hold the wanted copies, and the
 // cheapest listing that holds them alone (demand-fill.mjs buys from one listing where it can).
+// The same two for all versions together, whatever their rank: the copies may be spread over more versions.
 // Listings of a parcel with known shipping (inParcel) stay: what they save may be the shipping.
 function prefilter(offers, { inParcel, prefs, variantKey, maxVersions, wanted, together, refused, everyOffer }) {
   const hasRequire = Object.values(prefs).some((pref) => pref === "require");
@@ -334,20 +336,19 @@ function prefilter(offers, { inParcel, prefs, variantKey, maxVersions, wanted, t
   const byPrice = (a, b) => a.unitPrice - b.unitPrice;
   if (everyOffer) return [...versions.values()].flat().sort(byPrice);
   const known = (offer) => inParcel.has(offer.articleId);
-  return [...versions.values()]
-    .map((listings) => listings.sort(byPrice))
-    .sort((a, b) => byPrice(a[0], b[0]))
-    .flatMap((listings, rank) => {
-      if (rank >= maxVersions) return listings.filter(known);
-      const alone = listings.find((offer) => offer.quantity >= wanted);
-      let copies = 0;
-      return listings.filter((offer) => {
-        const needed = copies === 0 || copies < together;
-        if (needed) copies += offer.quantity;
-        return needed || offer === alone || known(offer);
-      });
-    })
-    .sort(byPrice);
+  const covering = (listings) => {
+    const alone = listings.find((offer) => offer.quantity >= wanted);
+    let copies = 0;
+    return listings.filter((offer) => {
+      const needed = copies === 0 || copies < together;
+      if (needed) copies += offer.quantity;
+      return needed || offer === alone;
+    });
+  };
+  const all = [...versions.values()].flat().sort(byPrice);
+  const cheapest = [...versions.values()].map((listings) => listings.sort(byPrice)).sort((a, b) => byPrice(a[0], b[0])).slice(0, maxVersions);
+  const kept = new Set([...cheapest.flatMap(covering), ...covering(all), ...all.filter(known)]);
+  return all.filter((offer) => kept.has(offer));
 }
 
 function candidateOffer(captured, group, seller, sellerIndex, capture) {

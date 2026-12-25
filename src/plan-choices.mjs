@@ -4,7 +4,8 @@
 //
 //  - parcelPlans / parcelSearch: the cheapest plan found for each lower number of parcels.
 //  - cards / switchCard: the other loaded offers of a card, and the whole total after switching.
-//  - swapCard: the cheapest plan found at once around a new choice; planFrom: a plan from its listings.
+//  - swapCard: the cheapest plan found at once around a new choice; planFrom: a plan from its listings;
+//    planOf: a plan from its allocations (exact-plan.mjs).
 //  - locks: plans that keep an offer the user chose.
 //
 // A parcel is one seller shipment, as in "8 sellers" of the plan. A plan is only offered when it holds
@@ -177,6 +178,10 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
     // The plan that uses only these listings (listingKey), null when they no longer hold every copy.
     planFrom(keys) {
       const result = optimize(sellers, allGroups(), { costs, allows: (offer) => keys.has(keyOf(offer)) });
+      return problemOf(result) ? null : result;
+    },
+    planOf(allocations) {
+      const result = optimize(sellers, allGroups(), { costs, picks: allocations });
       return problemOf(result) ? null : result;
     }
   };

@@ -24,6 +24,9 @@
 //      cart value >= 25 EUR says nothing about untracked methods. If it lists none, the table's
 //      untracked rows stay eligible (they can only win below 25 EUR). A cart below 25 EUR that
 //      lists no untracked method really has none (Seller06, 9,03 EUR).
+//   5. The price a seller's dropdown shows is that seller's price. The table row it corrects is only an
+//      estimate for sellers of that country without a price of their own for the method; if several
+//      sellers disagree (currency conversion timing), the estimate is the higher price.
 //   Sellers without a dropdown (pasted text) or with only a threshold offer ("free over 100 EUR")
 //   keep the plain table rows, as before.
 //
@@ -32,7 +35,7 @@
 // therefore at most its current weight (wants-page candidates can exceed it, see 2.).
 // Exception: threshold offers ("Free shipping over 100€"). Those only exist *because*
 // the cart value is high and would wrongly make smaller subsets free, so they are ignored.
-import { TRACKED_VALUE_THRESHOLD, estimateShipmentWeight, normalizeCountryForLookup, recordPaysFullTrusteeRate } from "./shipping.mjs?v=20261225z3";
+import { TRACKED_VALUE_THRESHOLD, estimateShipmentWeight, normalizeCountryForLookup, recordPaysFullTrusteeRate } from "./shipping.mjs?v=20261225z4";
 
 const PRICE_EPSILON = 0.005;
 const PRICED_LINE = /^(.*?)\s*\(\s*([\d.,]+)\s*€\s*\)\s*(?:max\.?\s*weight:?\s*([\d.,]+)\s*g)?\s*$/i;
@@ -99,7 +102,7 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
   const records = shippingRecords.map((record) => ({ ...record }));
   const countryKey = (value) => normalizeCountryForLookup(value);
 
-  // 1. Country price updates: the selected method matches a table row exactly.
+  // 1. Country price updates (rule 5): the selected method matches a table row exactly.
   const observationsByRow = new Map();
   const matchedRowBySeller = new Map();
   sellers.forEach((seller, sellerIndex) => {
@@ -128,7 +131,6 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
 
   observationsByRow.forEach((observations, row) => {
     const tablePrice = Number(row.price);
-    // Sellers of one country can disagree (currency conversion timing); keep the higher.
     const chosen = Math.max(...observations.map((observation) => observation.price));
     const distinct = [...new Set(observations.map((observation) => observation.price))]
       .filter((price) => Math.abs(price - tablePrice) > PRICE_EPSILON);
@@ -140,7 +142,7 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
       tablePrice,
       observedPrice: price,
       kind: "price_update",
-      applied: price === chosen,
+      applied: price === chosen, // to the country's row
       observedBy: observations.filter((observation) => observation.price === price).map((observation) => observation.sellerName)
     }));
     if (Math.abs(chosen - tablePrice) > PRICE_EPSILON) {
@@ -154,7 +156,8 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
   const recordsBySellerIndex = new Map();
   const restricted = [];
   sellers.forEach((seller, sellerIndex) => {
-    const countryRows = records.filter((record) => countryKey(record.country) === countryKey(seller.sellerCountry));
+    const countryRows = records.filter((record) => countryKey(record.country) === countryKey(seller.sellerCountry))
+      .map((record) => (record === matchedRowBySeller.get(sellerIndex) ? withPrice(record, seller.observedShipping.selected.price) : record));
     const baseRows = countryRows.length ? countryRows : records;
     const sellerRows = [];
     const observed = seller.observedShipping;
@@ -174,7 +177,7 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
     if (selectedUsable) {
       const matchedRow = matchedRowBySeller.get(sellerIndex);
       if (matchedRow) {
-        addRow({ ...matchedRow, sellerIndex, observedInCart: true, fallbackOnly: false });
+        addRow({ ...withPrice(matchedRow, selected.price), sellerIndex, observedInCart: true, fallbackOnly: false });
       } else {
         const tracked = Boolean(selected.tracked);
         const isLetter = selectedIsLetter(selected, observed.categories, tracked);
@@ -241,6 +244,8 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
 
   return { recordsBySellerIndex, corrections, ignored, restricted };
 }
+
+const withPrice = (row, price) => ({ ...row, price, raw: { ...(row.raw || {}), price } });
 
 function cheapestCategoryRow(rows, rule, cartWeight) {
   return rows

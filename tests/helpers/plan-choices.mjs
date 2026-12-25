@@ -1,10 +1,10 @@
 // The user's choices on the Plan screen without a panel: the September and December carts, the state
 // of panel-plan-choices.mjs and its engine, whose messages wait until a test lets them run.
-import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, runPlanOptimization } from "../../src/candidates-flow.mjs?v=20261225z3";
-import { host } from "../../src/host.mjs?v=20261225z3";
-import { parseExtractedCartPayload } from "../../src/importer.mjs?v=20261225z3";
-import { createPlanChoicesPanel } from "../../src/panel-plan-choices.mjs?v=20261225z3";
-import { createChoiceEngine } from "../../src/plan-choice-engine.mjs?v=20261225z3";
+import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, runPlanOptimization } from "../../src/candidates-flow.mjs?v=20261225z4";
+import { host } from "../../src/host.mjs?v=20261225z4";
+import { parseExtractedCartPayload } from "../../src/importer.mjs?v=20261225z4";
+import { createPlanChoicesPanel } from "../../src/panel-plan-choices.mjs?v=20261225z4";
+import { createChoiceEngine } from "../../src/plan-choice-engine.mjs?v=20261225z4";
 import { buildOfferGroups, capture, findItem, read, round, SOURCES, start, state, stockRow } from "./december.mjs";
 
 console.info = () => {};
