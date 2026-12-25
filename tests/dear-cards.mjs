@@ -1,7 +1,10 @@
 // Cheaper copies from the pages of single cards: which cards are worth a look, the order that started it
 // (Cavern of Souls from Spain, 57.66 € with shipping) and what the found offers do to a plan.
 import assert from "node:assert/strict";
-import { LIST, capture, round, state, suite } from "./helpers/december.mjs";
+import { LIST, capture, read, round, state, suite } from "./helpers/december.mjs";
+import vm from "node:vm";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225m7";
+import { sellerPageAddresses } from "../src/seller-page-address.mjs?v=20261225m7";
 import { article, cavernPage, order, readPages, want, wizardSeller } from "./helpers/card-pages.mjs";
 import { host } from "../src/host.mjs?v=20261225m7";
 import { currentPlanChoices, lastInputs, planCosts, runPlanOptimization, setPlanCartOnly, usableCardOffers } from "../src/candidates-flow.mjs?v=20261225m7";
@@ -44,6 +47,23 @@ await test("the Cavern case ends at the cheaper plan", async () => {
   assert.equal(round(other.articleValue + other.totalCost), 3.25);
   assert.ok(cost.tracked !== false && cost.totalCost >= 4, "tracked shipping and the fee are in it");
   assert.deepEqual(cardsOf(after), [], "nothing left that is worth a page");
+});
+
+await test("Apply can add the found copy: its seller page, and the rules for KAIKATA's own press", async () => {
+  order();
+  const run = await readPages(cardsOf(runPlanOptimization()).map(({ target }) => ({ ...target, countries: target.countries.filter(({ name }) => ["Germany", "France"].includes(name)) })), () => ({ html: cavernPage }));
+  state.cardPages = freshReadings(run.stored.kaikataCardPagesV1);
+  const plan = await buildConfirmedPlan(state.parsed, runPlanOptimization()), index = plan.rows.findIndex(({ decision }) => decision === "add"), row = plan.rows[index];
+  assert.deepEqual([row.sellerDisplayName, row.articleId, row.unitPrice, row.addQuantity], ["Seller08", "2226320912", 42, 1]);
+  assert.match(sellerPageAddresses(row)[0], /\/Users\/Seller08\/Offers\/Singles\?name=Cavern%20of%20Souls&.*idLanguages=1/);
+  const press = vm.createContext({}), at = Date.now(), sessionId = plan.optimizationSessionId;
+  vm.runInContext(await read("../extension/cartforge-cart-press.js"), press);
+  const ask = (price) => press.CartforgeCartPress.decideAdd({
+    entry: { plan, expiresAt: new Date(at + 3600000).toISOString() }, consent: { runId: "r", sessionId, kind: "add", rows: [index], heartbeatAt: at }, added: undefined, record: undefined, now: at,
+    check: { status: "ok", sessionId, rows: [], cartCount: 0, loadedAt: new Date(at).toISOString() }, runId: "r", row: index, quantity: 1, seller: "Seller08", offer: { idArticle: "2226320912", price, available: 1, conditionCode: "EX" }
+  });
+  assert.equal(ask(42).ok, true, ask(42).error);
+  assert.equal(ask(43).code, "dearer");
 });
 
 await test("a page that ignored the filter adds none of its wrong offers", async () => {
