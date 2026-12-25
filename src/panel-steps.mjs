@@ -17,7 +17,7 @@
 //   confirmedPlan             summary of the plan stored for the cart tab (see summarizeConfirmedPlan)
 // Reopening a finished step changes only the open step (reduceFlow), never these.
 
-import { cartTotalNow } from "./seller-cost.mjs?v=20261225z1";
+import { cartTotalNow } from "./seller-cost.mjs?v=20261225z2";
 
 export const STEP_IDS = ["cart", "plan", "apply"];
 
@@ -267,8 +267,7 @@ export function stepSummary(stepId, state) {
       if (!sellers.length) return "Cart · not read yet";
       const cards = Array.isArray(state.offerGroups) ? state.offerGroups.length
         : sellers.reduce((sum, seller) => sum + (seller.items?.length || 0), 0);
-      const estimated = sellers.some((seller) => seller.trusteeUnknown === true);
-      return `Cart · ${plural(cards, "card")} · ${plural(sellers.length, "seller")} · ${euro(cartTotalNow(sellers))}${estimated ? " (estimate)" : ""}`;
+      return `Cart · ${plural(cards, "card")} · ${plural(sellers.length, "seller")} · ${euro(cartTotalNow(sellers))}`;
     }
     case "plan": {
       const result = state?.optimizationResult;

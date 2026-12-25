@@ -1,17 +1,17 @@
 // Controller of the step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { state, elements } from './app-context.mjs?v=20261225z1';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225z1';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225z1';
-import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225z1';
-import { createOfferSearch } from './offer-search.mjs?v=20261225z1';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225z1';
-import { normalizeSellerName } from './candidates.mjs?v=20261225z1';
-import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225z1';
-import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225z1';
-import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225z1';
-import { svgIcon } from './panel-icons.mjs?v=20261225z1';
-import { button, el } from './panel-view.mjs?v=20261225z1';
+import { state, elements } from './app-context.mjs?v=20261225z2';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225z2';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225z2';
+import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225z2';
+import { createOfferSearch } from './offer-search.mjs?v=20261225z2';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225z2';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z2';
+import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225z2';
+import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225z2';
+import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225z2';
+import { svgIcon } from './panel-icons.mjs?v=20261225z2';
+import { button, el } from './panel-view.mjs?v=20261225z2';
 
 const q = selector => document.querySelector(selector);
 

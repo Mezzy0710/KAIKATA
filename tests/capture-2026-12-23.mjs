@@ -6,11 +6,11 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import vm from "node:vm";
 import { __testing } from "../src/app.mjs";
-import { ui } from "../src/app-context.mjs?v=20261225z1";
-import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225z1";
-import { createExtensionHost, host } from "../src/host.mjs?v=20261225z1";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z1";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z1";
+import { ui } from "../src/app-context.mjs?v=20261225z2";
+import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225z2";
+import { createExtensionHost, host } from "../src/host.mjs?v=20261225z2";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z2";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z2";
 
 const { state, buildOfferGroups } = __testing;
 const DIR = new URL("./fixtures/pages-2026-12-23/", import.meta.url);
@@ -125,11 +125,11 @@ await test("the five pages arrive as complete stock of the result's wants list: 
     [["Seller01", 17, true, false, LIST], ["Seller02", 4, true, false, LIST], ["Seller05", 3, true, false, LIST], ["Seller07", 2, true, false, LIST], ["Seller09", 2, true, false, LIST]]);
 });
 
-await test("without stock the plan is the Wizard result: 215,83 € plus 0,39 € estimated trustee fee, no saving", () => {
+await test("without stock the plan is the Wizard result: 215,83 €, trustee fees included, no saving", () => {
   importWizard();
   const result = plain(runPlanOptimization());
-  assert.equal(round(result.selectedTotal), 216.22);
-  assert.deepEqual([round(result.cardTotal), round(result.shippingTotal), round(result.trusteeTotal)], [179.31, 36.52, 0.39]);
+  assert.equal(round(result.selectedTotal), 215.83);
+  assert.deepEqual([round(result.cardTotal), round(result.shippingTotal), round(result.trusteeTotal)], [179.31, 36.52, 0]);
   assert.equal(round(result.savings), 0);
   assert.equal(result.usedSellers.length, 9);
   assert.equal(copies(result), 29);
@@ -141,10 +141,10 @@ await test("with the five pages one card moves: Crystalline Entity to Seller01, 
   state.candidateSellers = captures;
   const result = plain(runPlanOptimization());
   const impact = plain(state.candidateImpact);
-  assert.equal(round(result.selectedTotal), 215.7);
-  assert.equal(round(result.comparisonTotal), 216.22);
+  assert.equal(round(result.selectedTotal), 215.31);
+  assert.equal(round(result.comparisonTotal), 215.83);
   assert.equal(round(result.savings), 0.52);
-  assert.deepEqual([round(result.cardTotal), round(result.shippingTotal), round(result.trusteeTotal)], [179.75, 35.56, 0.39]);
+  assert.deepEqual([round(result.cardTotal), round(result.shippingTotal), round(result.trusteeTotal)], [179.75, 35.56, 0]);
   assert.equal(result.estimated, true);
   assert.equal(result.partialPlan, false);
   assert.deepEqual(result.insufficientGroups, []);
@@ -174,7 +174,7 @@ await test("the same pages read twice give the same plan", () => {
     state.candidateSellers = plain(captures);
     totals.push(round(runPlanOptimization().selectedTotal));
   }
-  assert.deepEqual(totals, [215.7, 215.7]);
+  assert.deepEqual(totals, [215.31, 215.31]);
 });
 
 if (failures.length) { console.error(`${failures.length} failed: capture-2026-12-23`); process.exit(1); }

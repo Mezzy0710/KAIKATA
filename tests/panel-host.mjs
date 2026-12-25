@@ -154,6 +154,7 @@ console.log("✓ panel-host: surface, active page, read cart, page-change events
     { id: 3, url: 'https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard/Result' }
   ];
   const chrome = fakeChrome();
+  tabs.push({ id: 5, url: 'https://www.cardmarket.com/en/Magic/Wants/90000002', discarded: true }); // asleep: read once it is loaded
   chrome.tabs.query = async query => query.active ? [tabs[0]] : tabs;
   chrome.tabs.sendMessage = async (id, message) => { messages.push([id, message]); return { ok: true, capture: {} }; };
   const host = createExtensionHost({ chrome, surface: 'panel' });

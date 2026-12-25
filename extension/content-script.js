@@ -544,6 +544,9 @@
     let mark = [...host.children].find((child) => child.getAttribute("data-cartforge-mark") === "row");
     const label = Matching.markLabel(match);
     const qty = String(match.cartQty || 1);
+    const title = match.status !== "unmatched" ? ""
+      : match.otherPrinting ? `Another printing. Your KAIKATA plan buys ${Matching.printingOf(match.otherPrinting) || "a different one"} here.`
+        : "Not found in your KAIKATA plan. Leave it as is and check manually.";
     if (!mark) {
       mark = document.createElement("span");
       mark.setAttribute("data-cartforge-mark", "row");
@@ -563,11 +566,11 @@
       });
       host.prepend(mark);
     }
-    if (mark.getAttribute("data-cartforge-status") !== match.status || mark.textContent !== label || mark.getAttribute("data-cartforge-qty") !== qty) {
+    if (mark.getAttribute("data-cartforge-status") !== match.status || mark.textContent !== label || mark.getAttribute("data-cartforge-qty") !== qty || mark.title !== title) {
       mark.textContent = label;
       mark.setAttribute("data-cartforge-status", match.status);
       mark.setAttribute("data-cartforge-qty", qty);
-      mark.title = match.status === "unmatched" ? "Not found in your KAIKATA plan. Leave it as is and check manually." : "";
+      mark.title = title;
       css(mark, MARK_STYLES[match.status] || MARK_STYLES.unmatched);
     }
     row.setAttribute("data-cartforge-row", match.status);

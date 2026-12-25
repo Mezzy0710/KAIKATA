@@ -1,14 +1,14 @@
 // Result templates: summary, recommendations, warnings, assignment, assumptions, dropped sellers, advanced details.
 import { escapeHtml, escapeAttribute } from "./utils.mjs";
-import { formatMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20261225z1";
-import { formatEstimatedMoney, offerSubtotal, countryFlag, countryOptions } from "./format.mjs?v=20261225z1";
-import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225z1";
-import { addOffersBySeller } from "./candidates.mjs?v=20261225z1";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225z1";
-import { enrichOfferWithReference } from "./reference-prices.mjs?v=20261225z1";
-import { hasHighPricedCards, generateHighPriceNote } from "./price-verdict.mjs?v=20261225z1";
-import { sellerPlanTemplate } from "./view-seller-plan.mjs?v=20261225z1";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225z1";
+import { formatMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20261225z2";
+import { formatEstimatedMoney, offerSubtotal, countryFlag, countryOptions } from "./format.mjs?v=20261225z2";
+import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225z2";
+import { addOffersBySeller } from "./candidates.mjs?v=20261225z2";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225z2";
+import { enrichOfferWithReference } from "./reference-prices.mjs?v=20261225z2";
+import { hasHighPricedCards, generateHighPriceNote } from "./price-verdict.mjs?v=20261225z2";
+import { sellerPlanTemplate } from "./view-seller-plan.mjs?v=20261225z2";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225z2";
 import {
   emptyStateBlockTemplate,
   ICON_CHART,
@@ -16,9 +16,9 @@ import {
   ICON_LIST,
   ICON_INFO,
   selectFieldTemplate
-} from "./view-helpers.mjs?v=20261225z1";
-import { cartRow } from "./plan-cuts.mjs?v=20261225z1";
-import { state } from "./app-context.mjs?v=20261225z1";
+} from "./view-helpers.mjs?v=20261225z2";
+import { cartRow } from "./plan-cuts.mjs?v=20261225z2";
+import { state } from "./app-context.mjs?v=20261225z2";
 
 export function offerMatrixTemplate(offerGroups) {
   return `
@@ -342,7 +342,7 @@ export function buildResultWarnings(result) {
     });
   }
 
-  const hasEstimatedTrustee = result.sellerCosts?.some((sellerCost) => sellerCost.trusteeSource !== "parsed_exact");
+  const hasEstimatedTrustee = result.sellerCosts?.some((sellerCost) => !["parsed_exact", "in_shipping"].includes(sellerCost.trusteeSource));
   if (!entries.length && hasEstimatedTrustee) {
     entries.push({
       severity: "info",

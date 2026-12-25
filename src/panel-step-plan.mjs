@@ -1,10 +1,10 @@
 // Plan screen of the side panel: the total, the seller check, every shipment with its shipping price,
 // and what the total includes. Before the check it shows the cart or Wizard result as it is.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { cartTotalNow } from './seller-cost.mjs?v=20261225z1';
-import { drawStockStatus } from './panel-step-stock.mjs?v=20261225z1';
-import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225z1';
-import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225z1';
+import { cartTotalNow } from './seller-cost.mjs?v=20261225z2';
+import { drawStockStatus } from './panel-step-stock.mjs?v=20261225z2';
+import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225z2';
+import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225z2';
 
 const EPSILON = 0.005;
 export const MAX_UNSHOWN = 10;
@@ -46,12 +46,11 @@ function howLines(result, costs, wizard) {
   const manual = costs.filter(({ cost }) => cost.source === 'manual_override' && cost.shippingReferenceValue === null && !wizard);
   const unknown = costs.filter(({ cost }) => !Number.isFinite(cost.totalCost));
   return [
-    `Shipping to Germany: ${wizard ? 'the price the Wizard showed for each seller' : "each seller's own methods, read from your cart"}${guessed.length ? `. Estimated from Cardmarket's price table for ${names(guessed)}` : ''}.`,
+    `Shipping to Germany: ${wizard ? 'the price the Wizard showed for each seller, with the trustee fee in it' : "each seller's own methods, read from your cart"}${guessed.length ? `. Estimated from Cardmarket's price table for ${names(guessed)}` : ''}.`,
     manual.length && `Shipping you entered yourself: ${names(manual)}.`,
     unknown.length && `Shipping is unknown for ${names(unknown)} and not part of the total.`,
     fees.length ? `Trustee fee: estimated with Cardmarket's rule for ${names(fees)}${fees.length < costs.length && !wizard ? ', read from your cart or free for the others' : ''}.`
-      : 'Trustee fee: read from your cart, or free.',
-    wizard && 'The Wizard does not list trustee fees, so KAIKATA adds the estimate to both totals.',
+      : wizard ? 'Trustee fee: part of the shipping price, or free.' : 'Trustee fee: read from your cart, or free.',
     result.countryWarnings?.length && `The country is not certain for ${names(result.countryWarnings)}. Check it before you buy.`,
     result.shippingCorrections?.length && `${count(result.shippingCorrections.length, 'shipping price was', 'shipping prices were')} corrected with what your cart shows.`,
     result.priceChanges?.length && `${count(result.priceChanges.length, 'article has', 'articles have')} a new price in the seller stock. The plan uses the new price, and the saving compares with your cart at it.`,
@@ -79,7 +78,7 @@ function currentModel(parsed, check, wizard) {
   return {
     mode: 'now', total: panelMoney(total), shipments: rows.length, shipmentsLabel: { text: rows.length === 1 ? 'shipment' : 'shipments', fewer: '' },
     label: wizard ? 'your Wizard result' : 'your cart now', saving: { text: '', tone: '' },
-    badge: parsed.sellers.some(seller => seller.trusteeUnknown === true) ? { text: 'Estimate', tip: 'The Wizard does not list trustee fees, so KAIKATA estimates them.' } : null,
+    badge: null,
     sellers: { buy: rows, gone: [], save: [], rest: [] }, totalNote: '', missing: [], unshown: null, unresolved: 0, costs: [], how: []
   };
 }

@@ -1,13 +1,13 @@
 // Price against parcels (src/plan-choices.mjs): the cheapest plan found for every lower number of
 // parcels, and what switching one card to another loaded offer does to the whole total.
 import assert from "node:assert/strict";
-import { applyWantsCapture, currentPlanChoices } from "../src/candidates-flow.mjs?v=20261225z1";
-import { host } from "../src/host.mjs?v=20261225z1";
-import { createPlanChoices } from "../src/plan-choices.mjs?v=20261225z1";
-import { buildShippingIndex } from "../src/parser.mjs?v=20261225z1";
-import { scoreSelection } from "../src/optimizer-search.mjs?v=20261225z1";
-import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs?v=20261225z1";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z1";
+import { applyWantsCapture, currentPlanChoices } from "../src/candidates-flow.mjs?v=20261225z2";
+import { host } from "../src/host.mjs?v=20261225z2";
+import { createPlanChoices } from "../src/plan-choices.mjs?v=20261225z2";
+import { buildShippingIndex } from "../src/parser.mjs?v=20261225z2";
+import { scoreSelection } from "../src/optimizer-search.mjs?v=20261225z2";
+import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs?v=20261225z2";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z2";
 import { buildOfferGroups, capture, findItem, fullStock, itemsOf, listData, optimizeCart, read, round, SOURCES, start, state, stockRow, suite, wizardResult, withStock } from "./helpers/december.mjs";
 
 const { test, finish } = suite("plan-choices");
@@ -230,13 +230,13 @@ await test("the September cart: every lower parcel count, same 35 cards", async 
   for (const { result } of plans) assert.equal(new Set(result.selectedOffers.map(offer => offer.comparableCardName)).size, 35);
 });
 
-await test("a Wizard result says that the figures are an estimate", () => {
+await test("beside a Wizard result, every other parcel count is an estimate", () => {
   wizardResult();
   withStock([capture("Seller08", [stockRow(findItem("Crystalline Entity"), { idArticle: "7001", price: 9 })])]);
   const choices = currentPlanChoices();
   const { state: status, plans } = choices.parcelPlans();
   assert.equal(status, "ready");
-  assert.ok(plans.every(entry => entry.estimated));
+  assert.ok(plans.length > 1 && plans.slice(1).every(entry => entry.estimated));
 });
 
 await test("the saving of a plan with fewer parcels compares with the cart at today's prices", () => {

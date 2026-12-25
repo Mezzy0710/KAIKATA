@@ -2,16 +2,16 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { __testing } from "../src/app.mjs?v=20261225z1";
-import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225z1";
-import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261225z1";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z1";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z1";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z1";
-import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z1";
-import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261225z1";
-import { cartTotalNow } from "../src/seller-cost.mjs?v=20261225z1";
-import { stepSummary } from "../src/panel-steps.mjs?v=20261225z1";
+import { __testing } from "../src/app.mjs?v=20261225z2";
+import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225z2";
+import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261225z2";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z2";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z2";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z2";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z2";
+import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261225z2";
+import { cartTotalNow } from "../src/seller-cost.mjs?v=20261225z2";
+import { stepSummary } from "../src/panel-steps.mjs?v=20261225z2";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const { state, buildOfferGroups, optimizeCart, makeVariantKey, normalizeOfferKey } = __testing;
@@ -206,7 +206,7 @@ for (const captures of [[], [cheap]]) {
   const result = plan(wizard, { captures });
   const model = planOf(wizard, result);
   assert.match(model.total, /^€\d+\.\d\d$/);
-  assert.equal(model.badge.text, "Estimate", `stock: ${captures.length}`);
+  assert.equal(model.badge?.text, captures.length ? "Estimate" : undefined, `stock: ${captures.length}`);
   assert.equal(rowSum(model), cents(model.total), "the rows add up to the key number");
   const confirmed = await buildConfirmedPlan(wizard, result);
   assert.equal(`€${confirmed.totals.selectedTotal.toFixed(2)}`, model.total);
@@ -257,5 +257,5 @@ assert.match(drawn(drawPlanStep, planOf(wizard, { ...plan(wizard), unshownCopies
   drawPlanStep(root, planOf(cart, plan(cart), { check }), run);
   assert.equal(seller().open, true);
 }
-for (const extra of [{ check: checkOf(wizard, { phase: "before" }) }, { busy: true }, {}]) assert.match(drawn(drawPlanStep, planOf(wizard, null, extra)).text, /your Wizard result,estimate.*Your 10 shipments/);
+for (const extra of [{ check: checkOf(wizard, { phase: "before" }) }, { busy: true }, {}]) assert.match(drawn(drawPlanStep, planOf(wizard, null, extra)).text, /your Wizard result.*Your 10 shipments/);
 console.log("✓ panel-plan-add-check: model and DOM of the Plan screen");

@@ -1,18 +1,18 @@
 // One optimization run: sellers + offer groups -> result object. Reads state.shippingData, desiredQuantityByCard and variantPreferences (an explicit context is roadmap step 5).
-import { buildShippingIndex } from "./parser.mjs?v=20261225z1";
-import { state } from "./app-context.mjs?v=20261225z1";
-import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261225z1";
-import { splitCartAdditions, topUpCartCopies } from "./candidates.mjs?v=20261225z1";
-import { makeVariantKey } from "./offer-groups.mjs?v=20261225z1";
-import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261225z1";
+import { buildShippingIndex } from "./parser.mjs?v=20261225z2";
+import { state } from "./app-context.mjs?v=20261225z2";
+import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261225z2";
+import { splitCartAdditions, topUpCartCopies } from "./candidates.mjs?v=20261225z2";
+import { makeVariantKey } from "./offer-groups.mjs?v=20261225z2";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261225z2";
 import {
   buildInitialAssignment,
   optimizeBySellerMoves,
   splitWhereCheaper,
   assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
-} from "./optimizer-search.mjs?v=20261225z1";
-import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261225z1";
+} from "./optimizer-search.mjs?v=20261225z2";
+import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261225z2";
 
 // allows(offer, demandIndex): only for the choices beside the plan (plan-choices.mjs), which leave offers
 // out; quick ranks many such trials, costs is their shared cost cache. The cart's prices and the comparison total still come from all offers.
@@ -90,7 +90,9 @@ export function optimizeCart(sellers, offerGroups, { allows = null, quick = fals
   const estimatedWizardShipping = usedSellers.filter(({ sellerIndex }) => costBySellerIndex.get(sellerIndex)?.shippingEstimated === true);
   const estimatedTrustee = usedSellers.some(({ seller }) => seller.trusteeEstimated === true);
   // Wizard costs that Cardmarket did not report for this plan (a cart's own fee estimate is not one).
-  const estimated = estimatedWizardShipping.length > 0 || estimatedTrustee;
+  // Only a parcel exactly as a Wizard result showed it has a price with everything in it.
+  const estimatedParcels = sellers.some((seller) => seller.shippingCostObserved === true) && score.sellerCosts.some((cost) => cost.trusteeSource !== "in_shipping");
+  const estimated = estimatedWizardShipping.length > 0 || estimatedTrustee || estimatedParcels;
   const shippingIncomplete = unresolvedShippingCosts.length > 0;
   const trusteeIncomplete = unknownTrusteeSellers.length > 0;
   const comparisonIncomplete = insufficientGroups.length > 0 || shippingIncomplete || trusteeIncomplete || !Number.isFinite(currentTotal);
@@ -133,7 +135,10 @@ export function optimizeCart(sellers, offerGroups, { allows = null, quick = fals
     costNotes.push(`Shipping for ${estimatedWizardShipping.length} changed Wizard shipment(s) is an estimate: at least the Wizard's price, more if the shipping table says so.`);
   }
   if (estimatedTrustee) {
-    costNotes.push("The Wizard result does not report trustee fees; they are an estimate.");
+    costNotes.push("The shipping price of a Wizard seller could not be read; trustee fees are an estimate.");
+  }
+  if (estimatedParcels) {
+    costNotes.push("Shipping and trustee fees are an estimate for every parcel the Wizard did not show exactly like this.");
   }
   if (unresolvedShippingCosts.length && !changedWizardShipping.length) {
     costNotes.push(`Shipping is unknown for ${unresolvedShippingCosts.length} selected seller(s); unknown shipping is excluded from the known-cost subtotal.`);

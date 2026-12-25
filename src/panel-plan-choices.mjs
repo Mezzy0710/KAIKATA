@@ -6,9 +6,9 @@
 // seller and article, so a reload or newly read stock keeps them, and one whose offer is gone is
 // dropped and named. The plan on screen always keeps the choices: until a search has ended it is the
 // one from before, a plan of the very same offers, or the result of the swap itself.
-import { listingKey } from './plan-choices.mjs?v=20261225z1';
-import { normalizeSellerName } from './candidates.mjs?v=20261225z1';
-import { panelMoney } from './panel-view.mjs?v=20261225z1';
+import { listingKey } from './plan-choices.mjs?v=20261225z2';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z2';
+import { panelMoney } from './panel-view.mjs?v=20261225z2';
 
 const EPSILON = 0.005;
 export const MAX_ROWS = 4;

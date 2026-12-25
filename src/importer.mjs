@@ -1,5 +1,5 @@
-import { COUNTRY_OPTIONS, buildShippingIndex, formatMoney, parseMoney } from "./parser.mjs?v=20261225z1";
-import { parseObservedShipping } from "./shipping-calibration.mjs?v=20261225z1";
+import { COUNTRY_OPTIONS, buildShippingIndex, formatMoney, parseMoney } from "./parser.mjs?v=20261225z2";
+import { parseObservedShipping } from "./shipping-calibration.mjs?v=20261225z2";
 
 const CARTFORGE_PAYLOAD_PREFIX = "CARTFORGE_CART=";
 
@@ -118,7 +118,8 @@ function normalizeSellers(sellers, warnings, shippingIndex, extractedAt = null, 
       articleValue: articleValue ?? sumItems(items),
       shippingValue,
       trusteeValue,
-      trusteeUnknown: seller.trusteeUnknown === true,
+      // A shipping price read from a Wizard result includes the fee; saves before 3.2.2 called it unknown.
+      trusteeUnknown: seller.trusteeUnknown === true && seller.shippingCostObserved !== true,
       shippingCostOverride: seller.shippingCostOverride !== null && seller.shippingCostOverride !== undefined && Number.isFinite(Number(seller.shippingCostOverride)) ? Number(seller.shippingCostOverride) : null,
       shippingCostObserved: seller.shippingCostObserved === true,
       total,

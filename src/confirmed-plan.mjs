@@ -4,6 +4,8 @@ const CONFIRMED_PLAN_SCHEMA_VERSION = 2;
 // The cart snapshot (and therefore cartFingerprint) did not change in v2.
 const CANONICAL_CART_SCHEMA_VERSION = 1;
 
+// options.anyPrinting: listings ("seller:item") the wants list takes in any printing (anyPrintingListings). The
+// cart page counts another printing of such a row as bought, if it is equal in everything else.
 export async function buildConfirmedPlan(parsed, optimizationResult, options = {}) {
   if (optimizationResult?.insufficientGroups?.length) {
     throw new Error("This plan is incomplete. Resolve every unfilled demand before confirming it to Cardmarket.");
@@ -115,12 +117,13 @@ export async function buildConfirmedPlan(parsed, optimizationResult, options = {
           // The seller stock shows another price than the cart: the cart page may show either.
           ...(newPriceByRow.has(rowKey(sellerIndex, itemIndex)) ? { currentUnitPrice: newPriceByRow.get(rowKey(sellerIndex, itemIndex)) } : {}),
           decision,
+          ...(selectedOffer && options.anyPrinting?.has(rowKey(sellerIndex, itemIndex)) ? { anyPrinting: true } : {}),
           reason: rowDecisionReason(decision),
           matchConfidence: rowMatchConfidence(item, seller),
           comment: item.comment || ""
         };
       });
-    }).concat(addRows(sellers, optimizationResult))
+    }).concat(addRows(sellers, optimizationResult, options.anyPrinting))
   };
 }
 
@@ -160,7 +163,7 @@ function candidateOnlySellers(cartSellers, optimizationResult) {
 }
 
 // Chosen wants-page offers, and copies above the cart's of an article it holds: what to add to the Cardmarket cart.
-function addRows(cartSellers, optimizationResult) {
+function addRows(cartSellers, optimizationResult, anyPrinting = null) {
   const usedSellers = new Map((optimizationResult?.usedSellers || []).map(({ seller, sellerIndex }) => [sellerIndex, seller]));
   return (optimizationResult?.selectedOffers || [])
     .filter((offer) => offer.source === "candidate")
@@ -195,12 +198,30 @@ function addRows(cartSellers, optimizationResult) {
         addQuantity,
         unitPrice: Number(offer.unitPrice || 0),
         decision: "add",
+        ...(anyPrinting?.has(rowKey(offer.sellerIndex, offer.itemIndex)) ? { anyPrinting: true } : {}),
         reason: "Add from this seller's wants-list page.",
         matchConfidence: offer.articleId ? "high" : "low",
         comment: "",
         wantsListId: offer.wantsListId || ""
       };
     });
+}
+
+// The listings of a plan whose wants list rows all ask for any printing. Without a wants list nobody said so,
+// and a version the user preferred or left out in the panel is a wish for a printing, too.
+export function anyPrintingListings(result, demandGroups, preferences = {}) {
+  const open = new Map();
+  for (const { demandIndex, sellerIndex, itemIndex } of result?.allocations || []) {
+    const group = demandGroups?.[demandIndex], key = rowKey(sellerIndex, itemIndex);
+    const free = group?.selectedWant?.productPath === "any" && Object.values(preferences?.[group.cardName] || {}).every((choice) => !choice || choice === "any");
+    open.set(key, free && open.get(key) !== false);
+  }
+  // Copies above the cart's are a row of their own (splitCartAdditions), named by the article.
+  for (const offer of result?.selectedOffers || []) {
+    const id = offer.articleId || offer.stockArticleId, own = rowKey(offer.sellerIndex, offer.itemIndex), added = rowKey(offer.sellerIndex, `cand:${id}`);
+    if (id && open.has(own) && !open.has(added)) open.set(added, open.get(own));
+  }
+  return new Set([...open].filter(([, free]) => free).map(([key]) => key));
 }
 
 export function buildCanonicalCartSnapshot(parsed) {

@@ -1,11 +1,11 @@
 // A Wizard plan that keeps no seller of the Wizard result: its totals are still an estimate.
 import assert from "node:assert/strict";
 import { capture, itemsOf, state, stockRow, suite, withStock, wizardResult, cartResult } from "./helpers/december.mjs";
-import { describeCandidateImpact, headlineText } from "../src/candidate-impact.mjs?v=20261225z1";
-import { buildBuyingPlanText } from "../src/plan-confirm.mjs?v=20261225z1";
-import { stepSummary } from "../src/panel-steps.mjs?v=20261225z1";
-import { optimizationSummaryTemplate, resultSummaryTemplate } from "../src/view-results.mjs?v=20261225z1";
-import { sellerPlanTemplate } from "../src/view-seller-plan.mjs?v=20261225z1";
+import { describeCandidateImpact, headlineText } from "../src/candidate-impact.mjs?v=20261225z2";
+import { buildBuyingPlanText } from "../src/plan-confirm.mjs?v=20261225z2";
+import { stepSummary } from "../src/panel-steps.mjs?v=20261225z2";
+import { optimizationSummaryTemplate, resultSummaryTemplate } from "../src/view-results.mjs?v=20261225z2";
+import { sellerPlanTemplate } from "../src/view-seller-plan.mjs?v=20261225z2";
 
 const { test, finish } = suite("stock-estimate-labels");
 // One new seller has every card, far cheaper than anyone in the result.
@@ -18,14 +18,14 @@ await test("a Wizard plan with only new sellers is labelled as an estimate every
   assert.deepEqual(result.usedSellers.map(({ seller }) => seller.sellerName), ["FreshSeller"], "no seller of the Wizard result is left");
   assert.equal(result.estimated, true);
   assert.equal(result.statusLabel, "Needs review");
-  assert.ok(result.costNotes.some(note => /trustee fees; they are an estimate/.test(note)));
+  assert.ok(result.costNotes.some(note => /trustee fees are an estimate for every parcel/.test(note)));
   assert.match(headlineText(describeCandidateImpact(impact).headline), /\(estimate\)/);
   assert.match(resultSummaryTemplate(result), /Total cost \(estimate\)/);
   assert.match(optimizationSummaryTemplate(result), /Fees \/ trustee<\/span>\s*<strong>Estimated /);
   assert.match(buildBuyingPlanText(result), /Trustee: EUR \d+\.\d\d \(estimate\)/);
+  Object.assign(state, { optimizationResult: result, optimizationStale: false, candidateImpact: impact });
   const { seller, sellerIndex } = result.usedSellers[0];
   assert.match(sellerPlanTemplate(seller, sellerIndex, 1, result.selectedOffers, result.sellerCosts[0]), /\d\.\d\d \(estimate\)/);
-  Object.assign(state, { optimizationResult: result, optimizationStale: false, candidateImpact: impact });
   assert.match(stepSummary("plan", state), /saves €\d+\.\d\d \(estimate\)/);
 });
 

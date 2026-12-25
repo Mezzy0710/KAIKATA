@@ -1,9 +1,9 @@
 // The Apply screen: the pure model (order, states, next press), the two progress records behind it, the
 // search for an offer on the seller's page, and the DOM on a tiny fake document.
 import assert from "node:assert/strict";
-import { applyStepModel, drawApplyStep, wizardAddress } from "../src/panel-step-apply.mjs?v=20261225z1";
-import { cartRecord, correctedAdditions, planProgress } from "../src/plan-progress.mjs?v=20261225z1";
-import { createOfferSearch, judgeOffer } from "../src/offer-search.mjs?v=20261225z1";
+import { applyStepModel, drawApplyStep, wizardAddress } from "../src/panel-step-apply.mjs?v=20261225z2";
+import { cartRecord, correctedAdditions, planProgress } from "../src/plan-progress.mjs?v=20261225z2";
+import { createOfferSearch, judgeOffer } from "../src/offer-search.mjs?v=20261225z2";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const sellers = [{ sellerIndex: 0, sellerDisplayName: "Seller01", decision: "keep" }, { sellerIndex: 1, sellerDisplayName: "Seller02", decision: "keep" },
@@ -120,6 +120,15 @@ const states = (one) => Object.fromEntries(one.groups.flatMap((group) => group.b
   const full = [[0, 1], [1, 1], [3, 2], [4, 1], [5, 1]];
   one = model(cartPlan, null, seen([...full, [null, 1, { cardName: "Black Lotus" }]], 9), page("cart"));
   assert.deepEqual([one.mode, one.left, one.unknown[0].name, one.newPlan], ["open", 0, "Black Lotus", true], "an unknown card is no match, and never a removal");
+  // The same card in another printing is named as that, with both printings.
+  const other = { ...cartPlan, rows: cartPlan.rows.map((row, index) => (index === 4 ? { ...row, setName: "Modern Masters 2017" } : row)) };
+  one = model(other, null, seen([[0, 1], [null, 1, { sellerName: "Seller02", cardName: "Command Tower", condition: "NM", otherPrintingOf: 4, printing: "#269" }]]), page("cart"));
+  assert.deepEqual([one.unknown, one.newPlan, one.versions], [[], true, [{ name: "Command Tower", meta: "Seller02, NM", text: "1 copy", printing: "#269", planned: "Modern Masters 2017" }]]);
+  {
+    const { Node } = fakeDocument(), root = new Node("div");
+    drawApplyStep(root, one, () => {});
+    assert.match(root.text, /Another printing than planned.*In your cart: #269.*Your plan: Modern Masters 2017/s);
+  }
   // A planned card left the cart: it is missing, and removals wait for it.
   one = model(cartPlan, null, seen([[1, 1], [2, 2], [3, 2], [4, 1], [5, 1]], 9), page("other"));
   assert.deepEqual([one.groups.map((group) => group.id).join(), states(one)["back:Sol Ring"], states(one)["rem:Forest"], one.primary.label], ["add,back,rem", "Show", "Show (later)", "Show Sol Ring"]);
@@ -225,7 +234,7 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
 // /Users/undefined/Offers/Singles and the seller's page answered "wrong page".
 {
   const { SOURCES, state, plain, optimizeCart, buildOfferGroups } = await import("./helpers/december.mjs");
-  const { buildConfirmedPlan } = await import("../src/confirmed-plan.mjs?v=20261225z1");
+  const { buildConfirmedPlan } = await import("../src/confirmed-plan.mjs?v=20261225z2");
   for (const [source, load] of SOURCES) {
     load();
     const plan = plain(await buildConfirmedPlan(state.parsed, optimizeCart(state.parsed.sellers, buildOfferGroups(state.parsed.sellers)), { confirmedAt: "2026-12-25T00:00:00Z" }));

@@ -1,10 +1,10 @@
 // The wants list part of the Cart screen (panel-step-cart.mjs). The model reads the applied wants capture and the app's own
 // quantities; every action goes back to an existing control (see panel-flow.mjs).
-import { chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225z1';
-import { captureAge } from './page-captures.mjs?v=20261225z1';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225z1';
-import { makeVariantKey } from './offer-groups.mjs?v=20261225z1';
-import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261225z1';
+import { chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225z2';
+import { captureAge } from './page-captures.mjs?v=20261225z2';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225z2';
+import { makeVariantKey } from './offer-groups.mjs?v=20261225z2';
+import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261225z2';
 
 // Offered where a list row shows no minimum condition. "Any is fine" stays beside them.
 const CONDITION_CHOICES = ['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'];
@@ -81,6 +81,18 @@ function variantsOf(group, preferences) {
   return [...variants.values()].map(variant => ({ ...variant, text: `${variant.text} · ${panelMoney(variant.price)}`, value: preferences?.[group.cardName]?.[variant.key] || 'any' }));
 }
 
+// KAIKATA reads open wants lists by itself, also in tabs the user is not looking at. A failure there says
+// nothing about what is on screen, so only the tab in front gets the error and its reason.
+function otherTabErrors(errors, { openId, lists, source }) {
+  return errors.map(({ url, text }) => {
+    const id = wantsListIdOf(url);
+    if (!url || (id && id === openId)) return { text, retry: false };
+    const name = lists.find(list => list.id === id)?.name;
+    return { tone: 'info', retry: false, strong: source ? `Your ${source} is fine.` : '',
+      text: `${name ? `The wants list "${name}"` : 'A wants list'} in another Cardmarket tab could not be read. Reload that tab, or close it if you don't need it.` };
+  });
+}
+
 // captures: the view of panel-captures.mjs; its `applied` is the wants list in use for this cart.
 export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, desired = {}, preferences = {}, captures = null,
   accepted = false, editable = true, activePage = {}, cartUrl = '', now = Date.now() } = {}) {
@@ -91,7 +103,7 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
   const targetId = (choosing && (openId || captures.selectedId)) || applied?.capture.data.id || cartIds[0] || (recognized?.kind === 'old' && !openId ? recognized.ids[0] : '') || openId || captures?.selectedId || '';
   const entry = lists.find(list => list.id === targetId);
   const errors = [captures?.saveError && { text: captures.saveError, retry: true }, captures?.error && { text: captures.error, retry: false },
-    ...(captures?.readErrors || []).map(text => ({ text, retry: false }))].filter(Boolean);
+    ...otherTabErrors(captures?.readErrors || [], { openId, lists, source: parsed && (wizard ? 'Wizard result' : 'cart') })].filter(Boolean);
   const base = {
     errors, editable, busy, openId, targetId,
     name: applied?.capture.data.name || entry?.name || (targetId ? `List ${targetId}` : ''),
@@ -260,7 +272,7 @@ export function listChoices(model, run) {
 
 // What must be seen without opening the list: read problems and figures that are not certain.
 export function listAlerts(model, run) {
-  const errors = model.errors.flatMap(error => [alertBox('danger', '', error.text),
+  const errors = model.errors.flatMap(error => [alertBox(error.tone || 'danger', error.strong || '', error.text),
     error.retry && model.editable && button('btn btn-sm btn-outline p-start', 'Try again', () => run('retry'), 'lists-retry')]);
   if (model.mode !== 'read') return errors;
   return [...errors,

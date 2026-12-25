@@ -10,7 +10,8 @@
 //   "reduce"   more copies in the cart than planned    "kept"     exactly the planned copies
 //   "to-add"   planned add, not (all) in the cart      "missing"  planned, but gone or too few
 //   "review"   the plan asks to look at it first
-// `unknown` lists cart rows the plan does not know. They are never removals.
+// `unknown` lists cart rows the plan does not know. They are never removals. `otherPrinting` on one: the
+// plan still needs this card, but in another printing ({ row, printing } of the plan row and of the cart).
 //
 // The whole: "unread" (nothing known for this plan), "unreadable" (the page changed), "open", "done".
 // Totals count copies, not rows.
@@ -28,7 +29,8 @@ export function planProgress(plan, record) {
   const unknown = [];
   for (const row of record.rows) {
     if (Number.isInteger(row.row) && plan.rows[row.row]) inCart.set(row.row, (inCart.get(row.row) || 0) + copies(row.quantity));
-    else unknown.push({ sellerName: String(row.sellerName || ""), cardName: String(row.cardName || ""), condition: String(row.condition || ""), unitPrice: row.unitPrice ?? null, cart: copies(row.quantity) });
+    else unknown.push({ sellerName: String(row.sellerName || ""), cardName: String(row.cardName || ""), condition: String(row.condition || ""), unitPrice: row.unitPrice ?? null, cart: copies(row.quantity),
+      ...(plan.rows[row.otherPrintingOf] ? { otherPrinting: { row: row.otherPrintingOf, printing: String(row.printing || "") } } : {}) });
   }
 
   const totals = { ...EMPTY_TOTALS };

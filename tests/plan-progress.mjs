@@ -5,13 +5,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { __testing } from "../src/app.mjs";
-import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225z1";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z1";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z1";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z1";
-import { planProgress } from "../src/plan-progress.mjs?v=20261225z1";
-import { classifyCartRead } from "../src/panel-step-cart.mjs?v=20261225z1";
-import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261225z1";
+import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225z2";
+import { anyPrintingListings, buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z2";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z2";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z2";
+import { planProgress } from "../src/plan-progress.mjs?v=20261225z2";
+import { classifyCartRead } from "../src/panel-step-cart.mjs?v=20261225z2";
+import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261225z2";
 
 const { state, buildOfferGroups, optimizeCart } = __testing;
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
@@ -62,14 +62,14 @@ await test("fact 2: in Check, the first read of the real cart does not replace a
   assert.equal(classifyCartRead({ ...args, step: "verify" }), "check");
 });
 
-await test("fact 3: a Wizard plan without useful stock has an estimated total and a saving line", async () => {
+await test("fact 3: a Wizard plan without useful stock has the Wizard's own total and a saving line", async () => {
   const groups = buildOfferGroups(wizard.sellers);
   state.desiredQuantityByCard = Object.fromEntries(groups.map((group) => [group.cardName, group.requiredQuantity]));
   const run = (options) => optimizeWithCandidates({ cart: { sellers: wizard.sellers, offerGroups: groups }, optimize: optimizeCart, ...options }).result;
-  assert.equal(run({}).totalIncomplete, true, "website and app tab: fees stay unknown");
+  assert.equal(run({}).totalIncomplete, false, "the Wizard's shipping price includes the trustee fee");
   const result = run({ estimateTrustee: true });
   assert.equal(result.totalIncomplete, false);
-  assert.equal(result.estimated, true);
+  assert.equal(result.estimated, false);
   assert.ok(Number.isFinite(result.savings), `savings is ${result.savings}`);
 });
 
@@ -168,6 +168,39 @@ await test("a row the plan does not know is not in this plan, never a removal", 
   }
   const other = progressOf(smallPlan([planRow()]), [...now(cartItem()), { name: "Seller99", items: [cartItem()] }]);
   assert.deepEqual([other.state, other.unknown[0].sellerName], ["open", "Seller99"]);
+});
+
+// 25 Dec 2026: the plan bought Cavern of Souls from Modern Masters 2017, #269 went into the cart instead:
+// same seller, condition and price, and the wants list takes any printing.
+await test("another printing counts where the list takes any and all else is equal", () => {
+  const planned = (extra) => planRow({ cardName: "Cavern of Souls", normalizedCardName: "cavern of souls", articleId: "1", productId: "296000", setName: "Modern Masters 2017", language: "English", foil: false, unitPrice: 45, decision: "add", quantity: 0, addQuantity: 1, ...extra });
+  const bought = (extra) => cartItem({ cardName: "Cavern of Souls", articleId: "2", productId: "718000", setName: "#269", language: "English", foil: false, signed: false, altered: false, price: "45,00 €", ...extra });
+  const see = (row, item) => { const plan = smallPlan([row]), one = progressOf(plan, now(...[item].flat())); return [one.state, one.rows[0].cart, one.unknown.map((entry) => entry.otherPrinting || null)]; };
+  const told = [{ row: 0, printing: "#269" }];
+  assert.deepEqual(see(planned({ anyPrinting: true }), bought()), ["done", 1, []]);
+  assert.deepEqual(see(planned({ anyPrinting: true, cardName: "Cavern of Souls (V.1)", normalizedCardName: "cavern of souls v 1" }), bought({ cardName: "Cavern of Souls (V.2)" })), ["done", 1, []]);
+  assert.deepEqual(see(planned({ anyPrinting: true, unitPrice: 50, currentUnitPrice: 45 }), bought()), ["done", 1, []], "at today's price");
+  assert.deepEqual(see(planned(), bought()), ["open", 0, told], "the list did not say any printing, or nobody knows");
+  for (const other of [{ price: "45,01 €" }, { condition: "EX" }, { condition: "" }, { language: "German" }, { language: "" }, { foil: true }, { signed: true }, { signed: undefined }]) {
+    assert.deepEqual(see(planned({ anyPrinting: true }), bought(other)), ["open", 0, told], JSON.stringify(other));
+  }
+  // Only as many copies as the plan is short of; the rest is not needed.
+  assert.deepEqual(see(planned({ anyPrinting: true }), [bought(), bought({ articleId: "3" })]), ["open", 1, [null]]);
+  const right = bought({ articleId: "1", productId: "296000", setName: "Modern Masters 2017" });
+  for (const items of [[right, bought()], [bought(), right]]) assert.deepEqual(see(planned({ anyPrinting: true }), items), ["open", 1, [null]], "the planned copy comes first");
+  assert.deepEqual(see(planned({ anyPrinting: true }), bought({ cardName: "Cavern" })), ["open", 0, [null]], "another card");
+});
+
+await test("which plan rows may be any printing", async () => {
+  const group = (productPath, cardName = "Card") => ({ cardName, selectedWant: productPath && { productPath } });
+  const allocations = [{ demandIndex: 0, sellerIndex: 0, itemIndex: 0 }, { demandIndex: 1, sellerIndex: 0, itemIndex: 1 }, { demandIndex: 2, sellerIndex: 0, itemIndex: 1 }, { demandIndex: 0, sellerIndex: 1, itemIndex: "cand:7" }];
+  const selectedOffers = [{ sellerIndex: 0, itemIndex: 0, articleId: "5" }];
+  const keys = (groups, preferences) => [...anyPrintingListings({ allocations, selectedOffers }, groups, preferences)].sort();
+  const groups = [group("any"), group("any", "B"), group("product", "C")];
+  assert.deepEqual(keys(groups), ["0:0", "0:cand:5", "1:cand:7"], "a copy that also serves a row with one version is not free");
+  assert.deepEqual(keys(groups, { Card: { x: "any" } }).length, 3);
+  assert.deepEqual(keys(groups, { Card: { x: "exclude" } }), []);
+  assert.deepEqual([keys(null), keys([group(null), group(null), group(null)])], [[], []], "no wants list");
 });
 
 await test("a similar seller name is another seller", () => {

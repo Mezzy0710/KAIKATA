@@ -1,14 +1,20 @@
 // Apply screen of the side panel: what still has to happen in the Cardmarket cart, in order, and the one
 // next press. KAIKATA opens the pages; the user presses Cardmarket's own buttons.
 // Pure model + DOM. What is in the cart comes from planProgress() alone, never from a press here.
-import { normalizeSellerName } from './candidates.mjs?v=20261225z1';
-import { conditionCode } from './panel-step-cart.mjs?v=20261225z1';
-import { conditionPill, svgIcon } from './panel-icons.mjs?v=20261225z1';
-import { alertBox, button, cardmarketUrl, count, el, keyNumber, mountView, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z1';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z2';
+import { conditionCode } from './panel-step-cart.mjs?v=20261225z2';
+import { conditionPill, svgIcon } from './panel-icons.mjs?v=20261225z2';
+import { alertBox, button, cardmarketUrl, count, el, keyNumber, mountView, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z2';
 
 const HAND = "You press Cardmarket's own button. This buys nothing";
 // "Nykthos, Shrine to Nyx" → "Nykthos": a button has one line.
 const shortName = name => name.split(/,| \/\/ /)[0];
+
+// "Modern Masters 2017" or "#232", whatever is known of a plan row.
+function printingOf(row) {
+  const set = String(row?.setName || row?.expansion || '').trim(), collector = String(row?.collectorNumber || '').replace(/^#/, '');
+  return set && !set.startsWith('#') ? set : collector ? `#${collector}` : set;
+}
 
 // Where the user finds their Wizard result again. Only a Wizard page of Cardmarket is ever opened.
 export function wizardAddress(plan, ...known) {
@@ -111,7 +117,9 @@ export function applyStepModel({ plan, progress, checked = false, search = null,
     // Cards of the Wizard result the plan buys elsewhere. Of several copies the plan keeps, one leaves later.
     untick: waitsForWizard ? rows.filter(row => row.decision !== 'add' && !seen(row).keep).map(row => note({ ...row, sellerName: seen(row).sellerName }, count(Number(row.quantity) || 1, 'copy', 'copies'))) : [],
     review: progress.rows.filter(row => row.state === 'review').map(row => note(row, 'Check it')),
-    unknown: progress.unknown.map(row => note(row, count(row.cart, 'copy', 'copies'))), newPlan: editable && progress.unknown.length > 0
+    // The same card, but not the printing the plan buys: said by name, or it looks like a card KAIKATA missed.
+    versions: progress.unknown.filter(row => row.otherPrinting).map(row => ({ ...note(row, count(row.cart, 'copy', 'copies')), printing: row.otherPrinting.printing, planned: printingOf(plan.rows[row.otherPrinting.row]) })),
+    unknown: progress.unknown.filter(row => !row.otherPrinting).map(row => note(row, count(row.cart, 'copy', 'copies'))), newPlan: editable && progress.unknown.length > 0
   };
 
   // ── the next press ──
@@ -194,6 +202,9 @@ export function drawApplyStep(root, model, run) {
         el('div', 'list', ...model.untick.map(row => el('div', 'item', el('span', 'p-min', el('span', '', row.name), el('span', 'meta p-block', row.meta)), el('span', 'end p-hint', row.text))))),
       ...model.groups.map(group => el('div', 'p-stack a-group', heading(group.title, group.hint), el('div', 'p-sellers a-sellers', ...group.blocks.map(block => blockNode(block, run))))),
       notes('Look at these yourself', 'not every detail could be read', model.review),
+      model.versions.length > 0 && el('div', 'p-stack', heading('Another printing than planned', 'swap it, or plan again'),
+        el('div', 'list', ...model.versions.map(row => el('div', 'item', el('span', 'p-min', el('span', '', row.name), el('span', 'meta p-block', row.meta),
+          el('span', 'meta p-block', `In your cart: ${row.printing || 'another printing'}`), el('span', 'meta p-block', `Your plan: ${row.planned || 'a different one'}`)), el('span', 'end p-hint', row.text))))),
       notes('Not in this plan', 'KAIKATA leaves them alone', model.unknown),
       model.newPlan && button('btn btn-outline', 'Use this cart for a new plan', () => run('new-plan'), 'apply-new-plan')
     ];

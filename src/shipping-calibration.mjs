@@ -32,7 +32,7 @@
 // therefore at most its current weight (wants-page candidates can exceed it, see 2.).
 // Exception: threshold offers ("Free shipping over 100€"). Those only exist *because*
 // the cart value is high and would wrongly make smaller subsets free, so they are ignored.
-import { TRACKED_VALUE_THRESHOLD, estimateShipmentWeight, normalizeCountryForLookup } from "./shipping.mjs?v=20261225z1";
+import { TRACKED_VALUE_THRESHOLD, estimateShipmentWeight, normalizeCountryForLookup, recordPaysFullTrusteeRate } from "./shipping.mjs?v=20261225z2";
 
 const PRICE_EPSILON = 0.005;
 const PRICED_LINE = /^(.*?)\s*\(\s*([\d.,]+)\s*€\s*\)\s*(?:max\.?\s*weight:?\s*([\d.,]+)\s*g)?\s*$/i;
@@ -212,7 +212,9 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
         tracked: rule.tracked,
         isLetter: rule.isLetter,
         maxWeightG: cartWeight,
-        maxValue: rule.maxValue
+        maxValue: rule.maxValue,
+        // At the table's price it is the table's method, which decides the trustee rate.
+        fullTrusteeRate: tableRow && Math.abs(price - tablePrice) < PRICE_EPSILON ? recordPaysFullTrusteeRate(tableRow) : undefined
       }));
       if (tablePrice === null || price < tablePrice - PRICE_EPSILON) {
         corrections.push({ country: tableCountry, sellerName: seller.sellerName, method: rule.label, maxWeightG: cartWeight, tablePrice, observedPrice: price, kind: "category_cheaper" });
@@ -251,8 +253,8 @@ function cheapestCategoryRow(rows, rule, cartWeight) {
     .reduce((best, row) => (!best || Number(row.price) < Number(best.price) ? row : best), null);
 }
 
-function makeRow({ country, sellerIndex, method, price, tracked, isLetter, maxWeightG, maxValue }) {
-  const raw = { method, tracked, max_value: maxValue, max_weight_g: maxWeightG, price, is_letter: isLetter, observedInCart: true };
+function makeRow({ country, sellerIndex, method, price, tracked, isLetter, maxWeightG, maxValue, fullTrusteeRate }) {
+  const raw = { method, tracked, max_value: maxValue, max_weight_g: maxWeightG, price, is_letter: isLetter, observedInCart: true, ...(typeof fullTrusteeRate === "boolean" ? { full_trustee_rate: fullTrusteeRate } : {}) };
   return {
     id: `cart-${sellerIndex}-${normalizeMethod(method).replace(/\s+/g, "-")}`,
     country,
