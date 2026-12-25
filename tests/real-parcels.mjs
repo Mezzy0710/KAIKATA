@@ -22,16 +22,29 @@ const { parcelCosts } = extension.CartforgeMatching, AT = "2026-12-24T12:00:00.0
 const PAGE = await read("fixtures/wants-page-sample.html"), URL_OF = "https://www.cardmarket.com/en/Magic/Users/SomeSeller/Offers/Singles?idWantslist=90000001";
 const offersWith = (sign) => plain(extension.CartforgeWantsParser.parseWantsPage(PAGE.replace('<div class="price-container">', `<div class="price-container">${sign}`), URL_OF, AT).offers);
 
-await test("the sign for tracked shipping is read beside the price, and its absence changes nothing", () => {
+await test("the signs about shipping are read as Cardmarket words them, and their absence changes nothing", () => {
   const plainOffers = offersWith("");
-  assert.ok(plainOffers.length > 1 && plainOffers.every((offer) => !("trackedOnly" in offer)));
-  for (const attribute of ["title", "aria-label", "data-bs-original-title", "data-bs-title"]) {
-    const offers = offersWith(`<span class="fonticon-x" ${attribute}="This seller only offers tracked shipping"></span>`);
-    assert.deepEqual(offers.map((offer) => offer.trackedOnly === true), offers.map((_, index) => index === 0), attribute);
-    const { trackedOnly, ...rest } = offers[0];
-    assert.deepEqual(rest, plainOffers[0], "nothing else of the row changes");
+  assert.ok(plainOffers.length > 1 && plainOffers.every((offer) => !("trackedOnly" in offer) && !("unavailable" in offer)));
+  const places = [(sign) => offersWith(sign), (sign) => plain(extension.CartforgeWantsParser.parseWantsPage(PAGE.replace(/(<div class="col-seller[^>]*>)/, `$1${sign}`), URL_OF, AT).offers)];
+  for (const [text, field] of [["Only &lt;strong&gt;tracked shipping&lt;/strong&gt; to Germany.", "trackedOnly"], ["Untracked shipping is not eligible from this seller.", "trackedOnly"],
+    ["You cannot buy the offered item, because the seller does not ship to your country. Choose another one.", "unavailable"]]) {
+    for (const attribute of ["aria-label", "data-bs-original-title"]) for (const place of places) {
+      const [first, ...others] = place(`<span class="fonticon-x" ${attribute}="${text}"></span>`);
+      assert.deepEqual(first, { ...plainOffers[0], [field]: true }, `${text} ${attribute}`);
+      assert.deepEqual(others, plainOffers.slice(1));
+    }
   }
-  assert.ok(offersWith('<span title="Offers untracked shipping"></span>').every((offer) => !offer.trackedOnly));
+  for (const text of ["Offers untracked shipping", "Only untracked shipping", "Tracked shipping"]) assert.deepEqual(offersWith(`<span title="${text}"></span>`), plainOffers, text);
+});
+await test("an offer of a seller who does not ship here reaches no plan", async () => {
+  const { stockCaptures } = await import("../src/candidates-flow.mjs?v=20261225z4"), before = state.candidateSellers;
+  const own = { sellerName: "Fresh01", offers: [{ idArticle: "1" }, { idArticle: "2", unavailable: true }] }, other = { sellerName: "Fresh02", offers: [{ idArticle: "3" }] };
+  state.candidateSellers = [own, other];
+  const [first, second] = stockCaptures();
+  assert.deepEqual(first.offers.map((offer) => offer.idArticle), ["1"]);
+  assert.equal(second, other);
+  assert.equal(stockCaptures()[0], first, "the same object, or every look would count as new stock");
+  state.candidateSellers = before;
 });
 
 const untracked = (record) => !(record.tracked === true || record.tracked === "tracked");

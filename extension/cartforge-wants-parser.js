@@ -240,16 +240,29 @@
     return Number(count) === 0 && parseEuro(amount[1]) === 0;
   }
 
-  // Some sellers ship nothing untracked. Other tools read that from a sign beside the price; none of the saved
-  // pages has one, so only its words count, and a row without them says nothing.
-  const showsTrackedOnly = (row) => findAll(row, hasClass("price-container")).some((prices) => findAll(prices, (node) => Object.entries(node.attrs || {})
-    .some(([name, value]) => /^(title|aria-label|data-(bs-)?(original-)?title)$/.test(name) && /tracked shipping/i.test(value) && !/untracked shipping/i.test(value))).length > 0);
+  // What the signs of an offer say about shipping, as tooltips anywhere in its row. The wordings are from a card's
+  // page (Dec 2026); on a seller's page none was seen yet. A row without a sign says nothing.
+  //   "Only <strong>tracked shipping</strong> to Germany."  "Untracked shipping is not eligible from this seller."
+  //   "You cannot buy the offered item, because the seller does not ship to your country."
+  const TRACKED_ONLY = /\bonly\b.*\btracked shipping|\buntracked shipping is not\b/i;
+  const NOT_SHIPPED = /\bdoes not ship to your country\b/i;
+  const SHIPPING_SIGN = /^(title|aria-label|data-(bs-)?(original-)?title)$/;
+  const signTexts = (row) => findAll(row, (node) => Boolean(node.attrs)).flatMap((node) => Object.entries(node.attrs)
+    .filter(([name]) => SHIPPING_SIGN.test(name)).map(([, value]) => clean(String(value).replace(/<[^>]*>/g, " "))));
+  function shippingSigns(row) {
+    const texts = signTexts(row);
+    return {
+      ...(texts.some((text) => TRACKED_ONLY.test(text)) ? { trackedOnly: true } : {}),
+      ...(texts.some((text) => NOT_SHIPPED.test(text)) ? { unavailable: true } : {})
+    };
+  }
 
   function parseRow(row, context) {
     const idArticle = String(row.attrs.id || "").replace(/^stockRow/, "");
     const info = find(row, hasClass("col-sellerProductInfo")) || row;
     const link = find(info, (node) => node.tag === "a" && /\/Products\/Singles\//.test(node.attrs.href || ""));
-    const tooltips = findAll(info, (node) => node !== link && Boolean(tooltipOf(node))).map(tooltipOf);
+    const tooltips = findAll(info, (node) => node !== link && Boolean(tooltipOf(node))).map(tooltipOf)
+      .filter((value) => !/\bshipping\b|\bship to\b/i.test(value));
 
     // Classify tooltip values; fall back to their documented order
     // (expansion, rarity, condition, language, extras).
@@ -276,7 +289,7 @@
     return {
       ...(productId ? { productId } : {}),
       // Preserve the legacy quantity fallback, but never certify it for watch rules.
-      ...(showsTrackedOnly(row) ? { trackedOnly: true } : {}),
+      ...shippingSigns(row),
       ...(!/^[1-9]\d*$/.test(stockText) ? { stockUnknown: true } : {}),
       idArticle,
       sellerName: context.sellerName,
@@ -414,6 +427,7 @@
     parseHtml,
     parseWantsPage,
     walkWantsPages,
+    shippingSigns,
     pageUrlFor,
     parseEuro,
     normalizeCondition

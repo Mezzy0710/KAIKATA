@@ -36,7 +36,14 @@ const appliedListId = () => applied.parsed === state.parsed && state.activeDeman
 // moment of use: the captures in memory can still be those of the list used before.
 export function stockCaptures() {
   const listId = appliedListId();
-  return listId ? state.candidateSellers.filter((capture) => String(capture.wantsListId || "") === listId) : state.candidateSellers;
+  return (listId ? state.candidateSellers.filter((capture) => String(capture.wantsListId || "") === listId) : state.candidateSellers).map(buyable);
+}
+// Offers of sellers who do not ship here reach no plan. The same capture always gives the same object (planBasis).
+const buyableOf = new WeakMap();
+function buyable(capture) {
+  if (!capture?.offers?.some((offer) => offer?.unavailable === true)) return capture;
+  if (!buyableOf.has(capture)) buyableOf.set(capture, { ...capture, offers: capture.offers.filter((offer) => offer?.unavailable !== true) });
+  return buyableOf.get(capture);
 }
 // The Wizard results beside the imported one. They belong to the order, not to the seller stock: a
 // plan "with the cart only" uses them too. A cart takes none: Cardmarket may give copies in a cart a
