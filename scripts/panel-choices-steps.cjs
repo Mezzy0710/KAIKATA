@@ -17,21 +17,24 @@ module.exports = async function choiceSteps({ panel, openPanel, waitOpen, check,
   const totalIs = (amount) => panel.waitForFunction((expected) => document.querySelector('#panelPlanView .p-key')?.textContent.includes(expected), `€${amount.toFixed(2)}`, { timeout: 20000 });
   const cents = (value) => Math.round(value * 100);
   const stored = () => panel.evaluate(async (key) => (await chrome.storage.local.get(key))[key]?.plan, PLAN_KEY);
-  // The offer that raises the total least; opens its seller.
-  const cheapestSwap = async () => {
+  // The offer that raises the total least, or the one with this key; opens its seller.
+  const cheapestSwap = async (key = '') => {
     await view.locator('.o-use').first().waitFor({ state: 'attached' });
     await panel.waitForFunction(() => [...document.querySelectorAll('#panelPlanView .o-choice')].filter((row) => /Swap|Keep/.test(row.textContent)).every((row) => /€/.test(row.querySelector('.o-diff').textContent)), null, { timeout: 30000 });
-    return view.evaluate((root) => {
+    return view.evaluate((root, wanted) => {
       const rows = [...root.querySelectorAll('.o-choice')].filter((row) => row.querySelector('.o-use')?.textContent.trim().match(/^(Swap|Keep)$/));
       const price = (row) => { const found = row.querySelector('.o-diff').textContent.match(/([+−]?)€(\d+\.\d\d)/); return Number(found[2]) * (found[1] === '−' ? -1 : 1); };
-      const row = rows.filter((one) => price(one) > 0).sort((a, b) => price(a) - price(b))[0];
+      const row = rows.filter((one) => (wanted ? one.querySelector('.o-use').dataset.key === wanted : price(one) > 0)).sort((a, b) => price(a) - price(b))[0];
       if (!row) return null;
       for (let at = row; at !== root; at = at.parentElement) if (at.matches('details')) at.open = true;
-      row.querySelector('.o-use').dataset.e2e = 'swap';
-      return { price: price(row), row: row.textContent };
-    });
+      return { price: price(row), row: row.textContent, key: row.querySelector('.o-use').dataset.key };
+    }, key);
   };
-  const pressSwap = () => view.locator('[data-e2e="swap"]').click();
+  // By its key: the exact calculation still puts in figures, and each of them draws the rows again.
+  const pressSwap = ({ key }) => view.locator(`[data-key="${key}"]`).click();
+  const proven = () => view.getByText('Checked: no cheaper plan with these offers').waitFor({ timeout: 30000 });
+  // After the plan the solver works out the swap figures, for at most a minute; then its worker is gone.
+  const oneWorker = async () => { for (let left = 150; left && panel.workers().length !== 1; left -= 1) await panel.waitForTimeout(500); return panel.workers().length; };
 
   await panel.evaluate(async (payload) => chrome.storage.local.set({ cartforgeIncomingCartV1: { payload } }), JSON.parse(fs.readFileSync(FIXTURE, 'utf8').replace(/^\s*CARTFORGE_CART=/, '')));
   await panel.waitForFunction(() => /23 sellers/.test(document.querySelector('#panelCartView')?.textContent || ''), null, { timeout: 15000 });
@@ -42,8 +45,9 @@ module.exports = async function choiceSteps({ panel, openPanel, waitOpen, check,
   check('price against shipments: the three plans of the September cart', JSON.stringify(await dial()) === '["13 cheapest *","12 +€3.00","11 +€24.24"]', JSON.stringify(await dial()));
   check('the search runs beside the panel', panel.workers().length >= 1, String(panel.workers().length));
   check('the figures are read out in words, never as "the best"', await view.locator('.p-dial button').nth(1).getAttribute('aria-label') === '12 shipments, €3.00 more than the cheapest found' && !/\bbest\b/i.test(await view.innerText()));
-  await view.getByText('Checked: no cheaper plan with these offers').waitFor({ timeout: 30000 });
-  check('the exact calculation runs in the extension and ends', panel.workers().length === 1, String(panel.workers().length));
+  await proven();
+  const workers = await oneWorker();
+  check('the exact calculation runs in the extension and ends', workers === 1, String(workers));
   const cheapest = await total();
   await shots(panel, 'step-2-plan-choices');
 
@@ -56,9 +60,10 @@ module.exports = async function choiceSteps({ panel, openPanel, waitOpen, check,
   const offer = await cheapestSwap(), before = await total();
   check('offers show what the swap changes', Boolean(offer), 'no Swap button');
   await shots(panel, 'step-2-plan-offers');
-  await pressSwap();
+  await pressSwap(offer);
   await view.locator('.p-own').waitFor({ timeout: 20000 });
   await view.locator('.p-dial').waitFor({ timeout: 30000 });
+  await proven();
   const swapped = await total();
   check('a swap never costs more than its figure', cents(swapped - before) <= cents(offer.price), `${before} → ${swapped}, shown ${offer.price}, ${offer.row}`);
   check('the choice is named with an undo', /1 choice of yours/.test(await text('.p-own')) && /Undo it/.test(await text('.p-own')), await text('.p-own'));
@@ -67,7 +72,7 @@ module.exports = async function choiceSteps({ panel, openPanel, waitOpen, check,
   await view.locator('.p-own button').click();
   await totalIs(before);
   check('undo goes back to the cent', cents(await total()) === cents(before) && await view.locator('.p-own').count() === 0);
-  await cheapestSwap(); await pressSwap();
+  await pressSwap(await cheapestSwap(offer.key));
   await view.locator('.p-own').waitFor({ timeout: 20000 });
   await totalIs(swapped);
 
@@ -87,12 +92,12 @@ module.exports = async function choiceSteps({ panel, openPanel, waitOpen, check,
 
   // Changing a confirmed plan asks first, like "Change and re-plan".
   await panel.click('.seg[data-stage="plan"]'); await waitOpen('plan');
-  await cheapestSwap(); await pressSwap();
+  await pressSwap(await cheapestSwap());
   await panel.locator('[role="alertdialog"]').waitFor();
   await panel.click('#panelKeepPlan');
   check('a swap on a confirmed plan asks, Keep changes nothing', (await stored())?.optimizationSessionId === plan.optimizationSessionId && cents(await total()) === cents(swapped), `${await total()}`);
-  await view.locator('[data-e2e="swap"]').or(view.locator('.o-use')).first().waitFor({ state: 'attached' });
-  await cheapestSwap(); await pressSwap();
+  await view.locator('.o-use').first().waitFor({ state: 'attached' });
+  await pressSwap(await cheapestSwap());
   await panel.locator('[role="alertdialog"]').waitFor();
   await panel.click('#panelClearPlan');
   await panel.waitForFunction(() => /2 choices of yours/.test(document.querySelector('#panelPlanView .p-own')?.textContent || ''), null, { timeout: 20000 });
