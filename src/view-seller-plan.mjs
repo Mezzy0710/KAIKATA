@@ -1,19 +1,19 @@
 // The per-seller card: add/cut lists, plan card, offer row.
 import { escapeHtml, escapeAttribute } from "./utils.mjs";
-import { formatMoney } from "./parser.mjs?v=20261225z1";
-import { wantsPageUrl } from "./candidates.mjs?v=20261225z1";
-import { sellerCartCuts } from "./plan-cuts.mjs?v=20261225z1";
-import { offerSubtotal, roundMoney, countryFlag, formatEstimatedMoney } from "./format.mjs?v=20261225z1";
-import { estimateShipmentWeight, SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225z1";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225z1";
-import { tooltipChip } from "./view-helpers.mjs?v=20261225z1";
+import { formatMoney } from "./parser.mjs?v=20261225z2";
+import { wantsPageUrl } from "./candidates.mjs?v=20261225z2";
+import { sellerCartCuts } from "./plan-cuts.mjs?v=20261225z2";
+import { offerSubtotal, roundMoney, countryFlag, formatEstimatedMoney } from "./format.mjs?v=20261225z2";
+import { estimateShipmentWeight, SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225z2";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225z2";
+import { tooltipChip } from "./view-helpers.mjs?v=20261225z2";
 import {
   enrichOfferWithReference,
   referenceDeltaTitle,
   getReferenceData,
   formatReferenceMoney
-} from "./reference-prices.mjs?v=20261225z1";
-import { state } from "./app-context.mjs?v=20261225z1";
+} from "./reference-prices.mjs?v=20261225z2";
+import { state } from "./app-context.mjs?v=20261225z2";
 
 // Chosen wants-page offers for this seller: what to add to the Cardmarket cart.
 export function sellerAddTemplate(seller, offers) {
@@ -51,9 +51,9 @@ export function sellerPlanTemplate(seller, sellerIndex, displayNumber, offers, s
   const trusteeTotal = sellerCost?.trusteeFeeValue ?? 0;
   const fixedTotal = sellerCost?.totalCost ?? (shippingTotal + feeTotal + trusteeTotal);
   const displayTotal = Number.isFinite(fixedTotal) ? roundMoney(cardTotal + fixedTotal) : Number.POSITIVE_INFINITY;
-  // Wizard costs that had to be estimated: a changed shipment, the fee the Wizard does not report.
+  // Wizard costs that had to be estimated: a changed shipment and its fee.
   const shippingText = `${formatMoney(shippingTotal)}${sellerCost?.shippingEstimated ? " (estimate)" : ""}`;
-  const trusteeText = seller.trusteeUnknown ? "Unknown" : `${formatMoney(trusteeTotal)}${seller.trusteeEstimated ? " (estimate)" : ""}`;
+  const trusteeText = seller.trusteeUnknown ? "Unknown" : `${formatMoney(trusteeTotal)}${seller.trusteeEstimated || (state.optimizationResult?.estimated && sellerCost?.trusteeSource === "estimated_rule") ? " (estimate)" : ""}`;
   const shippingMethod = sellerCost?.shippingMethod || seller.shippingMethod || "Unknown shipping";
   const trackingLabel = sellerCost?.trackingStatus || seller.trackingStatus || "unknown";
   const itemCount = offers.reduce((sum, offer) => sum + Number(offer.requiredQuantity || offer.quantity || 1), 0);

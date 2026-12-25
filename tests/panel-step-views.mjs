@@ -3,21 +3,20 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225z1';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225z1';
-import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225z1';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225z2';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225z2';
+import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225z2';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
-import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225z1';
-import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225z1';
-import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225z1';
-import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225z1';
-import { stepSummary } from '../src/panel-steps.mjs?v=20261225z1';
-import { withEstimatedTrustee } from '../src/seller-cost.mjs?v=20261225z1';
+import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225z2';
+import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225z2';
+import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225z2';
+import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225z2';
+import { stepSummary } from '../src/panel-steps.mjs?v=20261225z2';
 import { __testing } from '../src/app.mjs';
-import { state, ui } from '../src/app-context.mjs?v=20261225z1';
+import { state, ui } from '../src/app-context.mjs?v=20261225z2';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225z1';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225z2';
 
 const { optimizeCart } = __testing;
 ui.render = () => {};
@@ -55,7 +54,7 @@ cart = cartStepModel({ activePage: page('cart'), notice: changed });
 assert.deepEqual([cart.notice, cart.hint], [changed, false], 'a changed page is an error, not an empty state');
 
 const cartRead = cartStepModel({ parsed, activePage: page('other') });
-assert.deepEqual([cartRead.total, cartRead.label, cartRead.estimate, cartRead.shipments], ['€336.53', 'your cart now', false, 10]);
+assert.deepEqual([cartRead.total, cartRead.label, cartRead.shipments], ['€336.53', 'your cart now', 10]);
 assert.deepEqual(cartRead.results, { text: 'Cart read', age: '', add: '', dropped: '' });
 assert.equal(cartRead.sellers.length, 10);
 assert.deepEqual([cartRead.sellers[4].name, cartRead.sellers[4].country, cartRead.sellers[4].total], ['Seller06', 'Italy', '€17.88']);
@@ -171,8 +170,18 @@ assert.equal(absent.absentTitle, '2 cards on your list are not in this cart');
 assert.equal(absent.primary.disabled, false);
 assert.equal(applyWith({}, absentData).demandGroups.filter(group => !group.notOnList).length, 1, 'the other groups are cart cards the list does not name');
 assert.equal(absent.kept.length, applyWith({}, absentData).demandGroups.length - 1, 'and they are shown');
-assert.deepEqual(lists({ captures: view({ saveError: 'Not saved.', readErrors: ['An open wants list could not be read.'] }) }).errors,
-  [{ text: 'Not saved.', retry: true }, { text: 'An open wants list could not be read.', retry: false }]);
+assert.deepEqual(lists({ captures: view({ saveError: 'Not saved.', readErrors: [{ text: 'Could not look.' }] }) }).errors,
+  [{ text: 'Not saved.', retry: true }, { text: 'Could not look.', retry: false }]);
+// A list in another tab never looks like a problem with what is on screen; in the tab in front it is one.
+{
+  const readErrors = [{ url: 'https://www.cardmarket.com/en/Magic/Wants/77', text: 'This wants list could not be read. Reload that tab.' }];
+  const errors = (extra) => lists({ captures: view({ readErrors }), ...extra }).errors;
+  const [other] = errors({ parsed: { sellers: [], source: 'wizard-capture' } });
+  assert.deepEqual([other.tone, other.strong], ['info', 'Your Wizard result is fine.']);
+  assert.match(other.text, /^A wants list in another Cardmarket tab could not be read\. Reload that tab, or close it/);
+  assert.equal(errors({ parsed: { sellers: [] } })[0].strong, 'Your cart is fine.');
+  assert.deepEqual(errors({ activePage: { type: 'wants-list', url: readErrors[0].url } }), [{ text: readErrors[0].text, retry: false }]);
+}
 assert.deepEqual(lists(applyWith({}, { ...listData, warnings: ['Row count differs.'] })).notes, ['Row count differs.']);
 // Quantities: editable while the step is current or reopened for editing, read-only when finished.
 assert.ok(list.rows.filter(row => row.qtyKey).every(row => row.editQty));
@@ -184,15 +193,15 @@ assert.equal(lists({ ...applyWith({}), captures: view({ ...applyWith({}).capture
 
 const wizardData = parseWith(/wizard/i, 'wizard-results.html', 'https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard/Result');
 const wizard = parseExtractedCartPayload(JSON.stringify(wizardCaptureToCartPayload({ data: wizardData, sourceUrl: 'x' })), shipping).parsed;
-// The Wizard leaves out the trustee fee: Cart shows the total the plan compares with, marked.
+// The Wizard's own total: its shipping prices include the trustee fee.
 const wizardRead = cartStepModel({ parsed: wizard });
-assert.deepEqual([wizardRead.total, wizardRead.label, wizardRead.estimate, wizardRead.shipments], ['€337.17', 'your Wizard result', true, 10]);
-assert.equal(stepSummary('cart', { parsed: wizard }), 'Cart · 12 cards · 10 sellers · €337.17 (estimate)');
+assert.deepEqual([wizardRead.total, wizardRead.label, wizardRead.shipments], ['€336.28', 'your Wizard result', 10]);
+assert.equal(stepSummary('cart', { parsed: wizard }), 'Cart · 12 cards · 10 sellers · €336.28');
 assert.equal(wizardRead.total, panelMoney(wizardRead.sellers.reduce((sum, seller) => sum + Number(seller.total.slice(1)), 0)), 'the seller rows add up to it');
 {
   state.shippingData = shipping;
   state.desiredQuantityByCard = buildDefaultDesiredQuantities(buildOfferGroups(wizard.sellers));
-  const result = optimizeCart(withEstimatedTrustee(wizard.sellers), buildOfferGroups(wizard.sellers));
+  const result = optimizeCart(wizard.sellers, buildOfferGroups(wizard.sellers));
   assert.equal(wizardRead.total, panelMoney(result.comparisonTotal), 'the plan without stock compares with the same total');
 }
 // The screen: source, key number, results read, questions, folds, one button.

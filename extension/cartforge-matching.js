@@ -67,6 +67,14 @@
     return Boolean(left.name) && left.name === right.name && DETAILS.every((field) => fieldMatches(left[field], right[field]));
   }
 
+  // Another printing, equal in everything else. Here a detail the cart page does not show counts as different.
+  const baseName = (name) => name.replace(/ v \d+$/, "");
+  const differ = (left, right) => Boolean(left && right && left !== right);
+  const otherVersion = (left, right) => baseName(left.name) === baseName(right.name)
+    && (differ(left.collector, right.collector) || differ(left.productId, right.productId) || left.name !== right.name);
+  const equalApartFromPrinting = (left, right) => ["condition", "language"].every((field) => left[field] && left[field] === right[field])
+    && ["foil", "signed", "altered"].every((field) => left[field] === (right[field] || "false"));
+
   function describe(row) {
     return {
       articleId: String(row.articleId || ""),
@@ -95,6 +103,9 @@
   //   3. those whose own article ID the plan drops, but only where nobody can tell which copy is
   //      which: the plan keeps some of that article, or the row holds more copies than the plan
   //      knows, so others joined it. An article the plan drops completely stays a removal.
+  //   4. copies of another printing, where the wants list takes any (`anyPrinting` on the plan row) and
+  //      everything else is known to be equal, the price included
+  // A row left over although the plan still needs that card in another printing names it: `otherPrinting`.
   // A later copy may move an earlier one to an equal plan row, but never pushes it out.
   function matchRowsToPlan(domRows, planRows, options = {}) {
     const sellerDropped = options.sellerDecision === "drop";
@@ -110,6 +121,7 @@
         collector: normalizeCollector(row.collectorNumber),
         // A cart article whose price changed in the seller stock has two known prices.
         prices: [price, parsePrice(row.currentUnitPrice)].filter((value) => value !== null),
+        today: parsePrice(row.currentUnitPrice) ?? price,
         drops: row.decision === "add" || review ? 0 : Math.max(0, count(row.quantity || 1) - buys),
         filled: 0, taken: false
       };
@@ -179,6 +191,14 @@
     open.forEach((dom) => fillUp(dom, (row) => row.exact, left(dom) - dropped(dom)));
     open.forEach((dom) => fillUp(dom, (row) => row.like, left(dom) - dropped(dom)));
     open.forEach((dom) => { if (dom.cartQty > known(dom) || dom.own.some((plan) => plan.buys > 0)) fillUp(dom, (row) => row.like, left(dom)); });
+    const others = (row) => (row.own.length ? [] : plans.filter((plan) => plan.buys && otherVersion(row, plan)));
+    const allowed = (row) => others(row).filter((plan) => plan.row.anyPrinting === true && equalApartFromPrinting(row, plan)
+      && row.price !== null && plan.today !== null && samePrice(row.price, plan.today));
+    // Only for what is still short: a copy matched above stays where it is.
+    open.forEach((dom) => allowed(dom).forEach((plan) => {
+      const quantity = Math.min(left(dom), plan.buys - plan.filled);
+      if (quantity > 0) put(dom, plan, quantity);
+    }));
     open.forEach((dom) => { if (!dom.own.length && left(dom) === dom.cartQty) reviewed(dom, dom.like); });
 
     // Copies above what the plan buys belong to the plan row that drops them, the own article first.
@@ -198,8 +218,9 @@
       const bought = plans.filter((plan) => dom.parts.get(plan) > 0);
       if (!keepQty) {
         const planRow = over?.row || null;
+        const other = !sellerDropped && !planRow && others(dom).find((plan) => plan.filled < plan.buys);
         // Every article of a dropped seller goes, matched or not. Elsewhere a row the plan does not know is never a removal.
-        return { status: sellerDropped || planRow ? "remove" : "unmatched", keepQty: sellerDropped || planRow ? 0 : null, cartQty, planRow, parts: [{ planRow, quantity: cartQty }] };
+        return { status: sellerDropped || planRow ? "remove" : "unmatched", keepQty: sellerDropped || planRow ? 0 : null, cartQty, planRow, ...(other ? { otherPrinting: other.row } : {}), parts: [{ planRow, quantity: cartQty }] };
       }
       const main = bought.find((plan) => plan.row.decision === "selected") || bought[0];
       const add = bought.find((plan) => plan !== main && plan.row.decision === "add");
@@ -278,12 +299,19 @@
     return rows;
   }
 
+  // "Modern Masters 2017" or "#269", whatever the row shows.
+  function printingOf(row) {
+    const set = String(row.setName || row.expansion || "").trim(), collector = readCollector(row);
+    return set && !/^#/.test(set) ? set : collector ? `#${collector}` : "";
+  }
+
   // What the cart page tells the KAIKATA panel about the confirmed plan (storage key
   // cartforgeCheckProgressV1, read by src/plan-progress.mjs): which plan row each cart row is.
   //   page.health    result of the cart page's health check; not ok → "unreadable", without rows
   //   page.sellers   [{ name, items }] as read from the page
   // A cart row whose copies stand for several plan rows is written once for each, with its copies.
-  // rows[].row is the index in plan.rows, null for a row the plan does not know.
+  // rows[].row is the index in plan.rows, null for a row the plan does not know. `otherPrintingOf` is the
+  // plan row that still needs this card in another printing, `printing` the one in the cart.
   function buildCheckProgress(plan, { health = null, sellers = [] } = {}) {
     const progress = { schemaVersion: 1, sessionId: String(plan?.optimizationSessionId || ""), status: "ok", message: "", rows: [] };
     if (health && health.ok === false) {
@@ -302,14 +330,15 @@
       const planSeller = (plan?.sellers || []).find((entry) => nameKey(entry.sellerDisplayName) === key);
       const own = planSeller ? planRows.filter((row) => row.sellerIndex === planSeller.sellerIndex) : [];
       const items = mergeRowCopies(group.items);
-      matchRowsToPlan(items, own, { sellerDecision: planSeller?.decision }).forEach(({ parts }, index) => {
+      matchRowsToPlan(items, own, { sellerDecision: planSeller?.decision }).forEach(({ parts, otherPrinting }, index) => {
         for (const { planRow, quantity } of parts) progress.rows.push({
           row: planRow ? planRows.indexOf(planRow) : null,
           quantity,
           sellerName: group.name,
           cardName: String(items[index].cardName || ""),
           condition: String(items[index].condition || ""),
-          unitPrice: parsePrice(items[index].price)
+          unitPrice: parsePrice(items[index].price),
+          ...(otherPrinting ? { otherPrintingOf: planRows.indexOf(otherPrinting), printing: printingOf(items[index]) } : {})
         });
       });
     }
@@ -322,6 +351,7 @@
     normalizeCondition,
     normalizeCollector,
     parsePrice,
+    printingOf,
     matchRowsToPlan,
     markLabel,
     stripMarkText,

@@ -14,13 +14,13 @@
 // never proves that fewer are left. A stock page does, and a complete one also proves that an article is
 // gone. A Wizard page also shows what shipping costs for exactly those articles: `wizardShipments`,
 // used by seller-cost.mjs.
-import { isReadableOffer } from "./offer-check.mjs?v=20261225z1";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225z1";
-import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261225z1";
-import { resultKey } from "./page-captures.mjs?v=20261225z1";
-import { listFits } from "./wizard-list-match.mjs?v=20261225z1";
-import { roundMoney } from "./format.mjs?v=20261225z1";
-import { estimateCurrentTotal, observedShippingOf, withEstimatedTrustee } from "./seller-cost.mjs?v=20261225z1";
+import { isReadableOffer } from "./offer-check.mjs?v=20261225z2";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225z2";
+import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261225z2";
+import { resultKey } from "./page-captures.mjs?v=20261225z2";
+import { listFits } from "./wizard-list-match.mjs?v=20261225z2";
+import { roundMoney } from "./format.mjs?v=20261225z2";
+import { estimateCurrentTotal, observedShippingOf } from "./seller-cost.mjs?v=20261225z2";
 
 const FRESH_MS = 24 * 60 * 60 * 1000;
 
@@ -48,8 +48,8 @@ const sameCopies = (left, right) => {
 };
 // Two imported results with the same cards and copies.
 export const sameWishes = (left, right) => sameCopies(importedResult({ sellers: left }), importedResult({ sellers: right }));
-// The Wizard's total plus the trustee fee it leaves out; unknown costs never win.
-const totalOf = (capture) => estimateCurrentTotal(withEstimatedTrustee(wizardCaptureToCartPayload(capture).sellers)) ?? Infinity;
+// The Wizard's total, which includes shipping and the trustee fee; unknown costs never win.
+const totalOf = (capture) => estimateCurrentTotal(wizardCaptureToCartPayload(capture).sellers) ?? Infinity;
 
 // The result to import after `newest` was read. Another one only takes its place if it is for the same
 // wishes: it fits a wants list (stored, fresh) that the newest fits too or, without such a list, it

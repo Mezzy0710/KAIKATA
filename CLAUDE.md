@@ -5,11 +5,18 @@ A client-side browser extension that optimizes Cardmarket shopping carts for the
 
 **Tech Stack**: Vanilla JavaScript (ES modules), HTML, CSS
 **Deployment**: browser extension only (`scripts/package-extension.mjs`). The GitHub Pages website was retired on 24 Dec 2026: no deploy, no URL-hash import, no postMessage bridge. Older entries below that mention the website describe the past. `createWebHost` in `src/host.mjs` is now an inert host for the same page opened without the extension (Node tests, local browser checks)
-**Latest Release**: extension 3.2.0 on `main` (25 Dec 2026). 3.2.1 (the audit fixes) is pull request 139; pull requests 135 to 138 follow it, and 135 takes 3.2.2. None is merged
+**Latest Release**: extension 3.2.1 on `main` (25 Dec 2026, live-tested with a real order). 3.2.2 holds the fixes from that test and the storage clean-up (PR 142). Pull requests 135 to 138, 140 and 141 follow it and take later numbers
 
 ---
 
 ## Current Status Assessment (updated Dec 25, 2026)
+
+**Fixes from the first live order (3.2.2, 25 Dec 2026):**
+- *Trustee fee of a Wizard result.* The Wizard's "Shipping Cost" is the cart's shipping plus its trustee fee, for every seller of the December pages and of the live order. `estimateSellerCost` (`seller-cost.mjs`) therefore takes an unchanged Wizard parcel as it is (`trusteeSource: "in_shipping"`, fee 0). Where a parcel changes or gets new prices, `splitWizardCharge` takes the old fee out and the rule adds the new one. Never add a fee on top of a Wizard shipping price. This replaces what older entries below say about an unknown or estimated trustee fee of Wizard sellers (`withEstimatedTrustee` only matters when the Wizard showed no shipping price).
+- *Rate.* 1 % for tracked letters and for tracked parcels whose table row ends at 150 € or less (`FULL_TRUSTEE_RATE_MAX_VALUE` in `shipping.mjs`), otherwise 0.5 %. Derived from receipts, not from a published Cardmarket rule: Italy 0.72 € on 71.85 €, Spain 0.41 € on 41 €. No receipt was seen for limits between 150 and 500 €; those stay at 0.5 %.
+- *Another printing in the cart.* Plan rows carry `anyPrinting: true` (additive, `anyPrintingListings` in `confirmed-plan.mjs`) when every wants row they serve takes any printing and the user chose no version. `matchRowsToPlan` then counts another printing with the same known condition, language, extras and today's price for what is still short. Any other printing stays unmatched and names the plan row (`otherPrintingOf`, `printing` in `cartforgeCheckProgressV1`); Apply lists it as "Another printing than planned". Without an applied wants list nothing counts. The live marks on a seller's page still know only the planned article.
+- *Unreadable wants list.* `readErrors` of `panel-captures.mjs` are `{ url, text }`; only the tab in front gets the error, another tab a quiet note. Sleeping tabs (`discarded`) are not asked.
+Tests: `trustee-fee.mjs`, `plan-progress.mjs`, `wizard-stock-match.mjs`, `panel-step-views.mjs`.
 
 **Audit of 25 Dec 2026 (roadmap step 11, PR 139):** everything merged since 3.0.0 began was reviewed by five reviewers that had not seen the code being written; `docs/implementation-roadmap.md` ("State on 25 Dec 2026") has the fixes, the open findings and the list for a real-browser check. Rules that changed with it:
 - Price alerts: a guide price counts for 36 hours (`GUIDE_ALERT_MAX_AGE_MS` in `watchlist-alerts.mjs`; offers keep 24), because Cardmarket's daily file arrives during the morning. A guide alert is raised for the lowest offer only, never for the trend.
@@ -18,7 +25,7 @@ A client-side browser extension that optimizes Cardmarket shopping carts for the
 - Plan choices (`panel-plan-choices.mjs`): a saved shipment count that no plan reaches after a new reading is given up with a message; a message's Undo does nothing once the offers were read again (`run` in the snapshot).
 - Apply: cart rows of a confirmed plan carry `sellerDisplayName`; the next press is never a card to remove.
 - Fixtures `tests/fixtures/pages-2026-12-23/` (Wizard result and five seller pages, anonymized) with `tests/capture-2026-12-23.mjs`.
-Known and open: the cheapest plan is still missed on some orders with several copies per card (worst found 16.75 €); the full list is in the roadmap. Not tried on live Cardmarket: the whole three-step flow since 3.0.0.
+Known and open: the cheapest plan is still missed on some orders with several copies per card (worst found 16.75 €); the full list is in the roadmap. The three-step flow was tried on live Cardmarket with 3.2.1 (25 Dec 2026).
 
 **3.0.0 three-step panel (being built, `docs/ux/three-step-panel/`: `README.md` has the order, `spec.md` the rules, one prompt per step):** steps 01 (frame), 02 (Cart), 03 (Plan with the seller check), 04 (choices) and 05 (Apply, pressed by hand) are done. Cart: `panel-step-cart.mjs` joins cart and wants list (`panel-step-lists.mjs` is its list part), `lists` is no longer a step, and `cartTotalNow` (`seller-cost.mjs`) is the one "now" (Wizard: estimated trustee fee). A want without a minimum condition can be given one (MT to PO); it is kept in `wantsApplied.overrides` as `choice:minCondition:EX` (`offer-demand-adapter.mjs`) and never replaces a condition read from the list. The user sees three steps (Cart, Plan, Apply). The steps are `cart`, `plan`, `apply` (`panel-steps.mjs`); old saves with `walk` or `verify` open Apply.
 Plan (step 03): `planStepModel` shows the cart as it is until the check is done or skipped (`checkPhase(flow)`: before / done / skipped), then the plan. `panel-plan-sellers.mjs` builds the seller rows (`{ buy, gone, rest }`; row totals add up to the key number, shipping is that of the planned cards). A saving that depends on `result.unshownCopies` is never green.
@@ -212,7 +219,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 - ✅ Packaging: file list, no tests/_private/.claude, no inline scripts or `on*=` in the packaged `index.html`, zip root, changelog gate (`package-extension.mjs`)
 - ✅ Demand model (`demand-model.mjs`): merge/split rule, productId carried, multi-offer fill with capacity, insufficient case, fuzz vs brute force (99.3 %), perf 35/140/6; plus the 21-of-21 Swamp acceptance in `real-cart-2026-12.mjs`
 - ✅ Candidate impact: real cart + one cheaper stock offer → improved (€8.10, add 1, remove 1), dearer stock → cart-only plan unchanged, no stock → €211.69 / 13 sellers, slow-run flag (`candidate-impact.mjs`)
-- ✅ Per-seller stock savings (`seller-savings.mjs`, pure, merge + optimizer injected): delivered-total reasons include new-shipment and lowers-total; unused stock yields no-change, and row savings are independent of the full-stock plan saving. Wizard carts (unknown trustee) are compared with the trustee rule's estimate and flagged `estimate: true` (headline adds "(estimate)")
+- ✅ Per-seller stock savings (`seller-savings.mjs`, pure, merge + optimizer injected): delivered-total reasons include new-shipment and lowers-total; unused stock yields no-change, and row savings are independent of the full-stock plan saving. Wizard carts are flagged `estimate: true` when a parcel is not one the Wizard showed (headline adds "(estimate)")
 
 ### CI/CD
 - ✅ `.github/workflows/tests.yml` runs `bash tests/run-all.sh` on every PR and push to `main`; the runner prints the last 40 lines of any failing test
@@ -366,7 +373,7 @@ Decide the open findings of the 25 Dec 2026 audit first (`docs/implementation-ro
 - **Country inference**: Probabilistic, surfaces ambiguity — user must verify
 - **Shipping data**: Static JSON, refreshed manually with `scripts/shipping-refresh-snippet.js` (see README "Refreshing shipping rates"). Refresh every ~3 months or when a cart shows shipping mismatches. `_private/` holds raw captures and is never committed
 - **Reference prices**: Best-effort from Scryfall API (may be out of sync with Cardmarket)
-- **Trustee fees**: The cart's own fee is read from the seller summary (`importer.mjs`) and used when a plan keeps a seller's cart selection unchanged. Otherwise estimated: ≥25 € article value (or <5 sales if known), 1 % for tracked letters, 0.5 % for tracked parcels (evidence: 2026-09 and 2026-12 carts). Open: below-25 € fees (Seller06) are unexplained
+- **Trustee fees**: The cart's own fee is read from the seller summary (`importer.mjs`) and used when a plan keeps a seller's cart selection unchanged. Otherwise estimated: ≥25 € article value (or <5 sales if known), 1 % for tracked letters and for tracked parcels with a table limit up to 150 €, 0.5 % for other tracked parcels (evidence: three carts, no published rule). Open: below-25 € fees (Seller06) are unexplained
 
 ---
 
@@ -390,6 +397,7 @@ bash tests/run-all.sh
 node tests/correctness-parser.mjs
 node tests/correctness-optimizer.mjs
 node tests/shipping-costs.mjs
+node tests/trustee-fee.mjs
 node tests/shipping-weight.mjs
 node tests/shipping-calibration.mjs
 node tests/real-cart.mjs
@@ -497,10 +505,10 @@ open index.html
 
 ---
 
-Last Updated: December 25, 2026 (audit of everything since 3.0.0, extension 3.2.0 on `main`)
+Last Updated: December 25, 2026 (fixes from the first live order, extension 3.2.2)
 
 
-✅ **Step 6C demand and Wizard integration** (20 Dec 2026, extension 2.5.0): `src/offer-demand-adapter.mjs` consumes the selected `kaikataPageCapturesV1` capture through an explicit boundary. It creates per-want demands only for cards already in cart/Wizard input, with each row's quantity and restrictions (printing, language, minimum condition, foil, signed, altered). Unknown fields block matching and are listed in the panel; an explicit row override is required to proceed with unverified details. Wizard captures convert to the existing extracted-cart payload and preserve observed shipping charges and article quantities. Trustee remains unknown; known-cost subtotals are labelled and savings are suppressed. Changed Wizard shipment contents are identified as uncertain (since 2.9.0 estimated from the shipping table; unknown only without a valid row). Wizard imports skip Scryfall enrichment, preserving the no-background-request boundary. Website, standalone tab, cart-only optimizer snapshots, panel step flow and seller-walk progress remain covered. Against latest main, the suite plus performance passes 53/53 and packaging passes at 2.6.0 (78 files). Both Chromium panel fixture scripts passed in a separate checkout with cached Playwright. Live Cardmarket remains unverified.
+✅ **Step 6C demand and Wizard integration** (20 Dec 2026, extension 2.5.0): `src/offer-demand-adapter.mjs` consumes the selected `kaikataPageCapturesV1` capture through an explicit boundary. It creates per-want demands only for cards already in cart/Wizard input, with each row's quantity and restrictions (printing, language, minimum condition, foil, signed, altered). Unknown fields block matching and are listed in the panel; an explicit row override is required to proceed with unverified details. Wizard captures convert to the existing extracted-cart payload and preserve observed shipping charges and article quantities. Trustee remained unknown (since 3.2.2 it is part of the observed shipping price); known-cost subtotals are labelled and savings are suppressed. Changed Wizard shipment contents are identified as uncertain (since 2.9.0 estimated from the shipping table; unknown only without a valid row). Wizard imports skip Scryfall enrichment, preserving the no-background-request boundary. Website, standalone tab, cart-only optimizer snapshots, panel step flow and seller-walk progress remain covered. Against latest main, the suite plus performance passes 53/53 and packaging passes at 2.6.0 (78 files). Both Chromium panel fixture scripts passed in a separate checkout with cached Playwright. Live Cardmarket remains unverified.
 
 
 ### 2.9.0 panel review follow-up (PR 103, 22 Dec 2026)

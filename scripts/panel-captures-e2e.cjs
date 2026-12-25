@@ -150,7 +150,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     const lists = panel.locator('#panelCartView');
     await primaryIs(panel, 'Make a plan');
     const read = await text(lists);
-    assert.match(read, /€337[.]17 .*your Wizard result, estimate/);
+    assert.match(read, /€336[.]28 .*your Wizard result/);
     assert.match(read, /1 Wizard result read/);
     assert.match(read, /10 sellers with shipping/);
     await lists.locator('[data-key="cart-list"]').evaluate(node => { node.open = true; });
@@ -174,11 +174,12 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     // Failures show in Cart; what was stored before is kept.
     listHtml = '<html><body><h1>Login / changed markup</h1></body></html>';
     await wants.reload();
-    await lists.locator('.alert-danger').filter({ hasText: 'An open wants list could not be read.' }).waitFor();
+    await lists.locator('.alert').filter({ hasText: 'in another Cardmarket tab could not be read.' }).waitFor();
     assert.equal((await stored(KEY)).lists['90000001'].capture.data.cardCount, 30);
     listHtml = wantsHtml;
     await wants.reload();
-    await panel.waitForFunction(() => !document.querySelector('#panelCartView .alert-danger'));
+    // The note goes once the list was read and stored again; before that the storage must not fail.
+    await lists.locator('.alert').filter({ hasText: 'in another Cardmarket tab could not be read.' }).waitFor({ state: 'detached' });
     await panel.evaluate(() => { window.__realSet = chrome.storage.local.set.bind(chrome.storage.local); chrome.storage.local.set = async () => { throw new Error('test quota'); }; });
     await wants.reload();
     await lists.locator('.alert-danger').filter({ hasText: 'Your wants lists are not saved: test quota.' }).waitFor();
@@ -233,7 +234,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await panel.click('#panelPrimary');
     await primaryIs(panel, 'Look for better offers');
     const plan = panel.locator('#panelPlanView');
-    assert.match(await text(plan), /^€337[.]17 10 your Wizard result, estimate shipments Your 10 shipments/);
+    assert.match(await text(plan), /^€336[.]28 10 your Wizard result shipments Your 10 shipments/);
     await panel.click('#panelPrimary');
     await panel.waitForFunction(() => { const node = document.querySelector('#panelPrimary'); return node.textContent === 'Use this plan' && !node.disabled; }, null, { timeout: 90000 });
     const planText = await text(plan);

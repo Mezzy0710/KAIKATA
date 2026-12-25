@@ -1,15 +1,15 @@
 // Cart screen of the side panel: what it shows (pure model) and its DOM. It joins the cart or Wizard
 // result with its wants list (panel-step-lists.mjs). Reading and importing stay with the app's own
 // controls; see STEP_ACTIONS in panel-flow.mjs.
-import { parseExtractedCartPayload } from './importer.mjs?v=20261225z1';
-import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225z1';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225z1';
-import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225z1';
-import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225z1';
-import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225z1';
-import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225z1';
-import { conditionPill } from './panel-icons.mjs?v=20261225z1';
-import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z1';
+import { parseExtractedCartPayload } from './importer.mjs?v=20261225z2';
+import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225z2';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225z2';
+import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225z2';
+import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225z2';
+import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225z2';
+import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225z2';
+import { conditionPill } from './panel-icons.mjs?v=20261225z2';
+import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z2';
 
 let countryCodes = null;
 export function countryCode(name) {
@@ -93,7 +93,7 @@ export function cartStepModel({ parsed, activePage = {}, busy = false, notice = 
   return {
     // A failed save is also one of the list's errors: said once.
     mode: 'read', notice, storageError: lists.errors.some(error => error.text === storageError) ? '' : storageError, editable, wizard, lists, reread,
-    total, label: wizard ? 'your Wizard result' : 'your cart now', estimate: sellers.some(seller => seller.trusteeUnknown === true),
+    total, label: wizard ? 'your Wizard result' : 'your cart now',
     shipments: sellers.length,
     results: {
       text: wizard ? `${count(others + 1, 'Wizard result')} read` : 'Cart read', age,
@@ -131,16 +131,10 @@ export function drawCartStep(root, model, run) {
       model.notice && alertBox(model.notice.tone, '', model.notice.text));
     notice.hidden = !model.storageError && !model.notice;
     if (model.mode === 'empty') return emptyScreen(model, notice);
-    let estimate = '';
-    if (model.estimate) {
-      estimate = el('span', 'p-est', 'estimate', icon('info'));
-      estimate.tabIndex = 0;
-      estimate.dataset.tip = 'The Wizard does not list trustee fees, so KAIKATA estimates them.';
-    }
     const { results, lists } = model;
     const reread = model.reread && Object.assign(button('link-btn p-end', model.reread.label, () => run(model.reread.action), 'cart-reread'), { disabled: model.reread.disabled });
     return [notice,
-      keyNumber({ value: model.total, label: estimate ? [`${model.label},`, estimate] : model.label, side: model.shipments, sideLabel: model.shipments === 1 ? 'shipment' : 'shipments' }),
+      keyNumber({ value: model.total, label: model.label, side: model.shipments, sideLabel: model.shipments === 1 ? 'shipment' : 'shipments' }),
       el('div', 'p-status', icon(model.wizard ? 'wand' : 'cart'), el('span', 'p-min', results.text, results.age && el('span', 'p-hint', results.age)),
         reread || (results.add && pageLink('link-btn p-end', 'Add another ↗', results.add))),
       results.dropped && el('p', 'p-hint', results.dropped),

@@ -97,7 +97,7 @@ assert.equal(wizard.source, 'wizard-capture');
 assert.equal(wizard.sellers[0].shippingValue, 1.2);
 assert.equal(wizard.sellers[0].shippingCostOverride, 1.2);
 assert.equal(wizard.sellers[0].trusteeValue, null);
-assert.equal(wizard.sellers[0].trusteeUnknown, true);
+assert.equal(wizard.sellers[0].trusteeUnknown, false, 'its shipping price includes the fee');
 assert.equal(wizard.sellers[0].items[0].quantity, 2);
 assert.deepEqual(wizard.warnings, ['fixture warning']);
 assert.throws(() => wizardCaptureToCartPayload({ data: { sellers: [] } }), /no seller rows/);
@@ -112,7 +112,9 @@ const parsedWizard = parseExtractedCartPayload(JSON.stringify(fullPayload));
 assert.equal(parsedWizard.ok, true);
 assert.equal(parsedWizard.parsed.sellerCount, 10);
 assert.equal(parsedWizard.parsed.sellers.flatMap(seller => seller.items).reduce((sum, item) => sum + item.quantity, 0), 30);
-assert.equal(parsedWizard.parsed.sellers[0].trusteeUnknown, true);
+assert.equal(parsedWizard.parsed.sellers[0].trusteeUnknown, false);
+// A panel saved before 3.2.2 called the fee unknown.
+assert.equal(parseExtractedCartPayload(JSON.stringify({ ...fullPayload, sellers: fullPayload.sellers.map(seller => ({ ...seller, trusteeUnknown: true })) })).parsed.sellers[0].trusteeUnknown, false);
 assert.equal(parsedWizard.parsed.sellers[0].shippingCostOverride, wizardData.sellers[0].shipping);
 assert.equal(parsedWizard.parsed.sellers[0].trusteeValue, null);
 const cost = estimateSellerCost(parsedWizard.parsed.sellers[0], 0, parsedWizard.parsed.sellers[0].items.map((item, itemIndex) => ({
@@ -132,8 +134,8 @@ const cost = estimateSellerCost(parsedWizard.parsed.sellers[0], 0, parsedWizard.
   quantity: item.quantity,
   unitPrice: item.price
 })), []);
-assert.equal(cost.trusteeSource, 'unknown');
-assert.equal(cost.trusteeUnknown, true);
+assert.equal(cost.trusteeSource, 'in_shipping');
+assert.equal(cost.trusteeFeeValue, 0, 'never added a second time');
 assert.equal(cost.shippingValue, wizardData.sellers[0].shipping, 'observed Wizard shipping is preserved');
 const listHtml = await readFile(new URL('fixtures/pages-2026-12/wants-list.html', import.meta.url), 'utf8');
 const listData = JSON.parse(JSON.stringify(fixtureContext.CartforgeWantsListParser.parseWantsList(listHtml, 'https://cardmarket.test/en/Magic/Wants/90000001')));
@@ -149,4 +151,4 @@ assert.deepEqual(fixtureAdapted.ambiguities, [], 'the real list matches its own 
 assert.ok(fixtureAdapted.groups.every(group => group.offers.reduce((sum, item) => sum + item.quantity, 0) >= group.requiredQuantity), 'every want is covered, the three Swamps included');
 assert.equal(fixtureAdapted.groups.length, listData.wants.length, 'every want row creates an explicit demand, even if blocked');
 assert.ok(fixtureAdapted.ambiguities.every(entry => Array.isArray(entry.reasons) && entry.reasons.length), 'fixture uncertainty is represented, never silently dropped');
-console.log('✓ offer-demand-adapter: per-want quantity, exact printing, restrictions, visible unknowns, explicit override, 2026 fixtures, Wizard observed costs and unknown trustee');
+console.log('✓ offer-demand-adapter: per-want quantity, exact printing, restrictions, visible unknowns, explicit override, 2026 fixtures, Wizard costs with the trustee fee in the shipping price');

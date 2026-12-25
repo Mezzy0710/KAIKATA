@@ -5,10 +5,10 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 globalThis.window = { addEventListener() {}, dispatchEvent() {}, requestAnimationFrame: (run) => setTimeout(run, 0), setTimeout };
-const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261225z1");
-const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261225z1");
-const { state, ui } = await import("../src/app-context.mjs?v=20261225z1");
-const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261225z1");
+const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261225z2");
+const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261225z2");
+const { state, ui } = await import("../src/app-context.mjs?v=20261225z2");
+const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261225z2");
 ui.render = () => {};
 const importCart = (payload) => {
   state.parsed = parseExtractedCartPayload(JSON.stringify(payload), state.shippingData).parsed;
@@ -180,7 +180,7 @@ assert.deepEqual(panel.api.suggestedSellers(3).map(({ sellerName }) => sellerNam
 
 // Failures reach the views: a page that could not be read by itself, a full storage, a lost store.
 panel = await start({ pages: [{ tabId: 3, url: "https://www.cardmarket.com/en/Magic/Wants/7" }], answers: { 3: { ok: false, error: "Cardmarket page changed: no rows." } } });
-assert.match(panel.api.view.readErrors[0], /Cardmarket page changed: no rows\./);
+assert.match(panel.api.view.readErrors[0].text, /Cardmarket page changed: no rows\./);
 panel.pages = []; panel.listener(); await settle();
 assert.deepEqual(panel.api.view.readErrors, [], "gone with its tab");
 panel.answers[9] = { ok: true, capture: listCapture() }; panel.failSet = true;

@@ -1,4 +1,4 @@
-import { parseMoney } from "./parser.mjs?v=20261225z1";
+import { parseMoney } from "./parser.mjs?v=20261225z2";
 
 export const DESTINATION_COUNTRY = "Germany";
 export const TRACKED_VALUE_THRESHOLD = 25;
@@ -92,7 +92,7 @@ export function calculateShippingCost({ shippingRecords, country, cardCount, ord
     cardmarketFeeValue: 0,
     method: selected.method,
     tracked: recordIsTracked(selected),
-    isRegistered: recordIsRegistered(selected) || recordIsTrackedLetter(selected),
+    isRegistered: recordPaysFullTrusteeRate(selected),
     country,
     cardCount,
     orderValue: roundMoney(orderValue),
@@ -179,10 +179,25 @@ export function recordIsTracked(record) {
   return record?.tracked === true || record?.tracked === "tracked";
 }
 
-// Trustee rate evidence (real carts 2026-09 and 2026-12): every tracked letter paid 1 %
-// (Tracked Letter, "Brievenbuspakje met Track & Trace", Kompaktbrief + Einschreiben), every
-// tracked parcel paid 0.5 % (DHL Paket, Bpost Parcel, DPD, a 3 kg "registered" parcel).
+// Which methods pay 1 % and which 0.5 %. Cardmarket's help pages name no rate, so this comes from real
+// carts and Wizard results (September and December 2026):
+//   1 %    every tracked letter, and the tracked parcels Cardmarket lists for orders up to 150 € (Italy
+//          "Posteminibox Exprès", 0.72 € on 71.85 €; Spain "Paq Light Internacional", 0.41 € on 41.00 €)
+//   0.5 %  the parcels listed up to 500 € or more (DHL Paket, Bpost Parcel, DPD, a 3 kg "registered" parcel)
+// Never seen: a parcel with a limit between 150 and 500 €. It counts as 0.5 %.
 // calculateShippingCost reports this as isRegistered, the flag calculateTrusteeFee turns into 1 %.
+export const FULL_TRUSTEE_RATE_MAX_VALUE = 150;
+
+export function recordPaysFullTrusteeRate(record) {
+  if (recordIsRegistered(record) || recordIsTrackedLetter(record)) return true;
+  if (!recordIsTracked(record)) return false;
+  // A price read from a seller's dropdown carries an assumed limit; the calibration says what it knows.
+  const known = record?.raw?.full_trustee_rate;
+  if (typeof known === "boolean") return known;
+  const maxValue = recordNumber(record, ["max_value_eur", "maxValueEur", "max_value", "maxValue", "max_order_value", "maxOrderValue"]);
+  return maxValue > 0 && maxValue <= FULL_TRUSTEE_RATE_MAX_VALUE;
+}
+
 export function recordIsTrackedLetter(record) {
   return recordIsTracked(record) && Boolean(record?.raw?.is_letter ?? record?.is_letter);
 }

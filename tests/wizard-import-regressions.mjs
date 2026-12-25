@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { wizardCaptureToCartPayload, adaptSelectedWants } from "../src/offer-demand-adapter.mjs?v=20261225z1";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z1";
-import { buildOfferGroups, unresolvedOfferRows } from "../src/offer-groups.mjs?v=20261225z1";
-import { coerceItemField } from "../src/format.mjs?v=20261225z1";
-import { state } from "../src/app-context.mjs?v=20261225z1";
-import { buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20261225z1";
-import { __testing } from "../src/app.mjs?v=20261225z1";
-import { desiredCardTemplate, variantBodyTemplate } from "../src/view-review.mjs?v=20261225z1";
+import { wizardCaptureToCartPayload, adaptSelectedWants } from "../src/offer-demand-adapter.mjs?v=20261225z2";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z2";
+import { buildOfferGroups, unresolvedOfferRows } from "../src/offer-groups.mjs?v=20261225z2";
+import { coerceItemField } from "../src/format.mjs?v=20261225z2";
+import { state } from "../src/app-context.mjs?v=20261225z2";
+import { buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20261225z2";
+import { __testing } from "../src/app.mjs?v=20261225z2";
+import { desiredCardTemplate, variantBodyTemplate } from "../src/view-review.mjs?v=20261225z2";
 
 await import("../extension/cartforge-wants-parser.js");
 await import("../extension/cartforge-wizard-parser.js");
@@ -21,7 +21,7 @@ assert.equal(imported.parsed.source, "wizard-capture");
 assert.equal(imported.parsed.sellerCount, 10);
 assert.equal(imported.parsed.sellers.reduce((sum, seller) => sum + seller.items.reduce((n, item) => n + item.quantity, 0), 0), 30);
 assert.equal(Math.round(imported.parsed.sellers.reduce((sum, seller) => sum + seller.articleValue + seller.shippingValue, 0) * 100), 33628);
-assert.ok(imported.parsed.sellers.every(seller => seller.trusteeValue === null && seller.trusteeUnknown));
+assert.ok(imported.parsed.sellers.every(seller => seller.trusteeValue === null && !seller.trusteeUnknown));
 
 // Wizard rows are selected copies. Equal exact products and finishes add across sellers,
 // while different product IDs and foil states remain independent demands.
@@ -37,8 +37,8 @@ state.desiredQuantityByCard = Object.fromEntries(groups.map(group => [group.card
 const correctedWizardResult = __testing.optimizeCart(imported.parsed.sellers, groups);
 assert.equal(correctedWizardResult.selectedOffers.reduce((sum, offer) => sum + offer.requiredQuantity, 0), 30);
 assert.equal(Math.round(correctedWizardResult.selectedTotal * 100), 33628);
-assert.equal(correctedWizardResult.unknownTrustee, true);
-assert.equal(correctedWizardResult.totalIncomplete, true);
+assert.equal(correctedWizardResult.unknownTrustee, false);
+assert.equal(correctedWizardResult.totalIncomplete, false, 'the Wizard total has everything in it');
 
 const identityCapture = { kind: "wizard", data: { warnings: [], sellers: [
   { sellerName: "Seller A", country: "Germany", articleValue: 3, shipping: 0, total: 3, warnings: [], articles: [

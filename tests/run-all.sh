@@ -126,6 +126,7 @@ TEST_FILES=(
   "tests/wizard-parser.mjs"
   "tests/wizard-import-regressions.mjs"
   "tests/wizard-stock-match.mjs"
+  "tests/trustee-fee.mjs"
   "tests/capture-2026-12-23.mjs"
   "tests/watchlist.mjs"
   "tests/watchlist-signals.mjs"

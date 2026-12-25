@@ -1,7 +1,7 @@
 // Explicit boundary between 6B page captures and the existing cart offer groups.
 // Every unresolved field remains a blocking ambiguity until the user records an override.
-import { conditionRank } from './offer-check.mjs?v=20261225z1';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261225z1';
+import { conditionRank } from './offer-check.mjs?v=20261225z2';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261225z2';
 
 const norm = value => String(value ?? '').trim().toLocaleLowerCase();
 const has = value => value !== null && value !== undefined && value !== '';
@@ -163,13 +163,14 @@ export function wizardCaptureToCartPayload(capture) {
       articleValue: seller.articleValue,
       // The Wizard observed this shipment price. Keep it as an observed fixed cost;
       // do not infer a method or extrapolate a different subtotal's shipping.
+      // It includes the trustee fee (see splitWizardCharge in seller-cost.mjs), so the total is complete.
       shippingValue: seller.shipping,
       shippingCostOverride: Number.isFinite(seller.shipping) ? seller.shipping : null,
       shippingCostObserved: Number.isFinite(seller.shipping),
       shippingMethod: '',
       trackingStatus: 'unknown',
       trusteeValue: null,
-      trusteeUnknown: true,
+      trusteeUnknown: !Number.isFinite(seller.shipping),
       total: seller.total,
       items: (seller.articles || []).map((article, articleIndex) => {
         const label = article.cardName || `article ${article.idArticle || articleIndex + 1}`;

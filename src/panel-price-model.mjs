@@ -5,7 +5,7 @@ import { editionName, isPlayableVersion } from './edition-names.mjs';
 import { MAX_LOW_TO_TREND, scopeFacts } from './insights.mjs';
 import { cardStatistics } from './market-stats.mjs';
 import { withoutBlips } from './blips.mjs';
-import { panelMoney } from './panel-view.mjs?v=20261225z1';
+import { panelMoney } from './panel-view.mjs?v=20261225z2';
 
 const MAX_RESULTS = 8;
 const HISTORY_WINDOW = 94;   // days in the line of the cheapest of several printings

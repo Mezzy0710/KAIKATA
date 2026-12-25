@@ -66,7 +66,7 @@ Checked against `main` at 3.2.0 (commit 804fe85) during the audit of roadmap ste
 **Open after the audit, each needs a decision before more is built on it:**
 - Cheapest plan: with several copies per card the search still misses plans (worst case found 16.75 € on 182.80 €), and the order of the sellers can change the total. An exact solver is the undecided alternative.
 - Shipping: when two sellers of one country show different prices for one method, the higher price is used for both, so a plan can come out dearer than the cart (0.61 € in the failing cart).
-- Trustee fee of an unchanged Wizard parcel is always estimated at 0.5 %, also for a tracked letter (1 %).
+- (Solved in 3.2.2: the Wizard's shipping price includes the trustee fee, so an unchanged Wizard parcel gets none on top.)
 - A stock offer without a product ID joins the last cart version of its card whatever its name (Swamp V.1 offer counted as V.3). Documented as intended; the audit shows the wrong plan it gives.
 - A listed card that the Wizard result lacks completely is not counted as missing, so the plan can be confirmed.
 - The limit of three versions per card and seller can drop the listing that covers the wanted copies.

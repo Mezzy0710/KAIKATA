@@ -1,14 +1,14 @@
 // Confirmed plan building and sending, plan text.
-import { state } from "./app-context.mjs?v=20261225z1";
-import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261225z1";
-import { host } from "./host.mjs?v=20261225z1";
-import { carryProgress, planBase } from "./plan-hold.mjs?v=20261225z1";
-import { lastInputs, planHold } from "./candidates-flow.mjs?v=20261225z1";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225z1";
-import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261225z1";
-import { formatMoney } from "./parser.mjs?v=20261225z1";
-import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225z1";
-import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261225z1";
+import { state } from "./app-context.mjs?v=20261225z2";
+import { anyPrintingListings, buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261225z2";
+import { host } from "./host.mjs?v=20261225z2";
+import { carryProgress, planBase } from "./plan-hold.mjs?v=20261225z2";
+import { lastInputs, planHold } from "./candidates-flow.mjs?v=20261225z2";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225z2";
+import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261225z2";
+import { formatMoney } from "./parser.mjs?v=20261225z2";
+import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225z2";
+import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261225z2";
 
 export async function buildCurrentConfirmedPlan() {
   const unresolved = unresolvedOfferRows(state.parsed.sellers || []);
@@ -33,7 +33,9 @@ export async function buildCurrentConfirmedPlan() {
 
   return {
     ok: true,
-    plan: await buildConfirmedPlan(state.parsed, state.optimizationResult)
+    plan: await buildConfirmedPlan(state.parsed, state.optimizationResult, {
+      anyPrinting: anyPrintingListings(state.optimizationResult, state.activeDemandGroups, state.variantPreferences)
+    })
   };
 }
 
@@ -109,7 +111,7 @@ export function buildBuyingPlanText(result) {
       ? `Unknown${Number.isFinite(sellerCost.shippingReferenceValue) ? ` (Wizard reference ${formatMoney(sellerCost.shippingReferenceValue)})` : ""}`
       : Number.isFinite(shippingTotal) ? `${formatMoney(shippingTotal)}${sellerCost.shippingEstimated ? " (estimate)" : ""}` : "Unknown";
     lines.push(`Shipping: ${shippingLabel}`);
-    lines.push(`Trustee: ${sellerCost.trusteeUnknown ? "Unknown (excluded from known-cost subtotal)" : `${formatMoney(trusteeTotal)}${seller?.trusteeEstimated ? " (estimate)" : ""}`}`);
+    lines.push(`Trustee: ${sellerCost.trusteeUnknown ? "Unknown (excluded from known-cost subtotal)" : `${formatMoney(trusteeTotal)}${seller?.trusteeEstimated || (result.estimated && sellerCost.trusteeSource === "estimated_rule") ? " (estimate)" : ""}`}`);
     if (!SHIPPING_DATA_INCLUDES_CARDMARKET_FEE) {
       lines.push(`Fees: ${formatMoney(feeTotal)}`);
     }

@@ -6,7 +6,7 @@
 // The same page opened without the extension (Node tests, local browser checks) gets an inert host.
 //
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
-import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225z1";
+import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225z2";
 
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
 export const CANDIDATES_KEY = "cartforgeCandidatesV1";
@@ -282,7 +282,8 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
   // Read only already-open pages; never creates, reloads or fetches a tab.
   async function getOpenCapturePages() {
     const tabs = await chrome.tabs.query({ url: ["https://*.cardmarket.com/*"] });
-    return tabs.filter(tab => /\/Wants\/\d+(?:[/?#]|$)/i.test(tab.url || ""))
+    // Chrome puts long unused tabs to sleep: nobody answers there. They are read once they are loaded again.
+    return tabs.filter(tab => !tab.discarded && /\/Wants\/\d+(?:[/?#]|$)/i.test(tab.url || ""))
       .map(tab => ({ tabId: tab.id, url: tab.url }));
   }
 

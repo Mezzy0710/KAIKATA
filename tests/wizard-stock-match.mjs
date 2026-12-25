@@ -4,19 +4,19 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { __testing } from "../src/app.mjs";
-import { ui } from "../src/app-context.mjs?v=20261225z1";
-import { applyWantsCapture, loadCandidatesFromExtension, mergeStock, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225z1";
-import { describeCandidateImpact, headlineText } from "../src/candidate-impact.mjs?v=20261225z1";
-import { createExtensionHost, host } from "../src/host.mjs?v=20261225z1";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z1";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z1";
-import { estimateSellerCost } from "../src/seller-cost.mjs?v=20261225z1";
-import { buildShippingIndex } from "../src/parser.mjs?v=20261225z1";
-import { buildBuyingPlanText } from "../src/plan-confirm.mjs?v=20261225z1";
-import { optimizationSummaryTemplate, resultSummaryTemplate } from "../src/view-results.mjs?v=20261225z1";
-import { candidateStatusTemplate } from "../src/view-review.mjs?v=20261225z1";
-import { sellerPlanTemplate } from "../src/view-seller-plan.mjs?v=20261225z1";
-import { stepSummary } from "../src/panel-steps.mjs?v=20261225z1";
+import { ui } from "../src/app-context.mjs?v=20261225z2";
+import { applyWantsCapture, loadCandidatesFromExtension, mergeStock, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225z2";
+import { describeCandidateImpact, headlineText } from "../src/candidate-impact.mjs?v=20261225z2";
+import { createExtensionHost, host } from "../src/host.mjs?v=20261225z2";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z2";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z2";
+import { estimateSellerCost } from "../src/seller-cost.mjs?v=20261225z2";
+import { buildShippingIndex } from "../src/parser.mjs?v=20261225z2";
+import { buildBuyingPlanText, buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20261225z2";
+import { optimizationSummaryTemplate, resultSummaryTemplate } from "../src/view-results.mjs?v=20261225z2";
+import { candidateStatusTemplate } from "../src/view-review.mjs?v=20261225z2";
+import { sellerPlanTemplate } from "../src/view-seller-plan.mjs?v=20261225z2";
+import { stepSummary } from "../src/panel-steps.mjs?v=20261225z2";
 
 const { state, buildOfferGroups, optimizeCart } = __testing;
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
@@ -164,10 +164,10 @@ await test("a cheaper offer at a seller of the Wizard result changes the plan, a
   // Every view of the plan says so too.
   assert.match(resultSummaryTemplate(result), /Total cost \(estimate\)/);
   assert.match(optimizationSummaryTemplate(result), /Shipping<\/span>\s*<strong>[^<]*\(estimate\)/);
+  Object.assign(state, { optimizationResult: result, optimizationStale: false, candidateImpact: impact, candidateStatus: "loaded" });
   const own = result.usedSellers.find(({ seller }) => seller.sellerName === "Seller08");
   const card = sellerPlanTemplate(own.seller, own.sellerIndex, 1, result.selectedOffers.filter(offer => offer.sellerIndex === own.sellerIndex), result.sellerCosts.find(cost => cost.sellerIndex === own.sellerIndex));
   assert.equal(card.match(/\d\.\d\d \(estimate\)/g)?.length, 4, "shipping and trustee fee, in the overview and the breakdown");
-  Object.assign(state, { optimizationResult: result, optimizationStale: false, candidateImpact: impact, candidateStatus: "loaded" });
   assert.match(candidateStatusTemplate(), /saves [^<]*\(estimate\)/);
   assert.match(stepSummary("plan", state), /saves €\d+\.\d\d \(estimate\)/);
   Object.assign(state, { optimizationResult: null, candidateImpact: null, candidateStatus: "idle" });
@@ -188,7 +188,8 @@ await test("stock that does not help leaves the Wizard plan exactly as without s
   const { result, impact } = withStock([capture("Seller08", [stockOf("Crystalline Entity", { price: 50 })])]);
   assert.equal(impact.state, "nothing-better");
   assert.deepEqual(plain(result), plain(without));
-  assert.equal(result.unknownTrustee, true);
+  assert.equal(result.unknownTrustee, false);
+  assert.equal(result.estimated, false, "the Wizard's own parcels cost what it said");
 });
 
 const shipment = seller => seller.items.map((item, itemIndex) => ({ ...item, itemIndex, unitPrice: item.price, requiredQuantity: item.quantity, source: "cart" }));
@@ -200,7 +201,7 @@ await test("a Wizard shipment with added cards never costs less than the Wizard 
     assert.deepEqual([same.shippingValue, same.shippingEstimated], [seller.shippingValue, false], `${seller.sellerName} unchanged`);
     for (const quantity of [1, 4, 20]) {
       const cost = estimateSellerCost(seller, index, [...shipment(seller), { ...extra, requiredQuantity: quantity }], shippingRows);
-      assert.ok(cost.shippingValue >= seller.shippingValue, `${seller.sellerName} +${quantity}: ${cost.shippingValue}`);
+      assert.ok(cost.totalCost >= seller.shippingValue, `${seller.sellerName} +${quantity}: ${cost.totalCost}, trustee fee included`);
       assert.deepEqual([cost.shippingEstimated, cost.shippingUnknown], [true, false]);
     }
   });
@@ -271,6 +272,20 @@ await test("a cart keeps its own wants-list rule", async () => {
   state.parsed.wantsListIds = [];
   assert.deepEqual(await loaded(""), ["Seller01", "Seller02"]);
   assert.equal(state.candidateFallback, true);
+});
+
+await test("a confirmed plan knows for which rows the wants list takes any printing", async () => {
+  const free = async (prepare) => {
+    wizardResult(); state.candidateSellers = []; prepare();
+    state.optimizationResult = runPlanOptimization();
+    const { ok, plan, error } = await buildCurrentConfirmedPlan();
+    assert.ok(ok, error);
+    return [...new Set(plan.rows.filter((row) => row.anyPrinting).map((row) => row.cardName.replace(/ \(V\.\d+\)$/, "")))].sort();
+  };
+  const any = [...new Set(listData.wants.filter((want) => want.productPath === "any").map((want) => want.cardName))].sort();
+  assert.ok(any.length && any.length < listData.wants.length);
+  assert.deepEqual(await free(() => applyWantsCapture({ data: listData })), any);
+  assert.deepEqual(await free(() => {}), [], "without a list nobody said so");
 });
 
 assert.deepEqual(failures, [], "failed tests");

@@ -9,11 +9,11 @@
 // Both runs use today's prices for the cart's own articles where the stock was read
 // (merged.cartOfferGroups), so a price that rose is not hidden behind the cart's old one.
 //
-// A Wizard result has no trustee fees, so its totals are incomplete and could never be compared.
-// Both runs then use the estimated fee, and the impact (and an improved plan) says "estimate".
+// A Wizard seller whose shipping price could not be read has no known trustee fee, so its totals could
+// never be compared. Both runs then use the estimated fee. An impact with an estimate in it says so.
 // The side panel always plans with the estimate (estimateTrustee), so a Wizard plan has a total
 // and a saving with and without stock.
-import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261225z1";
+import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261225z2";
 
 export const SAVINGS_EPSILON = 0.005;
 export const SLOW_CANDIDATE_RUN_MS = 1000;
@@ -65,7 +65,7 @@ export function optimizeWithCandidates({
     fallback,
     timings
   });
-  if (estimate && compares) impact.estimate = true;
+  if (compares && (estimate || cartResult.estimated || candidateResult.estimated)) impact.estimate = true;
   const context = merged && compares ? merged : { ...cart, offerGroups: cartGroups };
   return {
     // Every offer the shown plan was chosen from, with the same fee estimate.

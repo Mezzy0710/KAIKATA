@@ -202,7 +202,7 @@ function optimize(sellers, desired = {}) {
   const result = __testing.optimizeCart(merged.sellers, merged.offerGroups);
   assert.deepEqual(result.selectedOffers.map(offer => `${offer.sellerName} ${offer.cardName}`).sort(), ["Wizard A", "Wizard B", "Wizard C"]);
   assert.equal(result.shippingIncomplete, true);
-  assert.equal(result.trusteeIncomplete, true);
+  assert.equal(result.trusteeIncomplete, false, "the Wizard's price has the fee in it");
   assert.equal(result.savings, null);
   const wizardCost = result.sellerCosts.find((cost) => cost.sellerIndex === 0);
   assert.equal(wizardCost.shippingUnknown, true);
@@ -213,12 +213,11 @@ function optimize(sellers, desired = {}) {
   assert.match(optimizationSummaryTemplate(result), /shipping is unknown/);
   const text = buildBuyingPlanText(result);
   assert.match(text, /Shipping: Unknown \(Wizard reference EUR 2\.00\)/);
-  assert.match(text, /Trustee: Unknown/);
   const plan = await buildConfirmedPlan(parsed, result, { confirmedAt: "2026-12-21T07:00:00.000Z" });
   assert.equal(plan.totals.savings, null);
   assert.equal(plan.totals.originalTotal, 24);
   assert.equal(plan.shippingIncomplete, true);
-  assert.equal(plan.trusteeIncomplete, true);
+  assert.equal(plan.trusteeIncomplete, undefined);
   assert.equal(plan.sellers[0].shippingAssumption.value, null);
   assert.equal(plan.sellers[0].shippingAssumption.observedReferenceValue, 2);
 

@@ -3,8 +3,14 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
-## Unreleased
+## 3.2.2
 
+Fixes from the first live order with 3.2.1, and storage that looks after itself.
+
+- Trustee fee of a Wizard result: Cardmarket's Shopping Wizard already includes the fee in its shipping price. KAIKATA added it once more for every seller it kept unchanged, and the total read from the Wizard was too high by the same amount.
+- Trustee fee rate: tracked parcels insured for up to 150 €, such as Italy's Posteminibox Exprès and Spain's Paq Light Internacional, cost 1 % like registered letters, not 0.5 %. Read from real orders; Cardmarket's help pages name no rate.
+- Another printing in the cart: where your wants list takes any printing, and language, condition, extras and price are the same, it counts as the planned card. Otherwise Apply lists it under "Another printing than planned" with both printings, instead of "Not in this plan".
+- A wants list in another tab that could not be read no longer looks like a problem with your Wizard result or cart: a note says that those are fine and which tab to reload. Tabs that Chrome has put to sleep are left alone until you open them.
 - Storage looks after itself: prices older than the 120 days KAIKATA shows are deleted by themselves, so the price history stops growing at about 17 MB.
 - Today's price list no longer sits in the 10 MB that carts, seller stock and plans share. What you have stored moves over by itself, with nothing to load again. The panel no longer freezes for about a second when the new daily prices arrive.
 - Offers read from a seller are deleted after a week, when the next seller is read. KAIKATA only uses them for 24 hours; a plan you confirmed keeps its own copy.

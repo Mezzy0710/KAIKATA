@@ -1,8 +1,8 @@
 // Per-capture counterfactuals, not an allocation of the combined plan's saving.
 // mergeFor must use the existing mergeCandidateOffers path with the same demand /
 // preference context as optimize. Neither callback may mutate the cart or captures.
-import { optimizeWithCandidates, SAVINGS_EPSILON } from "./candidate-impact.mjs?v=20261225z1";
-import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261225z1";
+import { optimizeWithCandidates, SAVINGS_EPSILON } from "./candidate-impact.mjs?v=20261225z2";
+import { withEstimatedTrustee } from "./seller-cost.mjs?v=20261225z2";
 
 const money = value => `€${Number(value).toFixed(2)}`;
 const round = value => Math.round(value * 100) / 100;
@@ -11,8 +11,8 @@ const nameKey = name => String(name || "").trim().toLowerCase();
 const cardKey = offer => offer.demandId ?? offer.comparableCardName ?? offer.cardName;
 const total = result => Number.isFinite(result?.resolvedTotal) ? result.resolvedTotal : result?.selectedTotal;
 
-// Wizard imports carry trusteeUnknown, which marks every total incomplete: the fee is estimated
-// and the result labelled. A cached cartResult was scored without the fee, so it is not reused
+// A Wizard seller without a readable shipping price carries trusteeUnknown, which marks every total
+// incomplete: the fee is estimated and the result labelled. A cached cartResult was scored without the fee, so it is not reused
 // then. Missing copies and unknown shipping stay unknown.
 export function computeSellerSavings({ cart, captures = [], mergeFor, optimize: runOptimizer, cartResult = null }) {
   const estimate = (cart.sellers || []).some(seller => seller?.trusteeUnknown === true);
@@ -57,7 +57,7 @@ export function computeSellerSavings({ cart, captures = [], mergeFor, optimize: 
     return {
       sellerName: seller?.sellerName || capture.sellerName,
       country: seller?.sellerCountry || capture.sellerCountry || "Unknown",
-      saving, movedCopies, movedCost, estimate,
+      saving, movedCopies, movedCost, estimate: estimate || Boolean(before.estimated || result.estimated),
       reason: {
         kind, droppedSellers,
         dearerBy: premium > SAVINGS_EPSILON ? premium : null,
@@ -82,7 +82,7 @@ export function computeSellerSavings({ cart, captures = [], mergeFor, optimize: 
   const planSaving = comparisonProblem(full.cartResult, fullResult) ? null
     : full.impact.state === "improved" ? full.impact.savings : 0;
   rows.sort((a, b) => (b.saving ?? -Infinity) - (a.saving ?? -Infinity));
-  return { rows, planSaving, estimate, cartResult: baseline, fullResult: full.candidateResult, note: "Per-seller savings need not add up to the plan saving; moves can interact." };
+  return { rows, planSaving, estimate: estimate || Boolean(baseline.estimated || fullResult.estimated), cartResult: baseline, fullResult: full.candidateResult, note: "Per-seller savings need not add up to the plan saving; moves can interact." };
 }
 
 function comparisonProblem(before, after) {
