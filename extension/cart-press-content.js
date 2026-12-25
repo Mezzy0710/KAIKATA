@@ -90,6 +90,8 @@
   async function press(message) {
     const refused = globalThis.CartforgeLanguage.refusal(location.href, document.documentElement.lang);
     if (refused) return refused;
+    // The manifest keeps this script off checkout pages; should one load it all the same, nothing is pressed.
+    if (/checkout|payment/i.test(location.pathname)) return no("wrong-page", "KAIKATA presses nothing on checkout pages.");
     const page = pageFor(message.action);
     if (!page) return no("wrong-page", "Cardmarket opened another page. Check that tab, then press again.");
     let decision = page.decide(await readStored(), message);

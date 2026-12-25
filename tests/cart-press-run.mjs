@@ -1,10 +1,10 @@
 // The order of a run that changes the cart (src/cart-press.mjs), against a small Cardmarket: it starts only
 // after the question, reads the cart first, does one card at a time and stops at anything unexpected.
 import assert from "node:assert/strict";
-import { createCartPress, pressMinutes, pressRows, PAUSE_MS } from "../src/cart-press.mjs?v=20261225m7";
-import { confirmPress, pressQuestion } from "../src/panel-press-confirm.mjs?v=20261225m7";
-import { createOfferSearch } from "../src/offer-search.mjs?v=20261225m7";
-import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261225m7";
+import { createCartPress, pressMinutes, pressRows, PAUSE_MS } from "../src/cart-press.mjs?v=20261225m8";
+import { confirmPress, pressQuestion } from "../src/panel-press-confirm.mjs?v=20261225m8";
+import { createOfferSearch } from "../src/offer-search.mjs?v=20261225m8";
+import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261225m8";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const sellers = [0, 1, 2].map((sellerIndex) => ({ sellerIndex, sellerDisplayName: `Seller0${sellerIndex}`, decision: sellerIndex === 2 ? "drop" : "keep" }));
@@ -13,7 +13,8 @@ const add = (sellerIndex, articleId, cardName, copies = 1) => row(sellerIndex, a
 const PLAN = { optimizationSessionId: "s1", source: "", sellers, rows: [row(0, "1", "Sol Ring"), row(0, "2", "Swamp", { quantity: 3 }), row(2, "3", "Forest", { selectedQuantity: 0, decision: "rejected" }), add(1, "11", "Arcane Signet", 2), add(1, "12", "Command Tower"), add(0, "13", "Island")] };
 
 // cart: article → copies. offers: article → { price, available }. A press on the last copy takes the offer away.
-function market({ plan = PLAN, cart = { 1: 1, 2: 3, 3: 1 }, offers = {}, proven = () => true, takes = () => true, header, during = () => {} } = {}) {
+// unmatched: articles the cart page cannot assign to their plan row (the seller lowered the price since).
+function market({ plan = PLAN, cart = { 1: 1, 2: 3, 3: 1 }, offers = {}, proven = () => true, takes = () => true, header, during = () => {}, unmatched = [] } = {}) {
   const shop = { ...Object.fromEntries(plan.rows.filter((one) => one.articleId).map((one) => [one.articleId, { price: one.unitPrice, available: 5, condition: "NM" }])), ...offers };
   const log = [], waits = [], states = [], known = { plan, added: null, check: null };
   let clock = Date.parse("2026-12-25T12:00:00Z"), consent = null, page = "", loaded = 0;
@@ -32,7 +33,10 @@ function market({ plan = PLAN, cart = { 1: 1, 2: 3, 3: 1 }, offers = {}, proven 
     },
     checkCartIn: async (tabId, asked) => {
       assert.equal(page, "cart"); assert.equal(asked, known.plan);
-      const rows = Object.entries(cart).filter(([, quantity]) => quantity).map(([articleId, quantity]) => ({ row: plan.rows.findIndex((one) => one.articleId === articleId), quantity }));
+      const rows = Object.entries(cart).filter(([, quantity]) => quantity).map(([articleId, quantity]) => {
+        const row = plan.rows.findIndex((one) => one.articleId === articleId);
+        return unmatched.includes(articleId) ? { row: null, quantity, sellerName: plan.rows[row].sellerDisplayName, cardName: plan.rows[row].cardName } : { row, quantity };
+      });
       return { ok: true, progress: { schemaVersion: 1, sessionId: plan.optimizationSessionId, status: "ok", message: "", rows, cartCount: header === undefined ? rows.length : header, loadedAt: loaded, updatedAt: loaded } };
     },
     findOffer: async (tabId, { articleId }) => ({ ok: true, pages: 1, cartCopies: 0, offer: shop[articleId]?.available ? { ...shop[articleId] } : null }),
@@ -134,6 +138,19 @@ const presses = (one) => one.log.filter((line) => /^(add|remove) /.test(line));
 }
 
 // ── the question before every run ──────────────────────────────────────────────────────────
+// A copy that is in the cart, but not as planned (the seller lowered the price): the run says so and does not call it gone.
+{
+  const cheaper = market({ unmatched: ["12"] });
+  const { ended, error } = await cheaper.run();
+  assert.equal(ended, "failed");
+  assert.match(error, /^Command Tower is in your cart, but not as planned .*Do not add it again/);
+  assert.deepEqual(presses(cheaper), ["add 2× Arcane Signet", "add 1× Command Tower", "add 1× Island"], "one press each, none repeated");
+  assert.equal(cheaper.cart[12], 1);
+  // The same when the seller's page gave no proof and the cart had to say it.
+  const unproven = market({ unmatched: ["12"], proven: (name) => name !== "Command Tower" });
+  assert.match((await unproven.run()).error, /^Command Tower is in your cart, but not as planned/);
+  assert.equal(presses(unproven).filter((line) => /Command Tower/.test(line)).length, 1);
+}
 {
   const cards = [{ name: "Arcane Signet", quantity: 2, seller: 1 }, { name: "Command Tower", quantity: 1, seller: 1 }, { name: "Island", quantity: 1, seller: 0 }];
   const adding = pressQuestion({ kind: "add", cards, total: "€230.04", estimate: true }), text = JSON.stringify(adding);
