@@ -1,19 +1,19 @@
 // The per-seller card: add/cut lists, plan card, offer row.
 import { escapeHtml, escapeAttribute } from "./utils.mjs";
-import { formatMoney } from "./parser.mjs?v=20261225y4";
-import { wantsPageUrl } from "./candidates.mjs?v=20261225y4";
-import { sellerCartCuts } from "./plan-cuts.mjs?v=20261225y4";
-import { offerSubtotal, roundMoney, countryFlag, formatEstimatedMoney } from "./format.mjs?v=20261225y4";
+import { formatMoney } from "./parser.mjs?v=20261225z1";
+import { wantsPageUrl } from "./candidates.mjs?v=20261225z1";
+import { sellerCartCuts } from "./plan-cuts.mjs?v=20261225z1";
+import { offerSubtotal, roundMoney, countryFlag, formatEstimatedMoney } from "./format.mjs?v=20261225z1";
 import { estimateShipmentWeight, SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225z1";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225y4";
-import { tooltipChip } from "./view-helpers.mjs?v=20261225y4";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225z1";
+import { tooltipChip } from "./view-helpers.mjs?v=20261225z1";
 import {
   enrichOfferWithReference,
   referenceDeltaTitle,
   getReferenceData,
   formatReferenceMoney
-} from "./reference-prices.mjs?v=20261225y4";
-import { state } from "./app-context.mjs?v=20261225y4";
+} from "./reference-prices.mjs?v=20261225z1";
+import { state } from "./app-context.mjs?v=20261225z1";
 
 // Chosen wants-page offers for this seller: what to add to the Cardmarket cart.
 export function sellerAddTemplate(seller, offers) {
