@@ -11,9 +11,9 @@ import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney
 import { initShockEmails } from './panel-shock-emails.mjs';
 import { conditionPill } from './panel-icons.mjs?v=20261225y4';
 import { productPageAddress } from './seller-page-address.mjs?v=20261225y4';
-import { editionName, isPlayableVersion } from './edition-names.mjs';
+import { editionName } from './edition-names.mjs';
 import { cameraButton } from './panel-card-picture.mjs?v=20261225y4';
-import { lookupFor, searchCards, printingIds, watchChart } from './panel-price-model.mjs?v=20261225y4';
+import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261225y4';
 import { chartNode } from './panel-price-view.mjs?v=20261225y4';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.
@@ -27,19 +27,7 @@ export const WATCH_FORM_DEFAULTS = Object.freeze({
   query: '', metacardId: '', name: '', printing: 'any', productId: '', condition: 'EX', language: 'English', finish: 'nonfoil', price: ''
 });
 
-export { searchCards };
-
-// Lowest and trend price in euros from the daily guide. Both are of one printing: the watched
-// one, or of all printings the one with the lowest price. productId says which.
-export function guidePrices(guide, { productId, metacardId } = {}, foil = false) {
-  const lookup = lookupFor(guide);
-  // Gold-bordered, collector and oversized versions are not a cheaper copy of the card.
-  const ids = productId ? [productId] : metacardId && lookup ? lookup.printingsOf(metacardId).filter(isPlayableVersion).map(product => product.idProduct) : [];
-  const rows = lookup ? ids.map(idProduct => ({ idProduct, low: lookup.lowFor({ idProduct, foil }), trend: lookup.trendFor({ idProduct, foil }) })) : [];
-  const cheapest = key => rows.filter(row => row[key] !== null).sort((a, b) => a[key] - b[key])[0];
-  const best = cheapest('low') || cheapest('trend');
-  return { low: best?.low ?? null, trend: best?.trend ?? null, productId: best ? String(best.idProduct) : productId || '' };
-}
+export { searchCards, guidePrices };
 
 // The product list has set numbers but no set names. A set newer than the bundled list can still
 // be named by a page the user already read.
@@ -239,7 +227,7 @@ function watchNode(watch, act, width) {
       el('span', 'w-under', watch.bar === null ? null : gauge(watch), el('span', 'w-meta', el('span', `w-gap${tone}`, watch.status), el('span', '', watch.limit)))],
     [el('div', 'p-pad p-stack',
       watch.chart && chartNode(watch.chart, width, `watch-chart-${watch.id}`),
-      watch.chart && watch.any && el('p', 'p-hint', 'The line is the usual price of the cheapest printing, day by day.'),
+      watch.chart?.lead && el('p', 'p-hint', 'This printing is new in the price history. The line shows the cheapest of the others.'),
       el('p', 'p-hint w-sub', watch.condition ? conditionPill(watch.condition) : null,
         el('span', '', `${watch.condition && watch.condition !== 'M' ? 'or better · ' : ''}${watch.condition ? '' : 'Any condition · '}${watch.sub}`)),
       el('div', 'p-grid2', price('Lowest in price guide', watch.low), price('Trend price', watch.trend)),

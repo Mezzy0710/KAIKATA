@@ -4618,7 +4618,7 @@ body.surface-panel .pg-row{display:grid;grid-template-columns:minmax(0,1fr) auto
 body.surface-panel .pg-row small{display:block;font-size:var(--text-xs);color:var(--muted-foreground)}
 body.surface-panel .pg-setting{padding:10px 16px}
 body.surface-panel .pg-source{padding:4px 16px 12px}
-body.surface-panel .chart{position:relative;outline-offset:4px;touch-action:pan-y}
+body.surface-panel .chart{position:relative;padding-top:20px;outline-offset:4px;touch-action:pan-y}
 body.surface-panel .chart svg{display:block;overflow:visible;max-width:100%}
 body.surface-panel .chart .gr{stroke:var(--border);stroke-width:1}
 body.surface-panel .chart .tk{font-size:12px;fill:var(--muted-foreground)}
@@ -4628,4 +4628,4 @@ body.surface-panel .chart .lim{stroke:var(--primary);stroke-width:1.5;stroke-das
 body.surface-panel .chart .nw{fill:var(--foreground);stroke:var(--card);stroke-width:2}
 body.surface-panel .chart .cur line{stroke:var(--muted-foreground);stroke-width:1}
 body.surface-panel .chart .cur circle{fill:var(--foreground);stroke:var(--card);stroke-width:2}
-body.surface-panel .ctip{position:absolute;top:-20px;z-index:5;padding:3px 8px;border-radius:6px;background:var(--popover);color:var(--popover-foreground);font-size:var(--text-xs);white-space:nowrap;pointer-events:none}
+body.surface-panel .ctip{position:absolute;top:0;z-index:5;padding:3px 8px;border-radius:6px;background:var(--popover);color:var(--popover-foreground);font-size:var(--text-xs);white-space:nowrap;pointer-events:none}

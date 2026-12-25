@@ -2,7 +2,7 @@
 // watch. Pure: the stored price guide gives today's prices, price-history.mjs the days before.
 import { createPriceGuideLookup, hasCardNames } from './price-guide.mjs';
 import { editionName, isPlayableVersion } from './edition-names.mjs';
-import { scopeFacts } from './insights.mjs';
+import { MAX_LOW_TO_TREND, scopeFacts } from './insights.mjs';
 import { cardStatistics } from './market-stats.mjs';
 import { withoutBlips } from './blips.mjs';
 import { panelMoney } from './panel-view.mjs?v=20261225y4';
@@ -67,6 +67,20 @@ export function printingParts(guide, metacardId, setNames = null) {
 export const printingNames = (guide, metacardId, setNames = null) =>
   new Map([...printingParts(guide, metacardId, setNames)].map(([id, { set, version }]) => [id, version ? `${set}, ${version}` : set]));
 
+// Lowest and trend price in euros from the daily guide. Both are of one printing: the given one, or
+// of all printings the one with the lowest offer (productId says which). An offer above twice its
+// trend means the trend is stale: such a printing is only taken when no other has an offer.
+// The Watchlist row and the price view both choose through this.
+export function guidePrices(guide, { productId, metacardId } = {}, foil = false) {
+  const lookup = lookupFor(guide);
+  const ids = productId ? [productId] : metacardId && lookup ? playable(guide, metacardId).map(product => product.idProduct) : [];
+  const rows = lookup ? ids.map(idProduct => ({ idProduct, low: lookup.lowFor({ idProduct, foil }), trend: lookup.trendFor({ idProduct, foil }) })) : [];
+  const plausible = rows.filter(row => row.low === null || row.trend === null || row.low <= MAX_LOW_TO_TREND * row.trend);
+  const cheapest = (list, key) => list.filter(row => row[key] !== null).sort((a, b) => a[key] - b[key])[0];
+  const best = cheapest(plausible, 'low') || cheapest(rows, 'low') || cheapest(rows, 'trend');
+  return { low: best?.low ?? null, trend: best?.trend ?? null, productId: best ? String(best.idProduct) : productId || '' };
+}
+
 // The stored history with today's prices from the guide as its last day, so the large number is
 // the end of the line. Returns what scopeFacts reads: { days, cards: { id: { <finish>: { trend, low } } } }.
 export function withToday(guide, history, ids, finish) {
@@ -89,29 +103,27 @@ export function withToday(guide, history, ids, finish) {
   return { days, cards };
 }
 
-// The line and the numbers of one scope: 'any' (the cheapest printing day by day) or one product.
+const observed = series => series.filter(Number.isFinite).length;
+
+// The line and the numbers of one scope: 'any' (the printing with the lowest offer, as in the
+// Watchlist) or one product.
 export function scopeData(guide, metacardId, scope, finish, history) {
   const ids = printingIds(guide, metacardId).map(String);
   const { days, cards } = withToday(guide, history, ids, finish), key = finishKey(finish);
   const facts = scopeFacts(days, cards, ids, key, { window: HISTORY_WINDOW });
-  const priced = facts.ranking.map(row => ({ id: String(row.idProduct), trend: row.price, low: cards[row.idProduct][key].low.at(-1) }));
-  if (scope !== 'any') {
-    const own = cards[scope]?.[key] || { trend: days.map(() => null), low: days.map(() => null) };
-    const series = withoutBlips(own.trend).prices;
-    return { days, series, priced, trend: own.trend.at(-1) ?? null, low: own.low.at(-1) ?? null, productId: scope, lead: false };
+  const priced = facts.ranking.map(row => ({ id: String(row.idProduct), trend: row.price }));
+  const productId = scope === 'any' ? guidePrices(guide, { metacardId }, finish === 'foil').productId : scope;
+  const own = cards[productId]?.[key] || { trend: days.map(() => null), low: days.map(() => null) };
+  let series = withoutBlips(own.trend).prices, lead = false;
+  // That printing is new in the data: the line then shows the cheapest of the others.
+  if (scope === 'any' && observed(series) < MIN_LINE_DAYS) {
+    const others = days.map((_, i) => facts.history.series[i] ?? null);
+    if (observed(others) >= MIN_LINE_DAYS) { series = others; lead = true; }
   }
-  const best = priced[0] || null;
-  const lows = priced.map(row => row.low).filter(Number.isFinite);
-  const series = days.map((_, i) => facts.history.series[i] ?? null);
-  // The cheapest printing of today is new in the data: the line then shows the others.
-  const lead = Boolean(best) && series.filter(Number.isFinite).length >= MIN_LINE_DAYS
-    && (!facts.cheapestHasHistory || Math.abs((series.at(-1) ?? 0) - best.trend) > 0.01);
-  return { days, series, priced, trend: best?.trend ?? null, low: lows.length ? Math.min(...lows) : null, productId: best?.id || '', lead };
+  return { days, series, priced, trend: own.trend.at(-1) ?? null, low: own.low.at(-1) ?? null, productId, lead };
 }
 
 const signed = value => (Math.abs(value) < 0.005 ? 'same' : `${value > 0 ? '+' : '−'}${panelMoney(Math.abs(value))}`);
-const observed = series => series.filter(Number.isFinite).length;
-
 // A watch of this card in exactly this scope and finish.
 export function watchFor(entries, ids, metacardId, scope, finish) {
   return (entries || []).find(entry => entry.finish === finish && (scope === 'any'
@@ -197,7 +209,9 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', finish 
     price: panelMoney(data.trend), offers: data.low === null ? 'no offer now' : `offers from ${panelMoney(data.low)}`,
     label: label ? LABELS[label] : '', labelTip: label ? `${tips[label]} This says nothing about tomorrow: in our test, cards marked low, normal or high all came close to a coin flip afterwards.` : '',
     state, share: status?.share ?? 0,
-    note: lead ? `Today's cheapest, ${names.get(data.productId)}, is new here. The line shows the cheapest of the others.` : '',
+    note: picked !== 'any' || ids.length < 2 || !data.productId ? ''
+      : lead ? `Lowest offer today: ${names.get(data.productId)}. It is new here, so the line shows the cheapest of the others.`
+        : `Lowest offer today: ${names.get(data.productId)}.`,
     since: state === 'short' ? shortDay(days[series.findIndex(Number.isFinite)]) : '',
     chart: line ? { days, values: series, own } : null,
     sentence: stats ? sentence(stats, n) : null,
@@ -211,8 +225,8 @@ export function watchChart(guide, entry, history) {
   const { productId = '' } = entry.printing;
   const metacardId = entry.printing.metacardId || lookupFor(guide)?.productFor(productId)?.idMetacard;
   if (!guide || !history || !metacardId) return null;
-  const { days, series } = scopeData(guide, metacardId, productId ? String(productId) : 'any', entry.finish, history);
-  return observed(series) >= MIN_LINE_DAYS ? { days, values: series, own: null } : null;
+  const { days, series, lead } = scopeData(guide, metacardId, productId ? String(productId) : 'any', entry.finish, history);
+  return observed(series) >= MIN_LINE_DAYS ? { days, values: series, own: null, lead } : null;
 }
 
 // One row of the Price Guide: today's price and the change in 30 days.

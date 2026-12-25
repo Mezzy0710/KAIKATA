@@ -1,6 +1,7 @@
 // What the price screens show, on invented prices.
 import assert from 'node:assert/strict';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
+import { watchlistModel } from '../src/panel-watchlist.mjs?v=20261225y4';
 import { priceViewModel, watchChart, guideModel, withToday, metacardByName, printingNames, watchFor } from '../src/panel-price-model.mjs?v=20261225y4';
 
 const DAY = 86400000;
@@ -72,7 +73,7 @@ assert.deepEqual(young.rows.map(row => row.label), ['A week ago', 'A month ago']
 
 // The cheapest printing is new in the data: the line shows the others, without a label or older prices.
 const fresh = view({ history: historyOf(undefined, cards => { cards[1].normal.trend = days.map(() => null); }) });
-assert.match(fresh.note, /is new here/);
+assert.match(fresh.note, /new here/);
 assert.deepEqual([fresh.label, fresh.rows.length, fresh.price], ['', 0, '€19.40']);
 assert.equal(fresh.chart.values.at(-1), 30.1, 'no price drop is drawn');
 // A single printing with almost no days.
@@ -108,6 +109,22 @@ assert.equal(view({ entries: [watch] }).chart.own, 25);
 assert.equal(view({ entries: [watch], scope: '2' }).watched, 'w');
 assert.equal(view({ entries: [watch] }).watched, '', 'that watch is for one printing');
 assert.equal(watchFor([{ ...watch, printing: { metacardId: '500' } }], ['1', '2'], '500', 'any', 'nonfoil').id, 'w');
+
+// "Any printing": the Watchlist row, the price view and the Price Guide show the same printing and
+// usual price, the one with the lowest offer. An offer above twice its trend does not count.
+{
+  const anyWatch = { ...watch, filters: {}, printing: { metacardId: '500', name: 'Invented Cavern' } };
+  for (const [prices, productId] of [[{}, '1'], [{ 2: { low: 12 } }, '2'], [{ 4: { low: 3 } }, '1'], [{ 3: { low: 0.4 } }, '3']]) {
+    const other = guideOf(prices);
+    const row = watchlistModel({ guide: other, entries: [anyWatch] }).watches[0];
+    const seen = view({ guide: other, entries: [anyWatch] });
+    const listed = guideModel({ guide: other, entries: [anyWatch], history: historyOf() }).watched[0];
+    assert.deepEqual([row.productId, seen.camera.productId, listed.productId], [productId, productId, productId]);
+    assert.deepEqual([seen.price, listed.price], [row.trend, row.trend]);
+    assert.equal(seen.offers, `offers from ${row.low}`);
+    assert.equal(seen.chart.values.at(-1).toFixed(2), row.trend.slice(1), 'the line is of that printing');
+  }
+}
 
 // The small chart of a watch.
 assert.equal(watchChart(guide, watch, historyOf()).values.at(-1), 30.1);
