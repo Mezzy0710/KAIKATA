@@ -56,9 +56,9 @@ assert.match(css, /surface-panel \.tiles\{[^}]*grid-auto-rows:1fr/, 'all tiles a
 for (const [hits, watches, text] of [[0, 0, 'No watches yet'], [0, 1, '1 watch, no price hit'], [0, 5, '5 watches, no price hit'], [1, 5, '1 price hit'], [4, 5, '4 price hits']]) assert.equal(homeTileStatus({}, { hits, watches }).watchlist, text);
 assert.equal(homeTileStatus({}, { failed: true }).watchlist, 'Could not be read');
 const day = Date.parse('2026-12-25T08:00Z');
-assert.equal(homeTileStatus({ guideDay: '2026-12-25' }, {}, day).guide, 'Prices from today');
-assert.equal(homeTileStatus({ guideDay: '2026-12-23' }, {}, day).guide, 'Prices from 23 Dec');
-assert.equal(homeTileStatus({ guideDay: '' }, {}, day).guide, 'No prices yet');
+for (const [createdAt, text] of [['2026-12-25T02:00:00+0100', 'Prices from today'], ['2026-12-24T02:00:00+0100', 'Prices from yesterday'], ['2026-12-22T02:00:00+0100', 'Prices from 3 days ago'], [undefined, 'No prices yet']]) {
+  assert.equal(homeTileStatus({ pricesCreatedAt: createdAt }, {}, day).guide, text);
+}
 const now = Date.parse('2026-12-21T12:00Z');
 for (const [days, age] of [[0, 'today'], [1, 'yesterday'], [8, '8 days ago']]) {
   const savedAt = now - days * 86400000;

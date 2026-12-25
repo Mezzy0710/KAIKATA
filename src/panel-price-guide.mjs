@@ -8,7 +8,6 @@ import { cameraButton } from './panel-card-picture.mjs?v=20261225y4';
 import { guideCards, guideDay, guideModel, lookupFor, printingIds, priceViewModel, hasFoil, watchFor } from './panel-price-model.mjs?v=20261225y4';
 import { buildPriceView } from './panel-price-view.mjs?v=20261225y4';
 import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261225y4';
-import { guideStatus } from './panel-home.mjs?v=20261225y4';
 
 /**
  * openWatch(prefill, done): shows the watch form filled in; done() comes back here.
@@ -167,7 +166,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
         !model.watched.length && !model.cart.length && el('p', 'p-hint p-pad', 'Search for a card to see its price.')];
     });
     const age = watchlistModel({ guide: data.guide, loading: data.loading }).guide;
-    mountView(guideFoot, { age, day: guideStatus(guideDay(data.guide)), line, daily: status.daily, pictures: pictures.enabled, names }, () => {
+    mountView(guideFoot, { age, line, daily: status.daily, pictures: pictures.enabled, names }, () => {
       const action = names && button('link-btn w-refresh', '', refresh, 'guide-refresh');
       if (action) {
         action.append(icon('refresh'), age.loaded ? 'Refresh' : 'Load');
@@ -178,7 +177,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
       const history = button('link-btn w-refresh', '', () => prices.update({ force: true }), 'guide-history');
       if (line.action) history.append(icon('refresh'), line.action);
       const [glyph, tone] = age.loading ? ['loader', ''] : !age.loaded ? ['clock', ''] : age.stale ? ['clock', 'warn'] : ['check', 'good'];
-      return [el('div', 'w-guide', el('span', `w-glyph ${tone}`.trim(), icon(glyph)), el('span', '', age.loading ? age.text : guideStatus(guideDay(data.guide))), action),
+      return [el('div', 'w-guide', el('span', `w-glyph ${tone}`.trim(), icon(glyph)), el('span', '', age.text), action),
         (line.tone === 'warn' || status.state === 'loading') && el('div', 'w-guide', el('span', `w-glyph ${line.tone}`.trim(), icon(line.icon)), el('span', '', line.text), line.action && history),
         settings(status.daily)];
     });

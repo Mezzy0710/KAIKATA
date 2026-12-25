@@ -30,7 +30,7 @@ Widths 360 to 420 px. Contrast at least 4.5:1 in light and dark. Everything work
 
 ## 3. Header and Home
 - Header: K logo, Home, Start over (once something was read), the open Cardmarket page, light/dark. Below it three labeled segments: done with a check mark, current in Vermilion, later ones gray and not clickable.
-- Home: Cart Optimizer (status "Step 2 of 3"), Watchlist (price hits), Price Guide ("Prices from today", "Prices from 23 Dec" or "No prices yet"). Footer: "Never buys. Changes your cart only when you press Add."
+- Home: Cart Optimizer (status "Step 2 of 3"), Watchlist (price hits), Price Guide ("Prices from today", "Prices from yesterday" (worded as on the Watchlist) or "No prices yet"). Footer: "Never buys. Changes your cart only when you press Add."
 - The panel opens on Home, as today.
 
 ## 4. Cart

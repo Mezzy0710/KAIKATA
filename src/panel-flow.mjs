@@ -41,7 +41,7 @@ import { createStepViews } from "./panel-step-views.mjs?v=20261225y4";
 import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225y4";
 import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225y4";
 import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225y4";
-import { guideDay, lookupFor } from "./panel-price-model.mjs?v=20261225y4";
+import { lookupFor } from "./panel-price-model.mjs?v=20261225y4";
 import { PRICE_GUIDE_STORAGE_KEY } from "./price-guide.mjs";
 import { createPriceHistory } from "./price-history.mjs";
 import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225y4";
@@ -573,7 +573,7 @@ export function renderPanelSteps() {
   lastRendered = open;
   if (STEP_IDS.indexOf(open) >= STEP_IDS.indexOf("plan") && (!state.optimizationResult || state.optimizationStale)) void preparePlan();
 
-  renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view), guideDay: guideDay(guideMeta) }, watchSummary, showPanelView);
+  renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view), pricesCreatedAt: guideMeta?.priceGuideCreatedAt }, watchSummary, showPanelView);
   if (!stepViews.choices.pending()) for (const resolve of waitingForChoices.splice(0)) resolve();
   drawHeader();
   drawStepBar(steps, view, dispatchFlow, () => clearPanelPlan(lastRendered));

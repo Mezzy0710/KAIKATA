@@ -2,6 +2,7 @@ import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
 import { PRICE_GUIDE_STORAGE_KEY } from './price-guide.mjs';
 import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225y4';
+import { createdAtMs } from './price-files.mjs';
 import { svgIcon } from './panel-icons.mjs?v=20261225y4';
 import { isCardmarketUrl } from './page-type.mjs?v=20261225y4';
 
@@ -19,11 +20,9 @@ export function dataAge(value, now = Date.now()) {
   return days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
 }
 
-// The day of the stored price guide, "2026-12-23".
-export function guideStatus(day, now = Date.now()) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day || '')) return 'No prices yet';
-  if (day >= new Date(now).toISOString().slice(0, 10)) return 'Prices from today';
-  return `Prices from ${new Date(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })}`;
+// The age of the stored prices, in the words of the Watchlist. createdAt: Cardmarket's date of them.
+export function guideStatus(createdAt, now = Date.now()) {
+  return Number.isFinite(createdAtMs(createdAt)) ? `Prices from ${dataAge(createdAtMs(createdAt), now)}` : 'No prices yet';
 }
 
 // Completion must be explicit, never inferred from confirmation alone.
@@ -37,7 +36,7 @@ export function homeTileStatus(state = {}, watchSummary = {}, now = Date.now()) 
   return {
     optimizer, hits,
     watchlist: watchSummary.failed ? 'Could not be read' : hits ? `${hits} price ${hits === 1 ? 'hit' : 'hits'}` : watches ? `${watches} ${watches === 1 ? 'watch' : 'watches'}, no price hit` : 'No watches yet',
-    guide: guideStatus(state.guideDay, now)
+    guide: guideStatus(state.pricesCreatedAt, now)
   };
 }
 
