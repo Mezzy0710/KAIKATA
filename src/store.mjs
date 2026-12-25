@@ -21,8 +21,8 @@ import {
   CHECK_PROGRESS_KEY,
   PLAN_TTL_MS,
   SUPPORTED_PLAN_SCHEMA_VERSIONS
-} from "./host.mjs?v=20261225z6";
-import { englishUrl } from "./page-type.mjs?v=20261225z6";
+} from "./host.mjs?v=20261225m5";
+import { englishUrl } from "./page-type.mjs?v=20261225m5";
 
 export const STORE_META_KEY = "kaikataStoreV1";
 export const PANEL_STATE_KEY = "kaikataPanelStateV1";
@@ -59,7 +59,8 @@ export const PANEL_STATE_FIELDS = [
   "walkDoneFor",
   "planDoneFor",
   "flowCartKey",
-  // The wants list in use and its accepted rows: { listId, overrides }, null without one.
+  // The wants list in use and its accepted rows: { listId, overrides, addMissing }, null without one.
+  // addMissing: only after "Add them" (missing-cards.mjs), the rows left out before that press.
   "wantsApplied",
   // The user's own choices on the Plan screen (src/panel-plan-choices.mjs), null without any:
   // { parcels, swaps: [{ card, seller, article, parcels }], plan }.

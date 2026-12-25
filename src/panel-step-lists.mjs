@@ -1,10 +1,11 @@
 // The wants list part of the Cart screen (panel-step-cart.mjs). The model reads the applied wants capture and the app's own
 // quantities; every action goes back to an existing control (see panel-flow.mjs).
-import { chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225z6';
-import { captureAge } from './page-captures.mjs?v=20261225z6';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225z6';
-import { makeVariantKey } from './offer-groups.mjs?v=20261225z6';
-import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261225z6';
+import { ABSENT, canLookFor, chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225m5';
+import { cartOffer, missingCards } from './missing-cards.mjs?v=20261225m5';
+import { captureAge } from './page-captures.mjs?v=20261225m5';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225m5';
+import { makeVariantKey } from './offer-groups.mjs?v=20261225m5';
+import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261225m5';
 
 // Offered where a list row shows no minimum condition. "Any is fine" stays beside them.
 const CONDITION_CHOICES = ['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'];
@@ -21,7 +22,6 @@ const REASONS = {
   'offer condition is unknown': 'The condition of a copy in your cart is unknown.',
   'condition cannot be compared': 'KAIKATA cannot compare the condition.'
 };
-const ABSENT = ['no required card with this name exists in the cart or Wizard result', 'required printing is absent from the cart or Wizard result'];
 // What KAIKATA could not read, asked in plain words.
 const QUESTIONS = [[/quantity/, 'How many copies?'], [/^foil /, 'Foil or not?'], [/^signed /, 'Signed or not?'], [/^altered /, 'Altered or not?'],
   [/language/, 'Which language?'], [/condition/, 'Which condition?'], [/printing|expansion/, 'Which printing?']];
@@ -147,22 +147,25 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
     const allowed = captures.overrides?.[ambiguity?.key] || [];
     const reasons = (ambiguity?.reasons || []).filter(reason => !allowed.includes(reason));
     // Neither the card nor its wanted printing is there: nothing to review, listed apart.
-    const absent = !group && (ambiguity?.reasons || []).some(reason => ABSENT.includes(reason));
-    const review = !absent && reasons.length > 0;
-    const why = review ? `${reasons.map(reasonText).join(' ')}${group ? '' : ' Accept to plan without it.'}`
+    // A card the plan looks for needs its minimum condition, or no offer fits.
+    const ask = waiting && !want.minCondition && !chosenCondition(captures.overrides?.[ambiguity?.key]);
+    const absent = !group && !ask && (ambiguity?.reasons || []).some(reason => ABSENT.includes(reason));
+    const review = ask || (!absent && reasons.length > 0);
+    const why = ask ? 'Without it no offer can be used.' : review ? `${reasons.map(reasonText).join(' ')}${group ? '' : ' Accept to plan without it.'}`
       : !group ? 'Not in your cart, left out of the plan.'
         : !group.offers.length ? 'No copy in your cart fits this want, so the plan stays short of it.' : '';
     const key = ambiguity?.key || group?.wantId || String(want.idWant || `row-${want.row ?? index}`);
     const own = captures.overrides?.[key], chosen = want.minCondition ? '' : chosenCondition(own);
-    const choosable = review && Boolean(group) && reasons.includes('minimum condition is unknown') && !reasons.some(reason => /quantity/.test(reason));
+    const choosable = ask || review && Boolean(group) && reasons.includes('minimum condition is unknown') && !reasons.some(reason => /quantity/.test(reason));
     return {
       key, name: want.cardName || 'Unknown card', details: detailsFor(withChosenCondition(want, own), reasons, rule), absent, review, chosen,
       conditions: choosable ? CONDITION_CHOICES : [],
       // Without a matching copy, or without a quantity, the row is left out rather than widened.
-      ...(review ? { question: choosable ? questionText(reasons).replace('Which condition?', 'Lowest condition?') : questionText(reasons), answer: group && !reasons.some(reason => /quantity/.test(reason)) ? 'Any is fine' : 'Leave it out' } : {}),
-      why: absent ? waiting ? 'The plan stays incomplete until a seller has it.' : ambiguity.reasons.includes(ABSENT[1]) ? 'Only another printing is there.' : wizard && ambiguity.reasons.includes(ABSENT[0]) ? 'Left out of the plan.' : '' : why,
+      ...(review ? { question: ask ? 'Lowest condition?' : choosable ? questionText(reasons).replace('Which condition?', 'Lowest condition?') : questionText(reasons), answer: group && !reasons.some(reason => /quantity/.test(reason)) ? 'Any is fine' : 'Leave it out' } : {}),
+      why: absent ? waiting ? demand.replacesPrinting && !demand.newCard ? 'Replaces the printing that is there now.' : 'The plan stays incomplete until a seller has it.'
+        : !canLookFor(want) ? 'What you want here could not be read, so it cannot be added.' : ambiguity.reasons.includes(ABSENT[1]) ? 'Only another printing is there.' : wizard && ambiguity.reasons.includes(ABSENT[0]) ? 'Left out of the plan.' : '' : why,
       waiting,
-      ...(group ? quantity(group, want) : { picture: pictureOf(null, want), qtyKey: '', qty: want.quantity ?? '?', editQty: false, inCart: 0, variants: [] })
+      ...(group ? quantity(group, want) : { picture: pictureOf(null, want), qtyKey: waiting ? demand.cardName : '', qty: waiting ? desired[demand.cardName] ?? want.quantity : want.quantity ?? '?', editQty: waiting && canEdit, inCart: 0, variants: [] })
     };
   });
   const kept = (demandGroups || []).filter(group => group.notOnList).map(group => ({ key: `kept-${group.cardName}`, name: group.displayCardName || group.cardName, ...quantity(group) }));
@@ -170,7 +173,7 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
   const review = rows.filter(row => row.review).length;
   const newer = entry?.capture && Date.parse(entry.capture.capturedAt) > Date.parse(applied.capture.capturedAt);
   return {
-    ...base, mode: 'read', notes: data.warnings || [], rows, kept, review, rule: ruleText(rule), absent, absentTitle: `${count(absent.length, 'card')} on your list ${absent.length === 1 ? 'is' : 'are'} not in ${place}`,
+    ...base, mode: 'read', extra: editable ? cartOffer(missingCards({ view: captures, demandGroups }), wizard) : null, notes: data.warnings || [], rows, kept, review, rule: ruleText(rule), absent, absentTitle: `${count(absent.length, 'card')} on your list ${absent.length === 1 ? 'is' : 'are'} not in ${place}`,
     found: recognized?.kind === 'one' && recognized.ids[0] === data.id ? `Using ${data.name}, it matches your Wizard result.` : '', canChange: wizard && editable, age: age.text, stale: age.stale, newer: Boolean(newer),
     meta: `${count(all.length, 'want')} · ${data.wants.reduce((sum, want) => sum + (Number(want.quantity) || 0), 0)} copies · ${age.text.replace(/^Read/, 'read')}`,
     short: rows.filter(row => !row.review && row.why).length,
@@ -289,8 +292,12 @@ export function listAlerts(model, run) {
       !model.openId && openLink('btn btn-sm btn-outline p-start', 'Open ↗', model, 'your wants list')),
     model.newer && model.editable && button('btn btn-outline', 'Use the newer read of this list', () => run('use-stored', { id: model.targetId }), 'lists-newer'),
     ...model.notes.map(text => alertBox('warning', 'Read with a gap.', text)),
+    extraLine(model.extra, run),
     model.short > 0 && alertBox('warning', `${count(model.short, 'want is', 'wants are')} not covered by your cart.`, 'Open the list below.')];
 }
+
+// Cards of the list that are not in the cart: add them, or take them out again. On Cart and on Plan.
+export const extraLine = (extra, run) => extra && el('div', 'p-own', icon('list'), el('span', 'p-min', extra.text), extra.action && button('link-btn', extra.label, () => run(extra.action), extra.action));
 
 // The fold with every card, its quantity and its printings.
 export function listFold(model, run) {
@@ -313,7 +320,7 @@ export function listFold(model, run) {
     rows(model.rows.filter(row => !row.review)),
     model.absent.length > 0 && disclosure('lists-absent', model.absent.some(row => row.waiting), [el('span', 'p-min', model.absentTitle), ''], [
       el('p', 'p-note-row', model.absent.some(row => row.waiting) ? 'The plan needs them. Check a seller for one, or leave it out.' : 'They are not part of the plan.'),
-      ...model.absent.map(row => el('div', 'item has-cam', camera(row), el('span', 'qty', `${row.qty}×`), el('span', 'p-min', el('span', 'title', row.name), detailLine(row.details), row.why && el('span', 'meta p-block', row.why)),
+      ...model.absent.map(row => el('div', 'item has-cam', camera(row), quantityNode(row, run), el('span', 'p-min', el('span', 'title', row.name), detailLine(row.details), row.why && el('span', 'meta p-block', row.why)),
         row.waiting && model.editable ? el('span', 'end', leaveOut(row, run)) : ''))]),
     model.kept.length > 0 && disclosure('lists-kept', true, [el('span', '', 'Not on this list, kept'), el('span', 'p-hint', String(model.kept.length))],
       [el('p', 'p-hint', 'These cards are in your cart, so the plan keeps them. Set 0 to leave one out.'), ...model.kept.map(row => rowNode(row, model, run))]),

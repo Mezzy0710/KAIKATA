@@ -1,7 +1,7 @@
 // Explicit boundary between 6B page captures and the existing cart offer groups.
 // Every unresolved field remains a blocking ambiguity until the user records an override.
-import { conditionRank } from './offer-check.mjs?v=20261225z6';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261225z6';
+import { conditionRank } from './offer-check.mjs?v=20261225m5';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261225m5';
 
 const norm = value => String(value ?? '').trim().toLocaleLowerCase();
 const has = value => value !== null && value !== undefined && value !== '';
@@ -98,8 +98,16 @@ const onList = (group, wants) => wants.some(want => group.offers.some(offer => n
 // missingAsDemand (Wizard results): a listed card the result lacks completely becomes a demand without
 // offers, so the plan names it and stays incomplete until a seller's page shows a copy or the user
 // leaves the row out (its reason among the row's overrides).
+// addMissing (the user's press): the same for a cart, and for a card that is there only in another printing. Only
+// rows whose rule was read; a missing minimum condition can still be chosen.
+// newCard: false where the row takes the place of a printing in the cart, whose price the saving counts.
 export const NOT_IN_RESULT = 'no required card with this name exists in the cart or Wizard result';
-export function adaptSelectedWants({ capture, offerGroups = [], overrides = {}, missingAsDemand = false }) {
+export const OTHER_PRINTING = 'required printing is absent from the cart or Wizard result';
+export const ABSENT = [NOT_IN_RESULT, OTHER_PRINTING];
+const validQuantity = want => Number.isInteger(want.quantity) && want.quantity > 0;
+export const canLookFor = want => validQuantity(want) && (want.productPath === 'any' || (want.productPath === 'product' && has(want.idProduct)))
+  && (want.languageAny === true || want.languages?.length > 0) && ['foil', 'signed', 'altered'].every(field => ['yes', 'no', 'any'].includes(want[field]));
+export function adaptSelectedWants({ capture, offerGroups = [], overrides = {}, missingAsDemand = false, addMissing = false }) {
   const data = capture?.data || capture;
   if (!Array.isArray(data?.wants)) return { wants: [], groups: [], desiredQuantityByCard: {}, ambiguities: ['Selected wants list is missing or malformed.'], warnings: [] };
   const wants = []; // the rows with the conditions the user chose
@@ -110,6 +118,15 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {}, 
   // A row that could not be used must not take its card out of the plan: the cart's own groups stay.
   const unread = new Set();
   const used = new Set();
+  const otherPrintings = []; // [demand, the groups with the card's other printings]
+  const addWithoutOffers = (want, key, reason) => {
+    if ((overrides[key] || []).includes(reason)) return null;
+    const demandKey = `want:${key}:${want.cardName}`;
+    const demand = { cardName: demandKey, displayCardName: want.cardName, cardKey: normalizeOfferKey(want.cardName), printingRule: null, offers: [], requiredQuantity: want.quantity, variantCount: 1, wantRow: want.row, wantId: key, exactPrinting: want.productPath === 'product', selectedWant: { ...want }, allowedUnknownWantReasons: (overrides[key] || []).filter(one => one !== reason), missingFromResult: true, newCard: true };
+    groups.push(demand);
+    desiredQuantityByCard[demandKey] = want.quantity;
+    return demand;
+  };
   const skip = (found, entry) => { for (const group of found) unread.add(group); ambiguities.push(entry); };
   for (const listed of data.wants) {
     const key = String(listed.idWant || `row-${listed.row || groups.length + 1}`);
@@ -119,11 +136,7 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {}, 
     const named = sourceGroups;
     if (!sourceGroups.length) {
       ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: [NOT_IN_RESULT] });
-      if (missingAsDemand && Number.isInteger(want.quantity) && want.quantity > 0 && !(overrides[key] || []).includes(NOT_IN_RESULT)) {
-        const demandKey = `want:${key}:${want.cardName}`;
-        groups.push({ cardName: demandKey, displayCardName: want.cardName, cardKey: normalizeOfferKey(want.cardName), printingRule: null, offers: [], requiredQuantity: want.quantity, variantCount: 1, wantRow: want.row, wantId: key, exactPrinting: want.productPath === 'product', selectedWant: { ...want }, allowedUnknownWantReasons: (overrides[key] || []).filter(reason => reason !== NOT_IN_RESULT), missingFromResult: true });
-        desiredQuantityByCard[demandKey] = want.quantity;
-      }
+      if ((missingAsDemand && validQuantity(want)) || (addMissing && canLookFor(want))) addWithoutOffers(want, key, NOT_IN_RESULT);
       continue;
     }
     if (want.productPath === 'product') {
@@ -133,7 +146,9 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {}, 
       }
       sourceGroups = sourceGroups.filter(group => group.offers.some(offer => String(offer.productId || '') === String(want.idProduct)));
       if (!sourceGroups.length) {
-        ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: ['required printing is absent from the cart or Wizard result'] });
+        ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: [OTHER_PRINTING] });
+        const demand = addMissing && canLookFor(want) && addWithoutOffers(want, key, OTHER_PRINTING);
+        if (demand) otherPrintings.push([demand, named]);
         continue;
       }
     } else if (want.productPath !== 'any') {
@@ -155,6 +170,11 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {}, 
     const demandKey = `want:${key}:${base.cardName}`;
     groups.push({ ...base, cardName: demandKey, displayCardName: base.cardName, cardKey: normalizeOfferKey(want.cardName), printingRule: null, offers: eligible, requiredQuantity: want.quantity, variantCount: new Set(eligible.map(o => `${o.productId}|${o.setName}|${o.language}|${o.condition}|${o.foil}`)).size || 1, wantRow: want.row, wantId: key, exactPrinting: want.productPath === "product", selectedWant: { ...want }, allowedUnknownWantReasons: [...allowed] });
     desiredQuantityByCard[demandKey] = want.quantity;
+  }
+  // The cart's printing leaves the plan unless another row takes it: then the wanted one replaces it.
+  for (const [demand, named] of otherPrintings) {
+    demand.replacesPrinting = true;
+    demand.newCard = !named.some(group => !used.has(group) && !unread.has(group) && onList(group, data.wants));
   }
   for (const group of offerGroups) {
     if (onList(group, data.wants) && !(unread.has(group) && !used.has(group))) continue;

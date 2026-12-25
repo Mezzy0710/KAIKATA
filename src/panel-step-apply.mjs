@@ -1,10 +1,10 @@
 // Apply screen of the side panel: what still has to happen in the Cardmarket cart, in order, and the one
 // next press. KAIKATA opens the pages; the user presses Cardmarket's own buttons.
 // Pure model + DOM. What is in the cart comes from planProgress() alone, never from a press here.
-import { normalizeSellerName } from './candidates.mjs?v=20261225z6';
-import { conditionCode } from './panel-step-cart.mjs?v=20261225z6';
-import { conditionPill, svgIcon } from './panel-icons.mjs?v=20261225z6';
-import { alertBox, button, cardmarketUrl, count, el, keyNumber, mountView, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z6';
+import { normalizeSellerName } from './candidates.mjs?v=20261225m5';
+import { conditionCode } from './panel-step-cart.mjs?v=20261225m5';
+import { conditionPill, svgIcon } from './panel-icons.mjs?v=20261225m5';
+import { alertBox, button, cardmarketUrl, count, el, keyNumber, mountView, panelMoney, sellerRow } from './panel-view.mjs?v=20261225m5';
 import { announceSummary } from './panel-a11y.mjs';
 
 const HAND = "You press Cardmarket's own button. This buys nothing";

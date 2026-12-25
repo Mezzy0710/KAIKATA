@@ -15,8 +15,8 @@
 // row keeps `cartQuantity` and, after a price change, `cartUnitPrice`; copies above cartQuantity
 // become an "add" of their own after the optimization (splitCartAdditions). A cart article that is
 // missing from the stock is left alone: a page does not prove that it was sold.
-import { conditionRank, isReadableOffer, shipsTrackedOnly } from "./offer-check.mjs?v=20261225z6";
-import { versionOf } from "./offer-groups.mjs?v=20261225z6";
+import { conditionRank, isReadableOffer, shipsTrackedOnly } from "./offer-check.mjs?v=20261225m5";
+import { versionOf } from "./offer-groups.mjs?v=20261225m5";
 
 const PRICE_EPSILON = 0.005;
 export const MAX_CANDIDATES_PER_CARD_SELLER = 3;

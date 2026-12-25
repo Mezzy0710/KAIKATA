@@ -311,7 +311,9 @@ function buildTotals(result) {
     shippingTotal: finiteNumberOrNull(result?.shippingTotal),
     trusteeTotal: result?.unknownTrustee ? null : finiteNumberOrNull(result?.trusteeTotal),
     fixedTotal: finiteNumberOrNull(result?.fixedTotal),
-    savings: finiteNumberOrNull(result?.savings)
+    savings: finiteNumberOrNull(result?.savings),
+    // Cards added from the wants list: original − savings + this is the selected total.
+    ...(Number.isFinite(result?.addedCost) ? { addedCost: result.addedCost } : {})
   };
 }
 
