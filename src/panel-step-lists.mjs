@@ -1,9 +1,12 @@
 // The wants list part of the Cart screen (panel-step-cart.mjs). The model reads the applied wants capture and the app's own
 // quantities; every action goes back to an existing control (see panel-flow.mjs).
-import { captureAge } from './page-captures.mjs?v=20261225b';
-import { makeVariantKey } from './offer-groups.mjs?v=20261225b';
-import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261225b';
+import { chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225v';
+import { captureAge } from './page-captures.mjs?v=20261225v';
+import { makeVariantKey } from './offer-groups.mjs?v=20261225v';
+import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261225v';
 
+// Offered where a list row shows no minimum condition. "Any is fine" stays beside them.
+const CONDITION_CHOICES = ['NM', 'EX', 'GD'];
 const PREFERENCES = [['any', 'Any'], ['prefer', 'Prefer'], ['require', 'Require'], ['exclude', 'Exclude']];
 const REASONS = {
   'no required card with this name exists in the cart or Wizard result': 'This card is not in your cart.',
@@ -127,8 +130,12 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
     const why = review ? `${reasons.map(reasonText).join(' ')}${group ? '' : ' Accept to plan without it.'}`
       : !group ? 'Not in your cart, left out of the plan.'
         : !group.offers.length ? 'No copy in your cart fits this want, so the plan stays short of it.' : '';
+    const key = ambiguity?.key || group?.wantId || String(want.idWant || `row-${want.row ?? index}`);
+    const own = captures.overrides?.[key], chosen = want.minCondition ? '' : chosenCondition(own);
+    const choosable = review && Boolean(group) && reasons.includes('minimum condition is unknown') && !reasons.some(reason => /quantity/.test(reason));
     return {
-      key: ambiguity?.key || group?.wantId || `row-${want.row ?? index}`, name: want.cardName || 'Unknown card', details: detailsFor(want, reasons, rule), absent, review,
+      key, name: want.cardName || 'Unknown card', details: detailsFor(withChosenCondition(want, own), reasons, rule), absent, review, chosen,
+      conditions: choosable ? CONDITION_CHOICES : [],
       // Without a matching copy, or without a quantity, the row is left out rather than widened.
       ...(review ? { question: questionText(reasons), answer: group && !reasons.some(reason => /quantity/.test(reason)) ? 'Any is fine' : 'Leave it out' } : {}),
       why: absent ? ambiguity.reasons.includes(ABSENT[1]) ? 'Only another printing is there.' : '' : why,
@@ -182,6 +189,7 @@ function rowNode(row, model, run) {
     : row.review || row.why ? '' : ready;
   if (end?.dataset?.key) { end.dataset.acceptWant = row.key; end.setAttribute('aria-label', `Accept ${row.name}`); }
   const node = el('div', `item${row.review ? ' warn' : ''}`, quantityNode(row, run), info, el('span', 'end', end));
+  if (row.chosen && model.editable) info.append(button('link-btn p-start', 'Change condition', () => run('condition', { key: row.key, code: null }), `condition-change-${row.key}`));
   if (row.variants.length) {
     const body = row.variants.map((variant, index) => el('label', 'p-variant', el('span', '', variant.text),
       model.editable
@@ -201,6 +209,11 @@ export function listQuestions(model, run) {
   const rows = asked.map(row => {
     const info = el('span', 'p-min', el('span', 'title', row.name), el('span', 'meta p-block p-ask', row.question));
     info.title = row.why;
+    if (model.editable && row.conditions.length) info.append(el('span', 'p-choose', el('span', 'p-hint', 'At least'), ...row.conditions.map(code => {
+      const choice = button('btn btn-sm btn-outline', code, () => run('condition', { key: row.key, code }), `condition-${row.key}-${code}`);
+      choice.setAttribute('aria-label', `${row.name}: ${conditionText(code)}`);
+      return choice;
+    })));
     let end = '';
     if (model.editable) {
       end = button('btn btn-sm btn-outline', row.answer, () => run('accept', { key: row.key }), `accept-${row.key}`);

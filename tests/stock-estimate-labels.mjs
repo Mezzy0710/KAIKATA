@@ -1,11 +1,11 @@
 // A Wizard plan that keeps no seller of the Wizard result: its totals are still an estimate.
 import assert from "node:assert/strict";
 import { capture, itemsOf, state, stockRow, suite, withStock, wizardResult, cartResult } from "./helpers/december.mjs";
-import { describeCandidateImpact, headlineText } from "../src/candidate-impact.mjs?v=20261225b";
-import { buildBuyingPlanText } from "../src/plan-confirm.mjs?v=20261225b";
-import { stepSummary } from "../src/panel-steps.mjs?v=20261225b";
-import { optimizationSummaryTemplate, resultSummaryTemplate } from "../src/view-results.mjs?v=20261225b";
-import { sellerPlanTemplate } from "../src/view-seller-plan.mjs?v=20261225b";
+import { describeCandidateImpact, headlineText } from "../src/candidate-impact.mjs?v=20261225v";
+import { buildBuyingPlanText } from "../src/plan-confirm.mjs?v=20261225v";
+import { stepSummary } from "../src/panel-steps.mjs?v=20261225v";
+import { optimizationSummaryTemplate, resultSummaryTemplate } from "../src/view-results.mjs?v=20261225v";
+import { sellerPlanTemplate } from "../src/view-seller-plan.mjs?v=20261225v";
 
 const { test, finish } = suite("stock-estimate-labels");
 // One new seller has every card, far cheaper than anyone in the result.
