@@ -2,11 +2,11 @@
 // watchlist, alert and price-guide modules; this file only shows them.
 import { createWatchlistStore } from './watchlist.mjs';
 import { alertText } from './watchlist-alerts.mjs';
-import { parseCents } from './watchlist-ui.mjs?v=20261225s';
+import { parseCents } from './watchlist-ui.mjs?v=20261225b';
 import { createPriceGuideLookup } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
-import { dataAge, hitRuleIds } from './panel-home.mjs?v=20261225s';
-import { alertBox, button, disclosure, el, icon, mountView, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225s';
+import { dataAge, hitRuleIds } from './panel-home.mjs?v=20261225b';
+import { alertBox, button, disclosure, el, icon, mountView, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225b';
 import { initShockEmails } from './panel-shock-emails.mjs';
 import { editionName } from './edition-names.mjs';
 

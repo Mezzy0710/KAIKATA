@@ -1,8 +1,8 @@
 // The side panel's step-by-step flow, as pure functions (side panel flow spec, 19 Dec 2026).
 //
-//   cart → plan → walk → verify
+//   cart → plan → apply
 //
-// The user sees three steps (STAGES): Cart, Plan, Apply. One internal step is open at a time.
+// One step is open at a time.
 // Nothing here owns data: every answer is derived from the app's existing state, so a
 // reload, a tab switch or a re-import cannot leave the flow out of step with the cart.
 //
@@ -12,14 +12,14 @@
 //   offerGroups               optional, for the "N cards" summary
 //   desiredQuantityByCard / variantPreferences     the lists choices (summary only)
 //   optimizationResult / optimizationStale          the plan on screen
-//   panelFlow                 { listsAccepted, syncSkipped, syncDone, walkDoneFor }: "the user moved past" flags, UI only
+//   panelFlow                 { listsAccepted, syncSkipped, syncDone }: "the user moved past" flags, UI only
 //                             syncDone / syncSkipped: how the seller check of Plan ended (checkPhase). Captures alone never end it.
 //   confirmedPlan             summary of the plan stored for the cart tab (see summarizeConfirmedPlan)
 // Reopening a finished step changes only the open step (reduceFlow), never these.
 
-import { cartTotalNow } from "./seller-cost.mjs?v=20261225s";
+import { cartTotalNow } from "./seller-cost.mjs?v=20261225b";
 
-export const STEP_IDS = ["cart", "plan", "walk", "verify"];
+export const STEP_IDS = ["cart", "plan", "apply"];
 
 export const STEP_COPY = {
   "cart": {
@@ -32,26 +32,20 @@ export const STEP_COPY = {
     "title": "Plan",
     "tip": "KAIKATA can read each seller’s “Articles on my wants list” page, one at a time, and works out the seller split with the lowest total: cards, shipping and trustee fee."
   },
-  "walk": {
-    "label": "Add",
-    "title": "Add cards",
-    "tip": "Open each seller's page. Rows to add are marked ADD on Cardmarket; you click Cardmarket's own button. KAIKATA sees when the copies reach your cart."
-  },
-  "verify": {
-    "label": "Check",
-    "title": "Check cart",
-    "tip": "Your cart shows KEEP or REMOVE on every row. Remove the marked rows yourself; the counter here goes down to zero."
+  "apply": {
+    "label": "Apply",
+    "title": "Apply",
+    "tip": "KAIKATA opens the right page for every card. You press Cardmarket's own buttons, and KAIKATA sees what reaches or leaves your cart. You pay on Cardmarket, not here."
   }
 };
 
 export const STEP_LABELS = Object.fromEntries(Object.entries(STEP_COPY).map(([id, copy]) => [id, copy.label]));
 
-// The three steps the user sees. Each one holds the internal steps above, in order; those keep
-// their ids, because saved panel states and the flow are built on them.
+// The step bar: one entry per step.
 export const STAGES = [
   { id: "cart", label: "Cart", steps: ["cart"], tip: "What you want: your cart or a Shopping Wizard result, and the wants list that says which copies count." },
   { id: "plan", label: "Plan", steps: ["plan"], tip: "What to do: KAIKATA looks for better offers and works out the lowest total. Your cart does not change here." },
-  { id: "apply", label: "Apply", steps: ["walk", "verify"], tip: "Do it: add what is new, remove what is not needed any more. You pay on Cardmarket, not here." }
+  { id: "apply", label: "Apply", steps: ["apply"], tip: "Do it: add what is new, remove what is not needed any more. You pay on Cardmarket, not here." }
 ];
 
 export function stageOf(stepId) {
@@ -102,49 +96,32 @@ export function isPlanCurrent(state) {
   return Math.abs(plan.selectedTotal - result.selectedTotal) < 0.005;
 }
 
-// The step the app is "at", from state and the active page. pageType: a page type string or the
-// object from detectPageType(), optionally with `seller` (sellerFromOffersUrl of the tab URL).
-export function deriveStep(state, pageType) {
+// The step the app is "at". The page that is open does not move the flow.
+export function deriveStep(state) {
   if (!hasCart(state)) return "cart";
   const flow = state.panelFlow || {};
   // listsAccepted: "Make a plan" was pressed for this cart.
   if (!flow.listsAccepted) return "cart";
   if (checkPhase(flow) === "before" || !isPlanCurrent(state)) return "plan";
 
-  const type = pageTypeOf(pageType);
-  const adds = addRowsOf(state);
-  if (adds.length) {
-    // A plan that adds cards stays on the walk, on every page, until the user says the adds are
-    // done; only then does the cart check (verify) open.
-    return isWalkDone(state) ? "verify" : "walk";
-  }
-  // A Wizard plan starts outside the cart: Check is where the user learns to put it there.
-  if (type === "cart" || state.confirmedPlan.wizard) return "verify";
-  return "plan";
+  return "apply";
 }
 
-// The user finished adding the cards of this confirmed plan ("Done adding, check my cart").
+// Saves from before 3.0.0: the user said the adds of this plan are done. Nothing sets it any more.
 export function isWalkDone(state) {
-  const plan = state?.confirmedPlan;
   const done = state?.panelFlow?.walkDoneFor;
-  return Boolean(plan && ((done && done === walkKeyOf(plan))
-    || (plan.addRows?.length && plan.addRows.every((row) => row.addedQuantity >= row.quantity))));
+  return Boolean(done && state.confirmedPlan && done === walkKeyOf(state.confirmedPlan));
 }
 
-// "Done" in Check, for this very plan. Never inferred from the confirmation.
+// The user went to check out with this very plan. Never inferred from the confirmation.
 export function isPlanDone(state) {
   const done = state?.panelFlow?.planDoneFor;
   return Boolean(done && isPlanCurrent(state) && done === walkKeyOf(state.confirmedPlan));
 }
 
-// Which confirmed plan a "walk done" belongs to: a new confirmation starts the walk again.
+// Which confirmed plan a flag belongs to.
 export function walkKeyOf(plan) {
   return String(plan?.sessionId || plan?.confirmedAt || "plan");
-}
-
-// Whether a step has anything to do at all: a plan without add rows skips the walk.
-export function isStepSkipped(stepId, state) {
-  return stepId === "walk" && !addRowsOf(state).length;
 }
 
 // How far the seller check of Plan is: "before" (or running), "done" (ended or stopped) or "skipped".
@@ -158,27 +135,24 @@ export function isCartOnly(flow) {
 }
 
 // open: the user's explicit choice (a finished step they reopened) or null for the current step.
-// An open step later than the current one is not reachable, and neither is a skipped one.
-export function resolveOpenStep(current, override, state) {
+// An open step later than the current one is not reachable.
+export function resolveOpenStep(current, override) {
   if (!override || !STEP_IDS.includes(override)) return current;
   if (STEP_IDS.indexOf(override) > STEP_IDS.indexOf(current)) return current;
-  if (isStepSkipped(override, state)) return current;
   return override;
 }
 
 // Everything the panel draws: one entry per step, in order.
 //   status  "done" | "current" | "upcoming" (upcoming = hidden)
-//   skipped the walk when the plan adds nothing (shown as done)
 //   open    exactly one entry is open
 export function describeSteps(state, pageType, override = null) {
   const current = deriveStep(state, pageType);
-  const open = resolveOpenStep(current, override, state);
+  const open = resolveOpenStep(current, override);
   const currentIndex = STEP_IDS.indexOf(current);
   return STEP_IDS.map((id, index) => ({
     id,
     label: STEP_LABELS[id],
     status: index < currentIndex ? "done" : index === currentIndex ? "current" : "upcoming",
-    skipped: isStepSkipped(id, state) && index < currentIndex,
     open: id === open,
     hidden: index > currentIndex,
     summary: index <= currentIndex ? stepSummary(id, state) : ""
@@ -187,7 +161,7 @@ export function describeSteps(state, pageType, override = null) {
 
 // The step bar, from describeSteps(). A stage is done when all its steps are past.
 //   open    holds the step on screen
-//   target  what a press on a done stage opens: its last step that was not skipped
+//   target  what a press on a done stage opens
 export function describeStages(steps) {
   return STAGES.map(({ id, label, tip, steps: ids }) => {
     const own = steps.filter((step) => ids.includes(step.id));
@@ -196,7 +170,7 @@ export function describeStages(steps) {
     return {
       id, label, tip, status,
       open: own.some((step) => step.open),
-      target: status === "done" ? own.findLast((step) => !step.skipped)?.id || null : null
+      target: status === "done" ? own.at(-1).id : null
     };
   });
 }
@@ -232,8 +206,9 @@ export function restoreFlow(data = {}) {
   const planned = data.wasOptimized === true;
   const legacyPast = data.listsAccepted === undefined && planned; // from before the step flow
   const syncSkipped = data.syncSkipped === true;
-  // "lists" and "sync" were steps of their own until 3.0.0; they are part of Cart and Plan now.
-  const open = data.openStep === "lists" ? "cart" : data.openStep === "sync" ? "plan" : STEP_IDS.includes(data.openStep) ? data.openStep : null;
+  // Steps of their own until 3.0.0; they are part of Cart, Plan and Apply now.
+  const openStep = { lists: "cart", sync: "plan", walk: "apply", verify: "apply" }[data.openStep] || data.openStep;
+  const open = STEP_IDS.includes(openStep) ? openStep : null;
   return {
     ...INITIAL_FLOW,
     listsAccepted: data.listsAccepted === true || legacyPast,
@@ -265,8 +240,6 @@ export function reduceFlow(flow, action) {
     }
     case "restart-sync": // a new seller check: no plan until it ends
       return { ...base, syncSkipped: false, syncDone: false, open: null, editable: false };
-    case "walk-done":
-      return { ...base, walkDoneFor: String(action.walkKey || ""), open: null, editable: false };
     case "plan-done": // the cart matched the plan and the user said so
       return { ...base, planDoneFor: String(action.walkKey || ""), open: null, editable: false };
     case "reset": // a new or cleared cart starts the flow again
@@ -305,19 +278,11 @@ export function stepSummary(stepId, state) {
       if (isPlanCurrent(state)) parts.push("confirmed");
       return `Plan · ${parts.join(" · ")}`;
     }
-    case "walk": {
-      const adds = addRowsOf(state);
-      if (!adds.length) return "Seller walk · nothing to add";
-      const cards = adds.reduce((sum, row) => sum + (Number(row.quantity) || 1), 0);
-      const added = adds.reduce((sum, row) => sum + (Number(row.addedQuantity) || 0), 0);
-      const sellerNames = new Set(adds.map((row) => normalizeSeller(row.sellerName)));
-      return `Seller walk · ${added} / ${cards} copies in cart · ${plural(sellerNames.size, "seller")}`;
-    }
-    case "verify": {
-      const cuts = Number(state?.confirmedPlan?.removeCount);
-      return Number.isFinite(cuts) && cuts > 0
-        ? `Verify · ${plural(cuts, "row")} to remove from your cart`
-        : "Verify · check the marks on your cart";
+    case "apply": {
+      const adds = addRowsOf(state), copies = adds.reduce((sum, row) => sum + (Number(row.quantity) || 1), 0);
+      const cuts = Number(state?.confirmedPlan?.removeCount) || 0;
+      const parts = [copies && `${plural(copies, "copy").replace("copys", "copies")} to add`, cuts && `${plural(cuts, "row")} to remove`].filter(Boolean);
+      return `Apply · ${parts.join(" · ") || "check your cart"}`;
     }
     default:
       return "";
@@ -326,7 +291,7 @@ export function stepSummary(stepId, state) {
 
 // ── confirmed plan summary ─────────────────────────────────────────────────────────────────
 // What the panel keeps of the plan stored for the cart tab (cartforgeConfirmedPlanV3): enough
-// to place the flow and to list the walk, never the whole plan.
+// to place the flow, never the whole plan.
 export function summarizeConfirmedPlan(envelope, { now = Date.now(), progress = null } = {}) {
   const plan = envelope?.plan;
   if (!plan || typeof plan !== "object" || !Array.isArray(plan.rows)) return null;
@@ -364,18 +329,6 @@ export function summarizeConfirmedPlan(envelope, { now = Date.now(), progress = 
   };
 }
 
-// Add rows at one seller (case-insensitive name), for the walk card.
-export function walkRowsFor(state, sellerName) {
-  const wanted = normalizeSeller(sellerName);
-  return addRowsOf(state).filter((row) => normalizeSeller(row.sellerName) === wanted);
-}
-
-// What the walk card lists: the open seller's adds when that seller has any, else every seller's.
-export function walkRowsToShow(state, sellerName) {
-  const own = sellerName ? walkRowsFor(state, sellerName) : [];
-  return own.length ? own : addRowsOf(state);
-}
-
 // ── the one primary button per open step ───────────────────────────────────────────────────
 // Returns { label, action, disabled }; panel-flow performs the action with the app's own
 // handlers (it clicks the existing buttons, no logic is duplicated).
@@ -393,10 +346,8 @@ export function primaryAction(stepId, state, pageType) {
       return state.confirmedPlan && isPlanCurrent(state)
         ? { label: "Open your cart on Cardmarket ↗", action: "open-cart", disabled: false }
         : { label: "Use this plan", action: "confirm", disabled: false };
-    case "walk":
-      return { label: "Done adding, check my cart", action: "walk-done", disabled: !addRowsOf(state).length };
-    case "verify":
-      return { label: "Read cart again", action: "check-cart", disabled: type !== "cart" };
+    case "apply": // panel-step-apply.mjs decides
+      return { label: "Open your cart", action: "open-cart", disabled: false };
     default:
       return { label: "Continue", action: "none", disabled: true };
   }

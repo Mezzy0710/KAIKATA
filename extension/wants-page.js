@@ -1,10 +1,11 @@
-// KAIKATA marks planned seller offers and observes Cardmarket's own DOM after the user adds
-// them. It never submits a cart action or makes a request. The side panel owns the walk UI.
+// KAIKATA marks planned seller offers on every page of a seller's singles and observes Cardmarket's own
+// DOM after the user adds them. It never submits a cart action or makes a request. The panel's Apply
+// screen asks it for one article at a time (KAIKATA_FIND_OFFER).
 (() => {
   const PLAN_KEY = "cartforgeConfirmedPlanV3";
   const PROGRESS_KEY = "cartforgeAddProgressV1";
   const Additions = globalThis.CartforgeAdditions;
-  if (!Additions || !new URL(location.href).searchParams.has("idWantslist")) return;
+  if (!Additions) return;
 
   let plan = null;
   let progress = null;
@@ -12,10 +13,16 @@
   let timer = null;
   let pendingTimeout = null;
   const seller = decodeURIComponent(location.pathname.match(/\/Users\/([^/]+)\/Offers\/Singles/i)?.[1] || "").toLowerCase();
-  const planned = () => (plan?.rows || []).filter((row) => row.decision === "add"
-    && row.articleId && String(row.sellerDisplayName || "").toLowerCase() === seller);
-  const remaining = (row) => Math.max(0, Number(row.addQuantity || row.selectedQuantity || 1)
-    - (Number(progress?.quantities?.[String(row.articleId)]) || 0));
+  // Articles the panel asked for on this page → copies of them already in the cart, and offers that got dearer.
+  const asked = new Map();
+  const tooDear = new Set();
+  // Copies to add, and kept cards the panel asked for because they are not in the cart (yet).
+  const planned = () => (plan?.rows || []).filter((row, index, rows) => row.articleId
+    && (row.decision === "add" || (row.decision === "selected" && asked.has(String(row.articleId))
+      && !rows.some((other) => other.decision === "add" && String(other.articleId) === String(row.articleId))))
+    && String(row.sellerDisplayName || "").toLowerCase() === seller);
+  const inCart = (row) => Number(progress?.quantities?.[String(row.articleId)] ?? asked.get(String(row.articleId))) || 0;
+  const remaining = (row) => Math.max(0, Number(row.addQuantity || row.selectedQuantity || 1) - inCart(row));
 
   function draw() {
     const rows = planned();
@@ -23,9 +30,9 @@
     for (const row of rows) {
       const host = document.getElementById(`stockRow${row.articleId}`)?.querySelector(".col-sellerProductInfo");
       if (!host) continue;
-      const added = Number(progress?.quantities?.[String(row.articleId)]) || 0;
+      const added = inCart(row);
       if (added) pill(host, row, `In cart ×${added}`, false);
-      if (remaining(row)) pill(host, row, `ADD ×${remaining(row)}`, true);
+      if (remaining(row) && !tooDear.has(String(row.articleId))) pill(host, row, `ADD ×${remaining(row)}`, true);
     }
   }
 
@@ -96,6 +103,12 @@
       pending = null;
       clearTimeout(pendingTimeout);
     }
+    // Progress counts the copies in the cart, so it starts with those the panel knows of.
+    for (const { articleId } of changes) {
+      if (progress?.quantities?.[articleId] === undefined && asked.get(articleId)) {
+        progress = { sessionId: plan.optimizationSessionId, quantities: { ...progress?.quantities, [articleId]: asked.get(articleId) } };
+      }
+    }
     progress = Additions.mergeProgress(progress, plan.optimizationSessionId, changes, planned());
     await chrome.storage.local.set({ [PROGRESS_KEY]: progress });
     draw();
@@ -112,11 +125,48 @@
     timer = setTimeout(check, 120);
   }).observe(document.body, { childList: true, characterData: true, subtree: true });
 
+  // "Show" in the panel: is this article here, at what price, and how many? Reads and marks, presses nothing.
+  function findOffer({ articleId, sellerName, inCart: held, maxPrice }) {
+    const Parser = globalThis.CartforgeWantsParser; // loaded with the stock scripts
+    if (!Parser || String(sellerName || "").toLowerCase() !== seller) {
+      return { ok: false, code: "wrong-page", error: "Cardmarket opened another page. Check that tab, then press again." };
+    }
+    const page = Parser.parseWantsPage(document.documentElement.outerHTML, location.href);
+    if (page.isChallenge) {
+      return { ok: false, code: "challenge", error: "Cardmarket shows a login or security check. Finish it in that tab, then press again." };
+    }
+    const found = page.offers.find((offer) => String(offer.idArticle) === String(articleId)) || null;
+    if (found && (!Number.isFinite(found.price) || !Number.isInteger(found.available) || found.stockUnknown === true)) {
+      return { ok: false, code: "unreadable", error: "The offer is on the page, but its price or quantity could not be read." };
+    }
+    const id = String(articleId);
+    if (held > 0 || !asked.has(id)) asked.set(id, Number(held) || 0);
+    if (found && found.price > maxPrice) tooDear.add(id); else tooDear.delete(id);
+    draw();
+    if (found) document.getElementById(`stockRow${id}`)?.scrollIntoView({ block: "center" });
+    return {
+      ok: true, pages: page.meta.pages || 1, cartCopies: Additions.snapshot(document).cartCount,
+      offer: found && { price: found.price, available: found.available, condition: found.conditionCode || found.condition || "" }
+    };
+  }
+
+  chrome.runtime?.onMessage?.addListener((message, _sender, sendResponse) => {
+    if (message?.type !== "KAIKATA_FIND_OFFER") return false;
+    // The plan may still be loading from storage when the panel asks right after the page opened.
+    ready.then(() => {
+      try { sendResponse(findOffer(message)); }
+      catch { sendResponse({ ok: false, code: "page-changed", error: "The seller's page could not be read. Cardmarket may have changed it." }); }
+    });
+    return true;
+  });
+
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return;
     if (changes[PLAN_KEY]) {
       plan = changes[PLAN_KEY].newValue?.plan || null;
       pending = null;
+      asked.clear();
+      tooDear.clear();
       chrome.storage.local.get(PROGRESS_KEY, (stored) => {
         progress = stored[PROGRESS_KEY]?.sessionId === plan?.optimizationSessionId ? stored[PROGRESS_KEY] : null;
         draw();
@@ -127,9 +177,12 @@
       draw();
     }
   });
-  chrome.storage.local.get([PLAN_KEY, PROGRESS_KEY], (stored) => {
-    plan = stored[PLAN_KEY]?.plan || null;
-    progress = stored[PROGRESS_KEY]?.sessionId === plan?.optimizationSessionId ? stored[PROGRESS_KEY] : null;
-    draw();
+  const ready = new Promise((resolve) => {
+    chrome.storage.local.get([PLAN_KEY, PROGRESS_KEY], (stored) => {
+      plan = stored[PLAN_KEY]?.plan || null;
+      progress = stored[PROGRESS_KEY]?.sessionId === plan?.optimizationSessionId ? stored[PROGRESS_KEY] : null;
+      draw();
+      resolve();
+    });
   });
 })();

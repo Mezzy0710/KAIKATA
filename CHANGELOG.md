@@ -33,6 +33,14 @@ Part 4: your own choices on the Plan screen
 - Your choices stay after a reload. If the offer is gone or its price was read more than a day ago, KAIKATA drops the choice and tells you.
 - Changing a confirmed plan asks first, because the marks on Cardmarket disappear.
 
+Part 5: one Apply screen
+
+- One list of what is left: from a Wizard result first the unchanged cards, then the new ones by seller; from a cart the new ones, then the cards you no longer need. Removing starts once every new card is in your cart.
+- "Show" opens the seller's page filtered for that card, always in the same tab. You press Cardmarket's own button, and the list follows. KAIKATA presses nothing and never opens a checkout page.
+- A card that was sold, got dearer or has too few copies left: "Plan without this offer" keeps everything that is in your cart and plans only the open cards again.
+- Planned cards are marked on every page of a seller's singles, no longer only on wants list pages.
+- Fixed: a cart page that was opened before the last cards were added could count them as missing.
+
 ## 2.9.0
 
 Side panel redesign, part 1: theme, shell, stepper, Home

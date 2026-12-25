@@ -21,7 +21,7 @@ import {
   CHECK_PROGRESS_KEY,
   PLAN_TTL_MS,
   SUPPORTED_PLAN_SCHEMA_VERSIONS
-} from "./host.mjs?v=20261225s";
+} from "./host.mjs?v=20261225b";
 
 export const STORE_META_KEY = "kaikataStoreV1";
 export const PANEL_STATE_KEY = "kaikataPanelStateV1";
@@ -46,6 +46,9 @@ export const PANEL_STATE_FIELDS = [
   "cardmarketCartUrl",
   "showManualFallback",
   "wasOptimized",
+  // What an earlier plan put into the user's cart, and which offers the confirmed plan bought (plan-hold.mjs).
+  "planHold",
+  "planBase",
   // Step flow (src/panel-steps.mjs): which step was open and what the user moved past, for
   // which cart. Older saves without them restore to the derived step.
   "openStep",

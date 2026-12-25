@@ -69,3 +69,46 @@ export function planProgress(plan, record) {
     rows, unknown, totals
   };
 }
+
+// What is in the cart by both records, as one record for planProgress():
+//   check  cartforgeCheckProgressV1, written by the cart page. `loadedAt` is when that page was opened: a
+//          cart tab that stayed open does not show what was added in another tab since.
+//   added  cartforgeAddProgressV1, written by the seller pages after proof (copies in the cart per article)
+// Copies proven after the cart page was opened count beside it; otherwise the cart page alone decides.
+// Without a reading of the cart, a plan made from a cart starts with that cart, a Wizard plan with nothing.
+export function cartRecord(plan, added, check) {
+  if (!plan?.optimizationSessionId || !Array.isArray(plan.rows)) return null;
+  const session = plan.optimizationSessionId, known = check?.schemaVersion === 1 && check.sessionId === session && Array.isArray(check.rows) ? check : null;
+  if (known && known.status !== "ok") return known;
+  const rows = known ? [...known.rows]
+    : plan.source === "wizard-capture" ? [] : plan.rows.flatMap((row, index) => (row.decision === "add" ? [] : [{ row: index, quantity: copies(row.quantity) }]));
+  const opened = Date.parse(known?.loadedAt || known?.updatedAt || ""), proven = Date.parse(added?.updatedAt || "");
+  if (added?.sessionId === session && !(known && proven <= opened)) {
+    for (const [articleId, quantity] of Object.entries(added.quantities || {})) {
+      const index = plannedRow(plan, articleId);
+      const more = index < 0 ? 0 : copies(quantity) - rows.reduce((sum, row) => sum + (row.row === index ? copies(row.quantity) : 0), 0);
+      if (more > 0) rows.push({ row: index, quantity: more });
+    }
+  }
+  return { schemaVersion: 1, sessionId: session, status: "ok", message: "", rows };
+}
+
+// The add progress the cart page's reading stands for, or null when the stored one says the same. Written
+// back, so the marks on seller pages follow the cart, too.
+export function correctedAdditions(plan, added, check) {
+  if (check?.status !== "ok" || check.sessionId !== plan?.optimizationSessionId || added?.sessionId !== check.sessionId) return null;
+  const opened = Date.parse(check.loadedAt || check.updatedAt || "");
+  if (!(Date.parse(added.updatedAt || "") <= opened)) return null;
+  const quantities = Object.fromEntries(Object.keys(added.quantities || {}).map((articleId) => {
+    const index = plannedRow(plan, articleId);
+    return [articleId, check.rows.reduce((sum, row) => sum + (index >= 0 && row.row === index ? copies(row.quantity) : 0), 0)];
+  }));
+  return Object.entries(quantities).every(([articleId, quantity]) => quantity === copies(added.quantities[articleId])) ? null
+    : { ...added, quantities, updatedAt: new Date(opened).toISOString() };
+}
+
+// The plan row a seller page's proof is about: the copies to add, else the planned row of that article.
+function plannedRow(plan, articleId) {
+  const own = (decision) => plan.rows.findIndex((row) => row.decision === decision && String(row.articleId || "") === articleId);
+  return own("add") >= 0 ? own("add") : own("selected");
+}

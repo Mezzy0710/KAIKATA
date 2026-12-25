@@ -1,26 +1,27 @@
 // One optimization run: sellers + offer groups -> result object. Reads state.shippingData, desiredQuantityByCard and variantPreferences (an explicit context is roadmap step 5).
-import { buildShippingIndex } from "./parser.mjs?v=20261225s";
-import { state } from "./app-context.mjs?v=20261225s";
-import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261225s";
-import { splitCartAdditions, topUpCartCopies } from "./candidates.mjs?v=20261225s";
-import { makeVariantKey } from "./offer-groups.mjs?v=20261225s";
-import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261225s";
+import { buildShippingIndex } from "./parser.mjs?v=20261225b";
+import { state } from "./app-context.mjs?v=20261225b";
+import { buildDemandGroups, mergeUnitSlots } from "./demand-fill.mjs?v=20261225b";
+import { splitCartAdditions, topUpCartCopies } from "./candidates.mjs?v=20261225b";
+import { makeVariantKey } from "./offer-groups.mjs?v=20261225b";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261225b";
 import {
   buildInitialAssignment,
   optimizeBySellerMoves,
   splitWhereCheaper,
   assertListingCapacity,
   MAX_OPTIMIZATION_ITERATIONS
-} from "./optimizer-search.mjs?v=20261225s";
-import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261225s";
+} from "./optimizer-search.mjs?v=20261225b";
+import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261225b";
 
 // allows(offer, demandIndex): only for the choices beside the plan (plan-choices.mjs), which leave offers
 // out; quick ranks many such trials, costs is their shared cost cache. The cart's prices and the comparison total still come from all offers.
-export function optimizeCart(sellers, offerGroups, { allows = null, quick = false, costs } = {}) {
+// wanted: copies per group name, for a run whose demands are not those of the review (plan-hold.mjs).
+export function optimizeCart(sellers, offerGroups, { allows = null, quick = false, costs, wanted = state.desiredQuantityByCard } = {}) {
   const shippingRecords = buildShippingIndex(state.shippingData);
   const demandOptions = {
     allows,
-    desiredQuantityByCard: state.desiredQuantityByCard,
+    desiredQuantityByCard: wanted,
     variantPreferences: state.variantPreferences,
     makeVariantKey
   };

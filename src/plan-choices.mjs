@@ -41,7 +41,9 @@ function problemOf(result) {
 // optimize(sellers, offerGroups, { allows, quick, costs }) → optimizeCart result; allows(offer, demandIndex);
 // quick: a faster, rougher search; costs: a cache for the runs to share.
 // accepts(offer, demandIndex): the user's variant preferences.
-export function createPlanChoices({ sellers, offerGroups, everyOffer = () => offerGroups, plan, optimize, accepts = () => true }) {
+// heldFrom: demands from this index on are copies already in the user's cart (plan-hold.mjs): they stay in every
+// plan and have no row of their own. settled: names of the cards whose copies are all there.
+export function createPlanChoices({ sellers, offerGroups, everyOffer = () => offerGroups, plan, optimize, accepts = () => true, heldFrom = Infinity, settled = [] }) {
   let every = null;
   const costs = new Map(); // seller costs, shared by all runs below: same sellers, same shipping data
   const allGroups = () => (every ??= everyOffer());
@@ -82,16 +84,17 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
   }
 
   const choices = {
-    parcelSearch,
+    parcelSearch, settled,
     parcelPlans(options) {
       const search = parcelSearch(options);
       while (search.next());
       return search.outcome();
     },
 
-    // One row per card of the plan: the offers it uses, then the others, cheapest first.
-    cards(from = plan) {
+    // One row per card of the plan: the offers it uses, then the others, cheapest first. held: also the copies in the cart.
+    cards(from = plan, { held = false } = {}) {
       return allGroups().flatMap((group, demandIndex) => {
+        if (!held && demandIndex >= heldFrom) return [];
         const used = new Map(from.allocations.filter((entry) => entry.demandIndex === demandIndex).map((entry) => [keyOf(entry), entry.quantity]));
         const offers = group.offers.filter((offer) => accepts(offer, demandIndex) && Number.isFinite(offer.unitPrice) && offer.quantity > 0);
         const current = offers.filter((offer) => used.has(keyOf(offer))).map((offer) => ({ offer, quantity: used.get(keyOf(offer)) }));
