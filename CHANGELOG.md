@@ -3,6 +3,13 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## Unreleased
+
+- Storage looks after itself: prices older than the 120 days KAIKATA shows are deleted by themselves, so the price history stops growing at about 17 MB.
+- Today's price list no longer sits in the 10 MB that carts, seller stock and plans share. What you have stored moves over by itself, with nothing to load again. The panel no longer freezes for about a second when the new daily prices arrive.
+- Offers read from a seller are deleted after a week, when the next seller is read. KAIKATA only uses them for 24 hours; a plan you confirmed keeps its own copy.
+- New permission "unlimitedStorage", which Chrome shows no warning for: Chrome does not clear the prices when your disk is nearly full.
+
 ## 3.2.1
 
 Fixes from the audit of everything since 3.0.0.

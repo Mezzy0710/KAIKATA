@@ -98,4 +98,20 @@ const reply = await new Promise((resolve) => {
 assert.equal(reply.ok, true);
 assert.equal(contentFetches, 0);
 
+{ // Stock of other sellers that nothing can use any more goes when new stock is stored.
+  const day = 86400000, old = (ms) => ({ sellerName: "x", offers: [{}], capturedAt: new Date(now - ms).toISOString() });
+  const memory = { [KEY]: { today: old(day / 2), yesterday: old(1.5 * day), week: old(7 * day), gone: old(7 * day + 1), later: old(-day), broken: { offers: [] }, sampleseller: old(400 * day) } };
+  const before = structuredClone(memory[KEY]);
+  const area = { get: async (key) => ({ [key]: structuredClone(memory[key]) }), set: async (value) => Object.assign(memory, value) };
+  assert.equal((await capture({ parser, mode: "page", pageUrl: url, html, fetchPage: forbiddenFetch, storage: area, now })).ok, true);
+  assert.deepEqual(Object.keys(memory[KEY]).sort(), ["later", "sampleseller", "today", "week", "yesterday"]);
+  assert.deepEqual(memory[KEY].week, before.week, "what stays is not changed");
+  assert.equal(memory[KEY].sampleseller.offers.length, 3);
+  // A write that fails deletes nothing.
+  const kept = JSON.stringify(memory[KEY]);
+  await assert.rejects(capture({ parser, mode: "page", pageUrl: url, html, fetchPage: forbiddenFetch, now: now + 30 * day,
+    storage: { ...area, set: async () => { throw new Error("quota"); } } }), /quota/);
+  assert.equal(JSON.stringify(memory[KEY]), kept);
+}
+
 console.log("✓ stock-capture: manual page/full capture, merge, sequential walk, no automatic requests");

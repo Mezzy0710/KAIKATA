@@ -1,13 +1,13 @@
-// User-initiated download of Cardmarket's public price guide, stored under kaikataPriceGuideV1.
+// User-initiated download of Cardmarket's public price guide, stored by guide-store.mjs.
 // The download never runs by itself: the caller invokes downloadPriceGuide() from a button click.
 // Between downloads the public price files keep the prices current (withPublicDay).
 //
 // Why two files: price_guide_1.json holds prices per idProduct but no idMetacard. The metacard
 // id (what an "Any expansion" watch is identified by) is only in products_singles_1.json on the
 // same public host. Both are joined and reduced to the columns below, stored as compact rows so
-// roughly 125,000 printings stay a few MB (chrome.storage.local allows 10 MB).
+// roughly 125,000 printings stay a few MB.
 import {
-  PRICE_GUIDE_STORAGE_KEY, PRICE_GUIDE_URL, PRODUCT_LIST_URL, PRICE_GUIDE_MAX_AGE_MS
+  PRICE_GUIDE_URL, PRODUCT_LIST_URL, PRICE_GUIDE_MAX_AGE_MS
 } from "./price-guide.mjs";
 import { FIELDS } from "./price-files.mjs";
 
@@ -76,17 +76,6 @@ export function withPublicDay(guide, day, savedAt = Date.now()) {
   return { ...guide, savedAt: Number(savedAt), priceGuideCreatedAt: day.createdAt, rows };
 }
 
-// The stored guide has two writers: this download and the public price files.
-export const withGuideLock = (run) => (globalThis.navigator?.locks ? navigator.locks.request("kaikata-price-guide", run) : run());
-
-/** Adapt the chrome.storage.local shape ({get(key) -> {key: value}, set({key: value})}) to get/set by key. */
-export function createRawStorageAdapter(area) {
-  return {
-    async get(key) { return (await area.get(key))?.[key] ?? null; },
-    async set(key, value) { await area.set({ [key]: value }); }
-  };
-}
-
 async function fetchJson(fetchImpl, url, label) {
   let response;
   try { response = await fetchImpl(url); }
@@ -98,9 +87,9 @@ async function fetchJson(fetchImpl, url, label) {
 
 /**
  * Download, validate and store the guide. Never throws; on any failure nothing is written
- * and a previously stored guide stays as it was. `storage` is `{ get(key), set(key, value) }`.
+ * and a previously stored guide stays as it was. `guides`: createGuideStore().
  */
-export async function downloadPriceGuide({ storage, fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
+export async function downloadPriceGuide({ guides, fetchImpl = globalThis.fetch, now = Date.now() } = {}) {
   if (typeof fetchImpl !== "function") return { ok: false, error: "Downloads are not available here." };
   let cache;
   try {
@@ -111,9 +100,9 @@ export async function downloadPriceGuide({ storage, fetchImpl = globalThis.fetch
     return { ok: false, error: error?.message || "The price guide could not be loaded." };
   }
   try {
-    await withGuideLock(() => storage.set(PRICE_GUIDE_STORAGE_KEY, cache));
+    await guides.update(() => cache);
   } catch (error) {
-    return { ok: false, error: `The price guide could not be saved to extension storage (${error?.message || "storage error"}). Nothing was changed.` };
+    return { ok: false, error: `The price guide could not be saved (${error?.message || "storage error"}). Nothing was changed.` };
   }
   return { ok: true, cache, bytes: JSON.stringify(cache).length };
 }

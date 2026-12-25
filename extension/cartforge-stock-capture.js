@@ -3,6 +3,9 @@
 (() => {
   const KEY = "cartforgeCandidatesV1";
   const FRESH_MS = 24 * 60 * 60 * 1000;
+  // Offers count for 24 hours. Until this age a capture still says when a seller was read and from which
+  // country they ship; after it the capture is deleted. A confirmed plan holds its own copy of every offer.
+  const KEEP_MS = 7 * FRESH_MS;
   let busy = false;
 
   function tryBegin() {
@@ -38,6 +41,11 @@
       reasons.push(`The page lists ${hits} ${hits === 1 ? "offer" : "offers"}, KAIKATA could read ${offerCount}.`);
     }
     return reasons.join(" ") || null;
+  }
+
+  // Only when stock is stored, so that no page is told about a change while nobody reads anything.
+  function withoutOld(captures, now) {
+    return Object.fromEntries(Object.entries(captures).filter(([, entry]) => now - Date.parse(entry?.capturedAt) <= KEEP_MS));
   }
 
   // mergeRecent: a single page of a seller. It adds to an earlier capture only while the pages
@@ -91,8 +99,7 @@
       cartEmpty: merge && previous.cartEmpty !== true ? previous.cartEmpty ?? null : cartEmpty,
       offers: [...byId.values()]
     };
-    captures[sellerKey] = entry;
-    await storage.set({ [KEY]: captures });
+    await storage.set({ [KEY]: { ...withoutOld(captures, now), [sellerKey]: entry } });
     return entry;
   }
 

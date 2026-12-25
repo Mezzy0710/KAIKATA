@@ -1,8 +1,9 @@
 // Loading, keeping and reading the price history, and today's public prices in the stored guide.
 // Invented prices; the server and the database are in memory. The real database: scripts/price-history-e2e.cjs.
 import assert from "node:assert/strict";
-import { PRICE_GUIDE_STORAGE_KEY, createPriceGuideLookup } from "../src/price-guide.mjs";
+import { createPriceGuideLookup } from "../src/price-guide.mjs";
 import { compactPriceGuide, withPublicDay } from "../src/price-guide-loader.mjs";
+import { GUIDE_CHANGED_KEY, createGuideStore } from "../src/guide-store.mjs";
 import { applyPublicPrices, readHistory, runPriceUpdate } from "../src/price-history-store.mjs";
 import { PRICE_SETTINGS_KEY, createPriceHistory } from "../src/price-history.mjs";
 import { ALERTS_KEY, createAlertService } from "../src/watchlist-alerts.mjs";
@@ -37,6 +38,7 @@ async function assertHistory(db, last, first) {
     }
   });
 }
+const monthsIn = (db) => [...new Set([...db.map.keys()].filter((key) => key.startsWith("m/")).map((key) => key.split("/")[1]))].sort();
 const update = (db, fetchImpl, day, options = {}) => runPriceUpdate({ database: db, fetchImpl, now: () => at(day), ...options });
 
 // ── first load, next day, nothing new ──
@@ -68,21 +70,44 @@ const update = (db, fetchImpl, day, options = {}) => runPriceUpdate({ database: 
   await update(db, net, "", { now: () => early() + 2 * HOUR });
   assert.deepEqual(net.asked(), ["index.json"]);
 
-  // 40 days later: a month file closes the gap, months out of the window stay.
+  // 40 days later: a month file closes the gap, January ends before the first shown day and is deleted.
   net.files = site("2030-05-31");
   await update(db, net, "2030-05-31");
   assert.ok(net.asked().length > 2);
   await assertHistory(db, "2030-05-31", "2030-02-01");
-  assert.ok([...db.map.keys()].some((key) => key.includes("2030-01")), "older months stay");
+  assert.deepEqual(monthsIn(db), ["2030-02", "2030-03", "2030-04", "2030-05"]);
+  assert.equal((await db.read(["about"]))[0].firstDay, "2030-02-01");
 }
-// Only 120 days are handed out; a gap in the middle of what is stored is null.
+// After months without KAIKATA the history begins with what was loaded again.
 {
   const db = memoryDatabase();
   await update(db, server(site("2030-04-02")), "2030-04-02");
   await update(db, server(publish(until("2030-12-05"), { since: "2030-12-01" }).files), "2030-12-05");
   const { days, cards } = await readHistory(db, [7]);
-  assert.deepEqual([days.length, days[0], cards[7].normal.trend[0]], [120, "2030-08-08", null], "August was never loaded");
-  assert.deepEqual([days.indexOf("2030-09-01"), cards[7].normal.trend[24]], [24, (100 + 243) / 100]);
+  assert.deepEqual([days.length, days[0], cards[7].normal.trend[0]], [96, "2030-09-01", (100 + 243) / 100], "August was never loaded, all before it is deleted");
+  assert.deepEqual(monthsIn(db), ["2030-09", "2030-10", "2030-11", "2030-12"]);
+}
+
+// Loaded every day for eight months: always 120 days without a gap, and never more than the months they are in.
+{
+  const db = memoryDatabase(), all = until("2030-08-31"), start = all.findIndex(({ day }) => day === "2030-04-15");
+  for (let i = start; i < all.length; i++) {
+    const last = all[i].day;
+    await update(db, server(publish(all.slice(0, i + 1), { since: "2030-04-01" }).files), last);
+    const first = [addDays(last, -119), FIRST].sort().at(-1), months = monthsIn(db);
+    assert.deepEqual([months[0], months.at(-1)], [first.slice(0, 7), last.slice(0, 7)], last);
+    assert.ok(months.length <= 5);
+    if (/-(01|02|28|30|31)$/.test(last)) await assertHistory(db, last, first);
+  }
+}
+{ // a write that breaks deletes nothing
+  const db = memoryDatabase();
+  await update(db, server(site("2030-04-20")), "2030-04-20");
+  const before = [...db.map.keys()];
+  db.failWrite = db.writes + 1;
+  assert.equal((await update(db, server(publish(until("2030-06-30"), { since: "2030-06-01" }).files), "2030-06-30")).problem, "storage");
+  assert.deepEqual([...db.map.keys()], before);
+  await assertHistory(db, "2030-04-20", FIRST);
 }
 
 // ── what goes wrong never damages what is stored ──
@@ -170,20 +195,23 @@ function chromeStorage(memory = {}) {
   };
 }
 {
-  const db = memoryDatabase(), storage = chromeStorage({ [PRICE_GUIDE_STORAGE_KEY]: guideOf("2030-04-19T02:42:01+0100", [{ idProduct: 7, low: 3, trend: 3 }]) });
-  const now = () => at("2030-04-20"), shown = [], alerts = createAlertService({ storage, now, notify: (item) => shown.push(item) });
+  const db = memoryDatabase(), storage = chromeStorage(), guides = createGuideStore({ storage, open: async () => db });
+  await guides.update(() => guideOf("2030-04-19T02:42:01+0100", [{ idProduct: 7, low: 3, trend: 3 }]));
+  const now = () => at("2030-04-20"), shown = [], alerts = createAlertService({ storage, guides, now, notify: (item) => shown.push(item) });
   await createWatchlistStore({ storage, now }).add({ cardName: "Card 7", printing: { productId: "7" }, finish: "nonfoil", quantity: 1, targetCents: 199, targetBasis: "unit", filters: {}, source: "product" });
   await alerts({ type: "enable", value: true });
   await alerts({ type: "check" });
   await update(db, server(site("2030-04-20")), "2030-04-20");
-  assert.equal(await applyPublicPrices({ storage, database: db, now }), true);
-  await alerts({ type: "check", guide: storage.memory[PRICE_GUIDE_STORAGE_KEY] });
+  assert.equal(await applyPublicPrices({ guides, database: db, now }), true);
+  assert.equal(storage.memory[GUIDE_CHANGED_KEY].priceGuideCreatedAt, CREATED);
+  await alerts({ type: "check" });
   assert.deepEqual(shown.map((item) => [item.metric, item.unitCents]), [["low", 199]], "the same alert as after a refresh");
   const writes = storage.writes;
-  assert.equal(await applyPublicPrices({ storage, database: db, now }), false);
+  assert.equal(await applyPublicPrices({ guides, database: db, now }), false);
   assert.equal(storage.writes, writes, "nothing newer: nothing written");
   // The user then presses Refresh and gets the same day from Cardmarket.
-  await alerts({ type: "check", guide: guideOf(CREATED, [{ idProduct: 7, low: 1.99, trend: 2.09 }], now()) });
+  await guides.update(() => guideOf(CREATED, [{ idProduct: 7, low: 1.99, trend: 2.09 }], now()));
+  await alerts({ type: "check" });
   assert.equal(shown.length, 1, "only once");
   assert.equal(storage.memory[ALERTS_KEY].history.length, 1);
 }

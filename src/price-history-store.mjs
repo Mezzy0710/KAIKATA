@@ -1,53 +1,21 @@
-// Loads the public price files and keeps them in IndexedDB, because chrome.storage.local is nearly
-// full with the price guide. Runs in price-history-worker.mjs, so that no step blocks the panel.
+// Loads the public price files and keeps them in IndexedDB (price-database.mjs). Runs in
+// price-history-worker.mjs, so that no step blocks the panel.
 //
 // Records in the one object store, all written in whole transactions:
 //   about                       { version, firstDay, lastDay, createdAt, publicDay, checkedAt, problem }
 //   last                        the full newest day, which the next day file builds on
 //   m/<month>/<group>           prices of 2,000 product IDs in one month, compressed
+// Months that no screen can show any more are deleted when a newer day is stored, so the history stays
+// below about 17 MB for good.
 import { FIELDS, PRICE_FILES_URL, PriceFileError, addDays, checkFile, decodeFile, monthOf, planFiles, readIndex, unzip, zip } from "./price-files.mjs";
-import { PRICE_GUIDE_STORAGE_KEY } from "./price-guide.mjs";
-import { withGuideLock, withPublicDay } from "./price-guide-loader.mjs";
+import { withPublicDay } from "./price-guide-loader.mjs";
 
-const DATABASE = "kaikata-prices", STORE = "prices", LOCK = "kaikata-prices";
+const LOCK = "kaikata-prices";
 const GROUP = 2000, PARALLEL = 6;
 const HOUR = 3600000;
 const SHOWN_DAYS = 120; // historyFor(): enough for "three months ago"
 
 export const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
-
-// ── database ──
-const done = (request) => new Promise((resolve, reject) => { request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
-
-export async function openPriceDatabase(indexedDB = globalThis.indexedDB) {
-  const opening = indexedDB.open(DATABASE, 1);
-  opening.onupgradeneeded = () => opening.result.createObjectStore(STORE);
-  const db = await done(opening);
-  db.onversionchange = () => db.close();
-  const reading = () => db.transaction(STORE).objectStore(STORE);
-  return {
-    close: () => db.close(),
-    async read(keys) {
-      const store = reading();
-      return Promise.all(keys.map((key) => done(store.get(key))));
-    },
-    async list(prefix) {
-      const store = reading(), range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
-      const [keys, values] = await Promise.all([done(store.getAllKeys(range)), done(store.getAll(range))]);
-      return keys.map((key, i) => [key, values[i]]);
-    },
-    // Everything or nothing.
-    write(puts, deletes = []) {
-      return new Promise((resolve, reject) => {
-        const transaction = db.transaction(STORE, "readwrite"), store = transaction.objectStore(STORE);
-        transaction.oncomplete = () => resolve();
-        transaction.onabort = () => reject(transaction.error);
-        for (const key of deletes) store.delete(key);
-        for (const [key, value] of puts) store.put(value, key);
-      });
-    }
-  };
-}
 
 const packed = (numbers) => zip(new Uint8Array(numbers.buffer, numbers.byteOffset, numbers.byteLength));
 const unpacked = async (bytes) => new Int32Array((await unzip(bytes)).buffer);
@@ -89,7 +57,11 @@ function writeGroup(slices, old) {
   return numbers;
 }
 
-// Adds decoded days of one month, or replaces the month with a complete one.
+// historyFor() shows no day before this one.
+const firstShownDay = (lastDay, shown = SHOWN_DAYS) => addDays(lastDay, 1 - shown);
+
+// Adds decoded days of one month, or replaces the month with a complete one. In the same transaction the
+// months that end before the first shown day are deleted. Returns `about` as it was stored.
 async function storeDays(database, { month, whole }, days, about) {
   const groups = new Map(), date = (day) => Number(day.slice(8));
   for (const { day, ids, prices } of days) {
@@ -108,7 +80,13 @@ async function storeDays(database, { month, whole }, days, about) {
   const { day, ids, prices } = days.at(-1), last = new Int32Array(ids.length * (1 + FIELDS.length));
   [ids, ...prices].forEach((column, i) => last.set(column, i * ids.length));
   const kept = new Set(puts.map(([key]) => key));
-  await database.write([...puts, ["last", { day, createdAt: about.createdAt, bytes: await packed(last) }], ["about", about]], whole ? [...stored.keys()].filter((key) => !kept.has(key)) : []);
+  const replaced = whole ? [...stored.keys()].filter((key) => !kept.has(key)) : [];
+  const firstMonth = monthOf(firstShownDay(about.lastDay)), monthOfKey = (key) => key.split("/")[1];
+  const months = await database.keys("m/"), old = months.filter((key) => monthOfKey(key) < firstMonth);
+  const oldest = [month, ...months.map(monthOfKey).filter((one) => one >= firstMonth)].sort()[0];
+  const next = { ...about, firstDay: [about.firstDay, `${oldest}-01`].sort().at(-1) };
+  await database.write([...puts, ["last", { day, createdAt: about.createdAt, bytes: await packed(last) }], ["about", next]], [...replaced, ...old]);
+  return next;
 }
 
 export const readAbout = async (database) => {
@@ -129,7 +107,7 @@ async function readLastDay(database) {
 export async function readHistory(database, productIds, shown = SHOWN_DAYS) {
   const about = await readAbout(database);
   if (!about?.lastDay) return { days: [], cards: {} };
-  const first = [addDays(about.lastDay, 1 - shown), about.firstDay].sort().at(-1), days = [];
+  const first = [firstShownDay(about.lastDay, shown), about.firstDay].sort().at(-1), days = [];
   for (let day = first; day <= about.lastDay; day = addDays(day, 1)) days.push(day);
   const ids = [...new Set(productIds.map(Number))].filter(Number.isInteger), empty = () => days.map(() => null);
   const cards = Object.fromEntries(ids.map((id) => [id, { normal: { trend: empty(), low: empty() }, foil: { trend: empty(), low: empty() } }]));
@@ -189,8 +167,8 @@ async function loadNewDays(database, about, { fetchImpl, onShare }) {
       } catch (error) { failure = error; }
     }
     if (days.length) { // the good days before a damaged file count
-      const next = { ...about, firstDay: about.firstDay || days[0].day, lastDay: last.day };
-      try { await storeDays(database, batch, days, next); } catch (error) { throw new PriceFileError("storage", error?.message); }
+      let next = { ...about, firstDay: about.firstDay || days[0].day, lastDay: last.day };
+      try { next = await storeDays(database, batch, days, next); } catch (error) { throw new PriceFileError("storage", error?.message); }
       Object.assign(about, next);
     }
     if (failure) throw failure;
@@ -236,12 +214,8 @@ export async function runPriceUpdate({ database, fetchImpl = (...args) => fetch(
 
 // ── one price everywhere ──
 /** Writes the newest public day into the stored price guide if it is newer. Runs in the extension's worker. */
-export async function applyPublicPrices({ storage, database, now = Date.now }) {
+export async function applyPublicPrices({ guides, database, now = Date.now }) {
   const day = await readLastDay(database);
   if (!day?.createdAt) return false;
-  return withGuideLock(async () => {
-    const guide = withPublicDay((await storage.get(PRICE_GUIDE_STORAGE_KEY))?.[PRICE_GUIDE_STORAGE_KEY], day, now());
-    if (guide) await storage.set({ [PRICE_GUIDE_STORAGE_KEY]: guide });
-    return Boolean(guide);
-  });
+  return guides.update((guide) => withPublicDay(guide, day, now()));
 }

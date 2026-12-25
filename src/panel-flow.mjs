@@ -42,7 +42,7 @@ import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z1";
 import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225z1";
 import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225z1";
 import { lookupFor } from "./panel-price-model.mjs?v=20261225z1";
-import { PRICE_GUIDE_STORAGE_KEY } from "./price-guide.mjs";
+import { GUIDE_CHANGED_KEY, createGuideStore } from "./guide-store.mjs";
 import { createPriceHistory } from "./price-history.mjs";
 import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225z1";
 
@@ -94,10 +94,19 @@ const seenSetNames = () => {
   return names;
 };
 const cartCardNames = () => (state.parsed?.sellers || []).flatMap(seller => seller.items.map(item => item.cardName));
+// The stored price guide has several MB: read once, and again only when another day was stored.
+let guideRead = null;
+function readGuide() {
+  const mine = guideRead = createGuideStore({ storage: host.storage }).load().then(
+    guide => { if (mine === guideRead) guideMeta = guide; },
+    error => { guideMeta ??= null; console.warn("[KAIKATA] The stored prices could not be read.", error?.message); });
+  return mine;
+}
 async function refreshHomeData() {
+  await (guideRead || readGuide());
   try {
-    const data = await loadHomeData(host.storage, Date.now(), guideMeta);
-    ({ watchSummary, guideMeta } = data);
+    const data = await loadHomeData(host.storage);
+    ({ watchSummary } = data);
     watchlist?.update({ guide: guideMeta, entries: data.entries, alerts: data.alerts });
     priceGuide?.update({ guide: guideMeta, entries: data.entries });
   } catch (error) {
@@ -327,8 +336,8 @@ export async function initPanel() {
   // The plan is confirmed by a button in the plan card, but the cart tab and other panels
   // write it too: follow the stored plan.
   globalThis.chrome?.storage?.onChanged?.addListener?.((changes, areaName) => {
-    if (areaName === 'local' && changes[PRICE_GUIDE_STORAGE_KEY]) guideMeta = changes[PRICE_GUIDE_STORAGE_KEY].newValue ?? null;
-    if (areaName === 'local' && HOME_STORAGE_KEYS.some(key => changes[key])) refreshHomeData();
+    if (areaName === 'local' && changes[GUIDE_CHANGED_KEY]) readGuide();
+    if (areaName === 'local' && [GUIDE_CHANGED_KEY, ...HOME_STORAGE_KEYS].some(key => changes[key])) refreshHomeData();
     if (areaName === "local" && PLAN_KEYS.some(key => changes?.[key])) refreshConfirmedPlan();
   });
   globalThis.window?.addEventListener?.("kaikata-seller-stock-context-changed", () => { void stock.refresh(); });

@@ -24,7 +24,8 @@
     "activeTab",
     "clipboardWrite",
     "sidePanel",
-    "storage"
+    "storage",
+    "unlimitedStorage"
   ],
   "side_panel": {
     "default_path": "app/panel.html"
