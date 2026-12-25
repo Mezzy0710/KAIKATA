@@ -162,4 +162,31 @@ async function checkCameras(panel, root) {
   return count;
 }
 
-module.exports = { createShots, editCart, plannedCuts, routePictures, checkCameras };
+module.exports = { createShots, editCart, plannedCuts, routePictures, checkCameras, sidePanelOf };;
+
+// The real side panel is not a page to Playwright, so a button that opens it is checked over the
+// DevTools protocol. Returns evaluate(expression), or null while no side panel is open.
+async function sidePanelOf(context, page) {
+  const cdp = await context.newCDPSession(page);
+  const worker = context.serviceWorkers()[0] || await context.waitForEvent("serviceworker");
+  const open = await worker.evaluate(async () => (await chrome.runtime.getContexts({ contextTypes: ["SIDE_PANEL"] })).length);
+  if (!open) return null;
+  const { targetInfos } = await cdp.send("Target.getTargets");
+  const target = targetInfos.find(item => item.type === "page" && item.url.endsWith("/app/panel.html"));
+  if (!target) return null;
+  const { sessionId } = await cdp.send("Target.attachToTarget", { targetId: target.targetId, flatten: false });
+  const waiting = new Map();
+  let lastId = 0;
+  cdp.on("Target.receivedMessageFromTarget", event => {
+    const message = JSON.parse(event.message);
+    if (event.sessionId === sessionId) waiting.get(message.id)?.(message);
+  });
+  return async expression => {
+    const id = ++lastId;
+    const answer = new Promise(resolve => waiting.set(id, resolve));
+    await cdp.send("Target.sendMessageToTarget", { sessionId, message: JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, returnByValue: true, awaitPromise: true } }) });
+    const { result, error } = await answer;
+    if (error || result.exceptionDetails) throw new Error(error?.message || result.exceptionDetails.exception?.description);
+    return result.result.value;
+  };
+}

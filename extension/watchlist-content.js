@@ -166,8 +166,8 @@
           cardName, printing: { ...printing, name: cardName }, finish: "nonfoil", quantity: 1, source,
           ...(lookupProductId ? { lookupProductId } : {})
         } });
-        await chrome.runtime.sendMessage({ type: "KAIKATA_OPEN_WATCHLIST" });
-        button.textContent = "Continue in KAIKATA";
+        const opened = await chrome.runtime.sendMessage({ type: "KAIKATA_OPEN_WATCHLIST" });
+        button.textContent = opened?.ok ? "Continue in KAIKATA" : "Saved. Click the KAIKATA icon";
       } catch {
         button.disabled = false; button.textContent = "Watch with KAIKATA";
       }

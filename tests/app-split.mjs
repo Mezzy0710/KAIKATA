@@ -1,5 +1,5 @@
 // Guards for the app.mjs split (docs/app-split-plan.md, backlog S1.2):
-//  - the `__testing` surface of app.mjs is unchanged (same 22 members);
+//  - the `__testing` surface of app.mjs is unchanged (11 members);
 //  - app.mjs and the modules the split created stay under 800 lines;
 //  - app.mjs still wires the window hooks and the `ui.render` bus.
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import { readFile, readdir } from "node:fs/promises";
 import { __testing } from "../src/app.mjs";
 import { ui } from "../src/app-context.mjs?v=20261225z2";
 
-const expectedKeys = ["advancedDetailsTemplate", "buildBuyingPlanText", "buildDefaultDesiredQuantities", "buildInitialAssignment", "buildOfferGroups", "buildResultWarnings", "desiredCardsTableTemplate", "droppedSellersTemplate", "getTotalCopies", "groupSelectedOffersBySeller", "isBetterScore", "makeVariantKey", "normalizeOfferKey", "normalizeReferenceKey", "optimizationSummaryTemplate", "optimizeCart", "recommendationOfferRowTemplate", "resultSummaryTemplate", "scoreSelection", "sellerPlanTemplate", "state", "warningBannerTemplate"].sort();
+const expectedKeys = ["buildDefaultDesiredQuantities", "buildInitialAssignment", "buildOfferGroups", "getTotalCopies", "groupSelectedOffersBySeller", "isBetterScore", "makeVariantKey", "normalizeOfferKey", "optimizeCart", "scoreSelection", "state"].sort();
 assert.deepEqual(Object.keys(__testing).sort(), expectedKeys, "__testing members must stay as before the split");
 for (const [key, value] of Object.entries(__testing)) {
   assert.ok(value !== undefined && value !== null, `__testing.${key} must be defined`);

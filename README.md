@@ -8,33 +8,18 @@ KAIKATA takes your Cardmarket cart data as input, extracts sellers, shipping met
 
 ## Primary user journey
 
-1. Import cart data from the Cardmarket extension or paste the full shopping cart text.
-2. Let the app parse seller blocks and line items.
-3. Review ambiguous country/method matches and detected card quantities.
-4. Run optimization.
-5. Review which sellers to keep, which to drop, and the final total cost.
-6. Manually update the cart on Cardmarket and place the orders.
+1. **Cart:** read the Cardmarket cart with the side panel, or press "Transfer to KAIKATA" on the cart page.
+2. **Plan:** choose which sellers to buy each card from, including shipping and trustee fees.
+3. **Apply:** change the cart on Cardmarket by hand, seller by seller, and check it. KAIKATA never places an order.
 
-## Cardmarket extractor extension
+## The extension
 
-The `extension/` directory contains a browser extension that can extract structured cart data directly from a Cardmarket shopping-cart page and open it in KAIKATA. This avoids copying the entire cart page manually and unlocks additional metadata that pasted text often loses, including set name and rarity.
+KAIKATA runs in Chrome's side panel:
 
-Current status:
-- The extension injects an "Open in KAIKATA" panel on Cardmarket shopping-cart pages.
-- KAIKATA can import extracted payloads from the cart page or `CARTFORGE_CART={...}` pasted into the input area (internal protocol identifiers, unchanged for compatibility).
-- Review rows now preserve `setName` and `rarity` when provided by the extractor.
-- Extension-import and manual-paste flows both normalize into the same review and optimization model.
-
-Next hardening step: capture a sanitized Cardmarket cart HTML sample and add fixture tests for the extractor selectors.
-
-### KAIKATA inside the extension (2.0.0)
-
-From 2.0.0 KAIKATA itself runs as an extension page (`chrome-extension://…/app/index.html`):
-
-- The toolbar icon opens KAIKATA, or focuses the tab if it is already open.
-- **Transfer to KAIKATA** on the cart page hands the cart over through extension storage (`cartforgeIncomingCartV1`, read once and removed) and reuses an open KAIKATA tab; no URL hash.
-- Wants stock loaded in another tab appears in KAIKATA straight away (storage change events instead of re-checking on tab focus), and **Send to Cardmarket** writes the confirmed plan directly to extension storage.
-- Scryfall reference prices work from the extension page without extra permissions (the API sends `Access-Control-Allow-Origin: *`).
+- The toolbar icon opens it.
+- **Transfer to KAIKATA** on the cart page hands the cart over through extension storage (`cartforgeIncomingCartV1`, read once and removed) and opens the panel.
+- **Watch with KAIKATA** on a product or wants page opens the panel with the watch filled in.
+- Wants stock loaded in a tab appears in the panel straight away.
 
 ### Install / update the extension
 
@@ -58,43 +43,9 @@ KAIKATA can also consider articles that are **not in your cart yet**, from each 
 1. **Fill the cart once.** Run Cardmarket's Shopping Wizard (lowest price) for one wants list and put the result into your cart.
 2. **Cart page → checklist.** Open the KAIKATA panel on the cart page. **Wants stock** lists every cart seller: ✓ loaded (offer count, age) or "not loaded", with **Open wants page**. **Next seller →** opens the first seller that is not loaded yet (same tab, only when you click). Sellers you loaded from elsewhere are listed as "extra sellers".
 3. **Wants page → load.** The panel asks "Load <seller>'s wanted cards for KAIKATA?" with the page count and an estimated time. **Load** reads the pages one at a time with a 2–4 s pause between them, at most 15 pages, and stops at the first error, login redirect, check page or HTTP 429, keeping what it has (**Stop** ends it early; **Capture this page only** reads just the current page). The result card says how many of your cart's cards this seller has and how many of them are cheaper than in your cart, then offers **Next seller →** and **Back to cart**. A seller loaded in the last 24 h shows "Loaded … ago" and **Reload**.
-4. **Cart page → send.** Under **Transfer to KAIKATA** a line states exactly what is sent: your cart plus the wants stock of the sellers loaded in the last 24 h **for this cart's wants list**. Older captures and captures from another wants list are not sent (the line counts them).
-5. **KAIKATA → result.** KAIKATA optimizes twice, cart only and cart + wants stock, and shows a card above the plan: either "saves €D (€A → €B). Add K articles from S sellers (T new sellers), remove R" (R = cart articles the cart-only plan keeps and the new plan drops), or "nothing beats your cart", in which case the plan is exactly the cart-only plan. A detail line breaks the offers down into cards in your cart, other wants-list cards (ignored) and articles already in your cart. Without wants stock it shows a short tip instead.
-6. The plan lists per seller what to **Add to cart**. After "Send to Cardmarket", the seller's wants page marks the planned articles **ADD ×N**, and **Select planned articles on this page** ticks them and sets the amounts. You then click Cardmarket's own button; the extension never changes your cart itself.
+4. **Side panel → plan.** The Plan step compares your cart with the wants stock loaded in the last 24 h and says per seller what to add. In Apply you press Cardmarket's own buttons; the extension never changes your cart itself.
 
-Captures are stored in the extension (`chrome.storage.local`), one entry per seller (a reload replaces it); the wants-page panel lists them under **Loaded sellers** with **Remove** / **Clear all**. Nothing is crawled in the background. Carts imported without wants-list info (older extension, pasted cart) fall back to "captures from the last 24 h", and KAIKATA says so.
-
-## Version 1 scope
-
-### Input
-- Primary: pasted Cardmarket cart text from desktop or mobile.
-- Fallback: manual CSV paste.
-- Future: PDF upload and extraction.
-
-### Parser must extract
-- Seller name
-- Seller-level summary values: article value, shipping, trustee service, total
-- Shipping method name
-- Tracking status
-- Card name
-- Set name when available from structured extraction
-- Rarity when available from structured extraction
-- Condition
-- Quantity
-- Unit price
-- Optional note/comment line under card if present
-
-### Optimization goal
-Minimize total cart cost:
-- sum of selected card prices
-- plus shipping per used seller
-- plus trustee fee where applicable
-
-### Important constraints
-- Destination country is always Germany unless changed later.
-- Seller country may be inferred from shipping method, but must support manual override.
-- Parsing must show a review table before optimization.
-- Never hide ambiguity. Surface it clearly.
+Captures are stored in the extension (`chrome.storage.local`), one entry per seller (a reload replaces it); the wants-page panel lists them under **Loaded sellers** with **Remove** / **Clear all**. Nothing is crawled in the background. Carts without wants-list info fall back to "captures from the last 24 h", and KAIKATA says so.
 
 ## Shipping data
 
@@ -118,22 +69,6 @@ Refresh about every 3 months, or sooner when a real cart's shipping doesn't matc
 3. Replace the repo's `shipping_data.json` with the download.
 4. Run `bash tests/run-all.sh`. Price assertions in `tests/shipping-costs.mjs` / `tests/shipping-weight.mjs` and the plan snapshots in `tests/optimizer-seller-moves.mjs` may need updating to the new Cardmarket values; review each change.
 5. Bump the `?v=` query on `app.mjs` in `index.html` and commit.
-
-## Suggested UI flow
-
-1. Paste cart text
-2. Parse
-3. Review extracted seller blocks and inferred countries
-4. Correct anything ambiguous
-5. Optimize
-6. Show results:
-   - keep sellers
-   - drop sellers
-   - per-seller item list
-   - article subtotal
-   - shipping subtotal
-   - trustee subtotal
-   - final total
 
 ## Tech direction
 

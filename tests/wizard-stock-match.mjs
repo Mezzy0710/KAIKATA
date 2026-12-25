@@ -12,10 +12,7 @@ import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z2";
 import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z2";
 import { estimateSellerCost } from "../src/seller-cost.mjs?v=20261225z2";
 import { buildShippingIndex } from "../src/parser.mjs?v=20261225z2";
-import { buildBuyingPlanText, buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20261225z2";
-import { optimizationSummaryTemplate, resultSummaryTemplate } from "../src/view-results.mjs?v=20261225z2";
-import { candidateStatusTemplate } from "../src/view-review.mjs?v=20261225z2";
-import { sellerPlanTemplate } from "../src/view-seller-plan.mjs?v=20261225z2";
+import { buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20261225z2";
 
 const { state, buildOfferGroups, optimizeCart } = __testing;
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
@@ -157,18 +154,6 @@ await test("a cheaper offer at a seller of the Wizard result changes the plan, a
   assert.equal(result.statusLabel, "Needs review");
   assert.ok(result.costNotes.some(note => /Wizard.*estimate/i.test(note)));
   assert.equal(round(result.savings), impact.savings, "both sides of the saving carry the estimated fee");
-  const text = buildBuyingPlanText(result);
-  assert.match(text, /Shipping: EUR \d+\.\d\d \(estimate\)/);
-  assert.match(text, /Trustee: EUR \d+\.\d\d \(estimate\)/);
-  // Every view of the plan says so too.
-  assert.match(resultSummaryTemplate(result), /Total cost \(estimate\)/);
-  assert.match(optimizationSummaryTemplate(result), /Shipping<\/span>\s*<strong>[^<]*\(estimate\)/);
-  Object.assign(state, { optimizationResult: result, optimizationStale: false, candidateImpact: impact, candidateStatus: "loaded" });
-  const own = result.usedSellers.find(({ seller }) => seller.sellerName === "Seller08");
-  const card = sellerPlanTemplate(own.seller, own.sellerIndex, 1, result.selectedOffers.filter(offer => offer.sellerIndex === own.sellerIndex), result.sellerCosts.find(cost => cost.sellerIndex === own.sellerIndex));
-  assert.equal(card.match(/\d\.\d\d \(estimate\)/g)?.length, 4, "shipping and trustee fee, in the overview and the breakdown");
-  assert.match(candidateStatusTemplate(), /saves [^<]*\(estimate\)/);
-  Object.assign(state, { optimizationResult: null, candidateImpact: null, candidateStatus: "idle" });
 });
 
 await test("the trustee fee of moved cards counts in the comparison", () => {

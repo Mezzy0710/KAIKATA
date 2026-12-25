@@ -60,61 +60,12 @@ try {
   let commandId = 0; const pending = new Map();
   socket.addEventListener("message", (event) => {
     const result = JSON.parse(event.data);
-    if (result.method === "Page.javascriptDialogOpening") {
-      socket.send(JSON.stringify({ id: ++commandId, method: "Page.handleJavaScriptDialog", params: { accept: true } }));
-      return;
-    }
     const waiting = pending.get(result.id);
     if (waiting) { pending.delete(result.id); result.error ? waiting.reject(new Error(result.error.message)) : waiting.resolve(result.result); }
   });
   const send = (method, params = {}) => new Promise((resolve, reject) => { const id = ++commandId; pending.set(id, { resolve, reject }); socket.send(JSON.stringify({ id, method, params })); });
   const evaluate = async (expression) => (await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result.value;
   await send("Page.enable"); await send("Runtime.enable");
-  await send("Page.navigate", { url: `http://127.0.0.1:${address.port}/index.html` });
-  for (let i = 0; i < 120; i += 1) {
-    const ready = await evaluate("document.readyState === 'complete' && !!document.querySelector('#watchlistView')");
-    if (ready) break;
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  const saved = await evaluate(`(async () => {
-    document.querySelector('#openWatchlistView').click();
-    if (document.querySelector('#watchlistView').classList.contains('hidden')) return 'nav';
-    if (!document.querySelector('#watchlistEmpty').textContent.includes('No cards')) return 'empty';
-    document.querySelector('#watchlistAddButton').click();
-    const f = document.querySelector('#watchlistForm');
-    f.elements.cardName.value = 'Fixture Phoenix'; f.elements.productId.value = '445566'; f.elements.expansion.value = 'Fixture Set';
-    f.elements.quantity.value = '2'; f.elements.target.value = '12,50'; f.elements.finish.value = 'foil';
-    f.requestSubmit();
-    await new Promise(r => setTimeout(r, 80));
-    if (!document.querySelector('.watch-entry')?.textContent.includes('€12.50')) return document.querySelector('#watchlistMessage').textContent || 'save';
-    if (!document.querySelector('.watch-entry').textContent.includes('Foil')) return 'finish';
-    return 'saved';
-  })()`);
-  assert.equal(saved, "saved");
-  const loaded = new Promise(resolve => {
-    function listen(event) {
-      if (JSON.parse(event.data).method !== "Page.loadEventFired") return;
-      socket.removeEventListener("message", listen);
-      resolve();
-    }
-    socket.addEventListener("message", listen);
-  });
-  await send("Page.reload");
-  await loaded;
-  const ok = await evaluate(`(async () => {
-    for (let i = 0; i < 100 && !document.querySelector('.watch-entry'); i++) await new Promise(r => setTimeout(r, 30));
-    document.querySelector('#openWatchlistView').click();
-    if (document.querySelectorAll('.watch-entry').length !== 1) return 'reload';
-    document.querySelector('[data-action=toggle]').click(); await new Promise(r => setTimeout(r, 50));
-    if (!document.querySelector('.watch-entry').textContent.includes('Paused')) return 'pause';
-    document.querySelector('[data-action=toggle]').click(); await new Promise(r => setTimeout(r, 50));
-    document.querySelector('[data-action=edit]').click(); const editForm = document.querySelector('#watchlistForm'); editForm.elements.target.value = '13.00'; editForm.requestSubmit(); await new Promise(r => setTimeout(r, 50));
-    if (!document.querySelector('.watch-entry').textContent.includes('€13.00')) return 'edit';
-    document.querySelector('[data-action=delete]').click(); await new Promise(r => setTimeout(r, 50));
-    return document.querySelectorAll('.watch-entry').length === 0 && !document.querySelector('#watchlistEmpty').classList.contains('hidden') ? 'ok' : 'delete';
-  })()`);
-  assert.equal(ok, "ok", `browser watchlist flow failed: ${ok}`);
-  console.log("✓ Chromium watchlist: no-cart add, foil, persistence, pause/resume, edit, delete and empty state");
   await send("Page.navigate", { url: `http://127.0.0.1:${address.port}/tests/fixtures/pages-2026-12/wants-list.html` });
   await new Promise((resolve) => setTimeout(resolve, 300));
   const wantsAction = await evaluate(`(async () => {
@@ -129,7 +80,7 @@ try {
       && window.__watchStored?.kaikataWatchIntentV1?.source === 'wants' ? 'ok' : JSON.stringify(window.__watchStored);
   })()`);
   assert.equal(wantsAction, "ok", `Wants fixture action failed: ${wantsAction}`);
-  console.log("✓ Chromium Wants fixture: printing-aware Watch with KAIKATA action queues a validated app draft");
+  console.log("✓ Chromium Wants fixture: printing-aware Watch with KAIKATA action stores the card for the side panel");
   const product = await evaluate(`(async () => {
     history.replaceState(null, '', '/en/Magic/Products/Singles/Test/Card');
     window.__watchStored = null;

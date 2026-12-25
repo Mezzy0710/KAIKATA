@@ -52,17 +52,4 @@ assert.equal(solRingCopies, 1);
 assert.deepEqual(result.warnings, []);
 assert.equal(result.insufficientGroups.length, 0);
 
-const html = __testing.desiredCardsTableTemplate(offerGroups);
-assert.ok(
-  html.includes("1 copy · 3 variants detected · Any version · 3 in cart"),
-  "Sol Ring row should show the cart duplicates."
-);
-assert.ok(html.includes("1 copy · Any version<"), "Arcane Signet row should not show an in-cart suffix.");
-assert.ok(!/Needs review/.test(html), "Default quantity of 1 should keep rows Ready.");
-
-// Raising the desired quantity to the cart count removes the suffix.
-__testing.state.desiredQuantityByCard["Sol Ring"] = 3;
-const raisedHtml = __testing.desiredCardsTableTemplate(offerGroups);
-assert.ok(raisedHtml.includes("3 copies · 3 variants detected · Any version<"));
-
 console.log("default-quantity: all assertions passed");

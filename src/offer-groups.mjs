@@ -181,11 +181,6 @@ export function makeVariantKey(item) {
   return [item.setName || "", item.collectorNumber || "", item.language || "", item.condition || ""].join("|");
 }
 
-export function hasAnyPreference(cardName) {
-  const prefs = state.variantPreferences[cardName] || {};
-  return Object.values(prefs).some((p) => p !== "any");
-}
-
 // Default to one copy per card; users raise it manually when they want duplicates.
 export function buildDefaultDesiredQuantities(offerGroups) {
   return Object.fromEntries(offerGroups.map((group) => [group.cardName, 1]));

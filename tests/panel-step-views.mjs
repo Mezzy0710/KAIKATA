@@ -514,9 +514,4 @@ for (const [mode, tokens, pattern] of [['light', light, /\n\.panel,\.doc\{(--bg:
     assert.equal(tokens[`--${own}`].toUpperCase(), approved[name], `${mode} --${own}`);
   }
 }
-// The plan step's wants-stock card sits on the panel's own surface in both modes.
-const impactRule = selector => css.match(new RegExp(`\\nbody\\.surface-panel ${selector}\\{([^}]*)\\}`))?.[1] || '';
-assert.match(impactRule('\\.candidate-impact'), /background:var\(--card\);color:var\(--foreground\)/);
-assert.match(impactRule('\\.candidate-impact--improved \\.candidate-impact-headline strong'), /color:color-mix\(in srgb,var\(--success\) 85%,var\(--foreground\)\)/);
-assert.match(impactRule('\\.candidate-impact :is\\(p,span\\):not\\(\\.candidate-impact-headline\\)'), /color:var\(--muted-foreground\)/);
 console.log(`✓ panel-step-views: cart, lists, watchlist models and DOM; ${pairs.length} colour pairs ≥ 4.5:1 in both modes`);

@@ -20,13 +20,10 @@ A browser extension that lowers the total of a Cardmarket order: it reads the ca
 - **Tests:** add new test files to `TEST_FILES` in `tests/run-all.sh`, or CI does not run them. Each file has a 15 s limit there; slow cases get their own file. Change an existing assertion only if the intended behavior changed, and say so in the PR.
 - **Icons:** Lucide (`panel-icons.mjs`), never text symbols. Text contrast 4.5:1 in light and dark; widths 360 to 420 px.
 
-## Two surfaces
-| Surface | Page | What it shows |
-|---|---|---|
-| Side panel (toolbar icon) | `app/panel.html`, generated from `index.html` plus a surface marker | Home, the three steps, Watchlist, Price Guide |
-| Tab | `app/index.html` | The older Import → Review → Optimize page and its watch form. Opened by "Transfer to KAIKATA" on the cart page and "Watch with KAIKATA" |
+## One surface
+The side panel (`app/panel.html`, packaged from `index.html` plus a surface marker) is the only app page; the old tab page went with 3.5.0 (before that: `docs/history.md`). "Transfer to KAIKATA" on the cart page and "Watch with KAIKATA" on product and wants pages store what they hand over (`cartforgeIncomingCartV1`, `kaikataWatchIntentV1`), then the worker opens the panel (`chrome.sidePanel.open`, which Chrome allows only if nothing is awaited before it). The panel reads each once, when it starts and while open. A handed-over cart counts like "Read my cart", so a confirmed plan is compared, not replaced.
 
-So the old sections in `index.html` are live in the tab and hidden click targets in the panel (`desiredCardsReview` for quantities and printings, `recommendationSection` for the country/shipping form, `openWatchlistView` / `openOptimizerView`). Do not remove them while the tab exists.
+`index.html` also holds two hidden parts: `#cartInput` (the cart JSON as saved) and the form for unknown shipping (`plan-unresolved.mjs`), which moves into Plan.
 
 ## Side panel
 Design: `docs/ux/three-step-panel/` (`spec.md` decides behavior, the prototype decides looks). Steps `cart`, `plan`, `apply` (`panel-steps.mjs`); old saves with `lists`, `sync`, `walk` or `verify` still open. Always opens on Home. Home reads "done" only from the Check out press (`planDone`), never from a confirmation. "Start over" appears once there is a cart or stored plan and asks before clearing a confirmed plan.
@@ -59,7 +56,7 @@ Design: `docs/ux/three-step-panel/` (`spec.md` decides behavior, the prototype d
 - **Calculated, no screen yet:** suggested sellers (`suggestSellers`).
 
 ## Known limits (by design or open)
-- Destination is fixed to Germany. Country inference is probabilistic. Scryfall reference prices are advisory; failures are cached for the session.
+- Destination is fixed to Germany. Country inference is probabilistic.
 - Not tried on live Cardmarket: the three-step flow since 3.0.0.
 - Apply: the last copy of an offer leaves the seller's page, so only "Check my cart" proves it.
 - Cardmarket gives copies a new article ID when part of a listing goes into a cart; read the seller again.
@@ -75,12 +72,12 @@ Design: `docs/ux/three-step-panel/` (`spec.md` decides behavior, the prototype d
 
 ## Files
 ```
-index.html, styles.css       one page for both surfaces
+index.html, styles.css       the panel page
 shipping_data.json           rates to Germany (`_meta` = capture date; `_` keys are ignored)
 src/app.mjs                  entry: boot, render, __testing
 src/host.mjs                 all extension transports
 src/panel-*.mjs              side panel (see above); panel-shell, panel-theme, panel-tooltip, panel-home
-src/input-flow, view-*       cart intake and the tab's views
+src/input-flow, plan-unresolved, optimize-run   cart intake, one run, the shipping form
 src/optimiz*, cart-optimizer, seller-cost, shipping*, demand-fill, candidate*, plan-*   calculation and plan
 src/parser.mjs, importer.mjs cart text and extension payload
 src/page-captures, panel-captures   wants lists and Wizard results (stored, then applied)

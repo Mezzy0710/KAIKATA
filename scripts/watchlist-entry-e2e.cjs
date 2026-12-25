@@ -2,7 +2,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
-const { createShots, routePictures, checkCameras } = require("./panel-e2e-tools.cjs");
+const { createShots, routePictures, checkCameras, sidePanelOf } = require("./panel-e2e-tools.cjs");
 let failed = 0;
 const shots = createShots((name, ok, detail) => { if (!ok) { failed += 1; console.error("✗", name, detail); } else console.log("✓", name); });
 const ext = path.resolve(__dirname, "../dist/kaikata-extension");
@@ -37,20 +37,8 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     const pictures = await routePictures(context);
     const page = await context.newPage();
     await page.goto(wants);
-    const newTab = context.waitForEvent("page");
-    await page.getByRole("button", { name: /Watch Hardened Scales with KAIKATA/ }).first().click();
-    const app = await newTab;
-    const field = app.locator('#watchlistForm [name=productId]');
-    // While the new tab loads, the empty form can count as visible because the stylesheet that hides
-    // it is not there yet. The draft has arrived once the app has filled in the product ID.
-    await app.waitForFunction(() => document.querySelector("#watchlistForm [name=productId]")?.value);
-    await field.waitFor();
-    assert.equal(await field.inputValue(), "877388");
-    await app.locator("#watchlistCancelButton").click();
-    await page.goto(product);
-    await page.getByRole("button", { name: /Watch Fixture Phoenix/ }).click();
-    await field.waitFor();
-    assert.equal(await field.inputValue(), "445566");
+    const worker = context.serviceWorkers()[0] || await context.waitForEvent("serviceworker");
+    const extension = await worker.evaluate(() => chrome.runtime.getURL("app/panel.html"));
     // Side panel: a watch from a card name alone, any printing by default.
     const { compactPriceGuide } = await import("../src/price-guide-loader.mjs");
     const guide = compactPriceGuide({
@@ -60,7 +48,7 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     });
     const panel = await context.newPage();
     await panel.setViewportSize({ width: 360, height: 900 });
-    await panel.goto(new URL("panel.html", app.url()).href);
+    await panel.goto(extension);
     await panel.waitForSelector("#panelHeader[aria-busy=false]");
     await panel.evaluate(value => chrome.storage.local.set({ kaikataPriceGuideV1: value }), guide);
     await panel.reload();
@@ -208,6 +196,57 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     assert.equal(await row.evaluate(node => node.open), true, "back to the same open row");
     assert.equal(failed, 0);
     console.log("✓ Price Guide: search, card, printing, watch, chart keys, Prices and Back");
-    console.log("✓ Wants opens a draft and product reuses the existing app tab");
+    // Last, because Playwright no longer serves the price files to a panel tab once a side panel was open.
+    await panel.evaluate(() => chrome.storage.local.clear());
+    await panel.close();
+    await page.goto(wants);
+    // "Watch with KAIKATA" opens the side panel itself, which takes the card from storage.
+    const tabs = context.pages().length;
+    await page.getByRole("button", { name: /Watch Hardened Scales with KAIKATA/ }).first().click();
+    await page.locator(".kaikata-watch-button", { hasText: "Continue in KAIKATA" }).waitFor();
+    let side = null;
+    for (let tries = 0; !side && tries < 50; tries += 1) { await page.waitForTimeout(100); side = await sidePanelOf(context, page); }
+    assert.ok(side, "the side panel opened");
+    // Waits in the panel until the expression is truthy.
+    const sideUntil = expression => side(`new Promise((resolve, reject) => { let n = 0; const look = () => { const value = ${expression}; if (value) resolve(value); else if (++n > 100) reject(new Error("not in the panel: " + ${JSON.stringify(expression)})); else setTimeout(look, 50); }; look(); })`);
+    const fields = `[document.querySelector("#panelWatchCard")?.value, document.querySelector("#panelWatchKind")?.value, document.querySelector('#panelWatchForm select[aria-label="Which printing"]')?.value]`;
+    await sideUntil(`document.querySelector("#panelWatchCard")?.value === "Hardened Scales"`);
+    assert.deepEqual(await side(fields), ["Hardened Scales", "one", "877388"]);
+    assert.equal(context.pages().length, tabs, "no tab is opened");
+    // The panel is open now: the next card arrives in it, and can be saved without the daily prices.
+    await page.goto(product);
+    await page.getByRole("button", { name: /Watch Fixture Phoenix/ }).click();
+    await sideUntil(`document.querySelector("#panelWatchCard")?.value === "Fixture Phoenix"`);
+    assert.deepEqual(await side(fields), ["Fixture Phoenix", "one", "445566"]);
+    await side(`(() => { const price = document.querySelector('#panelWatchForm input[inputmode="decimal"]'); price.value = "3.50"; price.dispatchEvent(new Event("input")); document.querySelector("#panelWatchPrimary").click(); })()`);
+    await sideUntil(`document.querySelector("[data-panel-watch]")`);
+    const stored = await side(`chrome.storage.local.get(["kaikataWatchlistV1", "kaikataWatchIntentV1"])`);
+    assert.equal(stored.kaikataWatchIntentV1, undefined, "the handed-over card is read once");
+    assert.equal(stored.kaikataWatchlistV1.entries[0].printing.productId, "445566");
+    await side(`chrome.storage.local.remove("kaikataWatchlistV1")`);
+    // "Transfer to KAIKATA" on the cart page: the open panel takes the cart, and so does a panel that was closed.
+    const shopping = "https://www.cardmarket.com/en/Magic/ShoppingCart";
+    await context.route(shopping, route => route.fulfill({ path: path.resolve(__dirname, "../tests/fixtures/pages-2026-12/cart.html") }));
+    await page.goto(shopping);
+    const transfer = async () => {
+      await page.locator("#cartforge-cardmarket-extractor > div").first().click();
+      await page.locator('[data-cartforge-action="open-app"]').click();
+      await page.getByText(/^Transferred: /).waitFor();
+    };
+    const cartShown = `document.querySelector("#cartInput")?.value.length > 100 && !document.querySelector("#optimizerView").classList.contains("hidden")`;
+    await transfer();
+    await sideUntil(cartShown);
+    assert.deepEqual(await side(`chrome.storage.local.get("cartforgeIncomingCartV1")`), {}, "the handed-over cart is read once");
+    await side("setTimeout(() => window.close(), 0)");
+    await side(`chrome.storage.local.clear()`).catch(() => {});
+    await page.reload();
+    await transfer();
+    side = null;
+    for (let tries = 0; !side && tries < 50; tries += 1) { await page.waitForTimeout(100); side = await sidePanelOf(context, page); }
+    assert.ok(side, "the side panel opened again");
+    await sideUntil(cartShown);
+    console.log("✓ Transfer to KAIKATA: an open side panel and a closed one both take the cart");
+    assert.equal(failed, 0);
+    console.log("✓ Watch with KAIKATA: opens the side panel, then fills the open panel");
   } finally { await context.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

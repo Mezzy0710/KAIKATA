@@ -427,16 +427,6 @@ function newCandidateSeller(capture) {
   };
 }
 
-// Result helper: chosen candidate offers, grouped per seller (for "Add to cart").
-export function addOffersBySeller(selectedOffers = []) {
-  const bySeller = new Map();
-  selectedOffers.filter((offer) => offer.source === "candidate").forEach((offer) => {
-    if (!bySeller.has(offer.sellerIndex)) bySeller.set(offer.sellerIndex, []);
-    bySeller.get(offer.sellerIndex).push(offer);
-  });
-  return bySeller;
-}
-
 // "https://www.cardmarket.com/en/Magic/Users/<seller>/Offers/Singles?idWantslist=<id>"
 export function wantsPageUrl(sellerName, wantsListId) {
   const base = `https://www.cardmarket.com/en/Magic/Users/${encodeURIComponent(sellerName)}/Offers/Singles`;

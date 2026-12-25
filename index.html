@@ -11,24 +11,6 @@
   </head>
   <body>
     <div class="app-shell">
-      <header class="workspace-header page-header forge-header">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="24" height="24" fill="none" stroke="#D84A2B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-label="Kaikata">
-              <line x1="30" y1="20" x2="30" y2="100"></line>
-              <line x1="30" y1="60" x2="90" y2="20"></line>
-              <line x1="30" y1="60" x2="90" y2="100"></line>
-            </svg>
-          </div>
-          <div class="brand-copy">
-            <div class="brand-lockup">
-              <h1>Kaikata</h1>
-              <p class="header-subtitle">The smarter way to buy trading cards</p>
-            </div>
-          </div>
-        </div>
-      </header>
-
       <header id="panelHeader" class="hidden panel-top" aria-busy="true">
         <div class="panel-tools">
           <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#D84A2B"/><path fill="#FFF9EF" transform="translate(24.19 21) scale(0.58)" d="M0 100L0 0L17 0L17 100ZM28 28.02L62.18 0L89 0L28 50ZM28 50L89 100L62.18 100L28 71.98Z"/></svg>
@@ -41,40 +23,7 @@
         <ol id="panelStepBar" class="segments" aria-label="Cart Optimizer steps" hidden></ol>
       </header>
       <section id="panelHome" class="hidden" aria-label="Home"></section>
-      <nav class="watchlist-nav" aria-label="KAIKATA sections">
-        <button id="openOptimizerView" class="watchlist-nav-button is-active" type="button" aria-controls="optimizerView" aria-current="page">Optimize a cart</button>
-        <button id="openWatchlistView" class="watchlist-nav-button" type="button" aria-controls="watchlistView">Watchlist</button>
-      </nav>
-
       <div id="optimizerView">
-      <nav id="appStepper" class="stepper">
-        <ul class="stepper-list">
-          <li class="stepper-item active" data-step="1">
-            <div class="stepper-circle">
-              <span class="stepper-number">1</span>
-              <span class="stepper-check" aria-hidden="true">✓</span>
-            </div>
-            <p class="stepper-label">Import</p>
-          </li>
-          <div class="stepper-line" data-from="1"></div>
-          <li class="stepper-item" data-step="2">
-            <div class="stepper-circle">
-              <span class="stepper-number">2</span>
-              <span class="stepper-check" aria-hidden="true">✓</span>
-            </div>
-            <p class="stepper-label">Review</p>
-          </li>
-          <div class="stepper-line" data-from="2"></div>
-          <li class="stepper-item" data-step="3">
-            <div class="stepper-circle">
-              <span class="stepper-number">3</span>
-              <span class="stepper-check" aria-hidden="true">✓</span>
-            </div>
-            <p class="stepper-label">Optimize</p>
-          </li>
-        </ul>
-      </nav>
-
       <section id="panelBar" class="panel panel-bar hidden" aria-live="polite">
         <div id="panelViewing" class="viewing" hidden><span>Viewing a finished step</span><button id="panelReturn" class="btn btn-outline" type="button"></button></div>
         <p id="panelMessage" class="workflow-hint"></p>
@@ -98,158 +47,20 @@
           </section>
         </div>
 
-        <section class="panel input-panel forge-intro-panel">
-          <div class="panel-heading panel-heading-stack">
-            <div>
-              <p id="inputEyebrow" class="eyebrow">STEP 1 — IMPORT</p>
-              <h2 id="inputHeading">Import Your Cart</h2>
-            </div>
-            <span id="optimizationState" class="status-pill muted" aria-live="polite">Ready</span>
-          </div>
-          <div id="inputEditor" class="input-editor">
-            <p id="inputDescription" class="panel-description">Paste your Cardmarket cart text or import from the extension.</p>
-            <div id="extensionImportCard" class="hidden" aria-live="polite"></div>
-            <div id="cartInputFieldWrap">
-              <label class="field-label" for="cartInput">Cart content</label>
-              <textarea id="cartInput" spellcheck="false" placeholder="Paste your Cardmarket cart here..."></textarea>
-              <p id="extensionManualFallbackToggle" class="workflow-hint hidden" aria-live="polite"></p>
-            </div>
-            <p id="parseMessage" class="parse-message">Paste your Cardmarket cart and your buy plan will be ready in seconds.</p>
-            <p id="workflowHint" class="workflow-hint">Next: Review the detected cards and quantities.</p>
-            <div class="button-row button-row-input">
-              <button id="parseButton" class="primary-button" type="button">Review cart</button>
-              <button id="clearButton" class="ghost-button" type="button">Clear</button>
-            </div>
-          </div>
-          <div id="inputSummary" class="input-summary hidden" aria-live="polite"></div>
-        </section>
+        <!-- The cart as read (JSON): held here and saved with the panel state. Never shown. -->
+        <textarea id="cartInput" hidden></textarea>
 
-        <details id="desiredCardsSection" class="secondary-panel shopping-list-accordion hidden">
-          <summary>
-            <div class="accordion-header">
-              <p class="eyebrow">STEP 2 — REVIEW</p>
-              <h2>Review your cart</h2>
-              <p class="section-hint">Set copies and lock printings if needed, then optimize.</p>
-            </div>
-          </summary>
-          <div id="desiredCardsReview" class="desired-cards-review" aria-live="polite"></div>
-        </details>
-
-        <section id="summarySection" class="panel result-panel summary-panel hidden">
-          <div class="panel-heading panel-heading-soft">
-            <div>
-              <p class="eyebrow">STEP 3 — OPTIMIZE</p>
-              <h2>Your Buying Plan</h2>
-            </div>
-          </div>
-          <div id="optimizationSummary" class="summary-output" aria-live="polite"></div>
-        </section>
-
-        <section id="notesPanel" class="panel result-panel notes-panel hidden">
-          <div class="panel-heading panel-heading-soft">
-            <div>
-              <h2>Warnings &amp; notes</h2>
-            </div>
-          </div>
-          <div id="optimizationNotes" class="optimization-notes" aria-live="polite"></div>
-        </section>
-
-        <section id="recommendationSection" class="panel result-panel recommendation-panel hidden">
-          <div class="panel-heading">
-            <div>
-              <p class="eyebrow">Breakdown</p>
-              <h2>What to buy from each seller</h2>
-              <p class="panel-description panel-description-tight">Use this as your buy list back on Cardmarket.</p>
-            </div>
-          </div>
+        <!-- Moved into the Plan card: the form for a seller whose shipping is unknown. -->
+        <section id="recommendationSection" class="panel result-panel recommendation-panel" hidden>
           <div id="optimizationOutput" class="optimization-output" aria-live="polite"></div>
         </section>
-
-        <details id="advancedSection" class="secondary-panel advanced-accordion hidden">
-          <summary>
-            <div class="accordion-header">
-              <p class="eyebrow">Advanced</p>
-              <h2>Details & assumptions</h2>
-            </div>
-          </summary>
-          <div id="advancedDetails" class="advanced-details-content" aria-live="polite"></div>
-        </details>
       </main>
       </div>
 
       <section id="guideView" class="hidden" aria-label="Price Guide"></section>
 
-      <main id="watchlistView" class="workspace watchlist-workspace hidden" aria-labelledby="watchlistHeading" aria-live="polite">
-        <section class="panel watchlist-panel">
-          <div class="panel-heading watchlist-heading">
-            <div>
-              <p class="eyebrow">YOUR SAVED TARGETS</p>
-              <h2 id="watchlistHeading" tabindex="-1">Watchlist</h2>
-              <p class="panel-description">Save a specific printing and finish with your own price target. You can manage rules without a cart.</p>
-            </div>
-            <button id="watchlistAddButton" class="primary-button" type="button">Add a card</button>
-          </div>
-          <p id="watchlistMessage" class="watchlist-message" role="status" aria-live="polite"></p>
-          <div id="priceGuideRow" class="price-guide-row hidden" role="group" aria-label="Price guide">
-            <span id="priceGuideStatus" class="price-guide-status" role="status" aria-live="polite">Price guide not loaded.</span>
-            <button id="priceGuideLoadButton" class="ghost-button" type="button">Load price guide</button>
-          </div>
-          <section id="watchlistFormPanel" class="watchlist-form-panel hidden" aria-labelledby="watchlistFormHeading">
-            <h3 id="watchlistFormHeading">Add a watch rule</h3>
-            <form id="watchlistForm" class="watchlist-form">
-              <label class="field-label" for="watchCardName">Card name</label>
-              <input id="watchCardName" name="cardName" required maxlength="160" autocomplete="off">
-              <label class="field-label" for="watchProductId">Cardmarket product ID <span class="field-help">Required to save an exact printing</span></label>
-              <input id="watchProductId" name="productId" inputmode="numeric" pattern="[0-9]+" maxlength="40" required>
-              <label class="field-label" for="watchExpansion">Printing / expansion label</label>
-              <input id="watchExpansion" name="expansion" maxlength="120" placeholder="Optional">
-              <input id="watchMetacardId" name="metacardId" type="hidden">
-              <fieldset class="watchlist-fieldset">
-                <legend>Printing finish</legend>
-                <label><input type="radio" name="finish" value="nonfoil" checked> Nonfoil</label>
-                <label><input type="radio" name="finish" value="foil"> Foil</label>
-              </fieldset>
-              <div class="watchlist-form-grid">
-                <div><label class="field-label" for="watchQuantity">Quantity</label><input id="watchQuantity" name="quantity" type="number" min="1" max="999" step="1" value="1" required></div>
-                <div><label class="field-label" for="watchTarget">Target (€)</label><input id="watchTarget" name="target" inputmode="decimal" placeholder="e.g. 12,50" required></div>
-              </div>
-              <fieldset class="watchlist-fieldset">
-                <legend>Target means</legend>
-                <label><input type="radio" name="targetBasis" value="unit" checked> Price per card</label>
-                <label><input type="radio" name="targetBasis" value="delivered"> Total delivered for this quantity</label>
-                <p class="field-help">Delivered targets are saved as your target; shipping and fees are not calculated here.</p>
-              </fieldset>
-              <details class="watchlist-optional-filters">
-                <summary>Optional seller and card filters</summary>
-                <div class="watchlist-form-grid">
-                  <div><label class="field-label" for="watchCondition">Minimum condition</label><select id="watchCondition" name="condition"><option value="">Any</option><option>NM</option><option>EX</option><option>GD</option><option>LP</option><option>PL</option><option>PO</option></select></div>
-                  <div><label class="field-label" for="watchLanguage">Language</label><select id="watchLanguage" name="language"><option value="">Any language</option><option>English</option><option>French</option><option>German</option><option>Spanish</option><option>Italian</option><option>Simplified Chinese</option><option>Japanese</option><option>Portuguese</option><option>Russian</option><option>Korean</option><option>Traditional Chinese</option></select></div>
-                  <div><label class="field-label" for="watchCountry">Seller country (2-letter code)</label><input id="watchCountry" name="sellerCountry" maxlength="2" placeholder="DE"></div>
-                  <div><label class="field-label" for="watchReputation">Minimum reputation (%)</label><input id="watchReputation" name="reputationMin" type="number" min="0" max="100" step="1" placeholder="Any"></div>
-                </div>
-              </details>
-              <div class="button-row"><button class="primary-button" type="submit">Save rule</button><button id="watchlistCancelButton" class="ghost-button" type="button">Cancel</button></div>
-            </form>
-          </section>
-          <div id="watchlistEmpty" class="watchlist-empty hidden"><h3>No cards on your watchlist yet</h3><p>Use “Watch with KAIKATA” on a Cardmarket product or save a card from a captured Wants list.</p><button id="watchlistEmptyAddButton" class="ghost-button" type="button">Add a card manually</button></div>
-          <div id="watchlistEntries" class="watchlist-entries" aria-label="Saved watch rules"></div>
-        </section>
-      </main>
+      <main id="watchlistView" class="workspace watchlist-workspace hidden" aria-label="Watchlist"></main>
     </div>
-
-    <template id="emptyStateTemplate">
-      <div class="empty-state-card">
-        <div class="empty-state-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="6" width="18" height="13" rx="2"></rect>
-            <path d="M3 10h18"></path>
-            <path d="M8 14h2M14 14h2"></path>
-          </svg>
-        </div>
-        <h3>No offers yet</h3>
-        <p>Paste your Cardmarket cart. We'll handle the seller math.</p>
-      </div>
-    </template>
 
     <script type="module" src="./src/app.mjs?v=20261225z2"></script>
   </body>

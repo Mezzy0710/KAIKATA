@@ -104,8 +104,6 @@ assert.equal(result.statusLabel, "Action required", "Impossible desired quantiti
 assert.equal(result.insufficientGroups.length, 1);
 assert.equal(result.insufficientGroups[0].cardName, "Sol Ring");
 assert.ok(result.warnings.some((warning) => warning.includes("Sol Ring")));
-assert.ok(__testing.buildResultWarnings(result).some((entry) => entry.severity === "critical" && /desired quantities/i.test(entry.title)));
-
 console.log(JSON.stringify({
   quantityPlan: {
     solRing: selectedQuantity(optimize(quantitySellers, { "Sol Ring": 2, "Arcane Signet": 2 }), "Sol Ring"),

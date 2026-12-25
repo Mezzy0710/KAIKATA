@@ -5,9 +5,8 @@ import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "
 import { initPanelCaptures } from "./panel-captures.mjs?v=20261225z2";
 import { createStore } from "./store.mjs?v=20261225z2";
 import { detectPageType } from "./page-type.mjs?v=20261225z2";
-import { setMessage } from "./view-helpers.mjs?v=20261225z2";
 import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225z2";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261225z2";
+import { runPlan } from "./optimize-run.mjs?v=20261225z2";
 import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225z2";
 import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225z2";
 import { captureNotes } from "./candidate-impact.mjs?v=20261225z2";
@@ -38,7 +37,7 @@ import { initCardPictures } from "./panel-card-picture.mjs?v=20261225z2";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225z2";
 import { createStepViews } from "./panel-step-views.mjs?v=20261225z2";
 import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z2";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225z2";
+import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261225z2";
 import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225z2";
 import { lookupFor } from "./panel-price-model.mjs?v=20261225z2";
 import { GUIDE_CHANGED_KEY, createGuideStore } from "./guide-store.mjs";
@@ -55,7 +54,11 @@ function showPanelView(id) {
   homeVisible = id === 'home';
   q('#panelHome').classList.toggle('hidden', !homeVisible);
   if (homeVisible) { q('#optimizerView').classList.add('hidden'); q('#watchlistView').classList.add('hidden'); hideGuide(); }
-  else q(id === 'watchlist' ? '#openWatchlistView' : '#openOptimizerView').click();
+  else {
+    q('#watchlistView').classList.toggle('hidden', id !== 'watchlist');
+    q('#optimizerView').classList.toggle('hidden', id === 'watchlist');
+    hideGuide();
+  }
   renderPanelSteps();
 }
 // The Price Guide is a view of its own; the other views hide while it is up.
@@ -188,7 +191,7 @@ async function prepareNow(force = false) {
   if (check.phase === 'before' || check.running || check.ending || !state.shippingData || (!force && inputs === failedInputs) || unresolvedOfferRows(state.parsed?.sellers || []).length) return;
   preparing = true;
   try {
-    await runOptimizationPlaceholder();
+    await runPlan();
   } catch (error) { console.warn('[KAIKATA] Could not prepare the plan.', error); }
   preparing = false;
   failedInputs = state.optimizationResult && !state.optimizationStale ? '' : inputs;
@@ -310,13 +313,6 @@ export async function initPanel() {
   elements.panelBar?.classList.remove("hidden");
   document.body.classList.add("surface-panel");
   host.onActivePageChanged(refreshActivePage);
-  // Quantity and variant edits change state without a full render.
-  for (const type of ["change", "click"]) {
-    elements.desiredCardsReview?.addEventListener(type, () => {
-      schedulePanelPersist();
-      renderPanelSteps();
-    });
-  }
   buildStepFlow();
   q('#panelHeader').classList.remove('hidden');
   await initPanelTheme({ store, button: q('#panelThemeButton'), onError: toast, drawIcon: name => q('#panelThemeButton').replaceChildren(icon(name)) });
@@ -333,10 +329,7 @@ export async function initPanel() {
     if (flow.open && !isEditableReopen(stepView()) && flow.open !== describeSteps(stepView(), activePage).find(step => step.status === 'current').id) dispatchFlow({ type: 'close-reopened' });
     else if (stepViews.primary) stepViews.run(stepViews.primary.action, stepViews.primary);
   });
-  for (const id of ['#openWatchlistView', '#openOptimizerView']) q(id).addEventListener('click', () => {
-    homeVisible = false; q('#panelHome').classList.add('hidden'); hideGuide();
-  });
-  // Watch intents open the existing view directly rather than clicking navigation.
+  // The price view reaches the Watchlist without showPanelView.
   new MutationObserver(() => {
     if (!q('#watchlistView').classList.contains('hidden')) { homeVisible = false; q('#panelHome').classList.add('hidden'); hideGuide(); pricesOpened(); }
     drawHeader();
@@ -370,8 +363,29 @@ export async function initPanel() {
   await stock.refresh();
   stockLoaded = true;
   renderPanelSteps();
+  // The two buttons on Cardmarket: what they handed over before the panel was open, and from now on.
+  host.onIncomingCart(takeCart);
+  host.onWatchIntent(takeWatch);
+  await takeCart();
+  await takeWatch();
   q("#panelHeader").setAttribute("aria-busy", "false");
   return true;
+}
+
+// "Transfer to KAIKATA": the cart counts like one read with "Read my cart".
+async function takeCart() {
+  const payload = await host.loadIncomingCart();
+  if (!payload) return;
+  await refreshConfirmedPlan();
+  showPanelView('optimizer');
+  await useCart(payload);
+}
+
+async function takeWatch() {
+  const prefill = watchPrefill(await host.loadWatchIntent());
+  if (!prefill) return;
+  showPanelView('watchlist');
+  watchlist.openForm(prefill);
 }
 
 export async function refreshActivePage() {
@@ -417,24 +431,29 @@ export async function readCartFromActivePage() {
   if (!result.ok) {
     // "Cardmarket page changed" must be loud: nothing was imported.
     stepViews.notice = { tone: "danger", text: result.error || "Could not read the cart." };
-    if (result.code === "page-changed") setMessage(result.error);
     renderPanelSteps();
     return result;
   }
-  const progress = addProgress, outcome = classifyCartRead({ payload: result.payload, current: state.parsed, shippingData: state.shippingData, confirmedPlan, progress });
+  useCart(result.payload);
+  return result;
+}
+
+// A cart from the cart page. With a confirmed plan it is compared first; in Apply it is never imported.
+function useCart(payload) {
+  if (classifyCartRead({ confirmedPlan, step: lastRendered }) === "check") return checkCart();
+  const progress = addProgress, outcome = classifyCartRead({ payload, current: state.parsed, shippingData: state.shippingData, confirmedPlan, progress });
   cartChangeWarning = outcome === "changed";
   setPanelMessage(cartChangeWarning ? "Your cart has changes beyond the confirmed additions. Review and optimize it again." : "");
   if (outcome === "same" || outcome === "additions") {
     stepViews.notice = { tone: "info", text: outcome === "same" ? "This cart matches your confirmed plan's original cart."
       : "Cart additions match your confirmed plan. The original plan is preserved." };
     renderPanelSteps();
-    return result;
+    return;
   }
   if (cartChangeWarning) stepViews.notice = { tone: "warning", text: elements.panelMessage?.textContent || "" };
   flow = reduceFlow(flow, { type: "close-reopened" });
-  importCartPayload(result.payload);
+  importCartPayload(payload);
   stepViews.openReadCart();
-  return result;
 }
 
 function setPanelMessage(text) {
@@ -445,24 +464,14 @@ function setPanelMessage(text) {
 
 const q = (selector, root = document) => root.querySelector(selector);
 
-// Moves the app's sections into the step cards (once). Listeners and ids travel with them.
+// Builds the step screens in their cards (once) and moves the shipping form into the Plan card.
 function buildStepFlow() {
   const root = q("#stepFlow");
   if (!root) return false;
   const body = (id) => q(`[data-step-body="${id}"]`, root);
-  const move = (selector, id) => {
-    const node = q(selector);
-    if (node && body(id)) body(id).appendChild(node);
-  };
-  move(".forge-intro-panel", "cart");
-  move("#desiredCardsSection", "cart");
   stepViews.mount(body);
-  for (const selector of [".forge-intro-panel", "#desiredCardsSection"]) if (q(selector)) q(selector).hidden = true;
-  for (const selector of ["#summarySection", "#notesPanel", "#recommendationSection", "#advancedSection"]) move(selector, "plan");
-
-  // The website's result views stay in the page (they own the plan and the shipping form) but
-  // the panel shows its own Plan screen; see panel-step-views.mjs for the form.
-  for (const selector of ["#summarySection", "#notesPanel", "#recommendationSection", "#advancedSection"]) if (q(selector)) q(selector).hidden = true;
+  const form = q("#recommendationSection");
+  if (form) { body("plan").appendChild(form); form.hidden = true; }
 
   root.classList.remove("hidden");
   return true;
