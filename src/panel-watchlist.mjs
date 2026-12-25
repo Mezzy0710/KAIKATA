@@ -22,8 +22,6 @@ const CONDITIONS = ['M', 'NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, `${cod
 // Where your price stands on a row's bar, in percent: above it there is room for a dearer card.
 const MARK_AT = 66;
 const LANGUAGES = ['English', 'French', 'German', 'Spanish', 'Italian', 'Simplified Chinese', 'Japanese', 'Portuguese', 'Russian', 'Korean', 'Traditional Chinese'];
-const MAX_RESULTS = 8;
-
 export const WATCH_FORM_DEFAULTS = Object.freeze({
   query: '', metacardId: '', name: '', printing: 'any', productId: '', condition: 'EX', language: 'English', finish: 'nonfoil', price: ''
 });

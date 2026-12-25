@@ -20,7 +20,6 @@ import {
   checkPhase,
   describeSteps,
   flowForCart,
-  primaryAction,
   isCartOnly,
   isPlanCurrent,
   isPlanDone,
@@ -153,6 +152,8 @@ const stepViews = createStepViews({
       return true;
     },
     makePlan: () => dispatchFlow({ type: 'accept-lists', cartKey: lastCartKey }),
+    // Reading needs the cart page in front; on any other page the press does nothing.
+    readCart: () => (activePage.type === 'cart' ? readCartFromActivePage() : null),
     cartUrl: () => cartUrl(), checkCart: () => checkCart(), planOpenCart: () => planOpenCart(), planWithout: (row, why) => planWithout(row, why), preparePlan: force => preparePlan(force),
     edit: async (step, options) => {
       if (!isPlanCurrent(stepView())) openPanelStepForEditing(step);
@@ -295,7 +296,6 @@ export async function initPanel() {
 
   elements.panelBar?.classList.remove("hidden");
   document.body.classList.add("surface-panel");
-  elements.panelReadCartButton?.addEventListener("click", readCartFromActivePage);
   host.onActivePageChanged(refreshActivePage);
   // Quantity and variant edits change state without a full render.
   for (const type of ["change", "click"]) {
@@ -319,7 +319,6 @@ export async function initPanel() {
   q('#panelPrimary').addEventListener('click', () => {
     if (flow.open && !isEditableReopen(stepView()) && flow.open !== describeSteps(stepView(), activePage).find(step => step.status === 'current').id) dispatchFlow({ type: 'close-reopened' });
     else if (stepViews.primary) stepViews.run(stepViews.primary.action, stepViews.primary);
-    else q(`[data-step-primary="${lastRendered}"]`)?.click();
   });
   for (const id of ['#openWatchlistView', '#openOptimizerView']) q(id).addEventListener('click', () => {
     homeVisible = false; q('#panelHome').classList.add('hidden'); hideGuide();
@@ -375,9 +374,6 @@ export async function refreshActivePage() {
   if (elements.panelPageType) {
     elements.panelPageType.textContent = info.type === 'wizard' ? 'Wizard' : info.label;
     elements.panelPageType.closest('.page-chip')?.classList.toggle('off', info.type === 'other');
-  }
-  if (elements.panelReadCartButton) {
-    elements.panelReadCartButton.disabled = info.type !== "cart";
   }
   renderPanelSteps();
   return info;
@@ -436,13 +432,6 @@ function setPanelMessage(text) {
 
 const q = (selector, root = document) => root.querySelector(selector);
 
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
 // Moves the app's sections into the step cards (once). Listeners and ids travel with them.
 function buildStepFlow() {
   const root = q("#stepFlow");
@@ -462,10 +451,6 @@ function buildStepFlow() {
   // the panel shows its own Plan screen; see panel-step-views.mjs for the form.
   for (const selector of ["#summarySection", "#notesPanel", "#recommendationSection", "#advancedSection"]) if (q(selector)) q(selector).hidden = true;
 
-  root.addEventListener("click", (event) => {
-    const primary = event.target.closest("[data-step-primary]");
-    if (primary && !primary.disabled) performPrimary(primary.dataset.stepPrimary);
-  });
   root.classList.remove("hidden");
   return true;
 }
@@ -483,7 +468,7 @@ function syncCartOnly() {
 
 const applyProgress = () => (storedPlan ? planProgress(storedPlan, cartRecord(storedPlan, addProgress, checkRecord)) : null);
 
-// What deriveStep and stepSummary read: the app's state plus the panel's own UI flags.
+// What deriveStep reads: the app's state plus the panel's own UI flags.
 function stepView() {
   return {
     parsed: state.parsed,
@@ -586,7 +571,7 @@ export function renderPanelSteps() {
   if (!stepViews.choices.pending()) for (const resolve of waitingForChoices.splice(0)) resolve();
   drawHeader();
   drawStepBar(steps, view, dispatchFlow, () => clearPanelPlan(lastRendered));
-  drawActions(steps, view, activePage);
+  drawActions(steps, view);
   for (const step of steps) drawCard(step, view);
   stepViews.draw(open, open !== steps.find((step) => step.status === "current").id && !isEditableReopen(view));
   if (elements.panelMessage) elements.panelMessage.hidden = open === "cart" || !cartChangeWarning;
@@ -607,29 +592,9 @@ function drawCard(step, view) {
   card.classList.toggle("is-done", step.status === "done" && !step.open);
   const body = q('.step-body', card);
   if (body) { body.hidden = !step.open; body.disabled = step.open && step.status === 'done' && !isEditableReopen(view) && step.id !== 'plan'; } // Swap asks by itself
-  const primary = q("[data-step-primary]", card);
-  if (primary && step.open) {
-    const action = primaryAction(step.id, view, activePage);
-    primary.textContent = action.label;
-    primary.disabled = action.disabled;
-  }
 }
 
 const cartUrl = () => cardmarketUrl("ShoppingCart", activePage.url, state.cardmarketCartUrl);
-
-// The primary buttons drive the app's own controls; nothing is re-implemented here.
-function performPrimary(stepId) {
-  const action = primaryAction(stepId, stepView(), activePage).action;
-  flow = reduceFlow(flow, { type: "close-reopened" });
-  switch (action) {
-    case "open-cart":
-      ui.render();
-      stepViews.run("open-cart");
-      return;
-    default:
-      ui.render();
-  }
-}
 
 // ── persistence ──────────────────────────────────────────────────────────────────────────
 
@@ -728,9 +693,4 @@ async function restorePanelState() {
   // The Plan step prepares the plan again once the wants list and the seller stock are back.
   state.optimizationStale = true;
   return true;
-}
-
-// Test hook: the step the panel last drew as open.
-export function openStepForTests() {
-  return lastRendered;
 }

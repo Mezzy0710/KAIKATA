@@ -7,8 +7,6 @@ import { tooltipChip } from "./view-helpers.mjs?v=20261225z2";
 import {
   getReferenceData,
   formatReferenceMoney,
-  referenceErrorLabel,
-  referenceDeltaTitle
 } from "./reference-prices.mjs?v=20261225z2";
 import { calculatePriceDelta, getDeltaColor, formatDeltaDisplay } from "./price-verdict.mjs?v=20261225z2";
 import { captureNotes, describeCandidateImpact } from "./candidate-impact.mjs?v=20261225z2";
@@ -283,36 +281,4 @@ export function referenceStatusTemplate() {
   }
 
   return "";
-}
-
-export function referencePriceDisplay(referenceData) {
-  if (state.scryallLookupInProgress && !referenceData) {
-    return `<span class="reference-muted">Loading...</span>`;
-  }
-
-  if (!referenceData) {
-    return `<span class="reference-muted">Pending</span>`;
-  }
-
-  if (referenceData.error) {
-    return `<span class="reference-muted">Unavailable</span>`;
-  }
-
-  return `<span class="price-with-reference">${escapeHtml(formatReferenceMoney(referenceData.price, referenceData.currency))}</span>`;
-}
-
-export function referenceDeltaDisplay(referenceCard, referenceData) {
-  if (state.scryallLookupInProgress && !referenceData) {
-    return `<span class="reference-muted">Loading...</span>`;
-  }
-
-  if (!referenceData) {
-    return `<span class="reference-muted">-</span>`;
-  }
-
-  if (referenceData.error || !referenceCard.hasReference) {
-    return `<span class="price-with-reference"><span class="reference-muted">-</span>${tooltipChip(referenceErrorLabel(referenceData.reason || "unknown"))}</span>`;
-  }
-
-  return `<span class="price-with-reference"><span class="reference-delta-badge delta-${escapeAttribute(referenceCard.deltaColor)}" data-card-name="${escapeAttribute(referenceCard.cardName)}" data-price="${escapeAttribute(String(referenceCard.price))}">${escapeHtml(referenceCard.deltaDisplay)}</span>${tooltipChip(referenceDeltaTitle(referenceCard, referenceData))}</span>`;
 }

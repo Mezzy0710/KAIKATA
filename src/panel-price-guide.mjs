@@ -6,7 +6,7 @@ import { createGuideStore } from './guide-store.mjs';
 import { downloadPriceGuide } from './price-guide-loader.mjs';
 import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261225z2';
 import { cameraButton } from './panel-card-picture.mjs?v=20261225z2';
-import { guideCards, guideDay, guideModel, lookupFor, printingIds, priceViewModel, hasFoil, watchFor } from './panel-price-model.mjs?v=20261225z2';
+import { guideCards, guideDay, guideModel, lookupFor, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261225z2';
 import { buildPriceView } from './panel-price-view.mjs?v=20261225z2';
 import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261225z2';
 

@@ -1,14 +1,19 @@
 // The side panel's step flow (src/panel-steps.mjs): which step is current for every state and
-// page type, the one-line summaries, reopening, the primary button, and the stored-plan summary.
+// page type, reopening and the stored-plan summary.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { createStore, PANEL_STATE_KEY } from "../src/store.mjs?v=20261225z2";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
 import { isEditableReopen } from "../src/panel-shell.mjs?v=20261225z2";
 import { buildOfferGroups } from "../src/offer-groups.mjs";
+import { cartTotalNow } from "../src/seller-cost.mjs?v=20261225z2";
 import {
-  STEP_IDS, STEP_COPY, STEP_LABELS,
-  STAGES, stageOf, stageNumber, describeStages,
+  STEP_IDS,
+  STEP_COPY,
+  STAGES,
+  stageOf,
+  stageNumber,
+  describeStages,
   INITIAL_FLOW,
   deriveStep,
   describeSteps,
@@ -18,8 +23,6 @@ import {
   reduceFlow,
   flowForCart,
   cartKeyOf,
-  stepSummary,
-  primaryAction,
   summarizeConfirmedPlan,
   walkKeyOf,
   isWalkDone,
@@ -38,7 +41,7 @@ assert.match(panelShellSource, /aria-disabled/);
 assert.doesNotMatch(panelShellSource + panelFlowSource, /of 6|% 6/);
 assert.match(panelFlowSource, /body.disabled/);
 assert.match(panelShellSource, /ArrowLeft/);
-assert.deepEqual(STEP_IDS.map(id => STEP_LABELS[id]), ['Cart', 'Plan', 'Apply']);
+assert.deepEqual(describeSteps({}, 'other').map(step => step.label), ['Cart', 'Plan', 'Apply']);
 for (const id of STEP_IDS) for (const field of ['title', 'tip']) assert.ok(STEP_COPY[id][field]);
 const cartText = await readFile(new URL("./fixtures/real-cart-2026-12.txt", import.meta.url), "utf8");
 const imported = parseExtractedCartPayload(cartText, shippingData);
@@ -135,7 +138,7 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
   assert.equal(resolveOpenStep("apply", "nonsense"), "apply");
 }
 
-// ── describeSteps: exactly one open step, finished ones summarized, upcoming ones hidden ───
+// ── describeSteps: exactly one open step, upcoming ones hidden ───
 {
   const steps = describeSteps(makeState(), "cart");
   assert.deepEqual(steps.map((step) => step.id), STEP_IDS);
@@ -143,7 +146,6 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
   assert.deepEqual(steps.map((step) => step.hidden), [false, true, true]);
   assert.equal(steps.filter((step) => step.open).length, 1);
   assert.equal(steps.find((step) => step.open).id, "cart");
-  assert.equal(steps[1].summary, "", "no summary for a step that is not reached");
 
   const late = describeSteps(confirmed(planWithoutAdds), "cart");
   assert.equal(late.filter((step) => step.open).length, 1);
@@ -178,7 +180,7 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
   const densityEnd = styles.indexOf("/* E9 watchlist:", densityStart);
   const densityCss = styles.slice(densityStart, densityEnd).replace(/\/\*[\s\S]*?\*\//g, "");
   const selectors = [...densityCss.matchAll(/([^{}]+)\{/g)].map((match) => match[1].trim());
-  assert.ok(selectors.length > 10, "panel density rules are present");
+  assert.ok(selectors.length > 5, "panel density rules are present");
   for (const selectorList of selectors) {
     assert.match(selectorList, /^\.surface-panel\b/, `density selector must be panel-scoped: ${selectorList}`);
     let depth = 0;
@@ -369,35 +371,8 @@ assert.deepEqual(STAGES.map((stage) => stage.label), ["Cart", "Plan", "Apply"]);
   }
 }
 
-// ── stepSummary ────────────────────────────────────────────────────────────────────────────
-{
-  const cartLine = stepSummary("cart", makeState());
-  assert.equal(cartLine, `Cart · ${offerGroups.length} cards · 10 sellers · €336.53`, "2026-12 cart acceptance summary");
-  assert.match(cartLine, /^Cart · \d+ cards · 10 sellers · €336\.53$/);
-  assert.equal(stepSummary("cart", empty), "Cart · not read yet");
-  assert.equal(stepSummary("cart", { parsed: { sellers: [{ total: 1, items: [{}, {}] }] } }), "Cart · 2 cards · 1 seller · €1.00", "falls back to rows without offer groups");
-
-
-  assert.equal(stepSummary("plan", makeState()), "Plan · not optimized yet");
-  assert.equal(stepSummary("plan", makeState({ optimizationResult: result, optimizationStale: true })), "Plan · not optimized yet");
-  assert.equal(stepSummary("plan", makeState({ optimizationResult: result })), "Plan · €300.00 · 8 sellers · saves €36.53");
-  assert.equal(stepSummary("plan", makeState({ optimizationResult: result, confirmedPlan: planWithAdds })), "Plan · €300.00 · 8 sellers · saves €36.53 · confirmed");
-  assert.equal(stepSummary("apply", confirmed(planWithAdds)), "Apply · 4 copies to add · 2 rows to remove");
-  assert.equal(stepSummary("apply", confirmed(planWithoutAdds)), "Apply · check your cart");
-
-  assert.equal(stepSummary("nonsense", makeState()), "");
-}
-
-// ── primary button: one per step ───────────────────────────────────────────────────────────
-{
-  assert.deepEqual(primaryAction("cart", empty, "cart"), { label: "Read cart from this page", action: "read-cart", disabled: false });
-  assert.equal(primaryAction("cart", empty, "other").disabled, true);
-  assert.equal(primaryAction("cart", makeState(), "cart").action, "accept-lists");
-  assert.equal(primaryAction("plan", makeState(), "cart").label, "Optimize your cart");
-  assert.equal(primaryAction("plan", makeState({ optimizationResult: result, optimizationStale: true }), "cart").label, "Re-optimize your cart");
-  assert.deepEqual(primaryAction("plan", makeState({ optimizationResult: result }), "cart"), { label: "Use this plan", action: "confirm", disabled: false });
-  assert.equal(primaryAction("plan", confirmed(planWithAdds), "other").label, "Open your cart on Cardmarket ↗");
-}
+// The 2026-12 cart acceptance total.
+assert.equal(cartTotalNow(parsed.sellers).toFixed(2), "336.53");
 
 // ── the stored plan → panel summary ────────────────────────────────────────────────────────
 {

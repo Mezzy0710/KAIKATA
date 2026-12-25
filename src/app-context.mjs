@@ -49,7 +49,6 @@ export const elements = hasDom ? {
   panelBar: document.querySelector("#panelBar"),
   panelPageType: document.querySelector("#panelPageType"),
   panelMessage: document.querySelector("#panelMessage"),
-  panelReadCartButton: document.querySelector("#panelReadCartButton"),
   cartInput: document.querySelector("#cartInput"),
   parseButton: document.querySelector("#parseButton"),
   loadSampleButton: document.querySelector("#loadSampleButton"),

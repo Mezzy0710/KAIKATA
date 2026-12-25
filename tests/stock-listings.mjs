@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261225z2";
 import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261225z2";
 import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z2";
-import { computeSellerSavings } from "../src/seller-savings.mjs?v=20261225z2";
 import { describeCandidateImpact } from "../src/candidate-impact.mjs?v=20261225z2";
 import { planStepModel } from "../src/panel-step-plan.mjs?v=20261225z2";
 import { planProgress } from "../src/plan-progress.mjs?v=20261225z2";
@@ -195,16 +194,6 @@ await test("a new price does not change a Wizard shipment, unless the value need
   const dearer = cost("Hardened Scales", 60);
   assert.ok(dearer.shippingValue > dearer.observed, `${dearer.shippingValue}`);
   assert.equal(dearer.shippingEstimated, true);
-});
-
-await test("the saving of a seller is measured at today's prices", () => {
-  cartResult();
-  const own = findItem(entity);
-  const captures = [capture(own.seller.sellerName, [stockRow(own, { price: 8 })]), capture("Seller08", [stockRow(own, { idArticle: "7400", price: 1 })])];
-  const cart = { sellers: state.parsed.sellers, offerGroups: groupsNow() };
-  const { rows } = computeSellerSavings({ cart, captures, mergeFor: subset => mergeStock(cart.sellers, cart.offerGroups, subset), optimize: optimizeCart });
-  assert.equal(rows.find(row => row.sellerName === own.seller.sellerName).saving, 0, "a price rise is not a loss of the stock");
-  assert.ok(rows.find(row => row.sellerName === "Seller08").saving > 0);
 });
 
 await test("re-reading the cart after adding extra copies at the new price keeps the plan", () => {

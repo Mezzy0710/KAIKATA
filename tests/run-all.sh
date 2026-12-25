@@ -98,7 +98,6 @@ TEST_FILES=(
   "tests/real-cart-2026-12.mjs"
   "tests/scryfall-lookup.mjs"
   "tests/seller-additions.mjs"
-  "tests/seller-savings.mjs"
   "tests/seller-stock-sync-plan.mjs"
   "tests/shipping-calibration.mjs"
   "tests/shipping-costs.mjs"

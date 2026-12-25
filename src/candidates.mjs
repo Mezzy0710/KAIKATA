@@ -19,15 +19,8 @@ import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261225z2";
 
 const PRICE_EPSILON = 0.005;
 export const MAX_CANDIDATES_PER_CARD_SELLER = 3;
-export const CANDIDATE_STALE_MS = 24 * 60 * 60 * 1000;
-
 export function normalizeSellerName(name) {
   return String(name || "").trim().toLowerCase();
-}
-
-export function isCandidateStale(capturedAt, now = Date.now()) {
-  const time = Date.parse(capturedAt || "");
-  return !Number.isFinite(time) || now - time > CANDIDATE_STALE_MS;
 }
 
 // cartSellers / offerGroups: the cart-only data (buildOfferGroups output).

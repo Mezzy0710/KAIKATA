@@ -3,21 +3,6 @@ import { roundMoney, offerSubtotal } from "./format.mjs?v=20261225z2";
 import { applyShippingOverride } from "./shipping-override.mjs?v=20261225z2";
 import { calculateShippingCost, calculateTrusteeFee, normalizeCountryForLookup, recordIsTracked, recordPaysFullTrusteeRate } from "./shipping.mjs?v=20261225z2";
 
-export function sellerFixedCost(seller) {
-  const explicitFixed = Number(seller.shippingValue || 0) + Number(seller.trusteeValue || 0);
-  if (explicitFixed > 0) {
-    return explicitFixed;
-  }
-
-  const total = Number(seller.total);
-  const article = Number(seller.articleValue);
-  if (Number.isFinite(total) && Number.isFinite(article) && total >= article) {
-    return total - article;
-  }
-
-  return 0;
-}
-
 export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords) {
   const articleValue = roundMoney(offerSubtotal(offers));
   const quantity = offers.reduce((sum, offer) => sum + Number(offer.requiredQuantity || offer.quantity || 1), 0);

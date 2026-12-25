@@ -191,7 +191,3 @@ export function wizardCaptureToCartPayload(capture) {
   // When it was read: only newer seller stock may change its prices.
   return { source: 'wizard-capture', url: capture?.sourceUrl || '', ...(capture?.capturedAt ? { extractedAt: capture.capturedAt } : {}), sellers, warnings };
 }
-
-export function wantAmbiguityOverrides(want, offers) {
-  return [...new Set(offers.flatMap(offer => checkWantOffer(want, offer).reasons))];
-}

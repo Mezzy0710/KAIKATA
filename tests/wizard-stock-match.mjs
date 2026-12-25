@@ -16,7 +16,6 @@ import { buildBuyingPlanText, buildCurrentConfirmedPlan } from "../src/plan-conf
 import { optimizationSummaryTemplate, resultSummaryTemplate } from "../src/view-results.mjs?v=20261225z2";
 import { candidateStatusTemplate } from "../src/view-review.mjs?v=20261225z2";
 import { sellerPlanTemplate } from "../src/view-seller-plan.mjs?v=20261225z2";
-import { stepSummary } from "../src/panel-steps.mjs?v=20261225z2";
 
 const { state, buildOfferGroups, optimizeCart } = __testing;
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
@@ -169,7 +168,6 @@ await test("a cheaper offer at a seller of the Wizard result changes the plan, a
   const card = sellerPlanTemplate(own.seller, own.sellerIndex, 1, result.selectedOffers.filter(offer => offer.sellerIndex === own.sellerIndex), result.sellerCosts.find(cost => cost.sellerIndex === own.sellerIndex));
   assert.equal(card.match(/\d\.\d\d \(estimate\)/g)?.length, 4, "shipping and trustee fee, in the overview and the breakdown");
   assert.match(candidateStatusTemplate(), /saves [^<]*\(estimate\)/);
-  assert.match(stepSummary("plan", state), /saves €\d+\.\d\d \(estimate\)/);
   Object.assign(state, { optimizationResult: null, candidateImpact: null, candidateStatus: "idle" });
 });
 

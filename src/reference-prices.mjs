@@ -24,29 +24,6 @@ export function formatReferenceMoney(price, currency = "EUR") {
     : `${currency} ${Number(price).toFixed(2)}`;
 }
 
-export function referenceSourceIcon(referenceData) {
-  if (!referenceData || referenceData.error) {
-    return "";
-  }
-
-  return "";
-}
-
-export function referenceErrorLabel(reason) {
-  switch (reason) {
-    case "no_price_available":
-      return "Scryfall found the card but returned no market price.";
-    case "not_found":
-      return "Scryfall could not find this card name.";
-    case "timeout":
-      return "Scryfall lookup timed out.";
-    case "network_error":
-      return "Scryfall lookup failed because the network request did not complete.";
-    default:
-      return "Scryfall reference price is unavailable.";
-  }
-}
-
 export function enrichOfferWithReference(offer) {
   return enrichCardWithReference(offer, getReferenceData(offer.cardName));
 }

@@ -10,9 +10,8 @@ import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
 import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225z2';
 import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225z2';
-import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225z2';
+import { cartStepModel, classifyCartRead, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225z2';
 import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225z2';
-import { stepSummary } from '../src/panel-steps.mjs?v=20261225z2';
 import { __testing } from '../src/app.mjs';
 import { state, ui } from '../src/app-context.mjs?v=20261225z2';
 import { fakeDocument } from './helpers/fake-dom.mjs';
@@ -29,11 +28,10 @@ const NOW = Date.parse('2026-12-22T12:00:00Z');
 // Drawn views read the clock themselves (a price hit lasts 24 hours), so the clock stands still here.
 Date.now = () => NOW;
 
-// ── money, country ─────────────────────────────────────────────────────────────────────────
+// ── money ─────────────────────────────────────────────────────────────────────────
 assert.equal(panelMoney(324.13), '€324.13');
 assert.equal(panelMoney(0), '€0.00');
 assert.equal(panelMoney(null), 'Unknown');
-assert.deepEqual(['Germany', 'Netherlands', 'Czech Republic', 'Unknown'].map(countryCode), ['DE', 'NL', 'CZ', '?']);
 
 // ── cart ───────────────────────────────────────────────────────────────────────────────────
 let cart = cartStepModel({ activePage: page('other') });
@@ -196,7 +194,6 @@ const wizard = parseExtractedCartPayload(JSON.stringify(wizardCaptureToCartPaylo
 // The Wizard's own total: its shipping prices include the trustee fee.
 const wizardRead = cartStepModel({ parsed: wizard });
 assert.deepEqual([wizardRead.total, wizardRead.label, wizardRead.shipments], ['€336.28', 'your Wizard result', 10]);
-assert.equal(stepSummary('cart', { parsed: wizard }), 'Cart · 12 cards · 10 sellers · €336.28');
 assert.equal(wizardRead.total, panelMoney(wizardRead.sellers.reduce((sum, seller) => sum + Number(seller.total.slice(1)), 0)), 'the seller rows add up to it');
 {
   state.shippingData = shipping;

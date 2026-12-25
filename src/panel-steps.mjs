@@ -6,18 +6,14 @@
 // Nothing here owns data: every answer is derived from the app's existing state, so a
 // reload, a tab switch or a re-import cannot leave the flow out of step with the cart.
 //
-// What deriveStep / stepSummary read from `state` (the app's `state`, plus two panel-only fields
+// What deriveStep reads from `state` (the app's `state`, plus two panel-only fields
 // that panel-flow.mjs keeps next to it):
 //   parsed.sellers            the imported cart (no sellers → "cart")
-//   offerGroups               optional, for the "N cards" summary
-//   desiredQuantityByCard / variantPreferences     the lists choices (summary only)
 //   optimizationResult / optimizationStale          the plan on screen
 //   panelFlow                 { listsAccepted, syncSkipped, syncDone }: "the user moved past" flags, UI only
 //                             syncDone / syncSkipped: how the seller check of Plan ended (checkPhase). Captures alone never end it.
 //   confirmedPlan             summary of the plan stored for the cart tab (see summarizeConfirmedPlan)
 // Reopening a finished step changes only the open step (reduceFlow), never these.
-
-import { cartTotalNow } from "./seller-cost.mjs?v=20261225z2";
 
 export const STEP_IDS = ["cart", "plan", "apply"];
 
@@ -39,8 +35,6 @@ export const STEP_COPY = {
   }
 };
 
-export const STEP_LABELS = Object.fromEntries(Object.entries(STEP_COPY).map(([id, copy]) => [id, copy.label]));
-
 // The step bar: one entry per step.
 export const STAGES = [
   { id: "cart", label: "Cart", steps: ["cart"], tip: "What you want: your cart or a Shopping Wizard result, and the wants list that says which copies count." },
@@ -53,10 +47,6 @@ export function stageOf(stepId) {
 }
 
 export const stageNumber = (stepId) => STAGES.findIndex((stage) => stage.id === stageOf(stepId)) + 1;
-
-export function pageTypeOf(pageType) {
-  return typeof pageType === "string" ? pageType : pageType?.type || "other";
-}
 
 // "/en/Magic/Users/SomeSeller/Offers/Singles?x" → "someseller"; "" for any other URL.
 export function sellerFromOffersUrl(url) {
@@ -78,10 +68,6 @@ function normalizeSeller(name) {
 
 function hasCart(state) {
   return Boolean(state?.parsed?.sellers?.length);
-}
-
-export function addRowsOf(state) {
-  return Array.isArray(state?.confirmedPlan?.addRows) ? state.confirmedPlan.addRows : [];
 }
 
 // A plan stored for the cart tab only counts while it is the plan on screen: the cart changed
@@ -151,11 +137,10 @@ export function describeSteps(state, pageType, override = null) {
   const currentIndex = STEP_IDS.indexOf(current);
   return STEP_IDS.map((id, index) => ({
     id,
-    label: STEP_LABELS[id],
+    label: STEP_COPY[id].label,
     status: index < currentIndex ? "done" : index === currentIndex ? "current" : "upcoming",
     open: id === open,
-    hidden: index > currentIndex,
-    summary: index <= currentIndex ? stepSummary(id, state) : ""
+    hidden: index > currentIndex
   }));
 }
 
@@ -249,45 +234,6 @@ export function reduceFlow(flow, action) {
   }
 }
 
-// ── summaries ──────────────────────────────────────────────────────────────────────────────
-
-function euro(value) {
-  const amount = Number(value);
-  return `€${(Number.isFinite(amount) ? amount : 0).toFixed(2)}`;
-}
-
-function plural(count, word) {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
-
-export function stepSummary(stepId, state) {
-  const sellers = state?.parsed?.sellers || [];
-  switch (stepId) {
-    case "cart": {
-      if (!sellers.length) return "Cart · not read yet";
-      const cards = Array.isArray(state.offerGroups) ? state.offerGroups.length
-        : sellers.reduce((sum, seller) => sum + (seller.items?.length || 0), 0);
-      return `Cart · ${plural(cards, "card")} · ${plural(sellers.length, "seller")} · ${euro(cartTotalNow(sellers))}`;
-    }
-    case "plan": {
-      const result = state?.optimizationResult;
-      if (!result || state.optimizationStale) return "Plan · not optimized yet";
-      const parts = [euro(result.selectedTotal), plural(result.usedSellers?.length || 0, "seller")];
-      if (Number(result.savings) > 0.004) parts.push(`saves ${euro(result.savings)}${result.estimated ? " (estimate)" : ""}`);
-      if (isPlanCurrent(state)) parts.push("confirmed");
-      return `Plan · ${parts.join(" · ")}`;
-    }
-    case "apply": {
-      const adds = addRowsOf(state), copies = adds.reduce((sum, row) => sum + (Number(row.quantity) || 1), 0);
-      const cuts = Number(state?.confirmedPlan?.removeCount) || 0;
-      const parts = [copies && `${plural(copies, "copy").replace("copys", "copies")} to add`, cuts && `${plural(cuts, "row")} to remove`].filter(Boolean);
-      return `Apply · ${parts.join(" · ") || "check your cart"}`;
-    }
-    default:
-      return "";
-  }
-}
-
 // ── confirmed plan summary ─────────────────────────────────────────────────────────────────
 // What the panel keeps of the plan stored for the cart tab (cartforgeConfirmedPlanV3): enough
 // to place the flow, never the whole plan.
@@ -326,28 +272,4 @@ export function summarizeConfirmedPlan(envelope, { now = Date.now(), progress = 
     addRows,
     removeCount
   };
-}
-
-// ── the one primary button per open step ───────────────────────────────────────────────────
-// Returns { label, action, disabled }; panel-flow performs the action with the app's own
-// handlers (it clicks the existing buttons, no logic is duplicated).
-export function primaryAction(stepId, state, pageType) {
-  const type = pageTypeOf(pageType);
-  switch (stepId) {
-    case "cart":
-      return hasCart(state)
-        ? { label: "Make a plan", action: "accept-lists", disabled: false }
-        : { label: "Read cart from this page", action: "read-cart", disabled: type !== "cart" };
-    case "plan":
-      if (!state?.optimizationResult || state.optimizationStale) {
-        return { label: state?.optimizationResult ? "Re-optimize your cart" : "Optimize your cart", action: "optimize", disabled: false };
-      }
-      return state.confirmedPlan && isPlanCurrent(state)
-        ? { label: "Open your cart on Cardmarket ↗", action: "open-cart", disabled: false }
-        : { label: "Use this plan", action: "confirm", disabled: false };
-    case "apply": // panel-step-apply.mjs decides
-      return { label: "Open your cart", action: "open-cart", disabled: false };
-    default:
-      return { label: "Continue", action: "none", disabled: true };
-  }
 }

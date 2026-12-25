@@ -46,48 +46,6 @@ export function findSplitCardKeys(sellers) {
   return split;
 }
 
-export function toReviewData() {
-  const offerGroups = buildOfferGroups(state.parsed.sellers);
-  return {
-    rawText: state.parsed.rawText,
-    optimizationModel: {
-      requiredCards: offerGroups.map((group) => ({
-        cardName: group.cardName,
-        reviewQuantity: group.requiredQuantity,
-        offers: group.offers
-      })),
-      sellerFixedCosts: state.parsed.sellers.map((seller) => ({
-        sellerName: seller.sellerName,
-        sellerCountry: seller.sellerCountry,
-        shippingMethod: seller.shippingMethod,
-        tracked: seller.trackingStatus,
-        shippingValue: seller.shippingValue,
-        trusteeValue: seller.trusteeValue
-      }))
-    },
-    sellers: state.parsed.sellers.map((seller) => ({
-      sellerName: seller.sellerName,
-      shippingMethod: seller.shippingMethod,
-      trackingStatus: seller.trackingStatus,
-      sellerCountry: seller.sellerCountry,
-      articleValue: seller.articleValue,
-      shippingValue: seller.shippingValue,
-      trusteeValue: seller.trusteeValue,
-      total: seller.total,
-      items: seller.items.map((item) => ({
-        cardName: item.cardName,
-        setName: item.setName || "",
-        rarity: item.rarity || "",
-        condition: item.condition,
-        quantity: item.quantity,
-        price: item.price,
-        rawLine: item.rawLine
-      })),
-      rawText: seller.rawText
-    }))
-  };
-}
-
 export function buildOfferGroups(sellers) {
   const wizardSelection = sellers.some((seller) => seller.source === "wizard-capture");
   const groups = new Map();

@@ -48,7 +48,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
   function openList() { listWanted = true; redraw(); }
 
   const actions = {
-    'read-cart': () => elements.panelReadCartButton?.click(),
+    'read-cart': () => controls.readCart(),
     'read-wizard': async () => {
       const read = await whileReading(async () => ({ ok: await views.captures?.readWizard() }));
       if (!read) return;

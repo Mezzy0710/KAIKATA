@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { capture, itemsOf, state, stockRow, suite, withStock, wizardResult, cartResult } from "./helpers/december.mjs";
 import { describeCandidateImpact, headlineText } from "../src/candidate-impact.mjs?v=20261225z2";
 import { buildBuyingPlanText } from "../src/plan-confirm.mjs?v=20261225z2";
-import { stepSummary } from "../src/panel-steps.mjs?v=20261225z2";
 import { optimizationSummaryTemplate, resultSummaryTemplate } from "../src/view-results.mjs?v=20261225z2";
 import { sellerPlanTemplate } from "../src/view-seller-plan.mjs?v=20261225z2";
 
@@ -26,7 +25,6 @@ await test("a Wizard plan with only new sellers is labelled as an estimate every
   Object.assign(state, { optimizationResult: result, optimizationStale: false, candidateImpact: impact });
   const { seller, sellerIndex } = result.usedSellers[0];
   assert.match(sellerPlanTemplate(seller, sellerIndex, 1, result.selectedOffers, result.sellerCosts[0]), /\d\.\d\d \(estimate\)/);
-  assert.match(stepSummary("plan", state), /saves €\d+\.\d\d \(estimate\)/);
 });
 
 await test("a cart reports its fees, so its plan gets no estimate label", () => {

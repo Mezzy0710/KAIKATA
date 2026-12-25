@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
-import { CAPTURES_KEY, createCaptureStore, captureAge, listLabel, mergeCapture, emptyCaptures, restoreCaptures, validCapture } from '../src/page-captures.mjs';
+import { CAPTURES_KEY, createCaptureStore, captureAge, mergeCapture, emptyCaptures, restoreCaptures, validCapture } from '../src/page-captures.mjs';
 const ctx = {};
 for (const name of ['cartforge-wants-parser', 'cartforge-wantslist-parser', 'cartforge-wizard-parser']) vm.runInNewContext(await readFile(new URL(`../extension/${name}.js`, import.meta.url), 'utf8'), ctx);
 const html = await readFile(new URL('fixtures/pages-2026-12/wants-list.html', import.meta.url), 'utf8');
@@ -11,9 +11,8 @@ const capture = { schemaVersion: 1, kind: 'wants-list', capturedAt: time, data }
 let state = mergeCapture(emptyCaptures(), capture);
 assert.equal(Object.keys(state.lists).length, 13);
 assert.equal(state.selectedListId, data.id);
-assert.match(listLabel(state.lists[data.id]), /30 cards/);
+assert.equal(state.lists[data.id].capture.data.cardCount, 30);
 const unread = Object.values(state.lists).find(e => e.id !== data.id);
-assert.match(listLabel(unread), /count unknown · not read yet/);
 assert.equal(captureAge(capture, Date.parse(time) + 86400000).stale, true);
 assert.equal(captureAge(capture, Date.parse(time) + 86399999).stale, false);
 assert.equal(captureAge(null).text, 'Not read yet');
@@ -34,7 +33,7 @@ const another = { ...capture, data: { ...data, id: unread.id, name: unread.name,
 state = mergeCapture(state, another);
 assert.equal(state.selectedListId, data.id, 'automatic capture preserves selection');
 assert.equal(state.lists[data.id].capture.data.cardCount, 30, 'discovery never erases a captured count');
-assert.match(listLabel(state.lists[unread.id]), /0 cards/, 'empty is distinct from unread');
+assert.equal(state.lists[unread.id].capture.data.cardCount, 0, 'empty is distinct from unread');
 assert.deepEqual(original.wizard, state.wizard);
 assert.throws(() => mergeCapture(state, {}), /invalid/);
 
