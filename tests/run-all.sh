@@ -37,6 +37,8 @@ TEST_FILES=(
   "tests/exact-plan.mjs"
   "tests/exact-plan-wizard.mjs"
   "tests/fewer-wrong-plans.mjs"
+  "tests/cheaper-than-planned.mjs"
+  "tests/wizard-price-rise.mjs"
   "tests/real-parcels.mjs"
   "tests/panel-plan-exact.mjs"
   "tests/candidates.mjs"

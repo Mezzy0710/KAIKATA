@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { __testing } from "../src/app.mjs";
-import { ui } from "../src/app-context.mjs?v=20261225m8";
+import { ui } from "../src/app-context.mjs?v=20261225m9";
 
 const expectedKeys = ["buildDefaultDesiredQuantities", "buildInitialAssignment", "buildOfferGroups", "getTotalCopies", "groupSelectedOffersBySeller", "isBetterScore", "makeVariantKey", "normalizeOfferKey", "optimizeCart", "scoreSelection", "state"].sort();
 assert.deepEqual(Object.keys(__testing).sort(), expectedKeys, "__testing members must stay as before the split");
