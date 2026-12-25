@@ -2,8 +2,8 @@
 // The table is a real one (24 Dec 2026, 20 sellers, a list of 29 cards), put into the December page.
 import assert from "node:assert/strict";
 import { capture, extension, LIST, listData, plain, read, suite } from "./helpers/december.mjs";
-import { emptyCaptures, mergeCapture, restoreCaptures } from "../src/page-captures.mjs?v=20261225z3";
-import { buildSellerStockPlan, suggestSellers } from "../src/seller-stock-sync.mjs?v=20261225z4";
+import { emptyCaptures, mergeCapture, restoreCaptures } from "../src/page-captures.mjs?v=20261225z5";
+import { buildSellerStockPlan, suggestSellers } from "../src/seller-stock-sync.mjs?v=20261225z5";
 
 const { test, finish } = suite("top-sellers");
 const page = await read("fixtures/pages-2026-12/wants-list.html");

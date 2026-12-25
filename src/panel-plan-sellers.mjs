@@ -1,13 +1,13 @@
 // The seller rows of the Plan screen: what each seller sends now or in the plan, what it costs and,
 // opened, every offer that was read there with the reason why it is not used. Pure model + DOM.
-import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261225z3';
-import { normalizeSellerName } from './candidates.mjs?v=20261225z3';
-import { conditionCode, sellerView } from './panel-step-cart.mjs?v=20261225z4';
-import { buyNote } from './panel-plan-buy.mjs?v=20261225z3';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225z3';
-import { conditionPill } from './panel-icons.mjs?v=20261225z3';
-import { offerId, signedMoney } from './panel-plan-choices.mjs?v=20261225z3';
-import { heading3, button, count, el, fold, icon, panelMoney, rowMark, sellerRow } from './panel-view.mjs?v=20261225z3';
+import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261225z5';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z5';
+import { conditionCode, sellerView } from './panel-step-cart.mjs?v=20261225z5';
+import { buyNote } from './panel-plan-buy.mjs?v=20261225z5';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225z5';
+import { conditionPill } from './panel-icons.mjs?v=20261225z5';
+import { offerId, signedMoney } from './panel-plan-choices.mjs?v=20261225z5';
+import { heading3, button, count, el, fold, icon, panelMoney, rowMark, sellerRow } from './panel-view.mjs?v=20261225z5';
 
 const nameKey = normalizeSellerName;
 const EPSILON = 0.005;
@@ -67,7 +67,7 @@ function choosable(choices) {
     if (!cards.has(demand)) cards.set(demand, []);
     cards.get(demand).push({
       ...line(offer, { key: `swap-${id}`, quantity: wanted, price: offer.unitPrice }), id, own: offerId(offer), short, extra, inCart,
-      saved: extra === null ? 0 : Math.max(0, -figure.parcelChange), change: extra === null ? '' : signedMoney(extra),
+      saved: extra === null ? 0 : Math.max(0, -figure.parcelChange), change: extra === null ? '' : figure.exact ? signedMoney(extra) : atMost(extra),
       action: chosen ? 'undo' : short || (figure && extra === null) ? '' : 'swap', demand,
       reason: short ? `Only ${offer.quantity} of ${wanted} available` : !figure || extra !== null ? '' : figure.state === 'unknown-costs' ? 'Its shipping is unknown' : 'Too few copies left'
     });
@@ -82,6 +82,8 @@ function choosable(choices) {
   }
   return grouped;
 }
+// A figure that is not calculated to the end yet: the total can only come out lower.
+const atMost = extra => extra > EPSILON ? `up to ${signedMoney(extra)}` : `${signedMoney(extra)} or ${extra < -EPSILON ? 'more' : 'less'}`;
 const cheapestOf = lines => lines.filter(one => one.extra !== null).reduce((low, one) => (!low || one.extra < low.extra ? one : low), null);
 
 // { buy, gone, save, rest }: the shipments of the plan, the sellers it leaves, sellers where one swap saves

@@ -1,10 +1,10 @@
 // The user's choices on the Plan screen (src/panel-plan-choices.mjs) with their engine: price against
 // shipments, a new run, a confirmed plan, the worker, and what the screen shows of it.
 import assert from "node:assert/strict";
-import { currentPlanChoices, currentRunPlan, stockOutcomes } from "../src/candidates-flow.mjs?v=20261225z3";
-import { MAX_ROWS, changeText, createPlanChoicesPanel, signedMoney } from "../src/panel-plan-choices.mjs?v=20261225z3";
-import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z4";
-import { createChoiceEngine, createChoiceRunner } from "../src/plan-choice-engine.mjs?v=20261225z3";
+import { currentPlanChoices, currentRunPlan, stockOutcomes } from "../src/candidates-flow.mjs?v=20261225z5";
+import { MAX_ROWS, changeText, createPlanChoicesPanel, signedMoney } from "../src/panel-plan-choices.mjs?v=20261225z5";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z5";
+import { createChoiceEngine, createChoiceRunner } from "../src/plan-choice-engine.mjs?v=20261225z5";
 import { round, state, suite, wizardResult, capture, stockRow } from "./helpers/december.mjs";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { decemberCart, copies, panel, ready, rowsOf, september, stocked, total } from "./helpers/plan-choices.mjs";
@@ -171,21 +171,21 @@ await test("the screen: choices, seller rows, Swap, Keep and Undo", async () => 
   assert.match(root.text, /Comparing price and shipments/);
   one.settle();
   const model = draw(), swaps = [...model.sellers.buy, ...model.sellers.rest, ...model.sellers.save].flatMap((seller) => seller.swaps);
-  assert.ok(swaps.length >= 3 && swaps.every((line) => line.action === "swap" && /^[+−]?€/.test(line.change)));
+  assert.ok(swaps.length >= 3 && swaps.every((line) => line.action === "swap" && /^(up to )?[+−]?€/.test(line.change)));
   assert.equal(root.querySelectorAll("button").filter((node) => node.dataset.key?.startsWith("shipments-")).length, model.dial.rows.length);
   const button = root.querySelectorAll("button").find((node) => node.dataset.key === `use-${swaps[0].key}`);
-  assert.match(button.attributes["aria-label"], /^Swap .+ from here for €[\d.]+, total [+−]?€[\d.]+$/);
+  assert.match(button.attributes["aria-label"], /^Swap .+ from here for €[\d.]+, total (up to )?[+−]?€[\d.]+$/);
   await button.fire("click");
   assert.deepEqual(actions, [["swap", { id: swaps[0].id }]]);
   await one.done(one.choices.swap(swaps[0].id));
   const after = draw(), lines = [...after.sellers.buy].flatMap((seller) => seller.planned).filter((line) => line.action === "undo");
   assert.equal(lines.length, 1);
   assert.match(root.text, /1 choice of yours/);
-  assert.ok(model.sellers.gone.length && model.sellers.gone.every((seller) => /^\+€/.test(seller.total)), 'closed rows say what keeping the seller costs');
+  assert.ok(model.sellers.gone.length && model.sellers.gone.every((seller) => /^(up to )?\+€/.test(seller.total)), 'closed rows say what keeping the seller costs');
   // The seller it came from can be kept, at a cost that stands on the closed row.
   const keep = [...after.sellers.buy, ...after.sellers.gone].flatMap((seller) => seller.swaps).filter((line) => line.inCart);
   assert.ok(keep.length >= 1 && root.text.includes("Keep"));
-  for (const seller of after.sellers.gone) assert.match(seller.total, /^([+−]?€[\d.]+)?$/);
+  for (const seller of after.sellers.gone) assert.match(seller.total, /^((up to )?[+−]?€[\d.]+)?$/);
   // Nothing can be used while a choice is still being worked out.
   assert.equal(planStepModel({ parsed: state.parsed, result: state.optimizationResult, choices: { waiting: true, rows: [], offers: [], chosen: [], own: null } }).primary.disabled, true);
 });

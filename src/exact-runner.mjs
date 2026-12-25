@@ -9,7 +9,7 @@ export function createExactRunner({ Worker = globalThis.Worker } = {}) {
   return {
     available: () => Boolean(Worker) && !broken,
     stop,
-    // onRow({ result, proven, atMost }) for each solved row, then onEnd() once.
+    // onRow for each row of exactRows, or of exactFigures if the job has `figures`; then onEnd() once.
     start({ input, job, onRow, onEnd }) {
       stop();
       const failed = (error) => {
@@ -18,7 +18,7 @@ export function createExactRunner({ Worker = globalThis.Worker } = {}) {
         stop();
         onEnd();
       };
-      try { worker = new Worker(new URL("./exact-worker.mjs?v=20261225z3", import.meta.url), { type: "module" }); }
+      try { worker = new Worker(new URL("./exact-worker.mjs?v=20261225z5", import.meta.url), { type: "module" }); }
       catch (error) { return failed(error); }
       const own = worker;
       own.addEventListener("message", ({ data: { type, error, ...row } }) => {

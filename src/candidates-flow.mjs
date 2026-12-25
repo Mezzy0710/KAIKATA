@@ -1,16 +1,16 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261225z3";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225z3";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225z3";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225z3";
-import { preferenceFilter } from "./demand-fill.mjs?v=20261225z3";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261225z3";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261225z3";
-import { isBetterScore } from "./optimizer-search.mjs?v=20261225z3";
-import { host } from "./host.mjs?v=20261225z4";
-import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225z3";
-import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225z3";
-import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225z3";
+import { state, ui } from "./app-context.mjs?v=20261225z5";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225z5";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225z5";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225z5";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261225z5";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261225z5";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261225z5";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261225z5";
+import { host } from "./host.mjs?v=20261225z5";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225z5";
+import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225z5";
+import { adaptSelectedWants, candidateOfferEligible, wantMayShow, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225z5";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Returns whether it changed.
@@ -27,7 +27,8 @@ export function setPlanHold(value) {
   if (hold !== value && state.optimizationResult) state.optimizationStale = true;
   hold = value;
 }
-// The wants list applied to the current cart or Wizard result; a new import has none.
+// The wants list applied to the current cart or Wizard result, its rows with the conditions the user chose;
+// a new import has none.
 let applied = { parsed: null, listId: "", wants: [] };
 const appliedListId = () => applied.parsed === state.parsed && state.activeDemandGroups ? applied.listId : "";
 
@@ -47,10 +48,10 @@ const wantsOf = (capture) => {
   const listId = String(capture.wantsListId || "");
   return listId && listId === appliedListId() ? applied.wants : state.wantsLists?.[listId]?.capture?.data.wants;
 };
-export const stockCovers = (offer, capture) => {
-  const wants = wantsOf(capture);
-  return Boolean(wants) && wants.some((want) => normalizeOfferKey(want.cardName) === normalizeOfferKey(offer.cardName) && candidateOfferEligible({ want, offer }));
-};
+const someWant = (offer, capture, fits) => Boolean(wantsOf(capture)?.some((want) => normalizeOfferKey(want.cardName) === normalizeOfferKey(offer.cardName) && fits(want)));
+export const stockCovers = (offer, capture) => someWant(offer, capture, (want) => candidateOfferEligible({ want, offer }));
+// For a warning less is needed: where the list leaves a rule unknown, the page may still have shown the article.
+const stockMayCover = (offer, capture) => !wantsOf(capture) || someWant(offer, capture, (want) => wantMayShow(want, offer));
 const withOtherResults = (captures) => (isWizard()
   ? withResultOffers(captures, wizardOffers(), { wantsListId: appliedListId(), imported: importedResult(state.parsed), covers: stockCovers }) : captures);
 const planCaptures = () => withOtherResults(cartOnly ? [] : stockCaptures());
@@ -135,8 +136,7 @@ export function finishPlan(plan) {
   finishedPlans.set(plan, result).set(result, result);
   if (isWizard()) {
     compareWithResults(result);
-    result.unshownCopies = unshownCopies(withoutHeld(result.selectedOffers), [importedResult(state.parsed), ...wizardOffers()], cartOnly ? [] : stockCaptures(),
-      (offer, capture) => !wantsOf(capture) || stockCovers(offer, capture));
+    result.unshownCopies = unshownCopies(withoutHeld(result.selectedOffers), [importedResult(state.parsed), ...wizardOffers()], cartOnly ? [] : stockCaptures(), stockMayCover);
   }
   if (state.demandAmbiguities.length) {
     result.warnings.push(`${state.demandAmbiguities.length} want row(s) need review; unresolved restrictions were not relaxed.`);
@@ -258,7 +258,7 @@ export function applyWantsCapture(capture, overrides = {}) {
   state.optimizationResult = null;
   state.optimizationStale = true;
   state.candidateImpact = null;
-  applied = { parsed: state.parsed, listId, wants: (capture?.data || capture)?.wants || [] };
+  applied = { parsed: state.parsed, listId, wants: adapted.wants };
   ui.render();
   // Which stock counts depends on the applied list; the cart's own lists no longer matter.
   if (listChanged) void loadCandidatesFromExtension();

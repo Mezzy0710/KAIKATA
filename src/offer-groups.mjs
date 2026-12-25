@@ -1,5 +1,5 @@
 // Demand model: cart sellers -> offer groups, variant keys, default quantities, review data.
-import { state } from "./app-context.mjs?v=20261225z3";
+import { state } from "./app-context.mjs?v=20261225z5";
 
 // The card name without a trailing "(...)" (a version "(V.n)" or an embedded set name).
 export function getComparableDisplayName(cardName) {
@@ -20,12 +20,12 @@ export function getComparableDisplayName(cardName) {
 //
 // Each group also says which seller-stock offers it accepts (candidates.mjs):
 //  - `cardKey` is the plain card key; the group's `cardName` may add a version, product or finish.
-//  - `printingRule` { productIds, foil } limits it to its own printing: always for a Wizard demand
-//    (exact product and foil state), and for a split cart version whose product IDs are known.
-//    null = any printing. An applied wants row replaces it with the user's own rules.
+//  - `printingRule` limits it to its own printing: always for a Wizard demand
+//    (exact product and foil state), and for a split cart version ({ productIds, version }: a product
+//    ID on both sides decides, else the version in the name). null = any printing. An applied wants row replaces it with the user's own rules.
 const VERSION_SUFFIX = /\s+\(V\.\d+\)\s*$/i;
 
-function versionOf(cardName) {
+export function versionOf(cardName) {
   return String(cardName || "").match(VERSION_SUFFIX)?.[0].trim().toLowerCase() || "";
 }
 
@@ -68,7 +68,7 @@ export function buildOfferGroups(sellers) {
         groups.set(cardKey, {
           cardName,
           cardKey: baseKey,
-          split: Boolean(version),
+          version,
           variantMaxQty: new Map(),
           lowestUnitPrice: Number.POSITIVE_INFINITY,
           highestUnitPrice: 0,
@@ -162,7 +162,7 @@ function printingRuleFor(group, wizardSelection) {
   const productIds = [...new Set(group.offers.map((offer) => String(offer.productId || "")))];
   // One Wizard group holds one product and one foil state (see cardKey above); null = unknown.
   if (wizardSelection) return { productIds, foil: group.offers[0].foil };
-  return group.split && !productIds.includes("") ? { productIds } : null;
+  return group.version ? { productIds: productIds.filter(Boolean), version: group.version } : null;
 }
 
 export function unresolvedOfferRows(sellers) {

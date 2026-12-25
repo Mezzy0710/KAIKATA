@@ -17,6 +17,16 @@ Changed:
 - One check reads up to 100 pages instead of 40. The pauses of 2 to 4 seconds stay, every check still starts with your press, and it still stops at once on a login page, a robot check or when Cardmarket asks to slow down.
 - Pages are shared better: every seller gets the same share first, then the pages others did not need finish the sellers that were cut short. When the limit is reached, KAIKATA says how many sellers and pages are left, and the next press reads only those.
 
+## 3.3.1
+
+Fixes for the open findings of the audit.
+
+- A plan could cost more than your cart when two sellers of one country charge different shipping for the same method: the higher price was used for both. What a seller was seen to charge is now that seller's price. It is an estimate only for sellers without a price of their own.
+- Cards with several versions, such as Swamp (V.1) and (V.3): an offer that names its version no longer takes the place of another one. If your wants list takes any version, it still does.
+- Several copies of a card: the offer that holds all of them now counts even when three other versions at that seller are cheaper.
+- Wants list rows where you chose the minimum condition: a card that was sold is replaced, and one that the seller's page no longer shows is named, as for all other rows.
+- The figure beside Swap and Keep is now what the press does to your total. Until the exact calculation has worked it out, it says "up to +€6.64": the total can only come out lower. In very large orders some figures stay like that.
+
 ## 3.3.0
 
 One build for everything finished on 25 Dec 2026.

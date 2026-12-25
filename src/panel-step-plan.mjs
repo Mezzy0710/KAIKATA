@@ -1,11 +1,11 @@
 // Plan screen of the side panel: the total, the seller check, every shipment with its shipping price,
 // and what the total includes. Before the check it shows the cart or Wizard result as it is.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { cartTotalNow } from './seller-cost.mjs?v=20261225z3';
-import { buyBlock } from './panel-plan-buy.mjs?v=20261225z3';
-import { drawStockStatus } from './panel-step-stock.mjs?v=20261225z4';
-import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225z3';
-import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225z3';
+import { cartTotalNow } from './seller-cost.mjs?v=20261225z5';
+import { buyBlock } from './panel-plan-buy.mjs?v=20261225z5';
+import { drawStockStatus } from './panel-step-stock.mjs?v=20261225z5';
+import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225z5';
+import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225z5';
 import { announceSummary } from './panel-a11y.mjs';
 
 const EPSILON = 0.005;

@@ -1,7 +1,7 @@
 // The exact calculation in tests: the solver itself, small orders, and every plan of an order tried one by one.
 import loadHighs from "../../vendor/highs/highs.mjs";
-import { estimateSellerCost } from "../../src/seller-cost.mjs?v=20261225z3";
-import { exactRows } from "../../src/exact-plan.mjs?v=20261225z3";
+import { estimateSellerCost } from "../../src/seller-cost.mjs?v=20261225z5";
+import { exactFigures, exactRows } from "../../src/exact-plan.mjs?v=20261225z5";
 import { start, state } from "./december.mjs";
 
 export const highs = await loadHighs();
@@ -16,6 +16,14 @@ export function order(wants, shops) {
   Object.assign(state.desiredQuantityByCard, wants);
   return sellers;
 }
+
+// Cards wanted several times: 151.04 for the search, 147.09 at best (tests/exact-plan.mjs).
+export const missed = () => order({ "Card A": 4, "Card B": 2, "Card C": 3, "Card D": 3, "Card E": 2, "Card F": 2 }, [
+  ["S0", "Spain", [["Card B", 9.87, 1], ["Card E", 0.4, 3]]], ["S1", "France", [["Card A", 8.07, 3], ["Card B", 8.54, 2], ["Card C", 5.24, 4], ["Card F", 2.12, 4]]],
+  ["S2", "Spain", [["Card A", 5.36, 4], ["Card B", 11.41, 1], ["Card C", 5.06, 3], ["Card D", 23.89, 1], ["Card E", 0.44, 3], ["Card F", 2.54, 4]]],
+  ["S3", "Italy", [["Card B", 9.13, 4], ["Card C", 4.02, 3], ["Card E", 0.61, 1], ["Card F", 1.84, 4]]], ["S4", "France", [["Card B", 9.28, 4], ["Card E", 0.38, 4], ["Card F", 1.31, 1]]],
+  ["S5", "Germany", [["Card B", 11.08, 1], ["Card C", 6.47, 4], ["Card D", 19.29, 1], ["Card E", 0.54, 1], ["Card F", 1.46, 2]]],
+  ["S6", "Germany", [["Card A", 6.31, 2], ["Card B", 11.01, 1], ["Card C", 5.41, 1], ["Card D", 26, 1], ["Card E", 0.64, 1], ["Card F", 2.01, 3]]]]);
 
 // The cheapest total per number of shipments: Map shipments → total. Null if there are too many plans to try.
 // Written without any code of the search or the solver's model; only the price of a parcel is the app's.
@@ -57,12 +65,15 @@ export function everyPlan(problem, sellers, { allows = () => true, most = 200000
 export const lowestOf = (lowest, atMost = null) => Math.min(...[...lowest].filter(([parcels]) => atMost === null || parcels <= atMost).map(([, total]) => total));
 
 // createExactRunner() without a worker: the calculation waits in `queue` until a test lets it run.
+// Figures beside the offers wait apart, for drainFigures().
 export function exactInPage() {
-  const self = { queue: [], jobs: [], working: true, available: () => self.working, stop() { self.queue = []; },
+  const self = { queue: [], jobs: [], working: true, available: () => self.working, figures: [], stop() { self.queue = []; self.figures = []; },
     start({ input, job, onRow, onEnd }) {
+      self.queue = []; self.figures = [];
+      if (job.figures) return void self.figures.push(() => { for (const row of exactFigures({ highs, input, job })) onRow(row); onEnd(); });
       self.jobs.push(job);
       self.queue = [() => { for (const row of exactRows({ highs, input, job })) onRow(row); onEnd(); }];
     },
-    drain() { while (self.queue.length) self.queue.shift()(); } };
+    drain() { while (self.queue.length) self.queue.shift()(); }, drainFigures() { while (self.figures.length) self.figures.shift()(); } };
   return self;
 }

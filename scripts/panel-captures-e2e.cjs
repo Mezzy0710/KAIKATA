@@ -340,11 +340,10 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     const swapped = await plan2.evaluate(root => {
       const row = [...root.querySelectorAll('.o-choice')].find(one => /^(Swap|Keep)$/.test(one.querySelector('.o-use')?.textContent.trim()) && /€/.test(one.querySelector('.o-diff').textContent));
       for (let at = row; at !== root; at = at.parentElement) if (at.matches('details')) at.open = true;
-      row.querySelector('.o-use').dataset.e2e = 'swap';
-      return row.querySelector('.o-name').title;
+      return { name: row.querySelector('.o-name').title, key: row.querySelector('.o-use').dataset.key };
     });
-    assert.notEqual(swapped, 'Ancient Tomb', 'a card in the cart has no other offers');
-    await plan2.locator('[data-e2e="swap"]').click();
+    assert.notEqual(swapped.name, 'Ancient Tomb', 'a card in the cart has no other offers');
+    await plan2.locator(`[data-key="${swapped.key}"]`).click() /* by key: the rows are drawn again while figures come in */;
     await panel.locator('[role="alertdialog"]').waitFor();
     await panel.click('#panelClearPlan');
     await plan2.locator('.p-own').getByText('1 choice of yours').waitFor();

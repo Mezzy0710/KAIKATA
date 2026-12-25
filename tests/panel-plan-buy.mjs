@@ -1,6 +1,6 @@
 // The "before you buy" notes of the Plan screen: their wording, what was not checked, and the DOM.
 import assert from "node:assert/strict";
-import { buyBlock, buyModel, buyNote, createBuyCheck } from "../src/panel-plan-buy.mjs?v=20261225z3";
+import { buyBlock, buyModel, buyNote, createBuyCheck } from "../src/panel-plan-buy.mjs?v=20261225z5";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { suite } from "./helpers/december.mjs";
 
