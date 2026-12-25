@@ -161,4 +161,33 @@ await test("a second swap of the same card keeps the extra shipment it needs, an
   assert.deepEqual([state.optimizationResult.usedSellers.length, one.choices.saved().parcels, one.choices.pending()], [1, 1, false]);
 });
 
+await test("the Undo of a message never brings back a plan of offers read before the last reading", async () => {
+  const sellers = [madeSeller("S0", [["Card A", 5]]), madeSeller("S1", [["Card B", 4]])];
+  sellers.forEach((seller, at) => Object.assign(seller.items[0], { articleId: String(1000 + at), productId: String(565 + at), foil: false }));
+  const row = (at, changes) => stockRow({ seller: sellers[at], item: sellers[at].items[0] }, changes);
+  // "Fresh" sells Card A for 1,00 €, until the stock is read again.
+  const stock = (cheap) => [
+    capture("Fresh", [...(cheap ? [row(0, { sellerName: "Fresh", idArticle: "9000", price: 1, available: 1 })] : []), row(1, { sellerName: "Fresh", idArticle: "9001", price: 4.2, available: 1 })]),
+    capture("Other", [row(0, { sellerName: "Other", idArticle: "9100", price: 5.5, available: 1 })])
+  ];
+  const planned = () => state.optimizationResult.selectedOffers.map((offer) => String(offer.articleId));
+  madeCart(sellers);
+  state.candidateSellers = stock(true);
+  const one = panel();
+  const swap = ready(one.settle()).find((offer) => offer.demand === "Card A" && offer.offer.sellerName !== "Fresh");
+  assert.ok(planned().includes("9000"));
+  await one.done(one.choices.swap(swap.id));
+  one.settle();
+  const undo = one.undo;
+  assert.equal(typeof undo, "function");
+  state.candidateSellers = stock(false);
+  one.rerun();
+  one.settle();
+  undo();
+  await new Promise((resolve) => setTimeout(resolve));
+  settled(one);
+  assert.ok(!planned().includes("9000"), `the sold offer is planned: ${planned()}`);
+  assert.match(one.toasts.at(-1), /read again/);
+});
+
 finish("choose, swap, undo, reload, confirm");

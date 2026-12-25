@@ -44,7 +44,7 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     if (cardsOf.result !== shown.result) cardsOf = { result: shown.result, cards: choices.cards(shown.result) };
     return cardsOf.cards;
   };
-  const snapshot = () => ({ level, swaps: new Map(swaps), result: shown.result });
+  const snapshot = () => ({ level, swaps: new Map(swaps), result: shown.result, run });
 
   function show(result) {
     shown = { result, view: adopt(result), key: keyNow() };
@@ -190,6 +190,8 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     if (plans && !(plans.length && pick(plans).total <= effect.total + EPSILON)) outcomes.delete(keyNow());
   }
   function restore(before) {
+    // A plan of an earlier run may hold offers that are sold by now.
+    if (before.run !== run) return toast('The offers were read again since then, so there is nothing to undo.');
     level = before.level; swaps = new Map(before.swaps); notice = null;
     show(before.result);
   }
