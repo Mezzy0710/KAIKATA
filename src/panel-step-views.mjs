@@ -1,17 +1,17 @@
 // Controller of the step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { state, elements } from './app-context.mjs?v=20261225b';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225b';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225b';
-import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225b';
-import { createOfferSearch } from './offer-search.mjs?v=20261225b';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225b';
-import { normalizeSellerName } from './candidates.mjs?v=20261225b';
-import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225b';
-import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225b';
-import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225b';
-import { svgIcon } from './panel-icons.mjs?v=20261225b';
-import { button, el } from './panel-view.mjs?v=20261225b';
+import { state, elements } from './app-context.mjs?v=20261225y2';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225y2';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225y2';
+import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225y2';
+import { createOfferSearch } from './offer-search.mjs?v=20261225y2';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225y2';
+import { normalizeSellerName } from './candidates.mjs?v=20261225y2';
+import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225y2';
+import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225y2';
+import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225y2';
+import { svgIcon } from './panel-icons.mjs?v=20261225y2';
+import { button, el } from './panel-view.mjs?v=20261225y2';
 
 const q = selector => document.querySelector(selector);
 
@@ -68,6 +68,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
       if (fewer) toast('The plan buys fewer copies of some cards than your cart holds. Go back to Cart to change that.');
     },
     accept: ({ key }) => views.captures?.accept(key),
+    condition: ({ key, code }) => views.captures?.chooseCondition(key, code),
     retry: () => views.captures?.retry(),
     quantity: ({ cardName, value }) => changeReview(cardName, '[data-card-qty]', value),
     confirm: async () => {

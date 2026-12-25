@@ -2,16 +2,17 @@
 // watchlist, alert and price-guide modules; this file only shows them.
 import { createWatchlistStore } from './watchlist.mjs';
 import { alertText } from './watchlist-alerts.mjs';
-import { parseCents } from './watchlist-ui.mjs?v=20261225b';
+import { parseCents } from './watchlist-ui.mjs?v=20261225y2';
 import { createPriceGuideLookup, hasCardNames } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { createdAtMs } from './price-files.mjs';
-import { dataAge } from './panel-home.mjs?v=20261225d';
-import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225b';
+import { dataAge } from './panel-home.mjs?v=20261225y2';
+import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225y2';
 import { initShockEmails } from './panel-shock-emails.mjs';
-import { conditionPill } from './panel-icons.mjs?v=20261225b';
-import { productPageAddress } from './seller-page-address.mjs?v=20261225c';
+import { conditionPill } from './panel-icons.mjs?v=20261225y2';
+import { productPageAddress } from './seller-page-address.mjs?v=20261225y2';
 import { editionName, isPlayableVersion } from './edition-names.mjs';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225y2';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.
 const CONDITIONS = ['M', 'NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, `${code === 'M' ? 'MT' : code} · ${conditionText(code)}`]).concat([['PO', 'PO · Poor or better']]);
@@ -187,7 +188,7 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
     const set = !any && (printed || entry.printing.expansion);
     const limit = delivered ? `${panelMoney(target)} delivered for ${entry.quantity}` : panelMoney(target);
     return {
-      id: entry.id, name: entry.cardName, state,
+      id: entry.id, name: entry.cardName, state, productId, set: printed || entry.printing.expansion || '',
       condition: entry.filters.condition || '',
       sub: [`Below ${limit}`, entry.filters.language || 'Any language',
         any ? 'Any printing' : set || 'One printing', entry.finish === 'foil' && 'Foil'].filter(Boolean).join(' · '),
@@ -243,7 +244,8 @@ function watchNode(watch, act) {
   const [glyph, words] = STATES[watch.state];
   const tone = watch.tone ? ` ${watch.tone}` : '';
   const node = disclosure(`watch-${watch.id}`, watch.deleting,
-    [el('span', `w-glyph${tone}`, icon(glyph), el('span', 'sr-only', words)),
+    [cameraButton({ productId: watch.productId, name: watch.name, set: watch.set, key: `watch-${watch.id}` }),
+      el('span', `w-glyph${tone}`, icon(glyph), el('span', 'sr-only', words)),
       el('span', 'w-name', watch.url ? cardLink(watch) : watch.name, watch.condition && conditionPill(watch.condition)),
       el('span', `w-low${tone}`, el('span', 'sr-only', watch.state === 'hit' ? 'Seen offer ' : 'Lowest price '), watch.shown),
       el('span', 'w-under', watch.bar === null ? null : gauge(watch), el('span', 'w-meta', el('span', `w-gap${tone}`, watch.status), el('span', '', watch.limit)))],
@@ -261,7 +263,7 @@ function watchNode(watch, act) {
   return node;
 }
 
-export function initPanelWatchlist({ host, view, toast, captures = () => null, refresh = async () => {}, prices = null }) {
+export function initPanelWatchlist({ host, view, toast, pictures, captures = () => null, refresh = async () => {}, prices = null }) {
   const store = createWatchlistStore({ storage: host.storage });
   const data = { guide: null, entries: [], alerts: null, loading: false, error: '', deleting: '', formOpen: false, editing: '' };
   let form = { ...WATCH_FORM_DEFAULTS };
@@ -273,7 +275,14 @@ export function initPanelWatchlist({ host, view, toast, captures = () => null, r
   back.append(icon('left'), 'Back');
   const primary = button('btn btn-primary btn-block', '', () => act(watchlistModel(data).primary.action));
   primary.id = 'panelWatchPrimary';
-  const listScreen = el('div', 'w-screen', listBox, guideBox, historyBox, el('div', 'w-shocks', shocks.root));
+  const picturesOn = el('input');
+  picturesOn.type = 'checkbox'; picturesOn.id = 'panelCardPictures';
+  picturesOn.addEventListener('change', () => pictures.setEnabled(picturesOn.checked).catch(() => toast('This setting could not be saved')));
+  const pictureSwitch = el('label', 'p-check w-pictures', picturesOn, el('span', 'p-min', el('span', 'p-block', 'Card pictures'),
+    el('span', 'p-hint', 'Loaded from Scryfall only when you point at a camera. Scryfall then sees which card, as with any website.')));
+  pictures?.ready.then(() => { picturesOn.checked = pictures.enabled; });
+  pictureSwitch.hidden = !pictures;
+  const listScreen = el('div', 'w-screen', listBox, guideBox, historyBox, pictureSwitch, el('div', 'w-shocks', shocks.root));
   const root = el('section', 'p-watch', title, errorBox, listScreen, formBox, el('footer', 'panel-actions', back, primary));
   root.id = 'panelWatchlist';
   root.setAttribute('aria-label', 'Watchlist');

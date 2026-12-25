@@ -1,11 +1,12 @@
 // The seller rows of the Plan screen: what each seller sends now or in the plan, what it costs and,
 // opened, every offer that was read there with the reason why it is not used. Pure model + DOM.
-import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261225b';
-import { normalizeSellerName } from './candidates.mjs?v=20261225b';
-import { conditionCode, sellerView } from './panel-step-cart.mjs?v=20261225b';
-import { conditionPill } from './panel-icons.mjs?v=20261225b';
-import { offerId, signedMoney } from './panel-plan-choices.mjs?v=20261225b';
-import { button, count, el, fold, icon, panelMoney, rowMark, sellerRow } from './panel-view.mjs?v=20261225b';
+import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261225y2';
+import { normalizeSellerName } from './candidates.mjs?v=20261225y2';
+import { conditionCode, sellerView } from './panel-step-cart.mjs?v=20261225y2';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225y2';
+import { conditionPill } from './panel-icons.mjs?v=20261225y2';
+import { offerId, signedMoney } from './panel-plan-choices.mjs?v=20261225y2';
+import { button, count, el, fold, icon, panelMoney, rowMark, sellerRow } from './panel-view.mjs?v=20261225y2';
 
 const nameKey = normalizeSellerName;
 const EPSILON = 0.005;
@@ -29,7 +30,7 @@ const ORDER = Object.keys(REASONS);
 
 function line(offer, { key, quantity = 1, price, tag = '', reason = '' }) {
   return {
-    key, name: String(offer.cardName || ''), quantity, condition: conditionCode(offer) || '',
+    key, name: String(offer.cardName || ''), productId: String(offer.productId || offer.idProduct || ''), set: offer.setName || offer.expansion || '', quantity, condition: conditionCode(offer) || '',
     meta: [offer.setName || offer.expansion, offer.language, offer.foil && 'Foil', offer.signed === true && 'Signed', offer.altered === true && 'Altered'].filter(Boolean).join(', '),
     price: panelMoney(price), tag, reason
   };
@@ -145,6 +146,7 @@ function named(offer) {
   node.title = offer.name;
   return node;
 }
+const camera = offer => cameraButton({ productId: offer.productId, name: offer.name, set: offer.set, key: offer.key });
 
 // The cheapest printing of a card, and the others behind one line.
 function choiceNodes(offer, run) {
@@ -168,12 +170,12 @@ function offerAction(offer, run) {
 
 function offerNode(offer, run) {
   if (offer.action !== undefined) return el('div', `o-row o-choice${offer.sub ? ' sub' : ''}`,
-    named(offer), el('span', 'o-price', offer.price),
+    camera(offer), named(offer), el('span', 'o-price', offer.price),
     el('span', 'o-meta', conditionPill(offer.condition), el('span', 'o-set', offer.meta)), el('span', 'o-diff', offer.saved > 0 && rowMark('saved', offer.saved), offer.change || (offer.tag && el('span', offer.tag === 'New' ? 'o-tag new' : 'o-tag', offer.tag))),
     offerAction(offer, run), offer.reason && el('span', 'o-why', offer.reason));
   const meta = el('span', 'o-set', offer.meta);
   meta.title = offer.meta;
-  return el('div', 'o-row', named(offer), el('span', 'o-price', offer.price),
+  return el('div', 'o-row', camera(offer), named(offer), el('span', 'o-price', offer.price),
     el('span', 'o-meta', conditionPill(offer.condition), meta), offer.tag && el('span', `o-tag${offer.tag === 'New' ? ' new' : ''}`, offer.tag),
     offer.reason && el('span', 'o-why', offer.reason));
 }

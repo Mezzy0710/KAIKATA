@@ -2,6 +2,7 @@
 const { chromium } = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { routePictures, checkCameras } = require("./panel-e2e-tools.cjs");
 const ext = path.resolve(__dirname, "../dist/kaikata-extension");
 (async () => {
   const context = await chromium.launchPersistentContext("", {
@@ -21,6 +22,7 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
       });
       return route.abort();
     });
+    const pictures = await routePictures(context);
     const page = await context.newPage();
     await page.goto(wants);
     const newTab = context.waitForEvent("page");
@@ -67,6 +69,43 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     assert.match(await view.locator("[data-panel-watch]").innerText(), /your price €28[.]00/);
     await view.locator("[data-panel-watch] summary").click();
     assert.match(await view.innerText(), /EX\s+or better · Below €28[.]00 · English · Any printing/);
+    // Card pictures: nothing is asked while the pointer only passes; resting on the camera asks once.
+    await view.locator("[data-panel-watch] summary").click();
+    const camera = view.getByRole("button", { name: "Show Fixture Cavern" });
+    for (let pass = 0; pass < 10; pass += 1) { await camera.hover(); await panel.mouse.move(350, 880); }
+    await panel.waitForTimeout(300);
+    assert.deepEqual(pictures, [], "no request while the pointer passes");
+    await camera.hover();
+    await panel.locator(".pic img:not([hidden])").waitFor();
+    assert.deepEqual(pictures, ["https://api.scryfall.com/cards/cardmarket/1?format=image&version=normal"]);
+    if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "card-picture.png") });
+    await panel.mouse.move(350, 880);
+    assert.equal(await panel.locator(".pic").count(), 0);
+    // A click keeps it, without opening the row; a press elsewhere closes it.
+    await camera.click();
+    await panel.mouse.move(350, 880);
+    assert.equal(await panel.locator(".pic").count(), 1);
+    assert.equal(await view.locator("[data-panel-watch]").evaluate(node => node.open), false);
+    await panel.mouse.click(350, 880);
+    assert.equal(await panel.locator(".pic").count(), 0);
+    // A new screen closes it.
+    await camera.click();
+    await panel.locator("#panelWatchPrimary").evaluate(node => node.click());
+    await panel.locator(".pic").waitFor({ state: "detached" });
+    await view.getByRole("button", { name: "Back" }).click();
+    assert.equal(await checkCameras(panel, "#panelWatchlist"), 1);
+    // Switched off: no camera, no request, and the choice survives a reload.
+    await view.getByLabel("Card pictures").uncheck();
+    assert.equal(await camera.count(), 0);
+    await panel.reload();
+    await panel.waitForSelector("#panelHeader[aria-busy=false]");
+    await panel.getByRole("button", { name: /^Watchlist/ }).click();
+    await view.getByText("Prices from today").waitFor();
+    assert.equal(await view.getByLabel("Card pictures").isChecked(), false);
+    assert.equal(await camera.count(), 0);
+    await view.getByLabel("Card pictures").check();
+    assert.equal(await camera.count(), 1);
+    console.log("✓ Card pictures: only on rest, fits at 360 px, keyboard, pin, switch");
     console.log("✓ Panel watchlist: card search, any printing, saved without a product ID");
     // Edit a saved watch: filled in, saved in place.
     if (!(await view.locator("[data-panel-watch]").evaluate(node => node.open))) await view.locator("[data-panel-watch] summary").click();

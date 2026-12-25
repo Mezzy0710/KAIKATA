@@ -55,10 +55,13 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
     const base = locks.length ? optimize(sellers, groups, { allows, costs }) : plan;
     const problem = problemOf(base);
     const found = new Map(); // parcels → cheapest result
+    // A known plan is a bound only if it keeps the chosen offers itself.
+    const bounds = known.filter((result) => result.allocations.every((entry) => allows(entry, entry.demandIndex)));
     let runs = locks.length ? 1 : 0;
     const steps = problem ? [][Symbol.iterator]() : searchSteps({
-      // A known plan is a bound only if it keeps the chosen offers itself.
-      base, known: known.filter((result) => result.allocations.every((entry) => allows(entry, entry.demandIndex))), found, sellerCount: sellers.length,
+      // What the search finds depends on what it starts from. Without locks it starts from the plan of
+      // the run alone, so after a reload it finds what it found before; known plans only compete at the end.
+      base, known: locks.length ? bounds : [], found, sellerCount: sellers.length,
       demands: demandsOf(base, groups, (offer, demandIndex) => allows(offer, demandIndex) && accepts(offer, demandIndex)),
       price: (set, quick) => {
         runs += 1;
@@ -69,6 +72,7 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
       // One optimizer run (a few ms) or one ranking per call; false when the search has ended.
       next: () => !steps.next().done,
       outcome() {
+        if (!problem && !locks.length) bounds.forEach((result) => keepCheapest(found, result));
         const plans = parcelRows(found);
         return {
           state: problem ? "unavailable" : "ready",
@@ -179,6 +183,13 @@ export function createPlanChoices({ sellers, offerGroups, everyOffer = () => off
   return choices;
 }
 
+// found: parcels → cheapest usable plan.
+function keepCheapest(found, result) {
+  if (problemOf(result)) return;
+  const parcels = result.usedSellers.length;
+  if (!found.has(parcels) || result.selectedTotal < found.get(parcels).selectedTotal - EPSILON) found.set(parcels, result);
+}
+
 // A chosen offer may be one that the optimizer did not compare.
 function withLockedOffers(offerGroups, locks) {
   const groups = [...offerGroups];
@@ -223,9 +234,7 @@ function* searchSteps({ base, known, found, sellerCount, demands, price }) {
   const setKey = (set) => [...set].sort((a, b) => a - b).join(",");
   const record = (result) => {
     rough.learn(result);
-    if (problemOf(result)) return;
-    const parcels = result.usedSellers.length;
-    if (!found.has(parcels) || result.selectedTotal < found.get(parcels).selectedTotal - EPSILON) found.set(parcels, result);
+    keepCheapest(found, result);
   };
   [base, ...known].forEach(record);
 

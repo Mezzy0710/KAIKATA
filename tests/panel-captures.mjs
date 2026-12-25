@@ -5,10 +5,10 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 globalThis.window = { addEventListener() {}, dispatchEvent() {}, requestAnimationFrame: (run) => setTimeout(run, 0), setTimeout };
-const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261225b");
-const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261225b");
-const { state, ui } = await import("../src/app-context.mjs?v=20261225b");
-const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261225b");
+const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261225y2");
+const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261225y2");
+const { state, ui } = await import("../src/app-context.mjs?v=20261225y2");
+const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261225y2");
 ui.render = () => {};
 const importCart = (payload) => {
   state.parsed = parseExtractedCartPayload(JSON.stringify(payload), state.shippingData).parsed;
@@ -61,6 +61,25 @@ assert.deepEqual([panel.api.view.recognized.kind, panel.api.view.applied?.captur
 assert.equal(state.activeDemandGroups.length, 12);
 panel.api.choose(true); assert.equal(panel.api.view.choosing, true);
 await panel.api.useStored("90000001"); assert.equal(panel.api.view.choosing, false);
+
+// A minimum condition chosen for a row whose list shows none is saved, holds after a re-apply and can be asked again.
+{
+  const blank = listCapture();
+  blank.data = { ...blank.data, wants: blank.data.wants.map((want, index) => index ? want : { ...want, minCondition: null }) };
+  const id = String(blank.data.wants[0].idWant);
+  const chooser = await start({ stored: { schemaVersion: 1, selectedListId: "90000001", wizard: null, lists: { 90000001: { id: "90000001", name: "List", capture: blank } } }, answers: { 9: { ok: true, capture: wizardCapture } } });
+  await chooser.api.readWizard();
+  await chooser.api.useStored("90000001");
+  const rule = () => state.activeDemandGroups.find((group) => group.wantId === id).selectedWant.minCondition;
+  const open = () => state.demandAmbiguities.filter((entry) => entry.key === id).length;
+  assert.deepEqual([rule(), open()], [null, 1]);
+  chooser.api.chooseCondition(id, "GD");
+  assert.deepEqual([rule(), open(), chooser.api.view.overrides[id]], ["GD", 0, ["choice:minCondition:GD"]]);
+  await chooser.api.useStored("90000001");
+  assert.deepEqual([rule(), open()], ["GD", 0]);
+  chooser.api.chooseCondition(id, null);
+  assert.deepEqual([rule(), open(), chooser.api.view.overrides[id]], [null, 1, undefined]);
+}
 
 // Two fitting lists: a question. Later scans never apply one either; the user's answer does.
 const two = { schemaVersion: 1, selectedListId: "90000001", wizard: null, lists: Object.fromEntries(["90000001", "90000002"].map((id) => [id, { id, name: `List ${id}`, capture: listCapture(id) }])) };

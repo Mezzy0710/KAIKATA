@@ -1,15 +1,15 @@
 // Cart screen of the side panel: what it shows (pure model) and its DOM. It joins the cart or Wizard
 // result with its wants list (panel-step-lists.mjs). Reading and importing stay with the app's own
 // controls; see STEP_ACTIONS in panel-flow.mjs.
-import { parseExtractedCartPayload } from './importer.mjs?v=20261225b';
-import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225b';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225b';
-import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225b';
-import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225b';
-import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225b';
-import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225b';
-import { conditionPill } from './panel-icons.mjs?v=20261225b';
-import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225b';
+import { parseExtractedCartPayload } from './importer.mjs?v=20261225y2';
+import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225y2';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225y2';
+import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225y2';
+import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225y2';
+import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225y2';
+import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225y2';
+import { conditionPill } from './panel-icons.mjs?v=20261225y2';
+import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225y2';
 
 let countryCodes = null;
 export function countryCode(name) {
