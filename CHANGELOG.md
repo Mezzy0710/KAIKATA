@@ -12,6 +12,15 @@ Cheaper copies from sellers the Shopping Wizard did not name.
 - Shipping of a new seller is an estimate and is marked as one. "Nothing cheaper" is said only when the page proves it.
 - The rules stay: nothing is read without your press, one page at a time with pauses of 2 to 4 seconds, at most 100 pages, a Stop button, and an immediate stop on a login page, a robot check or when Cardmarket asks to slow down. A page that does not use the filter is noticed, and its other offers are left out.
 
+## 3.6.0
+
+Cards of your wants list that are not in your cart.
+
+- One press adds them to the plan. KAIKATA looks for them in the seller pages it has already read, with the printing, language, condition and quantity of your list. The Cart screen offers it whenever cards of the list are missing, the Plan screen when the loaded offers have at least one of them. Nothing is added without your press, because a cart may be only a part of the list on purpose.
+- What the added cards cost, shipping included, is shown apart. The saving still counts only the cards that were in your cart.
+- Copies nobody has are named, and one press leaves them out. "Undo" returns to the plan from before.
+- After a Shopping Wizard result, the saving no longer shrinks by the price of a card the Wizard had left out, and a card you left out can be added again.
+
 ## 3.5.0
 
 Fewer plans that turn out wrong in the cart.

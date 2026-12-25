@@ -139,6 +139,7 @@ TEST_FILES=(
   "tests/trustee-fee.mjs"
   "tests/capture-2026-12-23.mjs"
   "tests/missing-wizard-cards.mjs"
+  "tests/missing-cards.mjs"
   "tests/watchlist.mjs"
   "tests/watchlist-alerts.mjs"
   "tests/watchlist-offers.mjs"

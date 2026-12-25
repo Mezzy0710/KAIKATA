@@ -5,10 +5,10 @@ import fs from "node:fs";
 import vm from "node:vm";
 
 globalThis.window = { addEventListener() {}, dispatchEvent() {}, requestAnimationFrame: (run) => setTimeout(run, 0), setTimeout };
-const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261225m5");
-const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261225m5");
-const { state, ui } = await import("../src/app-context.mjs?v=20261225m5");
-const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261225m5");
+const { initPanelCaptures } = await import("../src/panel-captures.mjs?v=20261225m6");
+const { parseExtractedCartPayload } = await import("../src/importer.mjs?v=20261225m6");
+const { state, ui } = await import("../src/app-context.mjs?v=20261225m6");
+const { CAPTURES_KEY } = await import("../src/page-captures.mjs?v=20261225m6");
 ui.render = () => {};
 const importCart = (payload) => {
   state.parsed = parseExtractedCartPayload(JSON.stringify(payload), state.shippingData).parsed;
@@ -191,6 +191,45 @@ assert.equal(await panel.api.readTopSellers(listId), "", "the table read before 
 panel.answers[9] = { ok: false, error: "Cardmarket page changed." };
 assert.equal(await panel.api.readTopSellers(listId), "Cardmarket page changed.");
 assert.equal(panel.api.view.error, "", "not said a second time in Cart");
+
+// The list's missing cards: off for a cart, added on a press, kept over a reload and a new reading of the list, gone with another cart.
+{
+  const cartOf = () => ({ source: "cartforge-cardmarket-extension", sellers: wizardData.sellers.filter((one) => !one.articles.some((article) => article.cardName === "Ancient Tomb"))
+    .map((one) => ({ sellerName: one.sellerName, sellerCountry: one.country, items: one.articles.map((article) => ({ articleId: article.idArticle, productId: article.idProduct, cardName: article.cardName, condition: article.condition, language: article.language, quantity: article.quantity, price: article.unitPrice, foil: article.foil })) })) });
+  const missing = () => state.activeDemandGroups.filter((group) => group.missingFromResult).map((group) => group.displayCardName);
+  const stored = { schemaVersion: 1, selectedListId: "90000001", wizard: null, lists: { 90000001: { id: "90000001", name: "List", capture: listCapture() } } };
+  const key = String(listData.wants.find((want) => want.cardName === "Ancient Tomb").idWant);
+  importCart(cartOf());
+  let one = await start({ stored, answers: { 9: { ok: true, capture: listCapture() } } });
+  await one.api.useStored("90000001");
+  const kept = Object.keys(state.desiredQuantityByCard)[0];
+  state.desiredQuantityByCard[kept] = 3;
+  state.variantPreferences[kept] = { some: "prefer" };
+  assert.deepEqual([missing(), one.api.view.adding], [[], false]);
+  one.api.addMissing();
+  assert.deepEqual([missing(), one.api.view.adding, one.api.view.lifted], [["Ancient Tomb"], true, {}]);
+  assert.deepEqual([state.desiredQuantityByCard[kept], state.variantPreferences[kept]], [3, { some: "prefer" }], "the user's own choices stay");
+  await one.api.readList();
+  assert.deepEqual(missing(), ["Ancient Tomb"], "the same list read again");
+  // Left out by hand, added again, undone.
+  one.api.accept(key);
+  assert.deepEqual(missing(), []);
+  one.api.addMissing();
+  assert.deepEqual(missing(), ["Ancient Tomb"]);
+  const saved = plain({ listId: "90000001", overrides: one.api.view.overrides, addMissing: one.api.view.lifted, quantities: state.desiredQuantityByCard });
+  importCart(cartOf());
+  one = await start({ stored, options: { saved } });
+  assert.deepEqual([missing(), one.api.view.adding], [["Ancient Tomb"], true], "after a reload");
+  one.api.undoMissing();
+  assert.deepEqual([missing(), one.api.view.adding, one.api.view.overrides[key].length], [[], false, 1]);
+  one.api.addMissing();
+  one.api.dropMissing([{ missingFromResult: true, wantId: key, cardName: `want:${key}:Ancient Tomb`, missingQuantity: 1 }]);
+  assert.deepEqual(missing(), []);
+  one.api.addMissing();
+  importCart(cartOf());
+  await one.api.useStored("90000001");
+  assert.deepEqual([missing(), one.api.view.adding], [[], false], "another cart starts without them");
+}
 
 // Failures reach the views: a page that could not be read by itself, a full storage, a lost store.
 panel = await start({ pages: [{ tabId: 3, url: "https://www.cardmarket.com/en/Magic/Wants/7" }], answers: { 3: { ok: false, error: "Cardmarket page changed: no rows." } } });

@@ -1,12 +1,14 @@
 // Plan screen of the side panel: the total, the seller check, every shipment with its shipping price,
 // and what the total includes. Before the check it shows the cart or Wizard result as it is.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { cartTotalNow } from './seller-cost.mjs?v=20261225m5';
-import { buyBlock } from './panel-plan-buy.mjs?v=20261225m5';
-import { drawCardStep } from './panel-step-cards.mjs?v=20261225m5';
-import { drawStockStatus } from './panel-step-stock.mjs?v=20261225m5';
-import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225m5';
-import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225m5';
+import { cartTotalNow } from './seller-cost.mjs?v=20261225m6';
+import { buyBlock } from './panel-plan-buy.mjs?v=20261225m6';
+import { drawCardStep } from './panel-step-cards.mjs?v=20261225m6';
+import { drawStockStatus } from './panel-step-stock.mjs?v=20261225m6';
+import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225m6';
+import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225m6';
+import { planOffer } from './missing-cards.mjs?v=20261225m6';
+import { extraLine } from './panel-step-lists.mjs?v=20261225m6';
 import { announceSummary } from './panel-a11y.mjs';
 
 const EPSILON = 0.005;
@@ -89,7 +91,7 @@ function currentModel(parsed, check, wizard) {
 // result: the plan on screen (while a check runs, the one from before it). outcomes: what became of each
 // loaded offer (mergeCandidateOffers). check: stockStepModel, null when nobody can check here.
 // choices: what the user can choose instead (panel-plan-choices.mjs). busy: the plan is being worked out. blocked: why no plan can be made.
-export function planStepModel({ parsed, result, outcomes = [], check = null, countries, confirmed = false, choices = null, busy = false, confirming = false, blocked = '', error = '', editable = true, buy = null, cards = null } = {}) {
+export function planStepModel({ parsed, result, outcomes = [], check = null, countries, confirmed = false, choices = null, busy = false, confirming = false, blocked = '', error = '', editable = true, buy = null, cards = null, extra = null } = {}) {
   const wizard = parsed?.source === 'wizard-capture';
   const before = check?.phase === 'before' && !check.running && !check.ending, waiting = busy || check?.ending === true || Boolean(result && choices?.waiting);
   const common = { error, blocked, editable, wizard, check, cards, secondary: editable ? { action: 'adjust', label: 'Adjust quantities or printings' } : null };
@@ -118,8 +120,10 @@ export function planStepModel({ parsed, result, outcomes = [], check = null, cou
     ...common, mode: 'plan', total: panelMoney(result.selectedTotal), badge, label: '', saving: review ? { text: '', tone: '' } : savingOf(result, unshown),
     shipments: result.usedSellers.length, shipmentsLabel: shipmentsLabel(result.usedSellers.length, now),
     totalNote: result.partialPlan ? 'Only the copies found so far.' : result.shippingIncomplete ? 'Without the unknown shipping.' : '',
-    missing: result.insufficientGroups.map(group => group.missingFromResult && !group.allocatedQuantity ? `${group.displayCardName}: not in your Wizard result (${count(group.desiredQuantity, 'copy', 'copies')} wanted)` : `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`)
+    missing: result.insufficientGroups.map(group => group.missingFromResult && !group.allocatedQuantity ? `${group.displayCardName}: ${wizard && !group.replacesPrinting ? 'not in your Wizard result' : group.selectedWant?.minCondition ? 'no copy in the loaded offers' : 'choose its lowest condition in Cart'} (${count(group.desiredQuantity, 'copy', 'copies')} wanted)` : `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`)
       .concat(result.overLimit ? ['Cardmarket takes at most 8 copies of one printing from different sellers. More of it has to come from one seller.'] : []),
+    dropMissing: Boolean(extra?.adding && editable && !confirmed && !check?.running && !waiting && result.insufficientGroups.some(group => group.missingFromResult)),
+    extra: check?.running || waiting ? null : planOffer(extra, { wizard, cost: result.addedCost, money: panelMoney, fixed: confirmed || !editable }),
     unshown, unresolved: result.unresolvedSellers?.length || 0,
     sellers: planSellers({ result, outcomes, check: check?.phase === 'skipped' ? null : check, countries, wizard, choices, notes: buy?.notes }),
     buy,
@@ -127,6 +131,7 @@ export function planStepModel({ parsed, result, outcomes = [], check = null, cou
     costs: [
       ['Cards', panelMoney(result.cardTotal)], ['Shipping', panelMoney(result.shippingTotal)],
       [`Trustee fees${costs.some(({ cost }) => feeEstimated(cost)) ? ', estimated' : ''}`, panelMoney(result.trusteeTotal)], ['Plan', panelMoney(result.selectedTotal)],
+      ...(Number.isFinite(result.addedCost) ? [['Of that, cards added from your list', panelMoney(result.addedCost)]] : []),
       ...(review ? [] : [[wizard ? 'Your Wizard result' : 'Your cart now', panelMoney(result.comparisonTotal ?? result.currentTotal)]])
     ],
     how: howLines(result, costs, wizard), primary
@@ -143,11 +148,12 @@ function badgeNode(badge) {
   return node;
 }
 
-const warnings = model => [
+const warnings = (model, run) => [
   model.error && alertBox('danger', '', model.error),
   model.blocked && alertBox('warning', '', model.blocked),
   model.failed && alertBox('warning', '', 'The plan could not be prepared.'),
-  model.missing.length > 0 && el('div', 'p-stack', alertBox('warning', 'This plan is incomplete.', ''), el('div', 'list', ...model.missing.map(text => el('p', 'p-note-row', text)))),
+  model.missing.length > 0 && el('div', 'p-stack', alertBox('warning', 'This plan is incomplete.', ''), el('div', 'list', ...model.missing.map(text => el('p', 'p-note-row', text))),
+    model.dropMissing && button('btn btn-sm btn-outline p-start', 'Leave out what is missing', () => run('drop-missing'), 'drop-missing')),
   model.unshown && el('div', 'p-stack', alertBox('warning', model.unshown.title, model.unshown.text),
     el('div', 'list', ...model.unshown.rows.map(text => el('p', 'p-note-row', text)), model.unshown.more > 0 && el('p', 'p-note-row', `and ${model.unshown.more} more`))),
   model.unresolved > 0 && alertBox('warning', `Shipping is unknown at ${count(model.unresolved, 'seller')}.`, 'Enter the country or the shipping cost below.')
@@ -190,7 +196,7 @@ export function drawPlanStep(root, model, run) {
     containers.set(root, parts);
     root.replaceChildren(parts.top, parts.dial, parts.status, parts.cards, parts.body);
   }
-  const { top, dial, status, cards: pages, body } = containers.get(root), { check, cards = null, primary, dial: rows = { rows: [], searching: false, proof: '' }, own = null, ...shown } = model;
+  const { top, dial, status, cards: pages, body } = containers.get(root), { check, cards = null, primary, dial: rows = { rows: [], searching: false, proof: '' }, own = null, extra = null, ...shown } = model;
   const { total, label, saving, badge, shipments, shipmentsLabel: side, totalNote } = shown;
   mountView(top, { total, label, saving, badge, shipments, side, totalNote }, () => {
     const tone = { good: 'p-save', warn: 'p-doubt' }[saving.tone] || 'p-plain', estimate = badgeNode(badge);
@@ -203,8 +209,8 @@ export function drawPlanStep(root, model, run) {
   // A plan that is ready, or another one the user chose, is said once; not while it is being worked out.
   if (shown.mode !== 'plan') announceSummary(root, '');
   else if (!primary.label.endsWith('…')) announceSummary(root, spoken(shown));
-  dial.hidden = !rows.rows.length && !rows.searching && !rows.proof && !own;
-  mountView(dial, { rows, own }, () => [dialNode(rows, run), !rows.searching && proofNode(rows.proof), ownNode(own, run)]);
+  dial.hidden = !rows.rows.length && !rows.searching && !rows.proof && !own && !extra;
+  mountView(dial, { rows, own, extra }, () => [dialNode(rows, run), !rows.searching && proofNode(rows.proof), ownNode(own, run), extraLine(extra, run)]);
   status.hidden = !check;
   // Nothing to say before the check: no gap, but the live region stays in the page.
   const quiet = check && !check.status && !check.alerts.length && !check.hints.length && !check.actions.length && !check.more;
@@ -214,7 +220,7 @@ export function drawPlanStep(root, model, run) {
   mountView(body, shown, () => {
     const folds = [restFold(shown.sellers, run), costFold(shown)].filter(Boolean);
     return [
-      ...warnings(shown), shipmentRows(shown.sellers, run), saveRows(shown.sellers, run), goneRows(shown.sellers, shown.wizard, run),
+      ...warnings(shown, run), shipmentRows(shown.sellers, run), saveRows(shown.sellers, run), goneRows(shown.sellers, shown.wizard, run),
       buyBlock(shown.buy, run),
       folds.length > 0 && el('div', 'p-folds', ...folds),
       shown.secondary && button('link-btn p-start', shown.secondary.label, () => run(shown.secondary.action), 'plan-adjust')

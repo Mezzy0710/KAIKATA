@@ -1,20 +1,21 @@
 // Reads, stores and applies wants lists and Wizard results for the panel. It has no screen of its
 // own: the step views show its `view` (lists, the list in use, every failure) and call its actions.
-import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261225m5';
-import { importCartPayload } from './input-flow.mjs?v=20261225m5';
-import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261225m5';
-import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225m5';
-import { buildShippingIndex } from './parser.mjs?v=20261225m5';
-import { calculateShippingCost } from './shipping.mjs?v=20261225m5';
-import { suggestSellers, topSellersState } from './seller-stock-sync.mjs?v=20261225m5';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225m5';
-import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225m5';
-import { recognizeWantsList } from './wizard-list-match.mjs?v=20261225m5';
-import { state, ui } from './app-context.mjs?v=20261225m5';
+import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261225m6';
+import { importCartPayload } from './input-flow.mjs?v=20261225m6';
+import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261225m6';
+import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225m6';
+import { buildShippingIndex } from './parser.mjs?v=20261225m6';
+import { calculateShippingCost } from './shipping.mjs?v=20261225m6';
+import { suggestSellers, topSellersState } from './seller-stock-sync.mjs?v=20261225m6';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225m6';
+import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225m6';
+import { recognizeWantsList } from './wizard-list-match.mjs?v=20261225m6';
+import { dropFromPlan, liftLeftOut, missingCards, restoreLeftOut } from './missing-cards.mjs?v=20261225m6';
+import { state, ui } from './app-context.mjs?v=20261225m6';
 
 const LOAD_ERROR = 'Your saved wants lists could not be loaded. Try again, so nothing saved is overwritten.';
 
-// options.saved: { listId, overrides, quantities } of the wants list in use before a reload, null when none
+// options.saved: { listId, overrides, quantities, addMissing } of the wants list in use before a reload, null when none
 // was used, undefined for older saves. options.mayUseList(): false once the user went on without a list.
 // options.onChange(api) runs after every change; options.importCart replaces the import in tests.
 export async function initPanelCaptures(host, { saved, mayUseList = () => true, importCart = importCartPayload, onChange = () => {} } = {}) {
@@ -22,6 +23,7 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
   const store = createCaptureStore(host.storage);
   let busy = false;
   let applied = null; // the capture in use: { parsed, capture, entries, quantities (the list's own) }
+  let adding = null; // the user added the list's missing cards: { parsed, listId, lifted } (missing-cards.mjs)
   let choosing = false; // the user asked for another list than the one in use
   let recognized = null; // { parsed, kind, ids }: which stored lists fit the Wizard result
   let demandOverrides = { ...(saved?.overrides || {}) };
@@ -33,8 +35,9 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
 
   // Entries keep every reason, also the ones the user already accepted.
   function applyCapture(capture, quantities = {}) {
-    const entries = applyWantsCapture(capture, chosenOnly(demandOverrides)).ambiguities;
-    applyWantsCapture(capture, demandOverrides);
+    if (adding?.parsed !== state.parsed || adding?.listId !== capture.data.id) adding = null;
+    const entries = applyWantsCapture(capture, chosenOnly(demandOverrides), { addMissing: Boolean(adding) }).ambiguities;
+    applyWantsCapture(capture, demandOverrides, { addMissing: Boolean(adding) });
     applied = { parsed: state.parsed, capture, entries, quantities: { ...state.desiredQuantityByCard } };
     choosing = false;
     keepQuantities(quantities);
@@ -61,10 +64,36 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
     if (!applied) return;
     const code = chosenCondition(demandOverrides[key]);
     demandOverrides[key] = [...(code ? [conditionChoice(code)] : []), ...(applied.entries.find(entry => entry.key === key)?.reasons || [])];
-    const quantities = { ...state.desiredQuantityByCard };
-    applyWantsCapture(applied.capture, demandOverrides);
-    keepQuantities(quantities);
+    applyAgain();
+  }
+  // The same list with other choices: quantities and versions stay.
+  function applyAgain(quantities = { ...state.desiredQuantityByCard }) {
+    const preferences = state.variantPreferences || {};
+    applyCapture(applied.capture, quantities);
+    keepPreferences(preferences);
     changed();
+  }
+  const isApplied = () => applied?.parsed === state.parsed;
+  // Off for every new cart: it may hold only a part of the list on purpose.
+  function addMissing() {
+    if (!isApplied()) return;
+    const { open } = missingCards({ view: api.view, demandGroups: state.activeDemandGroups });
+    const { overrides, lifted } = liftLeftOut(demandOverrides, open.map(card => card.key));
+    demandOverrides = overrides;
+    adding = { parsed: state.parsed, listId: applied.capture.data.id, lifted: { ...adding?.lifted, ...lifted } };
+    applyAgain();
+  }
+  function undoMissing() {
+    if (!isApplied() || !adding) return;
+    demandOverrides = restoreLeftOut(demandOverrides, adding.lifted);
+    adding = null;
+    applyAgain();
+  }
+  function dropMissing(insufficientGroups) {
+    if (!isApplied()) return;
+    const { overrides, quantities } = dropFromPlan(insufficientGroups, demandOverrides, state.desiredQuantityByCard);
+    demandOverrides = overrides;
+    applyAgain(quantities);
   }
   // The user's minimum condition for a row whose list shows none; null asks again. What was accepted
   // for that row before is asked again, because the rule it was accepted under changed.
@@ -72,10 +101,7 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
     if (!applied) return;
     if (code) demandOverrides[key] = [conditionChoice(code)];
     else delete demandOverrides[key];
-    const quantities = { ...state.desiredQuantityByCard }, preferences = state.variantPreferences || {};
-    applyCapture(applied.capture, quantities);
-    keepPreferences(preferences);
-    changed();
+    applyAgain();
   }
   async function selectList(id) {
     await persist(() => store.select(id));
@@ -101,7 +127,9 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
   function reapply() {
     const listId = saved === undefined ? store.state.selectedListId : saved?.listId;
     const capture = store.state.lists[listId]?.capture;
-    if (capture && !applied && state.parsed?.sellers?.length) applyCapture(capture, saved?.quantities);
+    if (!capture || applied || !state.parsed?.sellers?.length) return;
+    if (saved?.addMissing) adding = { parsed: state.parsed, listId, lifted: saved.addMissing };
+    applyCapture(capture, saved?.quantities);
   }
 
   async function persist(action) {
@@ -160,7 +188,7 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
       const current = item => (item?.parsed === state.parsed ? item : null);
       return {
         busy, loadError, saveError, error: manualError, readErrors: [...readErrors.values()], selectedId: store.state.selectedListId, overrides: demandOverrides,
-        lists: Object.values(store.state.lists), wizard: store.state.wizard, applied: current(applied), recognized: current(recognized),
+        lists: Object.values(store.state.lists), wizard: store.state.wizard, applied: current(applied), recognized: current(recognized), adding: Boolean(current(adding)), lifted: current(adding)?.lifted,
         choosing: choosing && Boolean(current(applied))
       };
     },
@@ -202,9 +230,10 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
       if (!capture) return false;
       // Several results of one order: the best one is imported, the others add their offers to the plan.
       const base = baseResult(capture, store.state.wizards, Object.values(store.state.lists), Date.now(), { stock: state.candidateSellers, covers: stockCovers });
-      const before = { list: applied?.parsed === state.parsed ? applied : null, sellers: state.parsed?.sellers || [], quantities: userQuantities(), preferences: state.variantPreferences || {} };
+      const before = { adding: adding?.parsed === state.parsed ? adding : null, list: applied?.parsed === state.parsed ? applied : null, sellers: state.parsed?.sellers || [], quantities: userQuantities(), preferences: state.variantPreferences || {} };
       try { importCart(wizardCaptureToCartPayload(base)); }
       catch (error) { manualError = error.message; changed(); return false; }
+      if (before.adding) adding = { ...before.adding, parsed: state.parsed };
       await recognizeList();
       // Another result for the list in use keeps that list, as it was read last, and always the quantities
       // the user changed and the versions they excluded or preferred. Without a list they stay if the result holds the same cards and copies.
@@ -225,7 +254,7 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
       return scheduleScan();
     },
     choose(on) { choosing = on; changed(); },
-    accept, chooseCondition, selectList, useStored
+    accept, chooseCondition, addMissing, undoMissing, dropMissing, selectList, useStored
   };
 
   await load();
