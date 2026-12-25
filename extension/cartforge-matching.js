@@ -316,13 +316,21 @@
   // article value, shipping and trustee fee add up to the total the page shows.
   function parcelCosts(text) {
     const lines = String(text || "").split("\n").map((line) => line.trim()).filter(Boolean);
-    const start = lines.findIndex((line) => /^article value$/i.test(line));
-    if (start < 0) return null;
-    const amount = (label) => {
-      const at = lines.findIndex((line, index) => index >= start && label.test(line));
-      return at >= 0 && /^\d[\d.]*,\d{2}\s*€$/.test(lines[at + 1] || "") ? parsePrice(lines[at + 1]) : null;
+    // Label and amount stand on two lines, or on one where the page's styles are missing.
+    const found = (label, from = 0) => {
+      for (let at = from; at < lines.length; at += 1) {
+        if (!lines[at].toLowerCase().startsWith(label)) continue;
+        const rest = lines[at].slice(label.length).trim();
+        if (rest && !/^\d/.test(rest)) continue;
+        const amount = rest || lines[at + 1] || "";
+        return { at, value: /^\d[\d.]*,\d{2}\s*€$/.test(amount) ? parsePrice(amount) : null };
+      }
+      return null;
     };
-    const articleValue = amount(/^article value$/i), shipping = amount(/^shipping$/i), fee = amount(/^trustee service$/i) ?? 0, total = amount(/^total$/i);
+    const first = found("article value");
+    if (!first) return null;
+    const amount = (label) => found(label, first.at)?.value ?? null;
+    const articleValue = first.value, shipping = amount("shipping"), fee = amount("trustee service") ?? 0, total = amount("total");
     if ([articleValue, shipping, total].includes(null) || Math.abs(articleValue + shipping + fee - total) > 0.005) return null;
     const chosen = lines.slice(lines.findIndex((line) => /^select shipping method/i.test(line)) + 1).find((line) => /\(\s*[\d.,]+\s*€\s*\)/.test(line)) || "";
     return { articleValue, shipping, fee, method: chosen.replace(/\s*\(\s*[\d.,]+\s*€\s*\).*$/, "").slice(0, 60) };

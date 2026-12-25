@@ -3,7 +3,7 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
-## 3.6.0
+## 3.5.0
 
 Fewer plans that turn out wrong in the cart.
 

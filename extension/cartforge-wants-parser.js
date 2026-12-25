@@ -303,7 +303,8 @@
       language,
       foil: extras.some((value) => /foil/i.test(value)),
       extras,
-      price: parseEuro(textOf(find(offer, hasClass("color-primary")))),
+      // The sign for tracked shipping stands before the price and has its color too.
+      price: parseEuro(textOf(find(offer, (node) => hasClass("color-primary")(node) && /\d/.test(textOf(node))))),
       available: Number.parseInt(stockText, 10) || 1,
       capturedAt: context.capturedAt,
       wantsListId: context.wantsListId

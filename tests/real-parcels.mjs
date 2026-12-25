@@ -29,7 +29,7 @@ await test("the signs about shipping are read as Cardmarket words them, and thei
   for (const [text, field] of [["Only &lt;strong&gt;tracked shipping&lt;/strong&gt; to Germany.", "trackedOnly"], ["Untracked shipping is not eligible from this seller.", "trackedOnly"],
     ["You cannot buy the offered item, because the seller does not ship to your country. Choose another one.", "unavailable"]]) {
     for (const attribute of ["aria-label", "data-bs-original-title"]) for (const place of places) {
-      const [first, ...others] = place(`<span class="fonticon-x" ${attribute}="${text}"></span>`);
+      const [first, ...others] = place(`<span class="fonticon-check-circle extra-small color-primary" ${attribute}="${text}"></span>`);
       assert.deepEqual(first, { ...plainOffers[0], [field]: true }, `${text} ${attribute}`);
       assert.deepEqual(others, plainOffers.slice(1));
     }
@@ -85,6 +85,7 @@ await test("shipping and fee of every parcel of the two real carts add up to its
   }
   assert.ok(fees >= 5);
   assert.deepEqual(plain(parcelCosts("Article Value\n35,00 €\nShipping\n22,65 €\nTrustee Service\n0,18 €\nTotal\n57,83 €\nSelect shipping method\nBpost Parcel (22,65 €) max. Weight: 10000g")), { articleValue: 35, shipping: 22.65, fee: 0.18, method: "Bpost Parcel" });
+  assert.deepEqual(plain(parcelCosts("Contents1 Articles\nArticle Value35,00 €\nShipping22,65 €\nTrustee Service0,18 €\nTotal57,83 €\nSelect shipping method\nBpost Parcel (22,65 €) max. Weight: 10000g")), { articleValue: 35, shipping: 22.65, fee: 0.18, method: "Bpost Parcel" });
   for (const text of ["", "Article Value\n35,00 €\nShipping\nto be decided\nTotal\n57,83 €", "Article Value\n35,00 €\nShipping\n1,25 €\nTotal\n57,83 €"]) assert.equal(parcelCosts(text), null);
 });
 
