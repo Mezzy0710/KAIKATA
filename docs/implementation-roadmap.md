@@ -43,7 +43,7 @@ Checked against `main` at 3.2.0 (commit 804fe85) during the audit of roadmap ste
 
 **On `main`:** 3.0.0 three-step panel (Cart, Plan with the seller check, Apply; shipments, Swap, Keep, Undo, "Plan without this offer", planning again with cards in the cart), 3.1.0 price history and card pictures, 3.2.0 Price Guide screens. The GitHub Pages website was retired on 24 Dec 2026; KAIKATA is the extension only.
 
-**After the audit:** 3.2.2 brought the fixes of the first live order and the storage clean-up. 3.3.0 combines pull requests 135 to 138, 140, 141 and 144 to 148.
+**After the audit:** 3.2.2 brought the fixes of the first live order and the storage clean-up. 3.3.0 combines pull requests 135 to 138, 140, 141 and 144 to 148. 3.3.1 fixes the open findings marked below.
 
 **Steps that differ from the table's original plan:**
 - Step 13 was built before step 10. The flow-spec decisions below describe six steps; the panel has three since 3.0.0, and the seller walk is the Apply list.
@@ -65,13 +65,11 @@ Checked against `main` at 3.2.0 (commit 804fe85) during the audit of roadmap ste
 
 **Open after the audit, each needs a decision before more is built on it:**
 - Cheapest plan: with several copies per card the search still misses plans (worst case found 16.75 € on 182.80 €), and the order of the sellers can change the total. An exact calculation now runs after the search and takes over when it finds a cheaper plan (`src/exact-plan.mjs`, 3.3.0).
-- Shipping: when two sellers of one country show different prices for one method, the higher price is used for both, so a plan can come out dearer than the cart (0.61 € in the failing cart).
+- (Solved in 3.3.1: a seller's own observed shipping price counts for that seller; for others it is an estimate, the higher one.)
 - (Solved in 3.2.2: the Wizard's shipping price includes the trustee fee, so an unchanged Wizard parcel gets none on top.)
-- A stock offer without a product ID joins the last cart version of its card whatever its name (Swamp V.1 offer counted as V.3). Documented as intended; the audit shows the wrong plan it gives.
+- (Solved in 3.3.1: a stock offer without a product ID joins the version its name gives.)
 - (Done after the audit, Kevin's decision of 25 Dec 2026.) A listed card that the Wizard result lacks completely was not counted as missing. It is now named, and the plan stays incomplete until a seller's page shows a copy or the row is left out in Cart.
-- The limit of three versions per card and seller can drop the listing that covers the wanted copies.
-- For a row whose minimum condition the user chose, a proven sale is neither applied nor named.
-- The figure beside a swap is often not what the press does (never too low, up to 22 € too high).
+- (Solved in 3.3.1: the limit of three versions per card and seller, a proven sale on a row with a chosen condition, and the figure beside a swap, which is now calculated or marked "up to".)
 - "Done" and "Check out" can come from a cart reading that is older than later additions.
 - A planned article whose price moved may not be recognized in the cart, which would lead to a duplicate (needs a live check).
 - (Solved in 3.3.0: one meaning of "price hit" for alert, Home and row; a collector-edition watch shows its own price everywhere; only a changed price or condition alerts again the same day; unmuting alerts if the price is still a hit.)

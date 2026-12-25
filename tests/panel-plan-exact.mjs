@@ -1,22 +1,14 @@
 // The exact calculation on the Plan screen: a cheaper plan takes the place of the search's one, the screen says
 // when it is proven, choices and confirmed plans are respected, and without a worker everything stays as it was.
 import assert from "node:assert/strict";
-import { createExactRunner } from "../src/exact-runner.mjs?v=20261225z3";
-import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z3";
+import { createExactRunner } from "../src/exact-runner.mjs?v=20261225z4";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z4";
 import { state, suite } from "./helpers/december.mjs";
-import { exactInPage, order } from "./helpers/exact.mjs";
+import { exactInPage, missed } from "./helpers/exact.mjs";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { decemberCart, panel, ready, rowsOf, september, stocked, total } from "./helpers/plan-choices.mjs";
 
 const { test, finish } = suite("panel-plan-exact");
-// 151.04 for the search, 147.09 at best (tests/exact-plan.mjs).
-const missed = () => order({ "Card A": 4, "Card B": 2, "Card C": 3, "Card D": 3, "Card E": 2, "Card F": 2 }, [
-  ["S0", "Spain", [["Card B", 9.87, 1], ["Card E", 0.4, 3]]], ["S1", "France", [["Card A", 8.07, 3], ["Card B", 8.54, 2], ["Card C", 5.24, 4], ["Card F", 2.12, 4]]],
-  ["S2", "Spain", [["Card A", 5.36, 4], ["Card B", 11.41, 1], ["Card C", 5.06, 3], ["Card D", 23.89, 1], ["Card E", 0.44, 3], ["Card F", 2.54, 4]]],
-  ["S3", "Italy", [["Card B", 9.13, 4], ["Card C", 4.02, 3], ["Card E", 0.61, 1], ["Card F", 1.84, 4]]], ["S4", "France", [["Card B", 9.28, 4], ["Card E", 0.38, 4], ["Card F", 1.31, 1]]],
-  ["S5", "Germany", [["Card B", 11.08, 1], ["Card C", 6.47, 4], ["Card D", 19.29, 1], ["Card E", 0.54, 1], ["Card F", 1.46, 2]]],
-  ["S6", "Germany", [["Card A", 6.31, 2], ["Card B", 11.01, 1], ["Card C", 5.41, 1], ["Card D", 26, 1], ["Card E", 0.64, 1], ["Card F", 2.01, 3]]]]);
-
 await test("the cheaper plan replaces the one on screen, which is then proven", () => {
   missed();
   const exact = exactInPage(), one = panel({ exact });
@@ -91,7 +83,7 @@ await test("a new run ends the old calculation; its late answer counts for nothi
 await test("no answer in time: the plan of the search stays, without a claim", () => {
   missed();
   const exact = exactInPage(), before = panel({ exact });
-  exact.start = ({ onRow, onEnd }) => { exact.queue = [() => { onRow({ result: null, proven: false, atMost: null }); onEnd(); }]; };
+  exact.start = ({ job, onRow, onEnd }) => { if (!job.figures) exact.queue = [() => { onRow({ result: null, proven: false, atMost: null }); onEnd(); }]; };
   before.rerun();
   exact.drain();
   const view = before.settle();

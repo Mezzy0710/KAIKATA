@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { fakeDocument } from './helpers/fake-dom.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
-import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20261225z3';
-import { chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261225z3';
+import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20261225z4';
+import { chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261225z4';
 import { WATCHLIST_KEY } from '../src/watchlist.mjs';
 
 const { Node } = fakeDocument();
