@@ -243,4 +243,14 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
     assert.ok(asked.every((message) => message.sellerName === seller), `${source}: seller sent to the page`);
   }
 }
+
+// ── One copy too many of the card shown last, another card still to add (audit of 25 Dec 2026) ──
+// The next press was "Show" for the card to remove, on its seller's page, and never moved on.
+{
+  const add = (articleId, cardName, sellerIndex) => ({ sellerIndex, sellerDisplayName: `S${sellerIndex}`, itemIndex: null, articleId, cardName, quantity: 0, selectedQuantity: 1, addQuantity: 1, unitPrice: 1, decision: "add" });
+  const plan = { optimizationSessionId: "s", source: "", sellers: [0, 1].map((sellerIndex) => ({ sellerIndex, sellerDisplayName: `S${sellerIndex}`, decision: "keep" })), rows: [add("1", "Sol Ring", 0), add("2", "Island", 1)] };
+  const check = { schemaVersion: 1, sessionId: "s", status: "ok", message: "", rows: [{ row: 0, quantity: 2 }], loadedAt: "2026-12-25T10:00:00Z" };
+  const next = applyStepModel({ plan, progress: planProgress(plan, cartRecord(plan, null, check)), checked: true, search: { index: 0, sessionId: "s", state: "found" }, activePage: { type: "other" } }).primary;
+  assert.deepEqual([next.action, next.index, next.label], ["show", 1, "Show Island"]);
+}
 console.log("✓ panel-step-apply: order, states, records, search and DOM");

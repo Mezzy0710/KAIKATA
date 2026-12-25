@@ -98,7 +98,7 @@ export function applyStepModel({ plan, progress, checked = false, search = null,
   const blocks = groups.flatMap(group => group.blocks);
   for (const block of blocks) Object.assign(block, { finished: block.rows.filter(one => one.done).length, total: block.rows.length });
   // The seller whose page is open goes on; otherwise the first one with something left.
-  const unfinished = blocks.filter(block => block.finished < block.total), found = unfinished.find(block => block.rows.some(one => one.index === search?.index));
+  const unfinished = blocks.filter(block => block.finished < block.total), found = unfinished.find(block => block.rows.some(one => one.index === search?.index && one.kind !== 'rem' && !one.done));
   const here = activePage.type === 'seller-offers' && unfinished.find(block => !block.wizard && block.rows[0].kind === 'add' && normalizeSellerName(block.name) === normalizeSellerName(activePage.seller));
   const current = waitsForWizard ? unfinished[0] : found || here || unfinished.find(block => adding || block.rows[0].kind === 'rem');
   if (current) Object.assign(current, { current: true, waits: waitsForWizard });
