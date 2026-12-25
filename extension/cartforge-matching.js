@@ -105,6 +105,9 @@
   //      knows, so others joined it. An article the plan drops completely stays a removal.
   //   4. copies of another printing, where the wants list takes any (`anyPrinting` on the plan row) and
   //      everything else is known to be equal, the price included
+  // A copy the seller made cheaper after the plan was made is the planned one only if its own article ID says so
+  // and no shown detail differs (`cheaperOwn`). It counts like in 1. An article the plan drops, or a cheaper copy
+  // with another ID, is never recognized this way.
   // A row left over although the plan still needs that card in another printing names it: `otherPrinting`.
   // A later copy may move an earlier one to an equal plan row, but never pushes it out.
   function matchRowsToPlan(domRows, planRows, options = {}) {
@@ -137,15 +140,18 @@
       };
       const hasPrice = (plan) => dom.price === null || !plan.prices.length || plan.prices.some((price) => samePrice(price, dom.price));
       // The ID alone is never enough: name, condition and price have to agree too.
-      const own = dom.articleId ? plans.filter((plan) => plan.articleId === dom.articleId && plan.name === dom.name
+      const exactOwn = dom.articleId ? plans.filter((plan) => plan.articleId === dom.articleId && plan.name === dom.name
         && fieldMatches(dom.collector, plan.collector) && fieldMatches(dom.condition, plan.condition) && hasPrice(plan)) : [];
+      const cheaperOwn = dom.articleId && !exactOwn.length ? plans.filter((plan) => plan.buys && plan.articleId === dom.articleId && sameCopy(dom, plan)
+        && dom.price > 0 && plan.today !== null && dom.price < plan.today - PRICE_EPSILON) : [];
+      const own = exactOwn.length ? exactOwn : cheaperOwn;
       // What the page does not show about a row, its plan row knows.
       const known = { ...dom };
       for (const field of DETAILS) known[field] = dom[field] || own.find((plan) => plan[field])?.[field] || "";
       const alike = plans.filter((plan) => sameCopy(known, plan));
       // A price is also right when it is the older or newer one of an equal article of the plan:
       // copies added at today's price can join a row that still shows the cart's price.
-      const linked = alike.filter(hasPrice).concat(own).flatMap((plan) => plan.prices);
+      const linked = alike.filter(hasPrice).concat(exactOwn).flatMap((plan) => plan.prices);
       const exact = (plan) => dom.price === null || plan.price === null || samePrice(plan.price, dom.price);
       const like = alike.filter((plan) => hasPrice(plan) || plan.prices.some((price) => linked.some((other) => samePrice(price, other))));
       return { ...dom, own, exact: like.filter(exact), like: [...like.filter(exact), ...like.filter((plan) => !exact(plan))] };

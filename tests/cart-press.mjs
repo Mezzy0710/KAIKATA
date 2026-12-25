@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { createExtensionHost, CART_PRESS_KEY, CART_PRESS_STALE_MS, PRESS_CART_MESSAGE } from "../src/host.mjs?v=20261225m8";
+import { createExtensionHost, CART_PRESS_KEY, CART_PRESS_STALE_MS, PRESS_CART_MESSAGE } from "../src/host.mjs?v=20261225m9";
 import { fakeDom } from "./helpers/page-dom.mjs";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
@@ -79,13 +79,14 @@ const code = (...args) => { const answer = ask(...args); assert.equal(answer.ok,
   assert.equal(code({ record, check: { ...base.check, cartCount: 3 } }), "cart-unread", "3 in the header, none on the page: not read");
   assert.equal(code({ record: { ...record, pressedAt: NOW - 1000 } }), "too-soon");
 
-  // The seller lowered the price: the copy is added, but the cart page cannot assign it to the plan ("?").
-  // The card then reads as missing, and one more copy must not follow it.
+  // The seller lowered the price: the copy is added and the cart page knows it by its article ID, so it is in the cart.
+  // Under another article ID it cannot be assigned ("?"), and one more copy must not follow it either.
   assert.equal(ask({ offer: { ...offer, price: 40, available: 3 } }).ok, true);
-  const cart = pure.CartforgeMatching.buildCheckProgress(base.entry.plan, { sellers: [{ name: "Seller01", items: [{ articleId: CAVERN, cardName: "Cavern of Souls", condition: "Excellent", price: "40,00 €", quantity: 1 }] }] });
-  assert.equal(cart.rows[0].row, null, "at another price it is no row of the plan");
-  const after = { ...base.check, ...plain(cart), cartCount: 1 };
-  assert.equal(code({ check: after, offer: { ...offer, price: 40, available: 2 } }), "unmatched");
+  for (const [articleId, row, answer] of [[CAVERN, 0, "not-planned"], ["999999", null, "unmatched"]]) {
+    const cart = pure.CartforgeMatching.buildCheckProgress(base.entry.plan, { sellers: [{ name: "Seller01", items: [{ articleId, cardName: "Cavern of Souls", condition: "Excellent", price: "40,00 €", quantity: 1 }] }] });
+    assert.equal(cart.rows[0].row, row);
+    assert.equal(code({ check: { ...base.check, ...plain(cart), cartCount: 1 }, offer: { ...offer, price: 40, available: 2 } }), answer);
+  }
   const unmatched = (changes) => ({ check: { ...base.check, cartCount: 1, rows: [{ row: null, quantity: 1, sellerName: "seller01", cardName: "Cavern of Souls", ...changes }] } });
   assert.equal(code(unmatched({})), "unmatched");
   assert.equal(code(unmatched({ cardName: "Cavern of Souls (V.2)" })), "unmatched", "another version of the card, too");
