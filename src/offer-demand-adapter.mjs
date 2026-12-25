@@ -1,7 +1,7 @@
 // Explicit boundary between 6B page captures and the existing cart offer groups.
 // Every unresolved field remains a blocking ambiguity until the user records an override.
-import { conditionRank } from './offer-check.mjs?v=20261225z3';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261225z3';
+import { conditionRank } from './offer-check.mjs?v=20261225z4';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261225z4';
 
 const norm = value => String(value ?? '').trim().toLocaleLowerCase();
 const has = value => value !== null && value !== undefined && value !== '';
@@ -68,6 +68,12 @@ export function candidateOfferEligible({ want, offer, allowedUnknownReasons = []
   return check.eligible || (check.reasons.length > 0 && check.reasons.every(reason => allowedUnknownReasons.includes(reason)));
 }
 
+// Could a page that lists this want show the offer? Only a known difference rules it out.
+export function wantMayShow(want, offer) {
+  const check = checkWantOffer(want, offer);
+  return check.eligible || check.reasons.length > 0;
+}
+
 // Without an applied wants list the Wizard's own choices are the rule for a card: its languages,
 // nothing worse than the worst copy it chose, signed or altered only if it chose one. Unknown
 // values on either side stay out. (The printing and foil state: printingRule in offer-groups.mjs.)
@@ -95,7 +101,8 @@ const onList = (group, wants) => wants.some(want => group.offers.some(offer => n
 export const NOT_IN_RESULT = 'no required card with this name exists in the cart or Wizard result';
 export function adaptSelectedWants({ capture, offerGroups = [], overrides = {}, missingAsDemand = false }) {
   const data = capture?.data || capture;
-  if (!Array.isArray(data?.wants)) return { groups: [], desiredQuantityByCard: {}, ambiguities: ['Selected wants list is missing or malformed.'], warnings: [] };
+  if (!Array.isArray(data?.wants)) return { wants: [], groups: [], desiredQuantityByCard: {}, ambiguities: ['Selected wants list is missing or malformed.'], warnings: [] };
+  const wants = []; // the rows with the conditions the user chose
   const groups = [];
   const desiredQuantityByCard = {};
   const ambiguities = [];
@@ -107,6 +114,7 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {}, 
   for (const listed of data.wants) {
     const key = String(listed.idWant || `row-${listed.row || groups.length + 1}`);
     const want = withChosenCondition(listed, overrides[key]);
+    wants.push(want);
     let sourceGroups = offerGroups.filter(group => group.offers.some(offer => normalizeOfferKey(offer.cardName) === normalizeOfferKey(want.cardName)));
     const named = sourceGroups;
     if (!sourceGroups.length) {
@@ -153,7 +161,7 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {}, 
     groups.push({ ...group, notOnList: true });
     desiredQuantityByCard[group.cardName] = group.requiredQuantity;
   }
-  return { groups, desiredQuantityByCard, ambiguities, warnings };
+  return { wants, groups, desiredQuantityByCard, ambiguities, warnings };
 }
 
 export function wizardCaptureToCartPayload(capture) {

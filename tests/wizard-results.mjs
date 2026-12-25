@@ -1,12 +1,12 @@
 // Several Wizard results for one order: one base, the others only add offers.
 import assert from "node:assert/strict";
 import { LIST, addsOf, capture, copiesOf, listData, plain, round, start, state, stockRow, suite, wizardData } from "./helpers/december.mjs";
-import { applyWantsCapture, currentPlanChoices, runPlanOptimization, setPlanCartOnly } from "../src/candidates-flow.mjs?v=20261225z3";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z3";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z3";
-import { emptyCaptures, mergeCapture, restoreCaptures, resultKey } from "../src/page-captures.mjs?v=20261225z3";
-import { baseResult, otherResults, withResultOffers } from "../src/wizard-results.mjs?v=20261225z3";
-import { cartStepModel } from "../src/panel-step-cart.mjs?v=20261225z3";
+import { applyWantsCapture, currentPlanChoices, runPlanOptimization, setPlanCartOnly } from "../src/candidates-flow.mjs?v=20261225z4";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z4";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z4";
+import { emptyCaptures, mergeCapture, restoreCaptures, resultKey } from "../src/page-captures.mjs?v=20261225z4";
+import { baseResult, otherResults, withResultOffers } from "../src/wizard-results.mjs?v=20261225z4";
+import { cartStepModel } from "../src/panel-step-cart.mjs?v=20261225z4";
 
 const { test, finish } = suite("wizard-results");
 const now = Date.now();

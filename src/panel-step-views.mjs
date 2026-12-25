@@ -1,21 +1,21 @@
 // Controller of the step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225z3';
-import { englishUrl } from './page-type.mjs?v=20261225z3';
-import { state } from './app-context.mjs?v=20261225z3';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225z3';
-import { createBuyCheck } from './panel-plan-buy.mjs?v=20261225z3';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225z3';
-import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225z3';
-import { createOfferSearch } from './offer-search.mjs?v=20261225z3';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225z3';
-import { normalizeSellerName } from './candidates.mjs?v=20261225z3';
-import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225z3';
-import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225z3';
-import { createExactRunner } from './exact-runner.mjs?v=20261225z3';
-import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225z3';
-import { svgIcon } from './panel-icons.mjs?v=20261225z3';
-import { button, el } from './panel-view.mjs?v=20261225z3';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225z4';
+import { englishUrl } from './page-type.mjs?v=20261225z4';
+import { state } from './app-context.mjs?v=20261225z4';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225z4';
+import { createBuyCheck } from './panel-plan-buy.mjs?v=20261225z4';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225z4';
+import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225z4';
+import { createOfferSearch } from './offer-search.mjs?v=20261225z4';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225z4';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z4';
+import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225z4';
+import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225z4';
+import { createExactRunner } from './exact-runner.mjs?v=20261225z4';
+import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225z4';
+import { svgIcon } from './panel-icons.mjs?v=20261225z4';
+import { button, el } from './panel-view.mjs?v=20261225z4';
 import { announce, isShown, setDisabled } from './panel-a11y.mjs';
 
 const q = selector => document.querySelector(selector);

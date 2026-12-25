@@ -1,8 +1,8 @@
 // Swap, Undo and a reload on the Plan screen (src/panel-plan-choices.mjs, swapCard and planFrom).
 import assert from "node:assert/strict";
-import { currentPlanChoices, currentRunPlan, runPlanOptimization, setPlanHold } from "../src/candidates-flow.mjs?v=20261225z3";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z3";
-import { listingKey } from "../src/plan-choices.mjs?v=20261225z3";
+import { currentPlanChoices, currentRunPlan, runPlanOptimization, setPlanHold } from "../src/candidates-flow.mjs?v=20261225z4";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z4";
+import { listingKey } from "../src/plan-choices.mjs?v=20261225z4";
 import { capture, round, start, state, stockRow, suite } from "./helpers/december.mjs";
 import { articlesOf, copies, panel, ready, september, stocked, total } from "./helpers/plan-choices.mjs";
 
