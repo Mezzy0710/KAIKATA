@@ -277,7 +277,7 @@ assert.throws(() => watchFromForm(WATCH_FORM_DEFAULTS), /Choose a card/);
 assert.throws(() => watchFromForm({ ...filled, price: '0' }), /above €0/);
 assert.throws(() => watchFromForm({ ...filled, printing: 'one' }), /Choose a printing/);
 assert.match(formHint(guide, filled), /^Trend now €31\.20 · lowest €29\.50 \(cheapest printing\)\. /);
-assert.match(formHint(guide, filled), /need one printing/, 'no promise the matching rules cannot keep');
+assert.match(formHint(guide, filled), /Price hits show here/, 'any printing has price hits too');
 assert.match(formHint(guide, { ...filled, printing: 'one', productId: '1' }, { enabled: true }), /Chrome notification\.$/);
 
 const memory = {};
@@ -289,21 +289,24 @@ const one = (await store.add(watchFromForm({ ...filled, printing: 'one', product
 const paused = (await store.add(watchFromForm({ ...filled, printing: 'one', productId: '2' }))).entry;
 await store.setPaused(paused.id, true);
 const saved = await store.load();
-const alerts = { enabled: false, crossings: { [JSON.stringify([one.id, 'offer', 'a1'])]: { ruleId: one.id, unitCents: 2950, below: true, observedAt: NOW - 1000 } }, history: [{ ruleId: one.id, kind: 'offer', seller: 'Seller06', unitCents: 2950, observedAt: NOW - 1000 }] };
+const alerts = { enabled: false, crossings: { [JSON.stringify([one.id, 'offer', 'a1'])]: { ruleId: one.id, unitCents: 2950, below: true, observedAt: NOW - 1000 } }, history: [{ ruleId: one.id, kind: 'offer', seller: 'Seller06', unitCents: 2950, targetCents: 3000, observedAt: NOW - 1000 }] };
 const watch = watchlistModel({ guide, entries: saved, alerts, now: NOW });
 assert.deepEqual(watch.watches.map(item => item.state), ['hit', 'watching', 'paused']);
-assert.deepEqual([watch.watches[0].low, watch.watches[0].trend, watch.watches[0].reached], ['€29.50', '€31.20', true]);
+assert.deepEqual([watch.watches[0].low, watch.watches[0].trend, watch.watches[0].seen], ['€29.50', '€31.20', true]);
 assert.match(watch.watches[0].hit, /Seller06.*€29\.50/);
 assert.deepEqual([watch.watches[1].condition, watch.watches[1].sub], ['EX', 'Below €28.00 · English · Any printing']);
 assert.deepEqual([watch.guide.text, watch.guide.stale, watch.primary.label, watch.title], ['Prices from yesterday', false, 'New watch', 'Watchlist']);
 assert.deepEqual(watch.watches.map(item => [item.status, item.limit, item.bar, item.tone]), [
   ['Offer seen: €0.50 (2%) below', 'your price €30.00', 65, 'good'], ['€1.50 (5%) above', 'your price €28.00', 70, ''], ['Paused · €12.00 (43%) above', 'your price €28.00', 94, '']]);
-// The guide alone never confirms: it knows neither condition nor language.
+// The lowest offer of the guide is a price hit too. The row says what the guide does not know.
 const unseen = watchlistModel({ guide, entries: [{ ...saved[0], targetCents: 3300 }], now: NOW }).watches[0];
-assert.deepEqual([unseen.state, unseen.status, unseen.tone, unseen.shown], ['possible', 'Possibly €3.50 (11%) below', 'warn', '€29.50']);
-const fromGuide = { crossings: { [JSON.stringify([one.id, 'guide', 'low'])]: { ruleId: one.id, below: true, observedAt: NOW - 1000 } } };
-assert.equal(watchlistModel({ guide, entries: [saved[1]], alerts: fromGuide, now: NOW }).watches[0].state, 'possible');
-assert.equal(watchlistModel({ guide, entries: [saved[1]], alerts, now: NOW + 86400000 }).watches[0].state, 'possible', 'an offer seen a day ago no longer confirms');
+assert.deepEqual([unseen.state, unseen.status, unseen.tone, unseen.shown], ['hit', '€3.50 (11%) below, any condition', 'good', '€29.50']);
+assert.deepEqual([unseen.seen, unseen.hit], [false, '']);
+// An offer that was read counts for 24 hours, a guide day for 36.
+const later = hours => { const row = watchlistModel({ guide, entries: [saved[1]], alerts, now: NOW + hours * 3600000 }).watches[0]; return [row.state, row.status]; };
+assert.deepEqual(later(0), ['hit', 'Offer seen: €0.50 (2%) below']);
+assert.deepEqual(later(48), ['watching', 'Was €0.50 (2%) below'], 'old prices are no price hit');
+assert.equal(watchlistModel({ guide, entries: [{ ...saved[1], targetCents: 2900 }], alerts, now: NOW }).watches[0].state, 'watching', 'your price was lowered since the offer was compared');
 assert.equal(trendNote(28.5, 34.15), '', '17% apart is normal');
 assert.match(trendNote(45.99, 15.34), /200% over the trend price.*out of date/);
 assert.match(trendNote(10, 20), /50% under the trend price.*condition or another language/);

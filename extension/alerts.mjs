@@ -35,8 +35,7 @@ async function command(action) {
       article.id = item.id;
       append(article, "h2", item.cardName + " · " + item.finish);
       append(article, "p", alertText(item));
-      append(article, "small", "Observed " + new Date(item.observedAt).toLocaleString() +
-        " · Target €" + (item.targetCents / 100).toFixed(2));
+      append(article, "small", "Observed " + new Date(item.observedAt).toLocaleString());
       const controls = document.createElement("div");
       if (!item.acknowledged) append(controls, "button", "Mark read", { type: "acknowledge", id: item.id });
       if (!state.muted.includes(item.ruleId)) append(controls, "button", "Mute this watch", { type: "mute", ruleId: item.ruleId, value: true });

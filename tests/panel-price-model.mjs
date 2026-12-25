@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { watchlistModel } from '../src/panel-watchlist.mjs?v=20261225z2';
-import { priceViewModel, watchChart, guideModel, withToday, metacardByName, printingNames, watchFor } from '../src/panel-price-model.mjs?v=20261225z2';
+import { priceViewModel, watchChart, guideModel, withToday, metacardByName, printingIds, printingNames, watchFor } from '../src/panel-price-model.mjs?v=20261225z2';
 
 const DAY = 86400000;
 const days = Array.from({ length: 95 }, (_, i) => new Date(Date.parse('2026-09-22') + i * DAY).toISOString().slice(0, 10));
@@ -124,6 +124,32 @@ assert.equal(watchFor([{ ...watch, printing: { metacardId: '500' } }], ['1', '2'
     assert.equal(seen.offers, `offers from ${row.low}`);
     assert.equal(seen.chart.values.at(-1).toFixed(2), row.trend.slice(1), 'the line is of that printing');
   }
+}
+
+// A watch on a collector edition: the row, the Price Guide list and the price view show its own price
+// (audit of 25 Dec 2026: 6.00 € in the row, "Unknown" in the list, 10.00 € of another printing in the view).
+{
+  const products = [[21, 1], [22, 2], [23, 61]].map(([idProduct, idExpansion]) => ({ idProduct, name: 'Invented Lotus', idExpansion, idMetacard: 700 }));
+  const priceOf = { 21: 10, 22: 14, 23: 6 };
+  const withCollector = compactPriceGuide({ savedAt: Date.parse(today),
+    priceGuide: { createdAt: `${today}T02:00:00+0100`, priceGuides: [21, 22, 23].map(idProduct => ({ idProduct, low: priceOf[idProduct] - 1, trend: priceOf[idProduct], ...(idProduct === 23 ? { 'low-foil': 50, 'trend-foil': 60 } : {}) })) },
+    productList: { createdAt: `${today}T02:00:00+0100`, products } });
+  const past = { days: [...days], cards: Object.fromEntries([21, 22, 23].map(id => [id, { normal: { trend: days.map((_, i) => priceOf[id] - (i < 80 ? 1 : 0)), low: days.map(() => null) } }])) };
+  const collector = { ...watch, filters: {}, printing: { productId: '23' } };
+  const at = over => view({ guide: withCollector, metacardId: '700', name: 'Invented Lotus', history: past, entries: [collector], ...over });
+  const row = watchlistModel({ guide: withCollector, entries: [collector] }).watches[0];
+  const listed = guideModel({ guide: withCollector, entries: [collector], history: past }).watched[0];
+  const seen = at({ scope: '23', opened: '23' });
+  assert.deepEqual([row.trend, listed.price, seen.price], ['€6.00', '€6.00', '€6.00']);
+  assert.deepEqual([listed.change, seen.scope, seen.offers, seen.watched, seen.foil, seen.chart.values.at(-1), seen.chart.own], ['+€1.00', '23', 'offers from €5.00', 'w', true, 6, 25]);
+  assert.equal(watchChart(withCollector, collector, past).values.at(-1), 6);
+  assert.deepEqual(seen.options.map(([id]) => id), ['any', '21', '22', '23']);
+  assert.match(seen.options[3][1], /Collectors' Edition/);
+  // It stays in the choice, and never counts as a cheaper copy of the card.
+  const all = at({ opened: '23' });
+  assert.deepEqual([all.price, all.options[0][1], all.options.at(-1)[0], all.printings.map(item => item.id), all.chart.own], ['€10.00', 'Cheapest of 2 printings', '23', ['21', '22'], null]);
+  assert.deepEqual([at({}).options.map(([id]) => id), at({}).foil], [['any', '21', '22'], false], 'opened from the search: not offered');
+  assert.deepEqual([printingIds(withCollector, '700'), printingIds(withCollector, '700', '23'), printingIds(withCollector, '700', '1')], [[21, 22], [21, 22, 23], [21, 22]], 'its history is read too');
 }
 
 // The small chart of a watch.

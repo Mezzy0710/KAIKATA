@@ -7,6 +7,7 @@ import { hasCardNames } from './price-guide.mjs';
 import { createGuideStore } from './guide-store.mjs';
 import { describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { createdAtMs } from './price-files.mjs';
+import { GUIDE_MAX_AGE_MS, priceHit } from './price-hit.mjs';
 import { dataAge } from './panel-home.mjs?v=20261225z2';
 import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225z2';
 import { initShockEmails } from './panel-shock-emails.mjs';
@@ -92,23 +93,7 @@ export function formHint(guide, form, alerts) {
   const prices = form.metacardId && (form.printing === 'any' || form.productId)
     ? guidePrices(guide, form.printing === 'one' ? { productId: form.productId } : { metacardId: form.metacardId }, form.finish === 'foil') : null;
   const now = prices ? `Trend now ${panelMoney(prices.trend)} · lowest ${panelMoney(prices.low)}${form.printing === 'any' ? ' (cheapest printing)' : ''}. ` : '';
-  if (form.printing === 'any') return `${now}Prices show here. Price hits need one printing for now.`;
   return `${now}Price hits show here${alerts?.enabled ? ' and as a Chrome notification.' : '. Chrome notifications are off.'}`;
-}
-
-// The cheapest seller offer seen in the last 24 hours that meets the watch. Only such an offer
-// confirms a price: the daily guide knows neither condition nor language.
-function seenOffer(ruleId, alerts, now) {
-  const prices = Object.entries(alerts?.crossings || {}).flatMap(([key, item]) => {
-    if (item.ruleId !== ruleId || !item.below || item.observedAt > now || now - item.observedAt >= 86400000) return [];
-    let kind, article;
-    try { [, kind, article] = JSON.parse(key); } catch { return []; }
-    if (kind !== 'offer') return [];
-    // Crossings saved before the price was stored: take it from the history.
-    const cents = item.unitCents ?? (alerts.history || []).find(entry => entry.ruleId === ruleId && entry.articleId === article)?.unitCents;
-    return Number.isFinite(cents) ? [cents] : [];
-  });
-  return prices.length ? Math.min(...prices) / 100 : null;
 }
 
 // Why the lowest offer and the trend can be far apart, as far as the daily guide lets us say.
@@ -147,19 +132,20 @@ export function priceHistoryLine({ state, share, firstDay, lastDay, missing, pro
 
 export function watchlistModel({ guide = null, entries = [], alerts = null, loading = false, error = '', deleting = '', formOpen = false, editing = '', history = null, now = Date.now() } = {}) {
   const info = describePriceGuide(guide, now);
-  const order = { hit: 0, possible: 1, watching: 2, paused: 3 };
+  const order = { hit: 0, watching: 1, paused: 2 };
+  // Prices from an older day are still shown, but they are no price hit any more.
+  const old = now - createdAtMs(guide?.priceGuideCreatedAt) >= GUIDE_MAX_AGE_MS;
   const watches = entries.map(entry => {
     const { low, trend, productId } = guidePrices(guide, entry.printing, entry.finish === 'foil');
     const target = entry.targetCents / 100, any = !entry.printing.productId, delivered = entry.targetBasis === 'delivered';
-    const offer = delivered || entry.paused ? null : seenOffer(entry.id, alerts, now);
-    const price = offer ?? low;
-    // A delivered total for several copies cannot be compared with the price of one card.
-    const reached = !delivered && price !== null && Math.round(price * 100) <= entry.targetCents;
-    const state = entry.paused ? 'paused' : offer !== null ? 'hit' : reached ? 'possible' : 'watching';
-    const latest = state === 'hit' && (alerts?.history || []).filter(item => item.ruleId === entry.id && item.kind === 'offer').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || b.observedAt - a.observedAt)[0];
+    const hit = priceHit(entry, { guide, alerts, now });
+    const price = hit ? hit.unitCents / 100 : low;
+    const state = entry.paused ? 'paused' : hit ? 'hit' : 'watching';
+    const latest = hit?.seen && (alerts?.history || []).filter(item => item.ruleId === entry.id && item.kind === 'offer').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || b.observedAt - a.observedAt)[0];
     const gap = delivered || price === null ? '' : priceGap(price, entry.targetCents);
     const status = state === 'paused' ? ['Paused', gap].filter(Boolean).join(' · ')
-      : state === 'hit' ? `Offer seen: ${gap}` : state === 'possible' ? `Possibly ${gap}` : gap.replace(/^at/, 'At');
+      : hit ? (hit.seen ? `Offer seen: ${gap}` : `${gap.replace(/^at/, 'At')}, any condition`)
+        : gap && old ? `Was ${gap}` : gap.replace(/^at/, 'At');
     const printed = setName(lookupFor(guide)?.productFor(productId)?.idExpansion);
     const set = !any && (printed || entry.printing.expansion);
     const limit = delivered ? `${panelMoney(target)} delivered for ${entry.quantity}` : panelMoney(target);
@@ -168,8 +154,8 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
       condition: entry.filters.condition || '',
       sub: [`Below ${limit}`, entry.filters.language || 'Any language',
         any ? 'Any printing' : set || 'One printing', entry.finish === 'foil' && 'Foil'].filter(Boolean).join(' · '),
-      low: panelMoney(low), trend: panelMoney(trend), apart: trendNote(low, trend), shown: panelMoney(price), reached,
-      tone: state === 'hit' ? 'good' : state === 'possible' ? 'warn' : '',
+      low: panelMoney(low), trend: panelMoney(trend), apart: trendNote(low, trend), shown: panelMoney(price), seen: Boolean(hit?.seen),
+      tone: hit ? 'good' : '',
       status,
       limit: `your price ${limit}`,
       bar: delivered || price === null ? null : Math.min(100, Math.round(price / target * MARK_AT)),
@@ -178,7 +164,7 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
       cheapestIn: any && productId ? printed || 'a set not named here' : '',
       chart: watchChart(guide, entry, history)
     };
-  }).sort((a, b) => order[a.state] - order[b.state]);
+  }).sort((a, b) => order[a.state] - order[b.state] || b.seen - a.seen);
   return {
     guide: {
       loaded: info.loaded, stale: info.stale, loading, names: hasCardNames(guide),
@@ -190,7 +176,7 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
   };
 }
 
-const STATES = { hit: ['bell', 'Price hit'], possible: ['bell', 'Possible price hit'], watching: ['eye', 'Watching'], paused: ['pause', 'Paused'] };
+const STATES = { hit: ['bell', 'Price hit'], watching: ['eye', 'Watching'], paused: ['pause', 'Paused'] };
 
 // Price against your own price. The words under the bar say the same, so the bar is decoration.
 function gauge(watch) {
@@ -224,7 +210,7 @@ function watchNode(watch, act, width) {
     [cameraButton({ productId: watch.productId, name: watch.name, set: watch.set, key: `watch-${watch.id}` }),
       el('span', `w-glyph${tone}`, icon(glyph), el('span', 'sr-only', words)),
       el('span', 'w-name', watch.url ? cardLink(watch) : watch.name, watch.condition && conditionPill(watch.condition)),
-      el('span', `w-low${tone}`, el('span', 'sr-only', watch.state === 'hit' ? 'Seen offer ' : 'Lowest price '), watch.shown),
+      el('span', `w-low${tone}`, el('span', 'sr-only', watch.seen ? 'Seen offer ' : 'Lowest price '), watch.shown),
       el('span', 'w-under', watch.bar === null ? null : gauge(watch), el('span', 'w-meta', el('span', `w-gap${tone}`, watch.status), el('span', '', watch.limit)))],
     [el('div', 'p-pad p-stack',
       watch.chart && chartNode(watch.chart, width, `watch-chart-${watch.id}`),
@@ -233,9 +219,9 @@ function watchNode(watch, act, width) {
         el('span', '', `${watch.condition && watch.condition !== 'M' ? 'or better · ' : ''}${watch.condition ? '' : 'Any condition · '}${watch.sub}`)),
       el('div', 'p-grid2', price('Lowest in price guide', watch.low), price('Trend price', watch.trend)),
       watch.apart && el('p', 'p-hint', watch.apart),
-      watch.state !== 'hit' && el('p', 'p-hint', watch.any
-        ? `Both prices are of the cheapest printing${watch.cheapestIn ? `, ${watch.cheapestIn}` : ''}. They cover any condition and language. KAIKATA can only confirm a price hit for one printing.`
-        : 'The daily guide shows the lowest price in any condition and language. A price hit is confirmed once KAIKATA sees a matching offer.'),
+      !watch.seen && el('p', 'p-hint', watch.any
+        ? `Both prices are of the cheapest printing${watch.cheapestIn ? `, ${watch.cheapestIn}` : ''}. They cover any condition and language. KAIKATA cannot check the offers of single sellers for a watch on any printing yet.`
+        : 'The daily guide shows the lowest price in any condition and language. When you read a seller who has it as you want it, this row says "Offer seen".'),
       watch.hit && alertBox('success', '', watch.hit), el('div', 'p-row', ...actions))]);
   node.className += ' w-row';
   node.dataset.panelWatch = watch.id;
@@ -436,8 +422,8 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
   async function loadHistory() {
     if (!prices || !hasCardNames(data.guide)) return;
     const lookup = lookupFor(data.guide);
-    const cards = data.entries.map(entry => entry.printing.metacardId || lookup.productFor(entry.printing.productId)?.idMetacard).filter(Boolean);
-    const ids = [...new Set(cards.flatMap(card => printingIds(data.guide, card)))];
+    const ids = [...new Set(data.entries.flatMap(({ printing }) =>
+      printingIds(data.guide, printing.metacardId || lookup.productFor(printing.productId)?.idMetacard, printing.productId || 'any')))];
     const key = JSON.stringify([ids, prices.status().lastDay, data.guide.priceGuideCreatedAt]);
     if (key === historyKey) return;
     historyKey = key;

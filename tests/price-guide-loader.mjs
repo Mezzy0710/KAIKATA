@@ -6,7 +6,7 @@ import {
   compactPriceGuide, describePriceGuide, downloadPriceGuide
 } from "../src/price-guide-loader.mjs";
 import { UNRESOLVED_LOOKUP_NOTE, resolvePendingForm, resolveWatchIntent } from "../src/watchlist-ui.mjs";
-import { evaluateWatchlistSignals } from "../src/watchlist-signals.mjs";
+import { guideOffer } from "../src/price-hit.mjs";
 import { updateAlerts } from "../src/watchlist-alerts.mjs";
 
 const NOW = Date.parse("2026-12-21T12:00:00Z");
@@ -140,8 +140,7 @@ assert.equal(describePriceGuide(cache, NOW + 3 * 86400000).stale, true);
 // the compact guide also drives price signals and alerts (not just the lookup)
 {
   const entry = { id: "w1", cardName: "Ancient Tomb", printing: { productId: "9040" }, finish: "nonfoil", quantity: 1, targetCents: 10000, targetBasis: "unit", filters: {}, paused: false };
-  const signals = evaluateWatchlistSignals([entry], { cache, lookup: createPriceGuideLookup(cache), freshness: "fresh" }, { now: NOW });
-  assert.equal(signals.entries[0].metrics.find((m) => m.metric === "low")?.valueCents, 9000);
+  assert.equal(guideOffer(entry, cache, NOW).unitCents, 9000);
   const { added } = updateAlerts({ schemaVersion: 1, enabled: true, muted: [], history: [], crossings: {} }, [entry], cache, {}, NOW);
   assert.ok(added.length > 0, "alerts read the compact guide");
 }

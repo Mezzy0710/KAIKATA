@@ -74,7 +74,7 @@ Checked against `main` at 3.2.0 (commit 804fe85) during the audit of roadmap ste
 - The figure beside a swap is often not what the press does (never too low, up to 22 € too high).
 - "Done" and "Check out" can come from a cart reading that is older than later additions.
 - A planned article whose price moved may not be recognized in the cart, which would lead to a duplicate (needs a live check).
-- Watchlist: "price hit" means three different things across notification, Home and row; a collector-edition watch shows three prices; editing a watch alerts again the same day; muting during a drop swallows the alert for good.
+- (Solved after 3.2.2: one meaning of "price hit" for alert, Home and row; a collector-edition watch shows its own price everywhere; only a changed price or condition alerts again the same day; unmuting alerts if the price is still a hit.)
 - Tests that cannot fail: `optimizer-exhaustive.mjs` compares the exhaustive search with itself; the "finished cart" case of `plan-hold.mjs`; no Node test covers `KAIKATA_FIND_OFFER`.
 
 **Only a check in a real browser on live Cardmarket can confirm:**
@@ -114,7 +114,7 @@ Read AGENTS.md, CLAUDE.md and E9 in docs/overhaul-backlog.md. Check the current 
 
 A1 foundation is implemented in `src/watchlist.mjs` with persistence and validation tests in `tests/watchlist.mjs`. A1b adds the modular management view and Cardmarket Wants/product-page entry points in `src/watchlist-ui.mjs` and `extension/watchlist-content.js`. It keeps the A1 saved rule contract and does not add alerts, price ingestion or optimizer behavior.
 
-A2 is implemented in `src/watchlist-signals.mjs`. It reuses Step 9's cache and lookup, requests exact watched product ids, and returns per-entry threshold outcomes with guide date and freshness. Paused rules, delivered-total targets, stale data, unknown dates, and missing or zero metrics cannot trigger. These are aggregate market signals; seller filters and delivered costs remain unsupported until later work.
+A2 is `guideOffer` in `src/price-hit.mjs` (until 25 Dec 2026: `src/watchlist-signals.mjs`). Paused rules, delivered-total targets, stale data, unknown dates, and missing or zero prices cannot trigger; the trend never does. These are aggregate market signals; seller filters and delivered costs remain unsupported until later work.
 
 ## How to use the prompts
 

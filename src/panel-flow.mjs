@@ -105,7 +105,7 @@ function readGuide() {
 async function refreshHomeData() {
   await (guideRead || readGuide());
   try {
-    const data = await loadHomeData(host.storage);
+    const data = await loadHomeData(host.storage, guideMeta);
     ({ watchSummary } = data);
     watchlist?.update({ guide: guideMeta, entries: data.entries, alerts: data.alerts });
     priceGuide?.update({ guide: guideMeta, entries: data.entries });

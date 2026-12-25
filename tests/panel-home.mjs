@@ -70,12 +70,13 @@ assert.equal(suggestedTile('product'), 'watchlist');
 assert.equal(suggestedTile({ type: 'other', url: 'https://www.cardmarket.com/en/Magic/Products/Singles/Test' }), 'watchlist');
 assert.equal(suggestedTile({ type: 'other', url: 'https://evil.example/Products/Test' }), null);
 assert.equal(suggestedTile('other'), null);
-// Hit count is live, deduplicated by active rule; expired observations do not inflate it.
+// Hit count is live, one per active watch; an offer read more than a day ago does not count.
+const offerKey = (rule, article) => JSON.stringify([rule, 'offer', article]);
 const entry = { id: 'a', cardName: 'Test', printing: { productId: '1' }, finish: 'nonfoil', quantity: 1, targetCents: 100, targetBasis: 'unit', filters: {}, paused: false, createdAt: new Date(now).toISOString(), updatedAt: new Date(now).toISOString() };
-const data = { kaikataWatchlistV1: { schemaVersion: 1, entries: [entry, { ...entry, id: 'b', printing: { productId: '2' }, paused: true }] }, kaikataWatchAlertsV1: { crossings: { one: { ruleId: 'a', below: true, observedAt: now }, duplicate: { ruleId: 'a', below: true, observedAt: now }, paused: { ruleId: 'b', below: true, observedAt: now }, deleted: { ruleId: 'c', below: true, observedAt: now } } } };
+const data = { kaikataWatchlistV1: { schemaVersion: 1, entries: [entry, { ...entry, id: 'b', printing: { productId: '2' }, paused: true }] }, kaikataWatchAlertsV1: { crossings: Object.fromEntries([['a', '1'], ['a', '2'], ['b', '3'], ['c', '4']].map(([ruleId, article]) => [offerKey(ruleId, article), { ruleId, below: true, unitCents: 90, observedAt: now }])) } };
 const storage = { set: async () => {}, get: async keys => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map(key => [key, data[key]])) };
-assert.deepEqual((await loadHomeData(storage, now)).watchSummary, { watches: 2, hits: 1 });
-assert.equal((await loadHomeData(storage, now + 86400000)).watchSummary.hits, 0);
+assert.deepEqual((await loadHomeData(storage, null, now)).watchSummary, { watches: 2, hits: 1 });
+assert.equal((await loadHomeData(storage, null, now + 86400000)).watchSummary.hits, 0);
 data.kaikataWatchAlertsV1 = { crossings: { [JSON.stringify(['a', 'guide', 'trend'])]: { ruleId: 'a', below: true, observedAt: now } } };
-assert.equal((await loadHomeData(storage, now)).watchSummary.hits, 0, 'a trend alone is no price hit');
+assert.equal((await loadHomeData(storage, null, now)).watchSummary.hits, 0, 'a trend alone is no price hit');
 console.log('panel-home: flow statuses, completion, counts, ages, page suggestions, live storage passed');
