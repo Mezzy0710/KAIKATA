@@ -167,13 +167,13 @@ export function mountView(root, model, build) {
   return true;
 }
 
-// Links stay in the user's own language and game: ".../en/Magic/<path>".
+// Links keep the user's game and are always English, the only language KAIKATA reads: ".../en/Magic/<path>".
 export function cardmarketUrl(path, ...known) {
   for (const value of known) {
     try {
       const url = new URL(value);
-      const prefix = url.pathname.match(/^\/[a-z]{2}\/[A-Za-z]+(?=\/)/)?.[0];
-      if (url.protocol === 'https:' && /(^|\.)cardmarket\.com$/i.test(url.hostname) && prefix) return `https://www.cardmarket.com${prefix}/${path}`;
+      const game = url.pathname.match(/^\/[a-z]{2}\/([A-Za-z]+)(?=\/)/)?.[1];
+      if (url.protocol === 'https:' && /(^|\.)cardmarket\.com$/i.test(url.hostname) && game) return `https://www.cardmarket.com/en/${game}/${path}`;
     } catch { /* not a URL */ }
   }
   return `https://www.cardmarket.com/en/Magic/${path}`;

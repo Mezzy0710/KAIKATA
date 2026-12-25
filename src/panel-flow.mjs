@@ -4,7 +4,7 @@ import { state, elements, ui } from "./app-context.mjs?v=20261225z2";
 import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225z2";
 import { initPanelCaptures } from "./panel-captures.mjs?v=20261225z2";
 import { createSaver, createStore } from "./store.mjs?v=20261225z2";
-import { detectPageType } from "./page-type.mjs?v=20261225z2";
+import { detectPageType, englishUrl } from "./page-type.mjs?v=20261225z2";
 import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225z2";
 import { runPlan } from "./optimize-run.mjs?v=20261225z2";
 import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225z2";
@@ -31,7 +31,7 @@ import {
 } from "./panel-steps.mjs?v=20261225z2";
 import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225z2";
 import { buildHold, planBase } from "./plan-hold.mjs?v=20261225z2";
-import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261225z2";
+import { alertBox, button, cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261225z2";
 import { initPanelTheme } from "./panel-theme.mjs?v=20261225z2";
 import { initCardPictures } from "./panel-card-picture.mjs?v=20261225z2";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225z2";
@@ -414,7 +414,7 @@ async function checkCart() {
   const result = await stepViews.whileReading(() => host.checkActiveCart(storedPlan));
   if (!result) return null;
   if (result.ok) checkRecord = result.progress;
-  else stepViews.notice = { tone: "danger", text: result.code === "no-script" || !result.error ? "The cart page did not answer. Reload it on Cardmarket and read it again." : result.error };
+  else if (result.code !== "language") stepViews.notice = { tone: "danger", text: result.code === "no-script" || !result.error ? "The cart page did not answer. Reload it on Cardmarket and read it again." : result.error };
   renderPanelSteps();
   return result;
 }
@@ -423,7 +423,7 @@ async function checkCart() {
 async function planOpenCart() {
   const result = await stepViews.whileReading(() => host.readActiveCart());
   if (result?.ok) await clearPanelPlan(null, result.payload);
-  else if (result) stepViews.notice = { tone: "danger", text: result.error || "Could not read the cart." };
+  else if (result && result.code !== "language") stepViews.notice = { tone: "danger", text: result.error || "Could not read the cart." };
   renderPanelSteps();
 }
 
@@ -432,6 +432,7 @@ export async function readCartFromActivePage() {
   const result = await stepViews.whileReading(() => host.readActiveCart());
   if (!result) return null; // a read is already running
   if (!result.ok) {
+    if (result.code === "language") return result; // the banner above the steps says it
     // "Cardmarket page changed" must be loud: nothing was imported.
     stepViews.notice = { tone: "danger", text: result.error || "Could not read the cart." };
     renderPanelSteps();
@@ -595,6 +596,7 @@ export function renderPanelSteps() {
   renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view), pricesCreatedAt: guideMeta?.priceGuideCreatedAt }, { ...watchSummary, jumped: watchlist?.jumped() }, openFromHome);
   if (!stepViews.choices.pending()) for (const resolve of waitingForChoices.splice(0)) resolve();
   drawHeader();
+  drawLanguage();
   drawStepBar(steps, view, dispatchFlow, () => clearPanelPlan(lastRendered));
   drawActions(steps, view);
   for (const step of steps) drawCard(step, view);
@@ -608,6 +610,23 @@ function drawHeader() {
   const optimizing = !q('#optimizerView').classList.contains('hidden');
   q('#panelStepBar').hidden = !optimizing;
   q('#panelReset').hidden = !optimizing || !(state.parsed?.sellers?.length || planStored);
+}
+
+// The active tab shows a page KAIKATA cannot read: say so once, above the steps, with the way out.
+function drawLanguage() {
+  const box = q('#panelLanguage');
+  const url = activePage.type !== 'other' && englishUrl(activePage.url) ? activePage.url : '';
+  if (!box || box.dataset.url === url) return;
+  box.dataset.url = url;
+  box.hidden = !url;
+  if (!url) return box.replaceChildren();
+  const wizard = activePage.type === 'wizard' ? ' If the result is gone then, run the Shopping Wizard again.' : '';
+  box.replaceChildren(
+    alertBox('warning', 'This page is not in English.', `KAIKATA can only read Cardmarket in English.${wizard}`),
+    button('btn btn-outline btn-sm', 'Open in English', async () => {
+      const opened = await host.openInEnglish();
+      if (!opened.ok) setPanelMessage(opened.error);
+    }, 'open-english'));
 }
 
 function drawCard(step, view) {

@@ -1,3 +1,5 @@
+import { englishUrl } from './page-type.mjs?v=20261225z2';
+
 // Separate from cart/plan persistence: capture review must never alter a live seller walk.
 export const CAPTURES_KEY = 'kaikataPageCapturesV1';
 export const CAPTURE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -5,6 +7,7 @@ export const emptyCaptures = () => ({ schemaVersion: 1, selectedListId: '', list
 
 export function validCapture(capture, kind = capture?.kind) {
   if (capture?.schemaVersion !== 1 || capture.kind !== kind || !Number.isFinite(Date.parse(capture.capturedAt))) return false;
+  if (englishUrl(capture.sourceUrl)) return false; // read before KAIKATA refused other languages
   const data = capture.data;
   if (!data || !Array.isArray(data.warnings)) return false;
   return kind === 'wants-list'

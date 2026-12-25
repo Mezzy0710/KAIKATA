@@ -8,6 +8,8 @@
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
 import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225z2";
 
+import { englishUrl } from "./page-type.mjs?v=20261225z2";
+
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
 export const WATCH_INTENT_KEY = "kaikataWatchIntentV1";
 export const CANDIDATES_KEY = "cartforgeCandidatesV1";
@@ -283,6 +285,15 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     }
   }
 
+  // The language banner's button, on the user's press: the active tab's page in English.
+  async function openInEnglish() {
+    const { tabId, url } = await getActivePage();
+    const english = englishUrl(url);
+    if (tabId === null || tabId === undefined || !english) return { ok: false, code: "wrong-page", error: "This tab has no page to open in English." };
+    try { await chrome.tabs.update(tabId, { url: english }); return { ok: true }; }
+    catch { return { ok: false, code: "no-tab", error: "The page could not be opened. Change /de/ to /en/ in the address." }; }
+  }
+
   // Is the article on the seller page in that tab? The page marks and shows it; it presses nothing.
   async function findOffer(tabId, message) {
     for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -299,7 +310,8 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
   async function getOpenCapturePages() {
     const tabs = await chrome.tabs.query({ url: ["https://*.cardmarket.com/*"] });
     // Chrome puts long unused tabs to sleep: nobody answers there. They are read once they are loaded again.
-    return tabs.filter(tab => !tab.discarded && /\/Wants\/\d+(?:[/?#]|$)/i.test(tab.url || ""))
+    // A page in another language is not read either; the panel says so when its tab is the active one.
+    return tabs.filter(tab => !tab.discarded && !englishUrl(tab.url || "") && /\/Wants\/\d+(?:[/?#]|$)/i.test(tab.url || ""))
       .map(tab => ({ tabId: tab.id, url: tab.url }));
   }
 
@@ -410,6 +422,7 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     readActiveCart,
     checkActiveCart,
     openPage,
+    openInEnglish,
     findOffer,
     readCapturePage,
     getOpenCapturePages,
@@ -440,6 +453,7 @@ export function createWebHost() {
     readActiveCart: async () => unsupported,
     checkActiveCart: async () => unsupported,
     openPage: async () => unsupported,
+    openInEnglish: async () => unsupported,
     findOffer: async () => unsupported,
     readCapturePage: async () => unsupported,
     getOpenCapturePages: async () => [],

@@ -72,7 +72,7 @@ try {
     history.replaceState(null, '', '/en/Magic/Wants/90000001');
     window.__watchStored = null;
     window.chrome = { storage: { local: { set: async (value) => { window.__watchStored = value; } } }, runtime: { sendMessage: async () => ({ ok: true }) } };
-    for (const file of ['cartforge-wants-parser.js', 'watchlist-content.js']) (0, eval)(await (await fetch('/extension/' + file)).text());
+    for (const file of ['cartforge-language.js', 'cartforge-wants-parser.js', 'watchlist-content.js']) (0, eval)(await (await fetch('/extension/' + file)).text());
     const button = [...document.querySelectorAll('.kaikata-watch-button')].find(node => node.getAttribute('aria-label').includes('Hardened Scales'));
     if (!button) return 'button-missing';
     button.click(); await new Promise(r => setTimeout(r, 30));

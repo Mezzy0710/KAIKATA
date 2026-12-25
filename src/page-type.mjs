@@ -29,6 +29,16 @@ export function isCardmarketUrl(url) {
   }
 }
 
+// The same Cardmarket page in English, or "" when it already is (or is not a Cardmarket page). KAIKATA reads
+// no other language (extension/cartforge-language.js).
+export function englishUrl(url) {
+  const { language } = detectPageType(url);
+  if (!language || language === "en") return "";
+  const parsed = new URL(url);
+  parsed.pathname = parsed.pathname.replace(/^\/[a-z]{2}(?=\/|$)/i, "/en");
+  return parsed.href;
+}
+
 export function detectPageType(url) {
   if (!isCardmarketUrl(url)) return { ...OTHER };
   const segments = new URL(url).pathname.split("/").filter(Boolean).map((part) => decodeURIComponent(part));

@@ -32,9 +32,9 @@ for (const name of ["Jace, the Mind Sculptor", "Fire // Ice", "Sword of Dungeons
 const odd = new URL(sellerPageAddresses(row({ sellerDisplayName: "a/b?c d" }))[0]);
 assert.equal(odd.pathname, "/en/Magic/Users/a%2Fb%3Fc%20d/Offers/Singles", "a seller name never changes the path");
 
-// The second address holds the name alone; both keep the user's site language and never leave Cardmarket.
+// The second address holds the name alone; both are English, the only language KAIKATA reads, and never leave Cardmarket.
 const full = row({ cardName: "Swamp (V.2)", expansionId: "12", language: "German", conditionCode: "EX", foil: true });
 assert.deepEqual(Object.fromEntries(new URL(sellerPageAddresses(full)[1]).searchParams), { name: "Swamp", sortBy: "name_asc" });
-assert.ok(sellerPageAddresses(full, "", "https://www.cardmarket.com/de/Magic/ShoppingCart").every((url) => url.startsWith("https://www.cardmarket.com/de/Magic/Users/")));
+assert.ok(sellerPageAddresses(full, "", "https://www.cardmarket.com/de/Magic/ShoppingCart").every((url) => url.startsWith("https://www.cardmarket.com/en/Magic/Users/")));
 assert.ok(sellerPageAddresses(full, "https://evil.example/de/Magic/x").every((url) => url.startsWith("https://www.cardmarket.com/en/Magic/Users/")));
 console.log("✓ seller-page-address: conditions, languages, unknown values, versions and special characters");
