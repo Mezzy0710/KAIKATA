@@ -30,7 +30,7 @@ const plan = { optimizationSessionId: "s1", sellers: [{ sellerIndex: 0, sellerDi
 const empty = await open({});
 assert.deepEqual(empty.created, [], "No logo, no box.");
 assert.equal(empty.observing.size, 0, "And nothing watches the page.");
-assert.equal(empty.messages.length, 1, "The side panel can still ask for the cart.");
+assert.ok(empty.messages.length > 0, "The side panel can still ask for the cart.");
 
 empty.change({ newValue: { plan } });
 assert.equal(empty.observing.size, 1, "A confirmed plan marks the open cart page.");

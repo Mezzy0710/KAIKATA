@@ -3,6 +3,22 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.7.0
+
+KAIKATA fills your cart.
+
+New:
+
+- "Add 11 cards" on the Apply screen: KAIKATA adds the open cards of your plan to your real Cardmarket cart. It first says what will happen, and nothing changes before you say yes. It reads your cart, then adds one card at a time with pauses of 2 to 4 seconds, and checks each one.
+- "Remove 4 cards", once every new card is in: the same for the cards your plan no longer needs, with a question that names them.
+- It stops at a sold or dearer card, a login or security page, or anything it does not understand, and says why. "Stop" or closing the panel ends it after the current card. A press without a visible result is never repeated by itself.
+- It never checks out, never pays and never empties your cart.
+
+Changed:
+
+- After a Shopping Wizard run, KAIKATA adds the unchanged cards one by one, too. Adding the whole result with Cardmarket's own button is faster and still possible: "Open the Wizard result".
+- The last copy of an offer is recognized as added on the seller's page when your cart grew by exactly that copy.
+
 ## 3.6.1
 
 Gone:

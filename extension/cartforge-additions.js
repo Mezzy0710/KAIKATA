@@ -9,15 +9,16 @@
   function snapshot(doc) {
     const cart = doc.querySelector("#cart");
     const badge = cart?.querySelector(".main-nav-badge");
-    const stock = {};
+    const stock = {}, rows = [];
     doc.querySelectorAll('[id^="stockRow"]').forEach((row) => {
       const id = row.id.match(/^stockRow(\d+)$/)?.[1];
       const count = row.querySelector(".amount-container.d-none .item-count")
         || row.querySelector(".amount-container .item-count");
+      if (id) rows.push(id);
       if (id && count && /^\d+$/.test(count.textContent.trim())) stock[id] = Number(count.textContent.trim());
     });
     return { cartCount: badge ? Number(badge.textContent.trim()) || 0 : 0,
-      cartValue: euro(cart?.textContent), stock };
+      cartValue: euro(cart?.textContent), stock, rows };
   }
 
   function confirmed(before, after, requested) {
@@ -26,6 +27,10 @@
     const changes = requested.map(({ articleId, quantity }) => {
       const previous = before.stock[String(articleId)];
       const current = after.stock[String(articleId)];
+      // Cardmarket takes a row off the page with its last copy. That alone could be another buyer, so the cart
+      // has to have grown by exactly the copies of this one request.
+      if (requested.length === 1 && previous === Number(quantity) && Array.isArray(after.rows) && !after.rows.includes(String(articleId))
+        && after.cartCount - before.cartCount === previous) return { articleId: String(articleId), quantity: previous };
       // The page can replace or hide a row while an add request is in flight.
       // A missing count says nothing about whether Cardmarket accepted that article.
       if (!Number.isSafeInteger(previous) || !Number.isSafeInteger(current)) return { articleId: String(articleId), quantity: 0 };

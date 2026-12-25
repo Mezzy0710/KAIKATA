@@ -1,9 +1,9 @@
 // The Apply screen: the pure model (order, states, next press), the two progress records behind it, the
 // search for an offer on the seller's page, and the DOM on a tiny fake document.
 import assert from "node:assert/strict";
-import { applyStepModel, drawApplyStep, wizardAddress } from "../src/panel-step-apply.mjs?v=20261225m5";
-import { cartRecord, correctedAdditions, planProgress } from "../src/plan-progress.mjs?v=20261225m5";
-import { createOfferSearch, judgeOffer } from "../src/offer-search.mjs?v=20261225m5";
+import { applyStepModel, drawApplyStep, wizardAddress } from "../src/panel-step-apply.mjs?v=20261225m6";
+import { cartRecord, correctedAdditions, planProgress } from "../src/plan-progress.mjs?v=20261225m6";
+import { createOfferSearch, judgeOffer } from "../src/offer-search.mjs?v=20261225m6";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const sellers = [{ sellerIndex: 0, sellerDisplayName: "Seller01", decision: "keep" }, { sellerIndex: 1, sellerDisplayName: "Seller02", decision: "keep" },
@@ -33,25 +33,26 @@ const states = (one) => Object.fromEntries(one.groups.flatMap((group) => group.b
     ["add", "from the seller", [["Seller02", "0 of 2", true], ["Seller03", "0 of 1", false]]],
     ["rem", "once the new ones are in", [["Seller01", "0 of 1", false], ["Seller09", "0 of 1", false]]]]);
   assert.deepEqual(states(one), { "add:Arcane Signet": "Show", "add:Command Tower": "Show", "add:Island": "Show", "rem:Swamp": "Show (later)", "rem:Forest": "Show (later)" });
-  assert.deepEqual([one.primary.label, one.primary.action, one.primary.index], ["Show Arcane Signet", "show", 3]);
+  assert.deepEqual([one.primary.label, one.primary.action, one.primary.kind], ["Add 3 cards", "press-ask", "add"]);
+  assert.deepEqual([one.primary.skip.label, one.primary.skip.action, one.primary.skip.index], ["Show Arcane Signet, I add it myself", "show", 3], "by hand stays possible");
 
   // One of two copies is in: the card stays open and is not done.
   one = model(cartPlan, added({ 11: 1 }), null, page("other"));
   assert.deepEqual([one.left, one.done, one.groups[0].blocks[0].rows[0].part], [5, 0, "1 of 2 in your cart"]);
   one = model(cartPlan, added({ 11: 2 }), null, page("other"));
-  assert.deepEqual([one.left, one.done, states(one)["add:Arcane Signet"], one.primary.label], [4, 1, "In cart", "Show Command Tower"]);
+  assert.deepEqual([one.left, one.done, states(one)["add:Arcane Signet"], one.primary.label, one.primary.skip.index], [4, 1, "In cart", "Add 2 cards", 4]);
   // The seller whose page is open goes on.
   one = model(cartPlan, null, null, page("seller-offers", { seller: "seller03" }));
-  assert.equal(one.primary.label, "Show Island");
+  assert.match(one.primary.skip.label, /^Show Island/);
 
   // Every new card is in: now the removals, on the cart page.
   const allIn = added({ 11: 2, 12: 1, 13: 1 });
   one = model(cartPlan, allIn, null, page("seller-offers", { seller: "seller03" }));
-  assert.deepEqual([states(one)["rem:Swamp"], states(one)["rem:Forest"], one.primary.label, one.primary.action, one.primary.note], ["Show", "Show", "Open your cart", "open-cart", "Remove 2 marked cards there"]);
+  assert.deepEqual([states(one)["rem:Swamp"], states(one)["rem:Forest"], one.primary.label, one.primary.action, one.primary.kind, one.primary.skip.action], ["Show", "Show", "Remove 2 cards", "press-ask", "remove", "open-cart"]);
   assert.equal(one.groups[1].blocks[0].current, true);
   assert.equal(one.groups[1].blocks[0].rows[0].part, "keep 1 of 3");
   one = model(cartPlan, allIn, seen([[0, 1], [1, 3], [2, 2], [3, 2], [4, 1], [5, 1]], 9), page("cart"));
-  assert.deepEqual([one.primary.action, one.primary.outline, states(one)["rem:Swamp"]], ["check-cart", true, ""], "the marks are on that page");
+  assert.deepEqual([one.primary.action, one.primary.skip.action, states(one)["rem:Swamp"]], ["press-ask", "check-cart", ""], "the marks are on that page");
   one = model(cartPlan, allIn, seen([[0, 1], [1, 1], [2, 2], [3, 2], [4, 1], [5, 1]], 9), page("cart"));
   assert.deepEqual([one.left, one.done, states(one)["rem:Swamp"]], [1, 4, "Removed"]);
   one = model(cartPlan, allIn, seen([[0, 1], [1, 1], [3, 2], [4, 1], [5, 1]], 9), page("cart"));
@@ -62,21 +63,23 @@ const states = (one) => Object.fromEntries(one.groups.flatMap((group) => group.b
 {
   let one = model(wizardPlan, null, null, page("other"));
   assert.deepEqual([one.left, one.labels.join(), one.groups.map((group) => group.id).join()], [5, "cards to add,in your cart", "wiz,add"]);
-  assert.deepEqual(one.untick.map((card) => card.name), ["Forest"]);
-  assert.deepEqual([one.primary.action, one.primary.skip.action], ["open-wizard", "open-cart"]);
+  assert.deepEqual(one.untick, [], "nothing to untick while KAIKATA adds the cards");
+  assert.deepEqual(model(wizardPlan, null, null, page("wizard")).untick.map((card) => card.name), ["Forest"]);
+  assert.deepEqual([one.primary.action, one.primary.label, one.primary.skip.action], ["press-ask", "Add 5 cards", "open-wizard"]);
   assert.ok(Object.values(states(one)).every((word) => word === ""), "first the Wizard result");
   assert.equal(model(wizardPlan, null, null, page("wizard")).primary.action, "open-cart");
-  assert.equal(model(wizardPlan, null, seen([]), page("cart")).primary.action, "check-cart");
+  assert.equal(model(wizardPlan, null, null, page("wizard")).primary.skip.action, "press-ask");
+  assert.equal(model(wizardPlan, null, seen([]), page("cart")).primary.action, "press-ask");
   one = model(wizardPlan, null, seen([[0, 1], [1, 2]]), page("cart"));
-  assert.deepEqual([one.left, one.done, one.untick.length, one.primary.label, one.groups[0].blocks[0].finished], [3, 2, 0, "Show Arcane Signet", 2]);
+  assert.deepEqual([one.left, one.done, one.untick.length, one.primary.label, one.groups[0].blocks[0].finished], [3, 2, 0, "Add 3 cards", 2]);
   // Forgot to untick a card: it is a removal, and it waits.
   one = model(wizardPlan, null, seen([[0, 1], [1, 2], [2, 1]]), page("cart"));
   assert.deepEqual([one.groups.at(-1).id, one.groups.at(-1).hint, one.left, one.labels[0]], ["rem", "once the new ones are in", 4, "changes left"]);
   // The Wizard could not add one: it is offered like any other card.
   one = model(wizardPlan, added({ 11: 2, 12: 1, 13: 1 }), seen([[0, 1]]), page("other"));
-  assert.deepEqual([states(one)["wiz:Swamp"], one.primary.label, one.primary.index], ["Show", "Show Swamp", 1]);
+  assert.deepEqual([states(one)["wiz:Swamp"], one.primary.label, one.primary.skip.index], ["Show", "Add 1 card", 1]);
   assert.equal(one.groups[0].blocks[0].waits, false, "the block with the open card is open");
-  assert.equal(model({ ...cartPlan, rows: [add(1, "Nykthos, Shrine to Nyx", "20")] }, null, null, page("other")).primary.label, "Show Nykthos");
+  assert.equal(model({ ...cartPlan, rows: [add(1, "Nykthos, Shrine to Nyx", "20")] }, null, null, page("other")).primary.skip.label, "Show Nykthos, I add it myself");
   one = model(wizardPlan, added({ 11: 2, 12: 1, 13: 1 }), seen([[0, 1], [1, 2]]), page("seller-offers"));
   assert.equal(one.mode, "done");
   assert.equal(wizardAddress(wizardPlan), wizardPlan.sourceUrl);
@@ -101,15 +104,30 @@ const states = (one) => Object.fromEntries(one.groups.flatMap((group) => group.b
   let one = at({ state: "opening" });
   assert.deepEqual([one.primary.disabled, states(one)["add:Arcane Signet"], states(one)["add:Island"]], [true, "Opening", "Show (later)"]);
   one = at({ state: "found" });
-  assert.deepEqual([states(one)["add:Arcane Signet"], one.primary.action, one.primary.outline, one.primary.skip.label, one.primary.skip.index], ["Page open", "open-cart", true, "Go on with Command Tower", 4], "the press on the page is the user's");
-  assert.equal(at({ state: "found" }, page("other")).primary.label, "Show Arcane Signet", "that page is not in front any more");
+  assert.deepEqual([states(one)["add:Arcane Signet"], one.primary.action, one.primary.outline, one.primary.skip.label, one.primary.skip.action], ["Page open", "open-cart", true, "Let KAIKATA add 3 cards", "press-ask"], "the press on the page is the user's");
+  assert.equal(at({ state: "found" }, page("other")).primary.skip.label, "Show Arcane Signet, I add it myself", "that page is not in front any more");
   assert.equal(at({ state: "in-cart?" }).primary.label, "Check my cart");
   // The one copy that was left is in: the offer has no more.
   one = model(cartPlan, added({ 11: 1 }), null, { search: { index: 3, state: "fewer", available: 1, left: 2 }, ...page("seller-offers") });
   assert.deepEqual([states(one)["add:Arcane Signet"], one.primary.note], ["No more", "The seller has no more copies of Arcane Signet"]);
   // A card that reached the cart is done, whatever an older search said.
   one = model(cartPlan, added({ 11: 2 }), null, { search: { index: 3, state: "sold" }, ...page("other") });
-  assert.deepEqual([states(one)["add:Arcane Signet"], one.primary.label], ["In cart", "Show Command Tower"]);
+  assert.deepEqual([states(one)["add:Arcane Signet"], one.primary.skip.index], ["In cart", 4]);
+}
+
+// ── while KAIKATA changes the cart (cart-press.mjs) ─────────────────────────────────────────
+{
+  const run = { kind: "add", sessionId: "s1", total: 3, at: 1, row: 4, step: "pressing", stopping: false };
+  let one = model(cartPlan, added({ 11: 2 }), null, { press: run, ...page("seller-offers", { seller: "seller02" }) });
+  assert.deepEqual([one.primary.label, one.primary.action, one.primary.note], ["Stop", "press-stop", "Adding 2 of 3. Keep this panel open"]);
+  assert.deepEqual([states(one)["add:Command Tower"], states(one)["add:Island"], one.newPlan], ["Adding", "Show (later)", false], "one card at a time, nothing else can be pressed");
+  one = model(cartPlan, null, null, { press: { ...run, stopping: true } });
+  assert.deepEqual([one.primary.label, one.primary.disabled], ["Stopping…", true]);
+  assert.equal(model(cartPlan, null, null, { press: { ...run, row: null, step: "cart" } }).primary.note, "Reading your cart first");
+  one = model(cartPlan, null, seen([[0, 1], [1, 3], [2, 2], [3, 2], [4, 1], [5, 1]], 9), { press: { ...run, kind: "remove", row: 2, at: 0, total: 2 }, ...page("cart") });
+  assert.deepEqual([states(one)["rem:Forest"], one.primary.note], ["Removing", "Removing 1 of 2. Keep this panel open"]);
+  one = model(cartPlan, null, seen([[0, 1], [1, 1], [3, 2], [4, 1], [5, 1]], 9), { press: run, ...page("cart") });
+  assert.equal(one.primary.action, "press-stop", "finished only when the run is over");
 }
 
 // ── what else can be in the way ────────────────────────────────────────────────────────────
@@ -131,7 +149,7 @@ const states = (one) => Object.fromEntries(one.groups.flatMap((group) => group.b
   }
   // A planned card left the cart: it is missing, and removals wait for it.
   one = model(cartPlan, null, seen([[1, 1], [2, 2], [3, 2], [4, 1], [5, 1]], 9), page("other"));
-  assert.deepEqual([one.groups.map((group) => group.id).join(), states(one)["back:Sol Ring"], states(one)["rem:Forest"], one.primary.label], ["add,back,rem", "Show", "Show (later)", "Show Sol Ring"]);
+  assert.deepEqual([one.groups.map((group) => group.id).join(), states(one)["back:Sol Ring"], states(one)["rem:Forest"], one.primary.label], ["add,back,rem", "Show", "Show (later)", "Add 1 card"]);
   // Nothing left by the seller pages, but the cart itself was not read for this plan.
   const adds = { ...cartPlan, rows: cartPlan.rows.map((one) => ({ ...one, selectedQuantity: one.decision === "add" ? one.selectedQuantity : one.quantity, decision: one.decision === "add" ? "add" : "selected" })) };
   one = model(adds, added({ 11: 2, 12: 1, 13: 1 }), null, page("other"));
@@ -218,7 +236,7 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
   const open = root.querySelectorAll("details").filter((node) => node.open);
   assert.equal(open.length, 1, "only the seller to work on is open");
   root = drawn(model(wizardPlan, null, null, page("other")));
-  assert.match(root.text, /cards to add.*Untick 1 card in the Wizard result first.*Forest.*Unchanged.*Wizard result.*New in your plan/s);
+  assert.match(root.text, /cards to add.*Unchanged.*Wizard result.*New in your plan/s);
   root = drawn(model(cartPlan, null, seen([[0, 1], [1, 1], [3, 2], [4, 1], [5, 1]], 9), page("cart")));
   assert.match(root.text, /Your cart matches the plan.*€324\.13.*€12\.40 saved.*estimate.*8shipments.*2 fewer/s);
   root = drawn(model(cartPlan, null, seen([[0, 1], [null, 1, { cardName: "<img src=x>" }]], 9), page("cart")));
@@ -234,7 +252,7 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
 // /Users/undefined/Offers/Singles and the seller's page answered "wrong page".
 {
   const { SOURCES, state, plain, optimizeCart, buildOfferGroups } = await import("./helpers/december.mjs");
-  const { buildConfirmedPlan } = await import("../src/confirmed-plan.mjs?v=20261225m5");
+  const { buildConfirmedPlan } = await import("../src/confirmed-plan.mjs?v=20261225m6");
   for (const [source, load] of SOURCES) {
     load();
     const plan = plain(await buildConfirmedPlan(state.parsed, optimizeCart(state.parsed.sellers, buildOfferGroups(state.parsed.sellers)), { confirmedAt: "2026-12-25T00:00:00Z" }));
@@ -243,7 +261,7 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
     assert.ok(plan.rows.every((row) => row.sellerDisplayName === plan.sellers.find((one) => one.sellerIndex === row.sellerIndex).sellerDisplayName), `${source}: every row names its seller`);
     // Everything the plan keeps is in the cart, except that one card.
     const record = { schemaVersion: 1, sessionId: plan.optimizationSessionId, status: "ok", message: "", rows: plan.rows.flatMap((row, i) => (i !== index && row.selectedQuantity ? [{ row: i, quantity: row.selectedQuantity }] : [])) };
-    const next = applyStepModel({ plan, progress: planProgress(plan, record), checked: true, activePage: { type: "other" } }).primary;
+    const next = applyStepModel({ plan, progress: planProgress(plan, record), checked: true, activePage: { type: "other" } }).primary.skip;
     assert.deepEqual([next.action, next.index], ["show", index], source);
     const opened = [], asked = [];
     const search = createOfferSearch({ redraw() {}, host: { openPage: async (url) => { opened.push(url); return { ok: true, tabId: 1 }; }, findOffer: async (_tab, message) => { asked.push(message); return { ok: true, offer: null, pages: 1, cartCopies: 0 }; } } });
@@ -259,7 +277,7 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
   const add = (articleId, cardName, sellerIndex) => ({ sellerIndex, sellerDisplayName: `S${sellerIndex}`, itemIndex: null, articleId, cardName, quantity: 0, selectedQuantity: 1, addQuantity: 1, unitPrice: 1, decision: "add" });
   const plan = { optimizationSessionId: "s", source: "", sellers: [0, 1].map((sellerIndex) => ({ sellerIndex, sellerDisplayName: `S${sellerIndex}`, decision: "keep" })), rows: [add("1", "Sol Ring", 0), add("2", "Island", 1)] };
   const check = { schemaVersion: 1, sessionId: "s", status: "ok", message: "", rows: [{ row: 0, quantity: 2 }], loadedAt: "2026-12-25T10:00:00Z" };
-  const next = applyStepModel({ plan, progress: planProgress(plan, cartRecord(plan, null, check)), checked: true, search: { index: 0, sessionId: "s", state: "found" }, activePage: { type: "other" } }).primary;
-  assert.deepEqual([next.action, next.index, next.label], ["show", 1, "Show Island"]);
+  const next = applyStepModel({ plan, progress: planProgress(plan, cartRecord(plan, null, check)), checked: true, search: { index: 0, sessionId: "s", state: "found" }, activePage: { type: "other" } }).primary.skip;
+  assert.deepEqual([next.action, next.index], ["show", 1]);
 }
 console.log("✓ panel-step-apply: order, states, records, search and DOM");

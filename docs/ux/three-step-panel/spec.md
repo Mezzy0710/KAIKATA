@@ -63,32 +63,37 @@ When the key number scrolls away, a thin bar with total, saving and shipments st
 
 ## 6. Apply
 - Key number: changes left; on its right what is done; a progress bar.
-- **From a Wizard result:** "Unchanged" (the kept cards, one press), then "New in your plan" by seller. Nothing has to be removed.
+- **From a Wizard result:** "Unchanged" (the kept cards), then "New in your plan" by seller. Nothing has to be removed.
 - **From a cart:** "New in your plan" by seller, then "Not needed any more". Removing starts only when all new cards are in.
 - **Card states:** Add, Opening, Adding, In cart or Sold; Remove, Removing, Removed.
-- Footer: the next useful press, for example "Add 2 from <seller>". Note: "Presses Cardmarket's own button. Buys nothing."
+- Footer: "Add 11 cards", with the note "First says what will happen. Buys nothing". Below it the way by hand: "Show" for one card, or the Wizard result. While KAIKATA works: "Stop" and "Adding 3 of 11".
 - **Sold or dearer than planned:** nothing is added. "Plan without this offer" keeps what is already in the cart and plans only that card again.
 - **Finished:** "Your cart matches the plan", total and saving, and "Check out on Cardmarket" with the note "You pay there, not here". The button only opens the cart page.
 - **One Cardmarket tab:** KAIKATA opens at most one tab of its own and uses it again for the next card and seller.
 
-### The warning
-Once per plan, before the first change to the cart; again after the plan was changed.
+### The question
+Before every run that changes the cart, not only once per plan (owner, 25 December 2026). Nothing changes on Cardmarket before "yes".
 
 > **This changes your real cart**
-> KAIKATA adds 11 cards and removes 4, step by step as you press. It never checks out or pays.
-> It presses Cardmarket's buttons for you. Whether their rules allow that is not confirmed.
-> [Not now] [Change my cart]
+> KAIKATA adds 11 cards (12 copies) from 5 sellers to your Cardmarket cart.
+> - Your whole plan costs about €230.04 with shipping.
+> - One card at a time with pauses, about 2 min. Keep this panel open and leave the Cardmarket tab alone.
+> - It stops if a card is sold or dearer, or if a page looks different. You can stop it any time.
+> - It never checks out and never pays.
+>
+> Only go on if you want to buy these cards. Cardmarket may suspend accounts that fill carts without buying, and tools like KAIKATA are used at your own risk.
+> [Not now] [Add 11 cards]
 
-The focus starts on "Not now". Escape means "Not now".
+The focus starts on "Not now". Escape means "Not now". Removing asks with a question of its own that names the cards.
 
 ## 7. Rules for changing the cart
-Decided by the owner on 24 December 2026: KAIKATA may change the real cart, with a warning, as long as it never triggers a purchase. The owner knows that the risk is to their account.
+Decided by the owner on 24 December 2026: KAIKATA may change the real cart, with a warning, as long as it never triggers a purchase. Released on 25 December 2026 after the live test (adding and removing worked, the Wizard's buttons were not tested). The owner knows that the risk is to their account.
 1. Never load, press or navigate on checkout pages. No code path opens one.
-2. A press in the panel handles one group only: one seller, the Wizard result, or the removals. Card after card, with a pause of 2 to 4 seconds. Never "add everything", never without a press, never in the background.
+2. One press in the panel handles all open cards of the confirmed plan, and only after the question above. Card after card, with a pause of 2 to 4 seconds. Never without a press, never in the background: "Stop" or closing the panel ends it after the current card. It never empties and refills the cart. Removing is a run of its own, once every new card is in.
 3. Only an exact article ID of the confirmed plan, at no more than the planned price and copies.
-4. Only Cardmarket's own buttons on a page open in the tab. No requests of our own that change something.
-5. Stop at login, challenge, HTTP 429 or a page that is not understood, and say why.
-6. "In cart" only after the page proves it (`extension/cartforge-additions.js`). Without proof the card stays open and is never pressed a second time by itself.
+4. Only Cardmarket's own buttons on a page open in the tab, an article's own button on the seller's page and on the cart page. Not the Wizard's buttons. No requests of our own that change something.
+5. Stop at login, challenge, HTTP 429 or a page that is not understood, and say why. Stop as well at a sold, dearer or otherwise changed offer, because the plan may have to change first.
+6. "In cart" only after the page proves it (`extension/cartforge-additions.js`) or the cart page shows it. Without proof the card stays open and is never pressed a second time by itself.
 7. If a press does not work, the row stays marked on the filtered page and the user presses Cardmarket's button.
 
 ## 8. The address of a seller's page, filtered for one card

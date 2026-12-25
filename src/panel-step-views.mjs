@@ -1,22 +1,24 @@
 // Controller of the step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225m5';
-import { englishUrl } from './page-type.mjs?v=20261225m5';
-import { state } from './app-context.mjs?v=20261225m5';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225m5';
-import { createBuyCheck } from './panel-plan-buy.mjs?v=20261225m5';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225m5';
-import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225m5';
-import { createOfferSearch } from './offer-search.mjs?v=20261225m5';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225m5';
-import { normalizeSellerName } from './candidates.mjs?v=20261225m5';
-import { missingCards } from './missing-cards.mjs?v=20261225m5';
-import { currentPlanChoices, currentRunPlan, finishPlan, planCaptures, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225m5';
-import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225m5';
-import { createExactRunner } from './exact-runner.mjs?v=20261225m5';
-import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225m5';
-import { svgIcon } from './panel-icons.mjs?v=20261225m5';
-import { button, el } from './panel-view.mjs?v=20261225m5';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225m6';
+import { englishUrl } from './page-type.mjs?v=20261225m6';
+import { state } from './app-context.mjs?v=20261225m6';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225m6';
+import { createBuyCheck } from './panel-plan-buy.mjs?v=20261225m6';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225m6';
+import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225m6';
+import { createCartPress, pressRows } from './cart-press.mjs?v=20261225m6';
+import { confirmPress, pressQuestion } from './panel-press-confirm.mjs?v=20261225m6';
+import { createOfferSearch } from './offer-search.mjs?v=20261225m6';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225m6';
+import { normalizeSellerName } from './candidates.mjs?v=20261225m6';
+import { missingCards } from './missing-cards.mjs?v=20261225m6';
+import { currentPlanChoices, currentRunPlan, finishPlan, planCaptures, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225m6';
+import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225m6';
+import { createExactRunner } from './exact-runner.mjs?v=20261225m6';
+import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225m6';
+import { svgIcon } from './panel-icons.mjs?v=20261225m6';
+import { button, el } from './panel-view.mjs?v=20261225m6';
 import { announce, isShown, setDisabled } from './panel-a11y.mjs';
 
 const q = selector => document.querySelector(selector);
@@ -26,6 +28,11 @@ const q = selector => document.querySelector(selector);
 export function createStepViews({ context, dispatchFlow, redraw, toast, stock, host, controls }) {
   let busy = false, confirming = false, planError = { result: null, text: '' };
   const search = createOfferSearch({ host, redraw });
+  const press = createCartPress({
+    host, redraw, read: () => ({ plan: context().storedPlan, progress: context().progress }), cartUrl: () => controls.cartUrl(), tookCheck: progress => controls.tookCheck(progress),
+    show: async index => ({ error: await find(index), state: search.current?.state, tabId: search.current?.tabId })
+  });
+  let shownSummary = null;
   let planOpen = false, pointerDown = false, waitingRedraw = false;
   // Figures arrive while the user works: a button is never replaced between press and release.
   const quietRedraw = () => { if (pointerDown) waitingRedraw = true; else redraw(); };
@@ -40,7 +47,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
   });
   const buy = createBuyCheck({ host, redraw: quietRedraw, guide: () => context().guide });
   let buyShown = null, beforeAdding = null; // the choices when the list's missing cards were added
-  const views = { choices, captures: null, notice: null, primary: null, run, draw, mount, search, whileReading, openReadCart, openList };
+  const views = { choices, captures: null, notice: null, primary: null, run, draw, mount, search, press, whileReading, openReadCart, openList };
   let listWanted = false;
   // "Adjust quantities or printings": the next Cart screen shows the list open.
   function openList() { listWanted = true; redraw(); }
@@ -105,6 +112,8 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     'choose-shipments': ({ parcels }) => choices.choose(parcels),
     'open-cart': () => open(controls.cartUrl()),
     'open-wizard': () => open(wizardAddress(context().storedPlan, context().activePage.url, state.cardmarketCartUrl)),
+    'press-ask': ({ kind }) => askPress(kind),
+    'press-stop': () => press.stop(),
     show: ({ index }) => show(index),
     'show-again': () => show(search.current?.index),
     'plan-without': () => controls.planWithout(search.current.index, search.current.state === 'sold' ? 'sold' : 'changed'),
@@ -139,14 +148,37 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     if (!page.ok) { views.notice = { tone: 'danger', text: page.error }; redraw(); }
   }
   async function show(index) {
-    const { storedPlan, progress, activePage } = context(), row = storedPlan?.rows[index], seen = progress?.rows[index];
-    if (!row || !seen) return;
+    if (press.current) return;
     views.notice = null;
-    const error = await search.show({ ...row, index }, {
+    const error = await find(index);
+    if (error) { views.notice = { tone: 'danger', text: error }; redraw(); }
+  }
+  async function find(index) {
+    const { storedPlan, progress, activePage } = context(), row = storedPlan?.rows[index], seen = progress?.rows[index];
+    if (!row || !seen) return 'This card is not in your plan any more.';
+    return search.show({ ...row, index }, {
       sessionId: storedPlan.optimizationSessionId, inCart: seen.cart, left: Math.max(0, seen.keep - seen.cart),
       copies: [...progress.rows, ...progress.unknown].reduce((sum, one) => sum + one.cart, 0), known: [activePage.url, state.cardmarketCartUrl]
     });
-    if (error) { views.notice = { tone: 'danger', text: error }; redraw(); }
+  }
+
+  // Adds or removes cards in the real cart. First it says what will happen; only "yes" starts it.
+  let asking = false;
+  async function askPress(kind) {
+    const { storedPlan: plan, progress } = context(), rows = pressRows(plan, progress, kind);
+    if (asking || press.current || !rows.length) return;
+    const cards = rows.map(index => ({ name: plan.rows[index].cardName, seller: plan.rows[index].sellerIndex, quantity: progress.rows[index][kind === 'remove' ? 'remove' : 'missing'] }));
+    asking = true;
+    const yes = await confirmPress(pressQuestion({ kind, cards, total: shownSummary?.total, estimate: shownSummary?.badge?.text === 'Estimate' }), q('#panelActions'));
+    asking = false;
+    if (!yes) return;
+    views.notice = null; search.clear();
+    const { ended, error } = await press.start({ kind, sessionId: plan.optimizationSessionId, rows });
+    // It stays when the Cardmarket tab moves on: the user may read it minutes later.
+    if (ended === 'failed') views.notice = { tone: 'danger', text: error, stays: true };
+    if (ended === 'stopped') toast('Stopped. What is in your cart stays there.');
+    if (ended === 'done') toast(kind === 'remove' ? 'The cards are out of your cart' : 'All cards of the plan are in your cart');
+    redraw();
   }
 
   // One read at a time. Resolves to null when one is already running.
@@ -213,8 +245,8 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
       q('#recommendationSection').hidden = reviewing || !model.unresolved || model.primary.action === '';
     } else if (open === 'apply') {
       const result = state.optimizationResult, current = search.current?.sessionId === storedPlan?.optimizationSessionId ? search.current : null;
-      model = applyStepModel({ ...common, parcels, plan: storedPlan, progress, checked, declared, finished, busy, notice: views.notice, search: current, countries: planCountries(storedPlan),
-        summary: result && endOf(planStepModel({ parsed: state.parsed, result, check: stock.model(false) })) });
+      shownSummary = result && endOf(planStepModel({ parsed: state.parsed, result, check: stock.model(false) }));
+      model = applyStepModel({ ...common, parcels, press: press.current, plan: storedPlan, progress, checked, declared, finished, busy, notice: views.notice, search: current, countries: planCountries(storedPlan), summary: shownSummary });
       drawApplyStep(q('#panelApplyView'), model, run);
     }
     views.primary = model && !reviewing ? model.primary : null;

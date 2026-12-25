@@ -1,9 +1,9 @@
 // Cards of the applied wants list that the cart or Wizard result does not hold: which of them are in the plan,
 // which could be added, how many copies the loaded offers have, and the words for it on Cart and Plan. Pure.
 // The demands themselves are made by adaptSelectedWants (offer-demand-adapter.mjs, addMissing).
-import { isReadableOffer } from './offer-check.mjs?v=20261225m5';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261225m5';
-import { ABSENT, candidateOfferEligible, canLookFor, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225m5';
+import { isReadableOffer } from './offer-check.mjs?v=20261225m6';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261225m6';
+import { ABSENT, candidateOfferEligible, canLookFor, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225m6';
 
 const isAbsent = reason => ABSENT.includes(reason);
 const cards = number => `${number} ${number === 1 ? 'card' : 'cards'}`;
