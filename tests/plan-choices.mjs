@@ -1,13 +1,13 @@
 // Price against parcels (src/plan-choices.mjs): the cheapest plan found for every lower number of
 // parcels, and what switching one card to another loaded offer does to the whole total.
 import assert from "node:assert/strict";
-import { applyWantsCapture, currentPlanChoices } from "../src/candidates-flow.mjs?v=20261225z4";
-import { host } from "../src/host.mjs?v=20261225z4";
-import { createPlanChoices } from "../src/plan-choices.mjs?v=20261225z4";
-import { buildShippingIndex } from "../src/parser.mjs?v=20261225z4";
-import { scoreSelection } from "../src/optimizer-search.mjs?v=20261225z4";
-import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs?v=20261225z4";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z4";
+import { applyWantsCapture, currentPlanChoices } from "../src/candidates-flow.mjs?v=20261225z5";
+import { host } from "../src/host.mjs?v=20261225z5";
+import { createPlanChoices } from "../src/plan-choices.mjs?v=20261225z5";
+import { buildShippingIndex } from "../src/parser.mjs?v=20261225z5";
+import { scoreSelection } from "../src/optimizer-search.mjs?v=20261225z5";
+import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs?v=20261225z5";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z5";
 import { buildOfferGroups, capture, findItem, fullStock, itemsOf, listData, optimizeCart, read, round, SOURCES, start, state, stockRow, suite, wizardResult, withStock } from "./helpers/december.mjs";
 
 const { test, finish } = suite("plan-choices");

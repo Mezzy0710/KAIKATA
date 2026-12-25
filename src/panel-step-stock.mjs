@@ -1,12 +1,12 @@
 // The seller check of the Plan screen: which sellers were read, for this cart or Wizard result, and
 // the run itself. Pure model + its status line + run control. What the stock does to the plan is
 // panel-step-plan.mjs. Requests stay in the content script (extension/stock-sync-content.js).
-import { normalizeSellerName } from './candidates.mjs?v=20261225z4';
-import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261225z4';
-import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261225z4';
-import { CAPTURES_KEY, captureAge } from './page-captures.mjs?v=20261225z4';
-import { svgIcon } from './panel-icons.mjs?v=20261225z4';
-import { alertBox, button, count, el, icon, mountView } from './panel-view.mjs?v=20261225z4';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z5';
+import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261225z5';
+import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261225z5';
+import { CAPTURES_KEY, captureAge } from './page-captures.mjs?v=20261225z5';
+import { svgIcon } from './panel-icons.mjs?v=20261225z5';
+import { alertBox, button, count, el, icon, mountView } from './panel-view.mjs?v=20261225z5';
 
 const nameKey = normalizeSellerName;
 const LOCK_POLL_MS = 10_000;
