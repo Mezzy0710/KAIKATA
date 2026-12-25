@@ -1,8 +1,8 @@
 // What the price screens show, on invented prices.
 import assert from 'node:assert/strict';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
-import { watchlistModel } from '../src/panel-watchlist.mjs?v=20261225m7';
-import { priceViewModel, watchChart, guideModel, withToday, metacardByName, printingIds, printingNames, watchFor } from '../src/panel-price-model.mjs?v=20261225m7';
+import { watchlistModel } from '../src/panel-watchlist.mjs?v=20261225m6';
+import { priceViewModel, watchChart, guideModel, withToday, metacardByName, printingIds, printingNames, watchFor } from '../src/panel-price-model.mjs?v=20261225m6';
 
 const DAY = 86400000;
 const days = Array.from({ length: 95 }, (_, i) => new Date(Date.parse('2026-09-22') + i * DAY).toISOString().slice(0, 10));

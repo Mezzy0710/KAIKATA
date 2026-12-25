@@ -16,11 +16,11 @@
 //
 // `improveSelection` itself stays cost-model free. Below it, the scoring and assignment glue
 // (moved out of app.mjs, S1.2) wires it to `seller-cost.mjs`.
-import { createSellerCostCache } from "./optimizer-score-cache.mjs?v=20261225m7";
-import { estimateSellerCost } from "./seller-cost.mjs?v=20261225m7";
-import { refineSelection } from "./optimizer-refine.mjs?v=20261225m7";
-import { limitExcess } from "./product-limit.mjs?v=20261225m7";
-import { improveSmallCartSelection } from "./optimizer-small-cart.mjs?v=20261225m7";
+import { createSellerCostCache } from "./optimizer-score-cache.mjs?v=20261225m6";
+import { estimateSellerCost } from "./seller-cost.mjs?v=20261225m6";
+import { refineSelection } from "./optimizer-refine.mjs?v=20261225m6";
+import { limitExcess } from "./product-limit.mjs?v=20261225m6";
+import { improveSmallCartSelection } from "./optimizer-small-cart.mjs?v=20261225m6";
 
 const IMPROVEMENT_EPSILON = 0.005;
 
