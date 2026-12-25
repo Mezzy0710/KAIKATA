@@ -183,7 +183,6 @@ async function checkCameras(panel, root) {
   return count;
 }
 
-<<<<<<< HEAD
 // The cart page shows nothing of KAIKATA's without a plan, so its script is asked: ready once every open cart tab answers.
 async function cartReady(worker, tries = 150) {
   for (let attempt = 0; attempt < tries; attempt += 1) {
@@ -198,10 +197,7 @@ async function cartReady(worker, tries = 150) {
   throw new Error("The cart page's script did not answer.");
 }
 
-module.exports = { createShots, editCart, plannedCuts, routePictures, checkCameras, sidePanelOf, cartReady };
-=======
-module.exports = { createShots, editCart, pricedCart, plannedCuts, routePictures, checkCameras, sidePanelOf };;
->>>>>>> origin/claude/project-thread-54bb8s
+module.exports = { createShots, editCart, pricedCart, plannedCuts, routePictures, checkCameras, sidePanelOf, cartReady };
 
 // The real side panel is not a page to Playwright, so a button that opens it is checked over the
 // DevTools protocol. Returns evaluate(expression), or null while no side panel is open.
