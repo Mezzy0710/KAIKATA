@@ -21,7 +21,9 @@ function observations(entries, guide, captures, now) {
     }, { now, maxAgeMs: GUIDE_ALERT_MAX_AGE_MS });
     for (const signal of signals.entries) {
       for (const metric of signal.metrics) {
-        if (!Number.isSafeInteger(metric.valueCents) || metric.valueCents <= 0) continue;
+        // Only a price somebody sells at: the trend can lie far below the lowest offer, and the
+        // Watchlist row counts the lowest offer alone.
+        if (metric.metric !== "low" || !Number.isSafeInteger(metric.valueCents) || metric.valueCents <= 0) continue;
         events.push({ ruleId: signal.entryId, kind: "guide", metric: metric.metric,
           unitCents: metric.valueCents, observedAt: Date.parse(signal.guideDate) });
       }

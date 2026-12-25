@@ -64,13 +64,13 @@ await run({ type: "acknowledge", id: second.history[0].id });
 run = restart();
 assert.equal((await check()).history[0].acknowledged, true);
 await guide(5, 4);
-assert.equal(sent.length, 2, "trend is independent");
+assert.equal(sent.length, 1, "a trend below the price raises nothing: the lowest offer was already below");
 await run({ type: "mute", ruleId: "1", value: true });
 await guide(6);
 await guide(4);
 await run({ type: "mute", ruleId: "1", value: false });
 await check();
-assert.equal(sent.length, 2, "no replay on unmute");
+assert.equal(sent.length, 1, "no replay on unmute");
 const seller = (price, extra = {}) => {
   time += 1000;
   data[OFFERS_KEY] = { test: { offers: [{ productId: "123", idArticle: "7", sellerName: "Seller",
@@ -79,31 +79,31 @@ const seller = (price, extra = {}) => {
 };
 await seller(4, { available: 1 });
 await seller(4, { foil: null });
-assert.equal(sent.length, 2);
+assert.equal(sent.length, 1);
 await seller(4);
-assert.equal(sent.length, 3);
-assert.match(sent[2].message, /verify stock/);
+assert.equal(sent.length, 2);
+assert.match(sent[1].message, /verify stock/);
 await seller(6, { available: 0 });
 await seller(4);
-assert.equal(sent.length, 3, "ineligible stock cannot re-arm");
+assert.equal(sent.length, 2, "ineligible stock cannot re-arm");
 await seller(6);
 allowed = false;
 const denied = await seller(4);
 assert.equal(denied.history[0].kind, "offer");
-assert.equal(denied.history.length, 5);
-assert.equal(sent.length, 3);
+assert.equal(denied.history.length, 4);
+assert.equal(sent.length, 2);
 allowed = true;
 await seller(6);
 fail = true;
 await assert.rejects(seller(4), /quota/);
-assert.equal(sent.length, 3);
+assert.equal(sent.length, 2);
 fail = false;
 await Promise.all([check(), check()]);
-assert.equal(sent.length, 4, "failed persistence retries once");
+assert.equal(sent.length, 3, "failed persistence retries once");
 rule.paused = true;
 await guide(6);
 await guide(4);
-assert.equal(sent.length, 4);
+assert.equal(sent.length, 3);
 data[ALERTS_KEY].schemaVersion = 2;
 await assert.rejects(check(), /Unreadable/);
 assert.equal(data[ALERTS_KEY].schemaVersion, 2);
@@ -138,5 +138,17 @@ assert.equal(data[ALERTS_KEY].schemaVersion, 2);
   assert.equal(seenAt("2026-12-25T15:00:00+01:00", "2026-12-24T14:00:00+01:00").added.length, 0, "an older day raises nothing");
   const offer = { test: { offers: [{ productId: "123", idArticle: "7", sellerName: "Seller", price: 4, available: 2, foil: false, capturedAt: at }] } };
   assert.equal(updateAlerts(empty, [watch], null, offer, made + 30 * 3600000).added.length, 0, "a seller's offer still counts for 24 hours only");
+}
+// A trend below "my price" while the lowest offer is far above (audit of 25 Dec 2026): nobody sells
+// at the trend, and the Watchlist row says "above". One watch on one day raises one alert at most.
+{
+  const now = Date.parse("2026-12-24T12:00:00Z"), at = new Date(now - 1000).toISOString();
+  const watch = { ...rule, paused: false, targetCents: 250, filters: {}, createdAt: at, updatedAt: at };
+  const empty = { schemaVersion: 1, enabled: false, muted: [], history: [], crossings: {} };
+  const seen = (low, trend) => updateAlerts(empty, [watch], { schemaVersion: 1, savedAt: now, priceGuideCreatedAt: at, products: [{ idProduct: 123, low, trend }] }, {}, now).added;
+  assert.deepEqual(seen(9, 2), [], "lowest offer 9,00 €, trend 2,00 €");
+  assert.deepEqual(seen(0, 2), [], "no offer at all");
+  assert.deepEqual(seen(1, 2).map((item) => [item.metric, item.unitCents]), [["low", 100]], "both below: one alert, for the lowest offer");
+  assert.deepEqual(seen(2, 9).map((item) => [item.metric, item.unitCents]), [["low", 200]]);
 }
 console.log("✓ watchlist alerts: crossings, restart, permission, acknowledgement, mute, offers and retry");
