@@ -57,8 +57,10 @@
       "js": [
         "cartforge-language.js",
         "cartforge-wants-parser.js",
+        "cartforge-card-parser.js",
         "cartforge-stock-capture.js",
         "cartforge-stock-sync.js",
+        "cartforge-card-sync.js",
         "stock-capture-content.js",
         "stock-sync-content.js"
       ],

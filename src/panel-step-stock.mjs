@@ -69,7 +69,7 @@ function finishRun(run, result) {
 
 // ── model ─────────────────────────────────────────────────────────────────────────────────
 // "1 to 3 min" from the waiting times of the stock plan (seller-stock-sync.mjs); loading comes on top.
-function minutes({ minWaitSeconds, maxWaitSeconds }) {
+export function minutes({ minWaitSeconds, maxWaitSeconds }) {
   const low = Math.max(1, Math.ceil(minWaitSeconds / 60)), high = Math.max(low, Math.ceil(maxWaitSeconds / 60));
   return low === high ? `about ${low} min` : `about ${low} to ${high} min`;
 }
@@ -292,7 +292,7 @@ export function createStockStep({
 
   // Follows a run this panel did not start (reopened panel, another tab) while its lock lives.
   async function followLock() {
-    const lock = await host.getSellerStockSyncLock?.() || null;
+    const live = await host.getSellerStockSyncLock?.() || null, lock = live?.kind === 'cards' ? null : live; // card pages: panel-step-cards.mjs
     if (run?.active && !run.adopted) return; // our own run ends with the tab's answer
     if (lock?.runId) {
       // Also right after a run: the tab answers before it releases its lock.
@@ -346,13 +346,16 @@ export function createStockStep({
   }
 
   // more: also the sellers with the most cards of the list (moreSellers).
-  async function check(more = false) {
+  // found: { sellers, pageBudget }, only these sellers from the card pages (panel-step-cards.mjs).
+  async function check(more = false, found = null) {
     if (starting || run?.active) return;
     starting = true; notice = ''; manual = null;
     try {
       await refresh();
       const page = await host.getActivePage();
-      const now = model(), before = read().phase, plan = more && now.more ? now.more.plan : now.plan, { targets } = plan;
+      const now = model(), before = read().phase;
+      const plan = found ? buildSellerStockPlan({ ...found, wantsListId, captures: listCaptures }) : more && now.more ? now.more.plan : now.plan, { targets } = plan;
+      if (found && !targets.length) return;
       if (plan.wantsListId && plan.sellerCount && !targets.length) { if (before !== 'done') dispatchFlow({ type: 'finish-sync' }); return; }
       if (!isCardmarketUrl(page?.url)) { notice = 'Open any Cardmarket tab, then look for better offers.'; return; }
       if (!plan.canRun) { notice = plan.wantsListId ? 'No seller names to check.' : 'Read your wants list on the Cart screen first.'; return; }
@@ -420,7 +423,7 @@ export function createStockStep({
   };
 
   return {
-    model, refresh,
+    model, refresh, checkFound: found => check(false, found),
     run: action => actions[action]?.(),
     pageChanged() { if (notice || manual?.message) { notice = ''; manual = manual?.busy ? manual : null; } },
     async init() {

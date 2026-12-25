@@ -151,7 +151,7 @@ let demandGroups = null, demandRevision = 0;
 function planInputs() {
   const sellers = state.parsed?.sellers || [];
   if (demandGroups !== state.activeDemandGroups) { demandGroups = state.activeDemandGroups; demandRevision += 1; }
-  return JSON.stringify([demandRevision, state.desiredQuantityByCard, state.variantPreferences, sellers.map(seller => [seller.sellerCountry, seller.shippingCostOverride]), state.candidateSignature, checkPhase(flow), planHold()?.at]);
+  return JSON.stringify([demandRevision, state.desiredQuantityByCard, state.variantPreferences, sellers.map(seller => [seller.sellerCountry, seller.shippingCostOverride]), state.candidateSignature, state.cardPages.map(page => page.capturedAt), checkPhase(flow), planHold()?.at]);
 }
 const stepViews = createStepViews({
   context: () => {
@@ -343,6 +343,7 @@ export async function initPanel() {
   new MutationObserver(() => { if (!q('#optimizerView').classList.contains('hidden')) hideGuide(); })
     .observe(q('#optimizerView'), { attributes: true, attributeFilter: ['class'] });
   await stock.init();
+  await stepViews.cards.init();
   // The plan is confirmed by a button in the plan card, but the cart tab and other panels
   // write it too: follow the stored plan.
   globalThis.chrome?.storage?.onChanged?.addListener?.((changes, areaName) => {

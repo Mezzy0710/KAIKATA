@@ -1,6 +1,7 @@
 // The seller rows of the Plan screen: what each seller sends now or in the plan, what it costs and,
 // opened, every offer that was read there with the reason why it is not used. Pure model + DOM.
 import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261225z5';
+import { captureAge } from './page-captures.mjs?v=20261225z5';
 import { normalizeSellerName } from './candidates.mjs?v=20261225z5';
 import { conditionCode, sellerView } from './panel-step-cart.mjs?v=20261225z5';
 import { buyNote } from './panel-plan-buy.mjs?v=20261225z5';
@@ -43,6 +44,13 @@ function readState(check, name) {
   const mark = { partial: 'partial', failed: 'unread' }[found?.status] || '';
   return { mark, warning: mark || found?.status === 'skipped' ? found.detail : '', age: found?.age || '' };
 }
+
+// A seller nobody has seen in the order: where the offer was found, and what the page says about the seller.
+const foundText = (seller, { sales, type }, offers) => [
+  `Found on the card's page. ${captureAge({ capturedAt: seller.candidate.capturedAt }).text}`,
+  [type, sales !== null && sales !== undefined && `${sales.toLocaleString('en-US')} ${sales === 1 ? 'sale' : 'sales'}`].filter(Boolean).join(', '),
+  ...offers.filter(offer => offer.note).map(offer => `Seller's note: “${offer.note}”`)
+].filter(Boolean).join('. ');
 
 // The cart or Wizard result as it is, before there is a plan.
 export function currentSellers(parsed, check) {
@@ -121,8 +129,9 @@ export function planSellers({ result, outcomes = [], check = null, countries = n
     const leaving = (seller.items || []).map((item, itemIndex) => ({
       item, itemIndex, left: Number(item.quantity || 1) - sum(kept.filter(offer => offer.itemIndex === itemIndex), copiesOf)
     })).filter(({ left }) => left > 0);
-    const total = cost ? cost.articleValue + cost.totalCost : NaN;
+    const total = cost ? cost.articleValue + cost.totalCost : NaN, page = seller.candidate?.cardPage;
     return {
+      ...(page ? { found: foundText(seller, page, offers) } : {}),
       key: `${nameKey(seller.sellerName)}-${sellerIndex}`, name: seller.sellerName, country: seller.sellerCountry || '',
       added: sum(adds, copiesOf), removed: sum(leaving, ({ left }) => left), ...readState(check, seller.sellerName),
       shipping: !cost ? '' : isKnown(cost.shippingValue) && Number.isFinite(cost.totalCost) ? panelMoney(cost.shippingValue) : '?', estimated: Boolean(cost) && shippingEstimated(cost, seller),
@@ -214,6 +223,7 @@ function buildSeller(seller, run) {
       choices.length > 0 && heading(first, Boolean(seller.heading), 'change to total'), ...choices.flatMap(offer => choiceNodes(offer, run)),
       seller.others.length > 0 && heading(choices.length ? 'Cannot be chosen' : first, Boolean(seller.heading || choices.length)), ...seller.others.map(offer => offerNode(offer, run)),
       !seller.planned.length && !choices.length && !seller.others.length && el('p', 'o-note', 'Nothing from your list'),
+      seller.found && el('p', 'o-note', seller.found),
       seller.age && el('p', 'o-note', seller.age)
     ].filter(Boolean)
   });

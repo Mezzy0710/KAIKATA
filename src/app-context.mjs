@@ -15,6 +15,7 @@ export const state = {
   cardmarketCartUrl: null,
   // Offers captured by the extension from sellers' wants-list pages (see src/candidates.mjs).
   candidateSellers: [],
+  cardPages: [], // offers read on the pages of single cards (card-offers.mjs)
   // Every Shopping Wizard result read in the last 24 hours (panel only, src/wizard-results.mjs).
   wizardResults: [],
   wantsLists: {}, // the stored wants lists, id → { capture } (panel only)

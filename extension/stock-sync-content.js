@@ -1,10 +1,17 @@
 // The panel starts one bounded run through this content script on an already-open
-// Cardmarket tab. All seller-page GET requests stay in the page context with its cookies.
+// Cardmarket tab: sellers' pages, or the pages of single cards. Both share one lock, so only one of them
+// runs at a time. All GET requests stay in the page context with its cookies.
 (() => {
   const Parser = globalThis.CartforgeWantsParser;
   const Capture = globalThis.CartforgeStockCapture;
   const Sync = globalThis.CartforgeStockSync;
-  if (!Parser || !Capture || !Sync) return;
+  const Cards = globalThis.CartforgeCardSync;
+  if (!Parser || !Capture || !Sync || !Cards) return;
+  const JOBS = {
+    KAIKATA_SYNC_SELLER_STOCK: { kind: "sellers", progress: "KAIKATA_SELLER_STOCK_SYNC_PROGRESS", start: (options) => Sync.run({ parser: Parser, capture: Capture, ...options }) },
+    KAIKATA_READ_CARD_PAGES: { kind: "cards", progress: "KAIKATA_CARD_PAGES_PROGRESS",
+      start: (options) => Cards.run({ parser: globalThis.CartforgeCardParser, isReadableOffer: Capture.isReadableOffer, ...options }) }
+  };
 
   let active = null;
   const LOCK_KEY = Sync.STOCK_SYNC_LOCK_KEY;
@@ -27,9 +34,9 @@
     if (lock?.runId === runId && lock?.tabId === tabId) await chrome.storage.local.remove(LOCK_KEY);
   }
 
-  function emit(runId, progress) {
+  function emit({ runId, tabId, job }, progress) {
     try {
-      const sent = chrome.runtime.sendMessage({ type: "KAIKATA_SELLER_STOCK_SYNC_PROGRESS", runId, progress });
+      const sent = chrome.runtime.sendMessage({ type: job.progress, runId, tabId, progress });
       sent?.catch?.(() => {});
     } catch { /* The panel may have closed; capture and caching continue. */ }
   }
@@ -44,9 +51,12 @@
       }
       return false;
     }
-    if (message?.type !== "KAIKATA_SYNC_SELLER_STOCK") return false;
+    const job = Object.hasOwn(JOBS, message?.type) ? JOBS[message.type] : null;
+    if (!job) return false;
     const run = {
       runId: String(message.runId || ""),
+      tabId: message.tabId,
+      job,
       captureBusyAcquired: false,
       cancelled: false,
       abortController: null,
@@ -74,7 +84,7 @@
     });
     const fetchPage = async (url) => {
       if (!await ownsLock(run.runId, tabId)) throw new Error("Seller stock run lock was lost.");
-      await chrome.storage.local.set({ [LOCK_KEY]: { runId: run.runId, tabId, startedAt: run.startedAt, heartbeatAt: Date.now() } });
+      await chrome.storage.local.set({ [LOCK_KEY]: { runId: run.runId, kind: job.kind, tabId, startedAt: run.startedAt, heartbeatAt: Date.now() } });
       const controller = new AbortController();
       run.abortController = controller;
       try {
@@ -90,20 +100,18 @@
       const live = await readLiveLock();
       if (live) throw Object.assign(new Error("Stock check running in another Cardmarket tab."), { code: "busy" });
       run.startedAt = Date.now();
-      await chrome.storage.local.set({ [LOCK_KEY]: { runId: run.runId, tabId, startedAt: run.startedAt, heartbeatAt: run.startedAt } });
+      await chrome.storage.local.set({ [LOCK_KEY]: { runId: run.runId, kind: job.kind, tabId, startedAt: run.startedAt, heartbeatAt: run.startedAt } });
       if (!await ownsLock(run.runId, tabId)) throw Object.assign(new Error("A seller stock capture is already running in another tab."), { code: "busy" });
       active = run;
-      emit(run.runId, { phase: "started", sellerCount: (message.targets || []).length });
-      return Sync.run({
-      parser: Parser,
-      capture: Capture,
-      targets: message.targets,
-      maxPages: message.maxPages,
-      fetchPage,
-      sleep,
-      storage: chrome.storage.local,
-      isCancelled: () => run.cancelled,
-      onProgress: (progress) => emit(run.runId, progress)
+      if (job.kind === "sellers") emit(run, { phase: "started", sellerCount: (message.targets || []).length });
+      return job.start({
+        targets: message.targets,
+        maxPages: message.maxPages,
+        fetchPage,
+        sleep,
+        storage: chrome.storage.local,
+        isCancelled: () => run.cancelled,
+        onProgress: (progress) => emit(run, progress)
       });
     })().then(sendResponse, (error) => sendResponse({ ok: false, code: error?.code || "failed", error: error?.message || "Seller stock sync failed." }))
       .finally(async () => {

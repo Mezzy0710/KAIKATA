@@ -382,6 +382,7 @@ function candidateOffer(captured, group, seller, sellerIndex, capture) {
     altered: typeof captured.altered === "boolean" ? captured.altered : null,
     extras: Array.isArray(captured.extras) ? captured.extras : null, // null: not read
     comment: "",
+    note: captured.comment || "", // the seller's words, only to show: "not signed" is no sign
     quantity: captured.available,
     unitPrice: captured.price,
     sellerCountry: seller.sellerCountry,
@@ -420,7 +421,9 @@ function newCandidateSeller(capture) {
     items: [],
     rawText: "",
     source: "candidate",
+    ...(capture.cardPage ? { sellerLifetimeSales: capture.cardPage.sales } : {}), // the trustee fee depends on it
     candidate: {
+      ...(capture.cardPage ? { cardPage: capture.cardPage } : {}),
       wantsListId: String(capture.wantsListId || capture.offers?.[0]?.wantsListId || ""),
       capturedAt: capture.capturedAt || "",
       stale: Boolean(capture.stale)
