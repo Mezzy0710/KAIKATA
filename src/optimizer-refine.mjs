@@ -9,7 +9,7 @@
 //
 // Only cards that have an offer move; which copies are missing never changes here. Pure: the cost of
 // one seller's parcel is injected.
-import { copiesTooMany } from "./product-limit.mjs?v=20261225m7";
+import { copiesTooMany } from "./product-limit.mjs?v=20261225m8";
 
 const EPSILON = 0.005;
 const UNRESOLVED = 1e6; // unknown shipping, or a copy above the limit of a product: fewer always win, as in the ranking of the first pass

@@ -1,17 +1,17 @@
 // Reads, stores and applies wants lists and Wizard results for the panel. It has no screen of its
 // own: the step views show its `view` (lists, the list in use, every failure) and call its actions.
-import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261225m7';
-import { importCartPayload } from './input-flow.mjs?v=20261225m7';
-import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261225m7';
-import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225m7';
-import { buildShippingIndex } from './parser.mjs?v=20261225m7';
-import { calculateShippingCost } from './shipping.mjs?v=20261225m7';
-import { suggestSellers, topSellersState } from './seller-stock-sync.mjs?v=20261225m7';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225m7';
-import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225m7';
-import { recognizeWantsList } from './wizard-list-match.mjs?v=20261225m7';
-import { dropFromPlan, liftLeftOut, missingCards, restoreLeftOut } from './missing-cards.mjs?v=20261225m7';
-import { state, ui } from './app-context.mjs?v=20261225m7';
+import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261225m8';
+import { importCartPayload } from './input-flow.mjs?v=20261225m8';
+import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261225m8';
+import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225m8';
+import { buildShippingIndex } from './parser.mjs?v=20261225m8';
+import { calculateShippingCost } from './shipping.mjs?v=20261225m8';
+import { suggestSellers, topSellersState } from './seller-stock-sync.mjs?v=20261225m8';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225m8';
+import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225m8';
+import { recognizeWantsList } from './wizard-list-match.mjs?v=20261225m8';
+import { dropFromPlan, liftLeftOut, missingCards, restoreLeftOut } from './missing-cards.mjs?v=20261225m8';
+import { state, ui } from './app-context.mjs?v=20261225m8';
 
 const LOAD_ERROR = 'Your saved wants lists could not be loaded. Try again, so nothing saved is overwritten.';
 

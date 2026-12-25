@@ -55,6 +55,11 @@ export function createCartPress({ host, read, show, cartUrl, tookCheck, redraw, 
     const now = () => { const seen = read(); return seen.plan?.optimizationSessionId === sessionId && seen.progress ? seen : null; };
     const open = index => { const row = now()?.progress.rows[index]; return kind === 'remove' ? row?.remove || 0 : row?.missing || 0; };
     const nameOf = index => String(now()?.plan.rows[index].cardName || 'This card');
+    // The cart holds this card from its seller, but the cart page could not assign that copy to the plan (a
+    // lower price, another condition or printing). Then it is not "gone", and one more must not follow.
+    const key = text => String(text || '').trim().toLowerCase().replace(/\s*\(v\.\s*\d+\)\s*$/, '');
+    const stray = index => { const seen = now(), row = seen?.plan.rows[index]; return Boolean(row) && seen.progress.unknown.some(one => one.cart > 0 && key(one.sellerName) === key(row.sellerDisplayName) && key(one.cardName) === key(row.cardName)); };
+    const strayText = index => `${nameOf(index)} is in your cart, but not as planned (another price, condition or printing), so KAIKATA cannot tick it off. Do not add it again: look at your cart.`;
     let cartTab = null;
 
     async function readCart() {
@@ -116,7 +121,7 @@ export function createCartPress({ host, read, show, cartUrl, tookCheck, redraw, 
         if (kind === 'add' && answer.proven && await follows(index)) break;
         error = await readCart();
         if (error) return failed(`${error} KAIKATA pressed the button for ${nameOf(index)}, so check your cart first.`);
-        if (open(index) >= before) return failed(`KAIKATA pressed the button for ${nameOf(index)}, but your cart did not change. It does not try again by itself.`);
+        if (open(index) >= before) return failed(stray(index) ? strayText(index) : `KAIKATA pressed the button for ${nameOf(index)}, but your cart did not change. It does not try again by itself.`);
         if (kind === 'add' && open(index)) return failed(`Only some copies of ${nameOf(index)} reached your cart.`);
       }
       if (open(index)) return failed(`${nameOf(index)} could not be finished. Check your cart.`);
@@ -125,7 +130,7 @@ export function createCartPress({ host, read, show, cartUrl, tookCheck, redraw, 
       error = await readCart();
       if (error) return failed(error);
       const gone = rows.find(index => open(index));
-      if (gone !== undefined) return failed(`${nameOf(gone)} was added, but your cart does not show it any more.`);
+      if (gone !== undefined) return failed(stray(gone) ? strayText(gone) : `${nameOf(gone)} was added, but your cart does not show it any more.`);
     }
     return { ended: 'done', error: '' };
   }

@@ -1,5 +1,5 @@
 // Shared UI state: the one `state` object, the DOM `elements` map and the `ui` bus (ui.render is set by app.mjs, so modules never import the render function and the import graph stays acyclic).
-import { parseCart } from "./parser.mjs?v=20261225m7";
+import { parseCart } from "./parser.mjs?v=20261225m8";
 
 export const state = {
   shippingData: null,

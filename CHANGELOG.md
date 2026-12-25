@@ -3,6 +3,13 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.8.1
+
+Fixes from the audit of 3.2.2 to 3.8.0.
+
+- A card whose seller lowered the price after your plan was made could be added a second time: the first copy went into the cart, but the cart check did not recognize it at the new price and listed the card as still to add. KAIKATA now sees that your cart already holds that card from that seller in another form (price, condition or printing) and adds no further copy. It says so instead of "your cart does not show it any more".
+- KAIKATA's script for pressing refuses any page whose address contains "checkout" or "payment" by itself, in addition to never being loaded there.
+
 ## 3.8.0
 
 Cheaper copies from sellers the Shopping Wizard did not name.

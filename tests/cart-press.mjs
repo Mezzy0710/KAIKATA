@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { createExtensionHost, CART_PRESS_KEY, CART_PRESS_STALE_MS, PRESS_CART_MESSAGE } from "../src/host.mjs?v=20261225m7";
+import { createExtensionHost, CART_PRESS_KEY, CART_PRESS_STALE_MS, PRESS_CART_MESSAGE } from "../src/host.mjs?v=20261225m8";
 import { fakeDom } from "./helpers/page-dom.mjs";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
@@ -78,6 +78,20 @@ const code = (...args) => { const answer = ask(...args); assert.equal(answer.ok,
   assert.equal(ask({ record }).ok, true, "the cart was read since, and the card is not in it");
   assert.equal(code({ record, check: { ...base.check, cartCount: 3 } }), "cart-unread", "3 in the header, none on the page: not read");
   assert.equal(code({ record: { ...record, pressedAt: NOW - 1000 } }), "too-soon");
+
+  // The seller lowered the price: the copy is added, but the cart page cannot assign it to the plan ("?").
+  // The card then reads as missing, and one more copy must not follow it.
+  assert.equal(ask({ offer: { ...offer, price: 40, available: 3 } }).ok, true);
+  const cart = pure.CartforgeMatching.buildCheckProgress(base.entry.plan, { sellers: [{ name: "Seller01", items: [{ articleId: CAVERN, cardName: "Cavern of Souls", condition: "Excellent", price: "40,00 €", quantity: 1 }] }] });
+  assert.equal(cart.rows[0].row, null, "at another price it is no row of the plan");
+  const after = { ...base.check, ...plain(cart), cartCount: 1 };
+  assert.equal(code({ check: after, offer: { ...offer, price: 40, available: 2 } }), "unmatched");
+  const unmatched = (changes) => ({ check: { ...base.check, cartCount: 1, rows: [{ row: null, quantity: 1, sellerName: "seller01", cardName: "Cavern of Souls", ...changes }] } });
+  assert.equal(code(unmatched({})), "unmatched");
+  assert.equal(code(unmatched({ cardName: "Cavern of Souls (V.2)" })), "unmatched", "another version of the card, too");
+  assert.equal(ask(unmatched({ sellerName: "Seller02" })).ok, true, "another seller's copy is not this one");
+  assert.equal(ask(unmatched({ cardName: "Cavern of Souls Token" })).ok, true, "another card");
+  assert.equal(ask(unmatched({ quantity: 0 })).ok, true);
 }
 
 // ── the last copy: Cardmarket takes the row off the page ───────────────────────────────────
@@ -157,6 +171,10 @@ const press = { action: "add", runId: "r1", row: 0, quantity: 1 };
     const answer = await one.send(press);
     assert.deepEqual([answer.ok, answer.code, one.log.clicks.length], [false, why, 0], why);
     assert.ok(answer.error);
+  }
+  for (const path of ["/en/Magic/ShoppingCart/Checkout/Users/Seller01/Offers/Singles", "/en/Magic/Payment/Users/Seller01/Offers/Singles"]) {
+    const checkout = sellerTab({ url: `https://www.cardmarket.com${path}?name=Cavern` });
+    assert.deepEqual([(await checkout.send(press)).code, checkout.log.clicks.length], ["wrong-page", 0], "nothing is pressed on a checkout page, whatever loaded the script there");
   }
   assert.equal((await sellerTab().send({ ...press, action: "remove" })).code, "wrong-page");
   assert.equal((await sellerTab().send({ ...press, action: "buy" })).code, "wrong-page");

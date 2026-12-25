@@ -54,6 +54,13 @@
     return Math.max(seen, first === row && added?.sessionId === plan.optimizationSessionId ? copies(added.quantities?.[articleId]) : 0);
   }
 
+  // A copy of this card from this seller that the cart page could not assign to any plan row: at another price,
+  // in another condition or printing. It may be the very copy the plan buys, so one more is never added beside it.
+  const cardKey = (name) => String(name || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/\(v\.\s*\d+\)\s*$/, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const sellerKey = (name) => String(name || "").trim().toLowerCase();
+  const stray = (check, planRow) => check.rows.some((one) => one.row === null && copies(one.quantity) > 0
+    && sellerKey(one.sellerName) === sellerKey(planRow.sellerDisplayName) && Boolean(cardKey(planRow.cardName)) && cardKey(one.cardName) === cardKey(planRow.cardName));
+
   // Adding on a seller's page. offer: the row on the page as cartforge-wants-parser.js reads it, or null.
   function decideAdd({ added, seller, offer, quantity, ...stored }) {
     const may = allowed({ ...stored, kind: "add" });
@@ -64,6 +71,7 @@
     if (String(planRow.sellerDisplayName || "").toLowerCase() !== String(seller || "").toLowerCase()) return no("wrong-page", "Cardmarket opened another seller's page.");
     if (repeated({ ...stored, sessionId: plan.optimizationSessionId, key })) return no("unproven", `KAIKATA pressed for ${name} before and saw no result. Read your cart first.`);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > left) return no("not-planned", `Your plan does not need ${quantity} more of ${name}.`);
+    if (stray(stored.check, planRow)) return no("unmatched", `Your cart already holds ${name} from this seller, but not as planned (another price, condition or printing). Look at your cart first: KAIKATA does not add one more.`);
     if (!offer) return no("missing", `${name} is not on this page.`);
     if (String(offer.idArticle) !== articleId) return no("missing", `${name} is not on this page.`);
     if (!Number.isFinite(offer.price) || !Number.isInteger(offer.available) || offer.stockUnknown === true) return no("unreadable", `The price or quantity of ${name} could not be read.`);
@@ -95,5 +103,5 @@
     return { ...record, open };
   }
 
-  globalThis.CartforgeCartPress = { PRESS_KEY, RECORD_KEY, ALIVE_MS, GAP_MS, cartWasRead, decideAdd, decideRemove, pressed, proven };
+  globalThis.CartforgeCartPress = { PRESS_KEY, RECORD_KEY, ALIVE_MS, GAP_MS, cartWasRead, decideAdd, decideRemove, pressed, proven, stray };
 })();
