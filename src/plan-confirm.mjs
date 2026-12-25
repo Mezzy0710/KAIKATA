@@ -1,7 +1,7 @@
 // Confirmed plan building and sending, plan text.
 import { state } from "./app-context.mjs?v=20261225z3";
 import { anyPrintingListings, buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261225z3";
-import { host } from "./host.mjs?v=20261225z3";
+import { host } from "./host.mjs?v=20261225z4";
 import { carryProgress, planBase } from "./plan-hold.mjs?v=20261225z3";
 import { lastInputs, planHold } from "./candidates-flow.mjs?v=20261225z3";
 import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261225z3";

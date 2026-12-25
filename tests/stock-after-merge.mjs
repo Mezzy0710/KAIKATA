@@ -5,7 +5,7 @@ import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225z3
 import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261225z3";
 import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z3";
 import { homeTileStatus } from "../src/panel-home.mjs?v=20261225z3";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261225z3";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261225z4";
 import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261225z3";
 import { planProgress } from "../src/plan-progress.mjs?v=20261225z3";
 import { SOURCES, cartResult, capture, extension, findItem, fullStock, groupsNow, itemsOf, merge, optimizeCart, plain, round, state, stockRow, suite } from "./helpers/december.mjs";

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { LIST, round, start, state, suite } from "./helpers/december.mjs";
 import { applyWantsCapture, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225z3";
-import { host } from "../src/host.mjs?v=20261225z3";
+import { host } from "../src/host.mjs?v=20261225z4";
 import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z3";
 import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z3";
 import { baseResult } from "../src/wizard-results.mjs?v=20261225z3";

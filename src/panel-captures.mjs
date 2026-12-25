@@ -6,7 +6,7 @@ import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './c
 import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225z3';
 import { buildShippingIndex } from './parser.mjs?v=20261225z3';
 import { calculateShippingCost } from './shipping.mjs?v=20261225z3';
-import { suggestSellers } from './seller-stock-sync.mjs?v=20261225z3';
+import { suggestSellers, topSellersState } from './seller-stock-sync.mjs?v=20261225z4';
 import { buildOfferGroups } from './offer-groups.mjs?v=20261225z3';
 import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225z3';
 import { recognizeWantsList } from './wizard-list-match.mjs?v=20261225z3';
@@ -164,15 +164,31 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
         choosing: choosing && Boolean(current(applied))
       };
     },
-    // Sellers of the list's "Sellers with the Most Cards" table that are worth checking next. No screen
-    // shows them yet; see suggestSellers.
-    suggestedSellers(limit) {
-      const list = (applied?.parsed === state.parsed && applied.capture) || store.state.lists[store.state.selectedListId]?.capture;
+    // The "Sellers with the Most Cards" table of one stored list, as it was read last: { state, found, sellers }.
+    // sellers: those worth checking next (suggestSellers), without the ones of the order.
+    topSellers(listId, captures = state.candidateSellers) {
+      const topSellers = store.state.lists[listId]?.capture?.data.topSellers, found = topSellersState(topSellers);
+      if (found !== 'loaded') return { state: found, found: 0, sellers: [] };
       const records = buildShippingIndex(state.shippingData);
-      return suggestSellers({
-        topSellers: list?.data.topSellers, sellers: state.parsed?.sellers, captures: state.candidateSellers, wantsListId: list?.data.id, limit,
-        shippingFrom: country => calculateShippingCost({ shippingRecords: records, country, cardCount: 1, orderValue: 1 }).cost
-      });
+      return {
+        state: found, found: topSellers.sellers.length,
+        sellers: suggestSellers({
+          topSellers, sellers: state.parsed?.sellers, captures, wantsListId: listId,
+          shippingFrom: country => calculateShippingCost({ shippingRecords: records, country, cardCount: 1, orderValue: 1 }).cost
+        })
+      };
+    },
+    // Reads the open wants list page again for that table. The list in use and the user's choices stay as
+    // they are. Resolves to what to tell the user, '' when the table is there.
+    async readTopSellers(listId) {
+      const capture = await readActivePage('wants-list');
+      if (!capture) {
+        const reason = manualError || saveError || 'The page could not be read. Try again.';
+        manualError = ''; // said in Plan, not once more in Cart
+        return reason;
+      }
+      if (capture.data.id !== listId) return `This is another wants list. Open ${store.state.lists[listId]?.name || 'the one you use'} and read its sellers there.`;
+      return topSellersState(store.state.lists[listId]?.capture?.data.topSellers) === 'loaded' ? '' : 'The table is not loaded on this page yet. Press “Load sellers with most cards” there, wait for the sellers, then read it again.';
     },
     async readList() {
       const capture = await readActivePage('wants-list');

@@ -2,7 +2,7 @@
 // when it is proven, choices and confirmed plans are respected, and without a worker everything stays as it was.
 import assert from "node:assert/strict";
 import { createExactRunner } from "../src/exact-runner.mjs?v=20261225z3";
-import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z3";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z4";
 import { state, suite } from "./helpers/december.mjs";
 import { exactInPage, order } from "./helpers/exact.mjs";
 import { fakeDocument } from "./helpers/fake-dom.mjs";

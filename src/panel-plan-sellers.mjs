@@ -2,7 +2,7 @@
 // opened, every offer that was read there with the reason why it is not used. Pure model + DOM.
 import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261225z3';
 import { normalizeSellerName } from './candidates.mjs?v=20261225z3';
-import { conditionCode, sellerView } from './panel-step-cart.mjs?v=20261225z3';
+import { conditionCode, sellerView } from './panel-step-cart.mjs?v=20261225z4';
 import { buyNote } from './panel-plan-buy.mjs?v=20261225z3';
 import { cameraButton } from './panel-card-picture.mjs?v=20261225z3';
 import { conditionPill } from './panel-icons.mjs?v=20261225z3';

@@ -83,6 +83,8 @@ export function cartStepModel({ parsed, activePage = {}, busy = false, notice = 
     results: {
       text: wizard ? `${count(others + 1, 'Wizard result')} read` : 'Cart read', age,
       add: wizard && editable && !reread ? link('Wants/ShoppingWizard') : '',
+      // One result is one strategy; what a second one finds joins the plan.
+      tip: wizard && editable && !others && !newResult ? { text: 'The plan can combine two results. Run the Wizard again with its other strategy, or open an earlier run of today, and read it here.', href: link('Wants/ShoppingWizard/Results') } : null,
       dropped: dropped ? `${count(dropped, 'result is', 'results are')} over 24 hours old and no longer used.` : ''
     },
     notes: parsed.warnings || [],
@@ -124,6 +126,7 @@ export function drawCartStep(root, model, run) {
       el('div', 'p-status', icon(model.wizard ? 'wand' : 'cart'), el('span', 'p-min', results.text, results.age && el('span', 'p-hint', results.age)),
         reread || (results.add && pageLink('link-btn p-end', 'Add another ↗', results.add, 'Wizard result'))),
       results.dropped && el('p', 'p-hint', results.dropped),
+      results.tip && el('p', 'p-hint', `${results.tip.text} `, pageLink('link-btn', 'Earlier runs ↗', results.tip.href)),
       ...listAlerts(lists, run),
       ...listQuestions(lists, run),
       ...(lists.mode === 'unread' ? listChoices(lists, run) : []),

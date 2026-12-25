@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { applyWantsCapture, currentPlanChoices } from "../src/candidates-flow.mjs?v=20261225z3";
 import { checkPlanCards } from "../src/card-check.mjs";
 import { editionName } from "../src/edition-names.mjs";
-import { host } from "../src/host.mjs?v=20261225z3";
+import { host } from "../src/host.mjs?v=20261225z4";
 import { groupsNow, LIST, listData, read, SOURCES, suite, withStock } from "./helpers/december.mjs";
 
 const { test, finish } = suite("card-check");

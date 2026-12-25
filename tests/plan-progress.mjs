@@ -10,7 +10,7 @@ import { anyPrintingListings, buildConfirmedPlan } from "../src/confirmed-plan.m
 import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z3";
 import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z3";
 import { planProgress } from "../src/plan-progress.mjs?v=20261225z3";
-import { classifyCartRead } from "../src/panel-step-cart.mjs?v=20261225z3";
+import { classifyCartRead } from "../src/panel-step-cart.mjs?v=20261225z4";
 import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261225z3";
 
 const { state, buildOfferGroups, optimizeCart } = __testing;

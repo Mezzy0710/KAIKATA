@@ -3,9 +3,9 @@
 import { buildOfferGroups } from './offer-groups.mjs?v=20261225z3';
 import { englishUrl } from './page-type.mjs?v=20261225z3';
 import { state } from './app-context.mjs?v=20261225z3';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225z3';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225z4';
 import { createBuyCheck } from './panel-plan-buy.mjs?v=20261225z3';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225z3';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225z4';
 import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225z3';
 import { createOfferSearch } from './offer-search.mjs?v=20261225z3';
 import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225z3';

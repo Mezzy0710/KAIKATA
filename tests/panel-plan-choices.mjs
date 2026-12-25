@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { currentPlanChoices, currentRunPlan, stockOutcomes } from "../src/candidates-flow.mjs?v=20261225z3";
 import { MAX_ROWS, changeText, createPlanChoicesPanel, signedMoney } from "../src/panel-plan-choices.mjs?v=20261225z3";
-import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z3";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z4";
 import { createChoiceEngine, createChoiceRunner } from "../src/plan-choice-engine.mjs?v=20261225z3";
 import { round, state, suite, wizardResult, capture, stockRow } from "./helpers/december.mjs";
 import { fakeDocument } from "./helpers/fake-dom.mjs";

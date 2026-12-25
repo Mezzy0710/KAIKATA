@@ -6,7 +6,7 @@ import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z3";
 import { wizardCaptureToCartPayload, NOT_IN_RESULT } from "../src/offer-demand-adapter.mjs?v=20261225z3";
 import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261225z3";
 import { listsStepModel } from "../src/panel-step-lists.mjs?v=20261225z3";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261225z3";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261225z4";
 
 const CARD = "Ancient Tomb";
 const row = listData.wants.find(want => want.cardName === CARD);

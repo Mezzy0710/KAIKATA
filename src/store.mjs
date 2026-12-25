@@ -21,7 +21,7 @@ import {
   CHECK_PROGRESS_KEY,
   PLAN_TTL_MS,
   SUPPORTED_PLAN_SCHEMA_VERSIONS
-} from "./host.mjs?v=20261225z3";
+} from "./host.mjs?v=20261225z4";
 import { englishUrl } from "./page-type.mjs?v=20261225z3";
 
 export const STORE_META_KEY = "kaikataStoreV1";

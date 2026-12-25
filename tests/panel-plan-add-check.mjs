@@ -8,8 +8,8 @@ import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261225z3";
 import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z3";
 import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z3";
 import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z3";
-import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z3";
-import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261225z3";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z4";
+import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261225z4";
 import { cartTotalNow } from "../src/seller-cost.mjs?v=20261225z3";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 

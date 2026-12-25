@@ -350,7 +350,7 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
 
   // The panel sends a bounded plan to an already-open Cardmarket tab. That tab's content
   // script performs the credentialed GET requests and reports progress back to the panel.
-  async function runSellerStockSync({ page = null, runId, targets = [], maxPages = 40 } = {}) {
+  async function runSellerStockSync({ page = null, runId, targets = [], maxPages = 100 } = {}) {
     const { tabId, url } = page || await getActivePage();
     if (tabId === null || tabId === undefined) return { ok: false, code: "no-tab", error: "No active tab." };
     try {

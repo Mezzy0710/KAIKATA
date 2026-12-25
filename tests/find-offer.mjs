@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { createExtensionHost, FIND_OFFER_MESSAGE } from "../src/host.mjs?v=20261225z3";
+import { createExtensionHost, FIND_OFFER_MESSAGE } from "../src/host.mjs?v=20261225z4";
 import { createOfferSearch } from "../src/offer-search.mjs?v=20261225z3";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");

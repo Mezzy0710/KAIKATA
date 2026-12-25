@@ -7,7 +7,7 @@ import vm from 'node:vm';
 import { __testing } from '../src/app.mjs';
 import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261225z3';
 import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225z3';
-import { createStockStep, drawStockStatus, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261225z3';
+import { createStockStep, drawStockStatus, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261225z4';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const LIST = '90000001', NOW = Date.parse('2026-12-23T12:00:00Z');
@@ -27,7 +27,7 @@ assert.deepEqual(view.sellers.map(row => row.name), names, 'one row per seller, 
 assert.ok(states(view).every(status => status === 'waiting'));
 assert.deepEqual(view.start.primary, { label: 'Look for better offers', glyph: 'search', action: 'check-stock', disabled: false, note: 'Reads your 13 sellers’ pages, about 1 to 3 min' });
 assert.deepEqual(view.start.skip, { label: 'Skip, take it as it is', action: 'skip-sync', disabled: false });
-assert.equal(view.plan.pageBudget, 40);
+assert.equal(view.plan.pageBudget, 100);
 view = model({ captures: [capture('shop03')] });
 assert.deepEqual([view.sellers[2].status, view.sellers[2].age], ['checked', 'Read 1 h ago'], 'stock from an earlier check shows its age');
 assert.equal(view.start.primary.note, 'Reads 12 of your 13 sellers’ pages, about 1 to 3 min');
@@ -101,7 +101,7 @@ async function check(fake, { stopAfter = Infinity, onStep = () => {}, targets } 
   const list = targets || model({ captures: capturesOf(fake.store) }).targets;
   let current = reduceStockRun(null, { type: 'start', runId: 'r', tabId: 1, wantsListId: LIST, targets: list, startedAt: NOW }), completed = 0, stop = false;
   const result = await sandbox.CartforgeStockSync.run({
-    parser: sandbox.CartforgeWantsParser, capture: sandbox.CartforgeStockCapture, targets: list, maxPages: 40, now: NOW,
+    parser: sandbox.CartforgeWantsParser, capture: sandbox.CartforgeStockCapture, targets: list, maxPages: 100, now: NOW,
     fetchPage: fake.fetchPage, sleep: async () => {}, storage: fake.storage, isCancelled: () => stop,
     onProgress: progress => {
       current = reduceStockRun(current, { type: 'progress', progress });
@@ -228,7 +228,7 @@ globalThis.document = { createElement: tag => new Node(tag), createElementNS: (_
 }
 
 // ── the controller: the plan follows the end of a run by itself ─────────────────────────────
-function controller({ lock = null, runResult, phase = 'before' } = {}) {
+function controller({ lock = null, runResult, phase = 'before', ...more } = {}) {
   const sent = [], flow = [], data = { parsed: wizard, captures: [], phase, page: { tabId: 7, ...CARDMARKET }, loaded: 0 };
   let progressListener, lockListener;
   const host = {
@@ -240,7 +240,7 @@ function controller({ lock = null, runResult, phase = 'before' } = {}) {
     cancelSellerStockSync: async request => { sent.push({ cancel: request }); return { ok: true }; }
   };
   const step = createStockStep({
-    host, read: () => ({ parsed: data.parsed, phase: data.phase, captures: data.captures, activePage: CARDMARKET, now: NOW }),
+    ...more, host, read: () => ({ parsed: data.parsed, phase: data.phase, captures: data.captures, activePage: CARDMARKET, now: NOW }),
     dispatchFlow: action => { flow.push(action.type); data.phase = { 'restart-sync': 'before', 'finish-sync': 'done', 'skip-sync': 'skipped' }[action.type]; },
     redraw() {}, onProgress: listener => { progressListener = listener; }, loadStock: async () => { data.loaded += 1; }
   });
@@ -253,7 +253,7 @@ const settle = () => new Promise(resolve => setTimeout(resolve, 5));
   const started = step.run('check-stock');
   await settle();
   assert.equal(sent[0].targets.length, 13);
-  assert.equal(sent[0].maxPages, 40);
+  assert.equal(sent[0].maxPages, 100);
   await step.run('check-stock');
   assert.equal(sent.length, 1, 'one run at a time');
   assert.deepEqual(flow, ['restart-sync']);
@@ -339,6 +339,87 @@ for (const [phase, back] of [['done', 'finish-sync'], ['skipped', 'skip-sync'], 
   await step.run('check-stock');
   assert.equal(sent.length, 0);
   assert.match(step.model().alerts[0].text, /Open any Cardmarket tab/);
+}
+
+// ── more sellers: the table of the wants list ───────────────────────────────────────────────
+const rich = Array.from({ length: 20 }, (_, index) => ({ sellerName: `Rich${index + 1}`, country: 'Germany', copies: 29 }));
+const table = { state: 'loaded', found: 25, sellers: rich };
+{
+  view = model({ topSellers: table });
+  assert.deepEqual([view.more.action.action, view.more.action.label, view.more.action.disabled], ['check-more', 'Check 20 more too', false]);
+  assert.equal(view.more.text, '20 sellers with the most cards of your list and the 13 open ones of your order: up to 100 pages, about 2 to 7 min. Prices are known only after reading.');
+  assert.deepEqual(view.more.plan.targets.map(target => target.sellerName), [...names, ...rich.map(seller => seller.sellerName)], 'the order comes first');
+  assert.equal(view.targets.length, 13, 'the usual check stays as it is');
+  const all = names.map(name => capture(name));
+  view = model({ phase: 'done', captures: all, topSellers: table });
+  assert.equal(view.more.action.label, 'Check 20 more');
+  assert.match(view.more.text, /^20 sellers with the most cards of your list: up to 100 pages/);
+  assert.equal(model({ phase: 'done', captures: all, topSellers: table, activePage: {} }).more.action.disabled, true, 'needs a Cardmarket tab');
+  assert.match(model({ phase: 'done', captures: all, topSellers: { ...table, sellers: [] } }).more.text, /^Every seller .* was read/);
+  // Not there yet, or too old: which button to press, then where to read it.
+  view = model({ topSellers: { state: 'missing', found: 0, sellers: [] } });
+  assert.deepEqual([view.more.action, view.more.link.href], [null, `https://www.cardmarket.com/en/Magic/Wants/${LIST}`]);
+  assert.match(view.more.text, /^On your wants list page, press “Load sellers with most cards”/);
+  const page = id => ({ type: 'wants-list', url: `https://www.cardmarket.com/en/Magic/Wants/${id}` });
+  view = model({ topSellers: { state: 'old', found: 0, sellers: [] }, activePage: page(LIST) });
+  assert.match(view.more.text, /over 24 hours ago/);
+  assert.deepEqual([view.more.action.action, view.more.link], ['read-sellers', null]);
+  assert.equal(model({ activePage: page(`${LIST}1`) }).more.action, null, 'another list');
+  for (const hidden of [{ phase: 'skipped' }, { editable: false }, { wantsListId: '' }, { ending: true }]) assert.equal(model({ topSellers: table, ...hidden }).more, null);
+}
+{
+  // 13 sellers of the order and 20 more, 5 pages each: 100 pages, every seller read, the rest named and read next.
+  const fake = site({ pagesFor: () => 5 }), start = model({ topSellers: table }), seen = [];
+  names.push(...rich.map(seller => seller.sellerName)); // article numbers of the fake site
+  const { result, run } = await check(fake, { targets: start.more.plan.targets, onStep: (_progress, now) => seen.push(now) });
+  names.length = 13;
+  assert.deepEqual([result.pagesFetched, result.completedSellers, new Set(fake.requests).size], [100, 33, 33]);
+  assert.deepEqual([seen[0].total, seen[0].status.text, seen[0].more], [33, '0 of 33 read', null]);
+  const saved = capturesOf(fake.store), whole = saved.filter(one => one.complete).length;
+  view = model({ phase: 'done', run, captures: saved, planNames: planNames(saved), topSellers: table });
+  assert.equal(view.status.text, `${whole} of 33 sellers fully read`);
+  assert.match(view.alerts[0].text, new RegExp(`^One check reads at most 100 pages\\. ${33 - whole} sellers are not finished, with 65 more pages\\. The plan uses everything read so far\\.$`));
+  assert.equal(view.more.plan.targets.length, 33 - whole, 'the next press reads only those');
+}
+{
+  // Stop, login and 429 during the additional sellers keep what was read.
+  for (const status of [429, 403]) {
+    const fake = site({ status: seller => (seller === 'Rich3' ? status : 200) }), { result, run } = await check(fake, { targets: model({ topSellers: table }).more.plan.targets });
+    assert.match(result.stoppedReason, new RegExp(String(status)));
+    assert.deepEqual([fake.requests.at(-1), capturesOf(fake.store).length], ['Rich3', 15]);
+    view = model({ phase: 'done', run, captures: capturesOf(fake.store), topSellers: table });
+    assert.equal(view.more.action.label, 'Check 18 more');
+  }
+}
+{
+  const { step, sent, flow, host } = controller({ topSellers: () => table });
+  await step.init();
+  const started = step.run('check-more');
+  await settle();
+  assert.deepEqual([sent[0].targets.length, sent[0].maxPages, step.model().total, flow], [33, 100, 33, ['restart-sync']]);
+  host.finish({ ok: true, stoppedReason: null });
+  await started;
+  assert.equal(flow.at(-1), 'finish-sync', 'the plan follows by itself');
+}
+{
+  // Reading the table on the wants list page sends nothing and leaves the flow alone.
+  let answer = 'The table is not loaded on this page yet.', asked = [];
+  const { step, sent, flow } = controller({ topSellers: () => ({ state: 'missing', found: 0, sellers: [] }), readTopSellers: async id => { asked.push(id); return answer; } });
+  await step.init();
+  await step.run('read-sellers');
+  assert.match(step.model().alerts[0].text, /not loaded/);
+  answer = '';
+  await step.run('read-sellers');
+  assert.deepEqual([step.model().alerts, asked, sent, flow], [[], [LIST, LIST], [], []]);
+}
+{
+  const root = new Node('div'), calls = [];
+  drawStockStatus(root, model({ topSellers: table }), action => calls.push(action));
+  assert.match(root.text, /More sellers20 sellers with the most cards.*Check 20 more too/s);
+  root.querySelectorAll('button')[0].fire('click');
+  assert.deepEqual(calls, ['check-more']);
+  drawStockStatus(root, model(), () => {});
+  assert.match(root.text, /Open list/);
 }
 const source = read('../src/panel-step-stock.mjs');
 assert.doesNotMatch(source, /innerHTML|insertAdjacentHTML/);

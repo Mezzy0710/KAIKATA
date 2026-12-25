@@ -1,4 +1,4 @@
-import { host } from "./host.mjs?v=20261225z3";
+import { host } from "./host.mjs?v=20261225z4";
 import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261225z3";
 import {
   buildOfferGroups,
@@ -18,7 +18,7 @@ import { buildCurrentConfirmedPlan, sendCurrentConfirmedPlanToExtension } from "
 import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261225z3";
 import { loadShippingData, parseCurrentInput } from "./input-flow.mjs?v=20261225z3";
 import { drawUnresolved, applyUnresolved } from "./plan-unresolved.mjs?v=20261225z3";
-import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261225z3";
+import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261225z4";
 
 ui.render = render;
 

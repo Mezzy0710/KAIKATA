@@ -1,8 +1,8 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
 import { state, elements, ui } from "./app-context.mjs?v=20261225z3";
-import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225z3";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261225z3";
+import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225z4";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261225z4";
 import { createSaver, createStore } from "./store.mjs?v=20261225z3";
 import { detectPageType, englishUrl } from "./page-type.mjs?v=20261225z3";
 import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225z3";
@@ -10,7 +10,7 @@ import { runPlan } from "./optimize-run.mjs?v=20261225z3";
 import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225z3";
 import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225z3";
 import { captureNotes } from "./candidate-impact.mjs?v=20261225z3";
-import { createStockStep } from "./panel-step-stock.mjs?v=20261225z3";
+import { createStockStep } from "./panel-step-stock.mjs?v=20261225z4";
 import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225z3";
 import {
   STEP_IDS,
@@ -37,7 +37,7 @@ import { initCardPictures } from "./panel-card-picture.mjs?v=20261225z3";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225z3";
 import { announce, focusHeading, initAnnouncer, leaveHidden } from "./panel-a11y.mjs";
 import { createStepViews } from "./panel-step-views.mjs?v=20261225z3";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z3";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z4";
 import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261225z3";
 import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225z3";
 import { lookupFor } from "./panel-price-model.mjs?v=20261225z3";
@@ -143,7 +143,8 @@ const stock = createStockStep({
     parsed: state.parsed, phase: checkPhase(flow), captures: stockCaptures(), activePage,
     storageError: stepViews.captures?.view.saveError || "", excludedNote: captureNotes({ excluded: state.candidateExcluded }).excludedLine
   }),
-  loadStock: () => loadCandidatesFromExtension()
+  loadStock: () => loadCandidatesFromExtension(),
+  topSellers: (listId, captures) => stepViews.captures?.topSellers(listId, captures) || null, readTopSellers: listId => stepViews.captures.readTopSellers(listId)
 });
 // Everything a plan depends on besides the captures. The review edits these objects in place.
 let demandGroups = null, demandRevision = 0;

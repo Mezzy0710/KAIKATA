@@ -2,7 +2,7 @@
 // where no list is applied, and cart cards outside the list stay in the plan.
 import assert from "node:assert/strict";
 import { applyWantsCapture, stockCaptures } from "../src/candidates-flow.mjs?v=20261225z3";
-import { host } from "../src/host.mjs?v=20261225z3";
+import { host } from "../src/host.mjs?v=20261225z4";
 import { listsStepModel } from "../src/panel-step-lists.mjs?v=20261225z3";
 import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z3";
 import { LIST, SOURCES, addsOf, capture, copiesOf, findItem, listData, merge, state, stockRow, suite, wizardData, wizardResult, withStock, plain, start } from "./helpers/december.mjs";

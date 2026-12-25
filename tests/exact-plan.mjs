@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { runPlanOptimization, planChoicesInput, setPlanHold } from "../src/candidates-flow.mjs?v=20261225z3";
 import { optimizeCart, planProblem } from "../src/cart-optimizer.mjs?v=20261225z3";
 import { exactPlans } from "../src/exact-plan.mjs?v=20261225z3";
-import { host } from "../src/host.mjs?v=20261225z3";
+import { host } from "../src/host.mjs?v=20261225z4";
 import { buildOfferGroups, round, state, suite } from "./helpers/december.mjs";
 import { everyPlan, highs, lowestOf, order, random } from "./helpers/exact.mjs";
 import { decemberCart, september, stocked } from "./helpers/plan-choices.mjs";

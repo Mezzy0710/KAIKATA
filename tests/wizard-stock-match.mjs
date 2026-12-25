@@ -7,7 +7,7 @@ import { __testing } from "../src/app.mjs";
 import { ui } from "../src/app-context.mjs?v=20261225z3";
 import { applyWantsCapture, loadCandidatesFromExtension, mergeStock, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225z3";
 import { describeCandidateImpact, headlineText } from "../src/candidate-impact.mjs?v=20261225z3";
-import { createExtensionHost, host } from "../src/host.mjs?v=20261225z3";
+import { createExtensionHost, host } from "../src/host.mjs?v=20261225z4";
 import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z3";
 import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z3";
 import { estimateSellerCost } from "../src/seller-cost.mjs?v=20261225z3";

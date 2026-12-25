@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { planChoicesInput, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225z3";
 import { planProblem } from "../src/cart-optimizer.mjs?v=20261225z3";
 import { exactRows } from "../src/exact-plan.mjs?v=20261225z3";
-import { host } from "../src/host.mjs?v=20261225z3";
+import { host } from "../src/host.mjs?v=20261225z4";
 import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z3";
 import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z3";
 import { LIST, round, start, state } from "./helpers/december.mjs";

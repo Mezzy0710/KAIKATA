@@ -3,10 +3,10 @@
 import assert from "node:assert/strict";
 import { LIST, extension, listData, plain, read, round, start, state, suite, wizardData } from "./helpers/december.mjs";
 import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225z3";
-import { createExtensionHost, host } from "../src/host.mjs?v=20261225z3";
+import { createExtensionHost, host } from "../src/host.mjs?v=20261225z4";
 import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z3";
 import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z3";
-import { reusableCapture } from "../src/seller-stock-sync.mjs?v=20261225z3";
+import { reusableCapture } from "../src/seller-stock-sync.mjs?v=20261225z4";
 
 host.surface = "panel";
 console.info = () => {};
