@@ -2,7 +2,7 @@
 // asks the page for the article, and opens the page once more with the name alone before an offer counts as
 // gone. It adds nothing: Cardmarket's own button is the user's.
 import { conditionRank } from './offer-check.mjs?v=20261225b';
-import { sellerPageAddresses } from './seller-page-address.mjs?v=20261225b';
+import { sellerPageAddresses } from './seller-page-address.mjs?v=20261225c';
 
 const EPSILON = 0.005;
 

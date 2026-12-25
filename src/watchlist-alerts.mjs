@@ -56,7 +56,7 @@ export function updateAlerts(state, entries, guide, captures, now) {
     if (!Number.isFinite(event.observedAt) || event.observedAt > now ||
         now - event.observedAt >= DAY || prior?.observedAt >= event.observedAt) continue;
     const below = event.unitCents <= rule.targetCents;
-    crossings[key] = { ruleId: rule.id, observedAt: event.observedAt, below, settings: settingsOf(rule) };
+    crossings[key] = { ruleId: rule.id, observedAt: event.observedAt, below, unitCents: event.unitCents, settings: settingsOf(rule) };
     if (!below || prior?.below || muted.includes(rule.id)) continue;
     added.push({ ...event, cardName: rule.cardName, finish: rule.finish, targetCents: rule.targetCents,
       id: crypto.randomUUID(), createdAt: now, acknowledged: false });

@@ -4350,13 +4350,20 @@ body.surface-panel .p-watch details.w-row > summary:hover, body.surface-panel .p
 body.surface-panel .w-row > summary > .more{display:none}
 body.surface-panel .w-glyph{display:inline-flex;color:var(--muted-foreground)}
 body.surface-panel .w-name{font-weight:500;overflow-wrap:anywhere}
+body.surface-panel .w-name .cond{margin-left:6px;vertical-align:1px}
+body.surface-panel .w-link{color:inherit;text-decoration:underline;text-decoration-color:var(--input);text-underline-offset:3px}
+body.surface-panel .w-link:hover{text-decoration-color:currentColor}
+body.surface-panel .w-sub{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 body.surface-panel .w-low{justify-self:end;font-weight:500;font-variant-numeric:tabular-nums}
 body.surface-panel :is(.w-glyph,.w-low).good{color:color-mix(in srgb,var(--success) 85%,var(--foreground))}
-body.surface-panel .w-glyph.warn{color:color-mix(in srgb,var(--warning) 85%,var(--foreground))}
+body.surface-panel :is(.w-glyph,.w-low,.w-gap).warn{color:color-mix(in srgb,var(--warning) 85%,var(--foreground))}
+body.surface-panel .w-gap{font-weight:500}
+body.surface-panel .w-gap.good{color:color-mix(in srgb,var(--success) 85%,var(--foreground))}
 body.surface-panel .w-under{grid-column:2 / -1;display:grid;gap:4px;padding-top:2px}
 body.surface-panel .w-gauge{position:relative;display:block;height:5px;border-radius:3px;background:var(--border)}
 body.surface-panel .w-gauge i{position:absolute;inset:0 auto 0 0;border-radius:3px;background:var(--muted-foreground)}
-body.surface-panel .w-gauge.hit i{background:var(--success)}
+body.surface-panel .w-gauge.good i{background:var(--success)}
+body.surface-panel .w-gauge.warn i{background:var(--warning)}
 body.surface-panel .w-gauge u{position:absolute;top:-4px;width:2px;height:13px;background:var(--foreground)}
 body.surface-panel .w-meta{display:flex;justify-content:space-between;gap:8px;font-size:var(--text-xs);color:var(--muted-foreground);font-variant-numeric:tabular-nums}
 body.surface-panel .w-meta > :last-child{margin-left:auto;text-align:right}
