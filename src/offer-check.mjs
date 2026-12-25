@@ -17,3 +17,6 @@ const CONDITION_RANKS = new Map([["po", "poor"], ["pl", "played"], ["lp", "light
 
 // -1 = unknown.
 export const conditionRank = (value) => CONDITION_RANKS.get(String(value ?? "").trim().toLowerCase()) ?? -1;
+
+// One offer with the sign is enough: how a seller ships does not depend on the card.
+export const shipsTrackedOnly = (capture) => capture?.trackedOnly === true || Boolean(capture?.offers?.some((offer) => offer?.trackedOnly === true));

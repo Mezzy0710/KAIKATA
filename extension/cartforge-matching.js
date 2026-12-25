@@ -312,8 +312,32 @@
   // A cart row whose copies stand for several plan rows is written once for each, with its copies.
   // rows[].row is the index in plan.rows, null for a row the plan does not know. `otherPrintingOf` is the
   // plan row that still needs this card in another printing, `printing` the one in the cart.
+  // What one seller's parcel costs, from the lines of the cart's summary ("Shipping", then "1,25 €"). Null unless
+  // article value, shipping and trustee fee add up to the total the page shows.
+  function parcelCosts(text) {
+    const lines = String(text || "").split("\n").map((line) => line.trim()).filter(Boolean);
+    // Label and amount stand on two lines, or on one where the page's styles are missing.
+    const found = (label, from = 0) => {
+      for (let at = from; at < lines.length; at += 1) {
+        if (!lines[at].toLowerCase().startsWith(label)) continue;
+        const rest = lines[at].slice(label.length).trim();
+        if (rest && !/^\d/.test(rest)) continue;
+        const amount = rest || lines[at + 1] || "";
+        return { at, value: /^\d[\d.]*,\d{2}\s*€$/.test(amount) ? parsePrice(amount) : null };
+      }
+      return null;
+    };
+    const first = found("article value");
+    if (!first) return null;
+    const amount = (label) => found(label, first.at)?.value ?? null;
+    const articleValue = first.value, shipping = amount("shipping"), fee = amount("trustee service") ?? 0, total = amount("total");
+    if ([articleValue, shipping, total].includes(null) || Math.abs(articleValue + shipping + fee - total) > 0.005) return null;
+    const chosen = lines.slice(lines.findIndex((line) => /^select shipping method/i.test(line)) + 1).find((line) => /\(\s*[\d.,]+\s*€\s*\)/.test(line)) || "";
+    return { articleValue, shipping, fee, method: chosen.replace(/\s*\(\s*[\d.,]+\s*€\s*\).*$/, "").slice(0, 60) };
+  }
+
   function buildCheckProgress(plan, { health = null, sellers = [] } = {}) {
-    const progress = { schemaVersion: 1, sessionId: String(plan?.optimizationSessionId || ""), status: "ok", message: "", rows: [] };
+    const progress = { schemaVersion: 1, sessionId: String(plan?.optimizationSessionId || ""), status: "ok", message: "", rows: [], parcels: [] };
     if (health && health.ok === false) {
       return { ...progress, status: "unreadable", message: String(health.message || "The cart page could not be read.") };
     }
@@ -326,6 +350,7 @@
       if (!groups.has(key)) groups.set(key, { name: String(seller.name || ""), items: [] });
       groups.get(key).items.push(...(seller.items || []));
     }
+    for (const seller of sellers) if (seller.parcel) progress.parcels.push({ sellerName: String(seller.name || ""), ...seller.parcel });
     for (const [key, group] of groups) {
       const planSeller = (plan?.sellers || []).find((entry) => nameKey(entry.sellerDisplayName) === key);
       const own = planSeller ? planRows.filter((row) => row.sellerIndex === planSeller.sellerIndex) : [];
@@ -347,6 +372,7 @@
 
   globalThis.CartforgeMatching = {
     buildCheckProgress,
+    parcelCosts,
     normalizeCardName,
     normalizeCondition,
     normalizeCollector,

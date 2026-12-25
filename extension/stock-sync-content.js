@@ -6,11 +6,11 @@
   const Capture = globalThis.CartforgeStockCapture;
   const Sync = globalThis.CartforgeStockSync;
   const Cards = globalThis.CartforgeCardSync;
-  if (!Parser || !Capture || !Sync || !Cards) return;
+  if (!Parser || !Capture || !Sync) return;
   const JOBS = {
     KAIKATA_SYNC_SELLER_STOCK: { kind: "sellers", progress: "KAIKATA_SELLER_STOCK_SYNC_PROGRESS", start: (options) => Sync.run({ parser: Parser, capture: Capture, ...options }) },
-    KAIKATA_READ_CARD_PAGES: { kind: "cards", progress: "KAIKATA_CARD_PAGES_PROGRESS",
-      start: (options) => Cards.run({ parser: globalThis.CartforgeCardParser, isReadableOffer: Capture.isReadableOffer, ...options }) }
+    ...(Cards ? { KAIKATA_READ_CARD_PAGES: { kind: "cards", progress: "KAIKATA_CARD_PAGES_PROGRESS",
+      start: (options) => Cards.run({ parser: globalThis.CartforgeCardParser, isReadableOffer: Capture.isReadableOffer, ...options }) } } : {})
   };
 
   let active = null;

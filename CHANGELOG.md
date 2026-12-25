@@ -3,6 +3,23 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.7.0
+
+Cheaper copies from sellers the Shopping Wizard did not name.
+
+- Look for cheaper copies: the Plan screen lists the cards that could cost less from another seller, with what each costs in your plan: its price plus its share of the parcel. So a cheap card that needs a dear parcel is on the list too, also when a few cards share one.
+- One press reads the page of each of these cards on Cardmarket, only for countries with cheap shipping and for the language and condition of your wants list. Then it looks for the rest of your list at the best new sellers, because one parcel pays off with several cards. Your plan is worked out again with shipping, tracked shipping from €25 and the trustee fee. It never gets dearer from cheaper offers being found.
+- Shipping of a new seller is an estimate and is marked as one. "Nothing cheaper" is said only when the page proves it.
+- The rules stay: nothing is read without your press, one page at a time with pauses of 2 to 4 seconds, at most 100 pages, a Stop button, and an immediate stop on a login page, a robot check or when Cardmarket asks to slow down. A page that does not use the filter is noticed, and its other offers are left out.
+
+## 3.5.0
+
+Fewer plans that turn out wrong in the cart.
+
+- Real shipping: "Check my cart" now compares each finished shipment with your plan. If one costs over €0.50 more than planned, Apply says so, and one press plans again with the real price. Cards in your cart stay, unless buying those of that shipment elsewhere saves more than €0.50; then the plan lists what to remove.
+- Sellers who only ship tracked: if an offer carries that sign, the plan no longer counts a cheap untracked letter for that seller. Offers of sellers who do not ship to you are left out.
+- Cardmarket takes at most 8 copies of one printing from different sellers. Plans now keep to that, and say so when copies are missing because of it.
+
 ## 3.4.0
 
 More sellers from your wants list.

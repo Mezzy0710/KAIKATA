@@ -1,8 +1,14 @@
 // The exact calculation in tests: the solver itself, small orders, and every plan of an order tried one by one.
 import loadHighs from "../../vendor/highs/highs.mjs";
-import { estimateSellerCost } from "../../src/seller-cost.mjs?v=20261225z5";
-import { exactFigures, exactRows } from "../../src/exact-plan.mjs?v=20261225z5";
+import { estimateSellerCost } from "../../src/seller-cost.mjs?v=20261225z7";
+import { exactFigures, exactRows } from "../../src/exact-plan.mjs?v=20261225z7";
 import { start, state } from "./december.mjs";
+
+// Cardmarket: more than 8 copies of one product only from one seller. chosen: [[offer, copies], …].
+export const breaksLimit = (chosen) => [...new Set(chosen.map(([{ productId }]) => productId).filter(Boolean))].some((product) => {
+  const own = chosen.filter(([{ productId }]) => productId === product);
+  return own.reduce((sum, [, copies]) => sum + copies, 0) > 8 && own.some(([{ sellerIndex }]) => sellerIndex !== own[0][0].sellerIndex);
+});
 
 export const highs = await loadHighs();
 export function random(seed) { return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
@@ -27,7 +33,7 @@ export const missed = () => order({ "Card A": 4, "Card B": 2, "Card C": 3, "Card
 
 // The cheapest total per number of shipments: Map shipments → total. Null if there are too many plans to try.
 // Written without any code of the search or the solver's model; only the price of a parcel is the app's.
-export function everyPlan(problem, sellers, { allows = () => true, most = 200000 } = {}) {
+export function everyPlan(problem, sellers, { allows = () => true, most = 200000, limit = false } = {}) {
   const ways = problem.demands.flatMap(({ demandId, desiredQuantity }, demandIndex) => {
     if (!desiredQuantity) return [];
     const offers = problem.eligibleByDemand.get(demandId).filter((offer) => allows(offer, demandIndex)), list = [];
@@ -47,6 +53,7 @@ export function everyPlan(problem, sellers, { allows = () => true, most = 200000
   };
   (function choose(at, chosen) {
     if (at < ways.length) return ways[at].forEach((way) => choose(at + 1, [...chosen, ...way]));
+    if (limit && breaksLimit(chosen)) return;
     const parcels = new Map();
     let total = 0;
     for (const [offer, copies] of chosen) {

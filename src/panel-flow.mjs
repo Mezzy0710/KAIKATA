@@ -1,17 +1,17 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
-import { state, elements, ui } from "./app-context.mjs?v=20261225z5";
-import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225z5";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261225z5";
-import { createSaver, createStore } from "./store.mjs?v=20261225z5";
-import { detectPageType, englishUrl } from "./page-type.mjs?v=20261225z5";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225z5";
-import { runPlan } from "./optimize-run.mjs?v=20261225z5";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225z5";
-import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225z5";
-import { captureNotes } from "./candidate-impact.mjs?v=20261225z5";
-import { createStockStep } from "./panel-step-stock.mjs?v=20261225z5";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225z5";
+import { state, elements, ui } from "./app-context.mjs?v=20261225z7";
+import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225z7";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261225z7";
+import { createSaver, createStore } from "./store.mjs?v=20261225z7";
+import { detectPageType, englishUrl } from "./page-type.mjs?v=20261225z7";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225z7";
+import { runPlan } from "./optimize-run.mjs?v=20261225z7";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225z7";
+import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225z7";
+import { captureNotes } from "./candidate-impact.mjs?v=20261225z7";
+import { createStockStep } from "./panel-step-stock.mjs?v=20261225z7";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225z7";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -28,24 +28,25 @@ import {
   sellerFromOffersUrl,
   summarizeConfirmedPlan,
   walkKeyOf
-} from "./panel-steps.mjs?v=20261225z5";
-import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225z5";
-import { buildHold, planBase } from "./plan-hold.mjs?v=20261225z5";
-import { alertBox, button, cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261225z5";
-import { initPanelTheme } from "./panel-theme.mjs?v=20261225z5";
-import { initCardPictures } from "./panel-card-picture.mjs?v=20261225z5";
-import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225z5";
+} from "./panel-steps.mjs?v=20261225z7";
+import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225z7";
+import { CLEARLY_DEARER, dearerParcels, realParcels } from "./plan-parcels.mjs?v=20261225z7";
+import { buildHold, planBase } from "./plan-hold.mjs?v=20261225z7";
+import { alertBox, button, cardmarketUrl, icon, panelMoney, showToast as toast } from "./panel-view.mjs?v=20261225z7";
+import { initPanelTheme } from "./panel-theme.mjs?v=20261225z7";
+import { initCardPictures } from "./panel-card-picture.mjs?v=20261225z7";
+import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225z7";
 import { announce, focusHeading, initAnnouncer, leaveHidden } from "./panel-a11y.mjs";
-import { createStepViews } from "./panel-step-views.mjs?v=20261225z5";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z5";
-import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261225z5";
-import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225z5";
-import { lookupFor } from "./panel-price-model.mjs?v=20261225z5";
+import { createStepViews } from "./panel-step-views.mjs?v=20261225z7";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z7";
+import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261225z7";
+import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225z7";
+import { lookupFor } from "./panel-price-model.mjs?v=20261225z7";
 import { GUIDE_CHANGED_KEY, createGuideStore } from "./guide-store.mjs";
 import { createPriceHistory } from "./price-history.mjs";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225z5";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225z7";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225z5";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225z7";
 
 let stockLoaded = false; // the stock and the wants list are back after the start
 let homeVisible = true, watchSummary = {}, guideMeta, cartReadAt = null, restoringCart = false;
@@ -158,7 +159,7 @@ const stepViews = createStepViews({
     const view = stepView(), missing = unresolvedOfferRows(state.parsed?.sellers || []);
     return {
       guide: guideMeta, activePage, cartReadAt, offerGroups: lastOfferGroups, accepted: flow.listsAccepted, confirmedPlan, storedPlan, progress: view.progress, planCurrent: isPlanCurrent(view),
-      finished: isPlanDone(view), declared: isWalkDone(view), checked: checkRecord?.status === "ok" && checkRecord.carried !== true, planBusy: preparing, stockLoaded,
+      finished: isPlanDone(view), declared: isWalkDone(view), checked: checkRecord?.status === "ok" && checkRecord.carried !== true, planBusy: preparing, stockLoaded, parcels: dearerParcels(realParcels(storedPlan, checkRecord)),
       planBlocked: missing.length ? `The ${missing.map(row => `${row.field} of ${row.context}`).join(', ')} could not be read. Read your cart again.` : ''
     };
   },
@@ -174,7 +175,7 @@ const stepViews = createStepViews({
     makePlan: () => dispatchFlow({ type: 'accept-lists', cartKey: lastCartKey }),
     // Reading needs the cart page in front; on any other page the press does nothing.
     readCart: () => (activePage.type === 'cart' ? readCartFromActivePage() : null),
-    cartUrl: () => cartUrl(), checkCart: () => checkCart(), planOpenCart: () => planOpenCart(), planWithout: (row, why) => planWithout(row, why), preparePlan: force => preparePlan(force),
+    cartUrl: () => cartUrl(), checkCart: () => checkCart(), planOpenCart: () => planOpenCart(), planWithout: (row, why) => planWithout(row, why), planWithRealCosts: () => planWithRealCosts(), preparePlan: force => preparePlan(force),
     edit: async (step, options) => {
       if (!isPlanCurrent(stepView())) openPanelStepForEditing(step);
       else if (!await clearPanelPlan(step)) return;
@@ -225,15 +226,38 @@ function keepCartCopies() {
 async function planWithout(row, why) {
   const { cardName, sellerIndex, sellerDisplayName } = storedPlan?.rows[row] || {}, hold = cardName && holdFor({ without: row, why });
   if (!hold) { toast('This offer could not be left out. Read your cart, then plan again.'); return; }
-  setPlanHold(hold);
-  try { await savePanelState(); await host.storage.remove(PLAN_KEYS); }
-  catch { toast('The plan could not be changed. Try again.'); return; }
-  forgetPlan();
-  dispatchFlow({ type: 'close-reopened' });
-  await preparePlan(true);
-  await choicesReady(); // the number of shipments and the offers the user chose still count
+  if (!await planAnew(hold)) return;
   const next = (state.optimizationResult?.selectedOffers || []).find(offer => offer.cardName === cardName && offer.sellerIndex !== sellerIndex);
   toast(next ? `${cardName} now comes from ${next.sellerName || 'another seller'}` : `${cardName} from ${sellerDisplayName} is left out`);
+}
+// Gives up the confirmed plan for one with this hold. False when it could not be stored.
+async function planAnew(hold) {
+  setPlanHold(hold);
+  try { await savePanelState(); await host.storage.remove(PLAN_KEYS); }
+  catch { toast('The plan could not be changed. Try again.'); return false; }
+  forgetPlan();
+  dispatchFlow({ type: 'close-reopened' });
+  await planAgainWith(hold);
+  return true;
+}
+async function planAgainWith(hold) {
+  setPlanHold(hold);
+  await preparePlan(true);
+  await choicesReady(); // the number of shipments and the offers the user chose still count
+  return state.optimizationResult;
+}
+// A parcel costs more in the cart than planned: plan again with its real price. First with every card in the cart
+// where it is, then with those of that parcel free to move, which must be clearly cheaper to count.
+async function planWithRealCosts() {
+  const parcels = realParcels(storedPlan, checkRecord), dearer = dearerParcels(parcels).map(one => one.sellerName);
+  const stay = dearer.length && holdFor({ parcels }), move = stay && holdFor({ parcels, free: dearer });
+  if (!stay) { toast('The real price could not be used. Read your cart, then plan again.'); return; }
+  if (!await planAnew(stay)) return;
+  const kept = state.optimizationResult, moved = await planAgainWith(move);
+  const saved = moved && !moved.totalIncomplete && kept ? kept.selectedTotal - moved.selectedTotal : 0;
+  if (saved > CLEARLY_DEARER) toast(`Buying cards of ${dearer.join(' and ')} elsewhere is ${panelMoney(saved)} cheaper`);
+  else { await planAgainWith(stay); toast('The plan counts the real shipping now. Nothing else is clearly cheaper'); }
+  await savePanelState().catch(() => schedulePanelPersist());
 }
 let waitingForChoices = [];
 const choicesReady = () => new Promise(resolve => { waitingForChoices.push(resolve); renderPanelSteps(); });

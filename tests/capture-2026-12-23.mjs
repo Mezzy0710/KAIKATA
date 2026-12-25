@@ -6,11 +6,11 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import vm from "node:vm";
 import { __testing } from "../src/app.mjs";
-import { ui } from "../src/app-context.mjs?v=20261225z5";
-import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225z5";
-import { createExtensionHost, host } from "../src/host.mjs?v=20261225z5";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z5";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z5";
+import { ui } from "../src/app-context.mjs?v=20261225z7";
+import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225z7";
+import { createExtensionHost, host } from "../src/host.mjs?v=20261225z7";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z7";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z7";
 
 const { state, buildOfferGroups } = __testing;
 const DIR = new URL("./fixtures/pages-2026-12-23/", import.meta.url);

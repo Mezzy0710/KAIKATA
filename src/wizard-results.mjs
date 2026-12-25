@@ -14,13 +14,13 @@
 // never proves that fewer are left. A stock page does, and a complete one also proves that an article is
 // gone. A Wizard page also shows what shipping costs for exactly those articles: `wizardShipments`,
 // used by seller-cost.mjs.
-import { isReadableOffer } from "./offer-check.mjs?v=20261225z5";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225z5";
-import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261225z5";
-import { resultKey } from "./page-captures.mjs?v=20261225z5";
-import { listFits } from "./wizard-list-match.mjs?v=20261225z5";
-import { roundMoney } from "./format.mjs?v=20261225z5";
-import { estimateCurrentTotal, observedShippingOf } from "./seller-cost.mjs?v=20261225z5";
+import { isReadableOffer, shipsTrackedOnly } from "./offer-check.mjs?v=20261225z7";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225z7";
+import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261225z7";
+import { resultKey } from "./page-captures.mjs?v=20261225z7";
+import { listFits } from "./wizard-list-match.mjs?v=20261225z7";
+import { roundMoney } from "./format.mjs?v=20261225z7";
+import { estimateCurrentTotal, observedShippingOf } from "./seller-cost.mjs?v=20261225z7";
 
 const FRESH_MS = 24 * 60 * 60 * 1000;
 
@@ -234,6 +234,7 @@ export function withResultOffers(stock, results, { wantsListId = "", imported = 
       ...entry, wantsListId, ...stockOf.get(key), sellerCountry: stockOf.get(key)?.sellerCountry || entry.sellerCountry,
       offers: [...chosen.map(([, { offer }]) => (offer.wantsListId === undefined ? { ...offer, wantsListId } : offer)), ...unread.filter((offer) => !offer.idArticle || !ids.has(String(offer.idArticle)))],
       soldOut: [...articles].flatMap(([id, { gone }]) => (gone ? [id] : [])),
+      ...(shipsTrackedOnly(stockOf.get(key)) ? { trackedOnly: true } : {}),
       ...(shipments.size ? { wizardShipments: [...shipments.values()] } : {})
     };
   });

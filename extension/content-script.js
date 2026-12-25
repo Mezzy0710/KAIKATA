@@ -237,6 +237,7 @@
     const health = Health ? Health.checkCartHealth(Health.countCartAnchors(document)) : null;
     const sellers = health?.ok === false ? [] : findSellerSections(document).map((section, sellerIndex) => ({
       name: extractSellerNameFromSection(section, visibleText(section)),
+      parcel: Matching.parcelCosts(visibleText(section)),
       items: findItemRows(section).map((row, rowIndex) => extractItem(row, sellerIndex, rowIndex))
     }));
     if (filtered) applyFilter();

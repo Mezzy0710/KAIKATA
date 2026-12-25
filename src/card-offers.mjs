@@ -1,9 +1,9 @@
 // Offers read on the pages of single cards (extension/cartforge-card-sync.js), as extra sellers of a plan. Pure.
 // A card's page shows the cheapest copies of all sellers. It proves that these exist, and nothing else: an
 // article that is missing there is not sold, and a seller found there may have more cards of the list.
-import { normalizeSellerName } from './candidates.mjs?v=20261225z5';
-import { calculateShippingCost, calculateTrusteeFee } from './shipping.mjs?v=20261225z5';
-import { roundMoney } from './format.mjs?v=20261225z5';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z7';
+import { calculateShippingCost, calculateTrusteeFee } from './shipping.mjs?v=20261225z7';
+import { roundMoney } from './format.mjs?v=20261225z7';
 
 export const CARD_PAGES_KEY = 'kaikataCardPagesV1';
 const FRESH_MS = 24 * 60 * 60 * 1000;
@@ -39,20 +39,22 @@ export function withCardOffers(captures, readings, { wantsListId = '', imported 
     if (!known) {
       bySeller.set(key, {
         sellerName: found.sellerName, sellerCountry: found.sellerCountry, capturedAt: reading.capturedAt, wantsListId, offers: [offer],
-        cardPage: { sales: found.sellerSales ?? null, items: found.sellerItems ?? null, type: found.sellerType || '' }
+        cardPage: about(found)
       });
       continue;
     }
     const at = known.offers.findIndex(one => String(one.idArticle) === id), before = known.offers[at];
     if (before && timeOf(before.capturedAt || known.capturedAt) > timeOf(reading.capturedAt)) continue;
     const offers = [...known.offers];
-    if (before) offers[at] = { ...before, price: offer.price, available: before.atLeast ? Math.max(before.available, offer.available) : offer.available, capturedAt: offer.capturedAt };
+    if (before) offers[at] = { ...before, price: offer.price, available: before.atLeast ? Math.max(before.available, offer.available) : offer.available, capturedAt: offer.capturedAt, ...(offer.trackedOnly ? { trackedOnly: true } : {}) };
     else offers.push(offer);
-    bySeller.set(key, { ...known, offers });
+    // A stock page does not always say where the seller is, and never how often they sold.
+    bySeller.set(key, { ...known, sellerCountry: known.sellerCountry || found.sellerCountry, ...(known.cardPage ? {} : { cardPage: about(found), stockRead: true }), offers });
   }
   return [...bySeller.values()];
 }
 
+const about = found => ({ sales: found.sellerSales ?? null, items: found.sellerItems ?? null, type: found.sellerType || '' });
 // Known to be gone: sold by an earlier reading, or missing on a newer complete stock page of the seller.
 const gone = (known, id, reading) => Boolean(known) && (known.soldOut?.includes(id)
   || (known.complete === true && known.filtered === false && timeOf(known.capturedAt) > timeOf(reading.capturedAt) && !known.offers.some(one => String(one.idArticle) === id)));
@@ -63,7 +65,7 @@ const gone = (known, id, reading) => Boolean(known) && (known.soldOut?.includes(
 export function withoutDominated(captures, demandsOf) {
   const single = new Map(), drop = new Set();
   for (const capture of captures) {
-    if (!capture.cardPage) continue;
+    if (!capture.cardPage || capture.stockRead) continue;
     const served = capture.offers.map(offer => ({ offer, demands: demandsOf(offer) })).filter(({ demands }) => demands.length);
     const demands = new Set(served.flatMap(entry => entry.demands.map(({ demand }) => demand)));
     if (!demands.size) drop.add(capture);

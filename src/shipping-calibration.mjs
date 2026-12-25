@@ -27,6 +27,8 @@
 //   5. The price a seller's dropdown shows is that seller's price. The table row it corrects is only an
 //      estimate for sellers of that country without a price of their own for the method; if several
 //      sellers disagree (currency conversion timing), the estimate is the higher price.
+//   6. A seller whose offers carry Cardmarket's sign for tracked shipping only (seller.trackedOnly) gets no
+//      untracked row from the table. An untracked price that was seen at this seller stays.
 //   Sellers without a dropdown (pasted text) or with only a threshold offer ("free over 100 EUR")
 //   keep the plain table rows, as before.
 //
@@ -35,7 +37,7 @@
 // therefore at most its current weight (wants-page candidates can exceed it, see 2.).
 // Exception: threshold offers ("Free shipping over 100€"). Those only exist *because*
 // the cart value is high and would wrongly make smaller subsets free, so they are ignored.
-import { TRACKED_VALUE_THRESHOLD, estimateShipmentWeight, normalizeCountryForLookup, recordPaysFullTrusteeRate } from "./shipping.mjs?v=20261225z5";
+import { TRACKED_VALUE_THRESHOLD, estimateShipmentWeight, recordIsTracked, normalizeCountryForLookup, recordPaysFullTrusteeRate } from "./shipping.mjs?v=20261225z7";
 
 const PRICE_EPSILON = 0.005;
 const PRICED_LINE = /^(.*?)\s*\(\s*([\d.,]+)\s*€\s*\)\s*(?:max\.?\s*weight:?\s*([\d.,]+)\s*g)?\s*$/i;
@@ -158,7 +160,7 @@ export function buildSellerShippingRecords({ shippingRecords = [], sellers = [],
   sellers.forEach((seller, sellerIndex) => {
     const countryRows = records.filter((record) => countryKey(record.country) === countryKey(seller.sellerCountry))
       .map((record) => (record === matchedRowBySeller.get(sellerIndex) ? withPrice(record, seller.observedShipping.selected.price) : record));
-    const baseRows = countryRows.length ? countryRows : records;
+    const baseRows = (countryRows.length ? countryRows : records).filter((record) => seller.trackedOnly !== true || recordIsTracked(record));
     const sellerRows = [];
     const observed = seller.observedShipping;
     const tableCountry = countryRows[0]?.country || seller.sellerCountry;

@@ -5,7 +5,7 @@
 (() => {
   const htmlParser = globalThis.CartforgeWantsParser;
   if (!htmlParser) throw new Error("CartforgeWantsParser must be loaded first");
-  const { parseHtml, parseEuro, normalizeCondition } = htmlParser;
+  const { parseHtml, parseEuro, normalizeCondition, shippingSigns } = htmlParser;
   const clean = (value) => String(value || "").replace(/\s+/g, " ").trim();
   const text = (node) => !node ? "" : node.tag === "#text" ? node.text :
     node.tag === "script" || node.tag === "style" ? "" : (node.children || []).map(text).join(" ");
@@ -60,9 +60,7 @@
       price: parseEuro(all(offer, hasClass("color-primary")).map(words).find((value) => /\d/.test(value))),
       available: Number.parseInt(stockText, 10) || 1,
       ...(!/^[1-9]\d*$/.test(stockText) ? { stockUnknown: true } : {}),
-      // Set only when the page says so; a missing sign proves nothing.
-      ...(sign(/only (?:<strong>)?tracked shipping/i) || sign(/untracked shipping is not eligible/i) ? { trackedOnly: true } : {}),
-      ...(sign(/^You cannot buy the offered item/i) ? { unavailable: true } : {}),
+      ...shippingSigns(row),
       capturedAt
     };
   }

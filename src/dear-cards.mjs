@@ -5,11 +5,11 @@
 // with the usual price plus the cheapest delivery of a new parcel. So a cheap card with a dear parcel counts
 // like a dear card. A dear parcel shared by a few cards is looked at as a whole, because without only one of
 // them it would cost the same.
-import { estimateSellerCost } from './seller-cost.mjs?v=20261225z5';
-import { deliveryCost } from './card-offers.mjs?v=20261225z5';
-import { cardPageTarget, COUNTRIES } from './card-page-address.mjs?v=20261225z5';
-import { normalizeSellerName } from './candidates.mjs?v=20261225z5';
-import { roundMoney } from './format.mjs?v=20261225z5';
+import { estimateSellerCost } from './seller-cost.mjs?v=20261225z7';
+import { deliveryCost } from './card-offers.mjs?v=20261225z7';
+import { cardPageTarget, COUNTRIES } from './card-page-address.mjs?v=20261225z7';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z7';
+import { roundMoney } from './format.mjs?v=20261225z7';
 import { lookupFor } from './price-hit.mjs';
 import { isPlayableVersion } from './edition-names.mjs';
 
@@ -103,8 +103,8 @@ export function dearCards({ rows, groups, result, sellers, sellerRecords, record
   return cards.filter(card => card.gain * (card.shared?.cards || 1) >= MIN_GAIN).sort((a, b) => b.gain - a.gain);
 }
 
-// A seller with a large stock is more likely to have other cards of the list: worth up to 3 €.
-const range = ({ items }) => Math.min(3, Math.log10(Math.max(1, items ?? 1)));
+// A seller with a large stock is more likely to have other cards of the list: worth up to 3 € (100,000 cards).
+const range = ({ items }) => Math.min(3, Math.max(0, Math.log10((items || 1) / 100)));
 const MAX_FOR_ONE_CARD = 3; // sellers whose only known card of the list is the same one
 
 // Sellers from the card pages whose whole stock for the list is worth reading, because one parcel pays off with

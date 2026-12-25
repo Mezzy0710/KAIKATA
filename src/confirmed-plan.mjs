@@ -4,6 +4,8 @@ const CONFIRMED_PLAN_SCHEMA_VERSION = 2;
 // The cart snapshot (and therefore cartFingerprint) did not change in v2.
 const CANONICAL_CART_SCHEMA_VERSION = 1;
 
+// options.leftOver: cards an earlier plan put into the cart (`added` of plan-hold.mjs). Those this plan does not buy
+// become rows to remove, or the cart page would only show cards nobody knows.
 // options.anyPrinting: listings ("seller:item") the wants list takes in any printing (anyPrintingListings). The
 // cart page counts another printing of such a row as bought, if it is equal in everything else.
 export async function buildConfirmedPlan(parsed, optimizationResult, options = {}) {
@@ -23,7 +25,7 @@ export async function buildConfirmedPlan(parsed, optimizationResult, options = {
   const confirmedAt = options.confirmedAt || new Date().toISOString();
   const optimizationSessionId = options.optimizationSessionId || createOptimizationSessionId(cartFingerprint, confirmedAt);
 
-  return {
+  const plan = {
     schemaVersion: CONFIRMED_PLAN_SCHEMA_VERSION,
     optimizationSessionId,
     importTimestamp: parsed?.extractedAt || options.importTimestamp || "",
@@ -125,6 +127,23 @@ export async function buildConfirmedPlan(parsed, optimizationResult, options = {
       });
     }).concat(addRows(sellers, optimizationResult, options.anyPrinting))
   };
+  addLeftOver(plan, options.leftOver);
+  return plan;
+}
+
+function addLeftOver(plan, leftOver = []) {
+  const same = (left, right) => String(left).trim().toLowerCase() === String(right).trim().toLowerCase();
+  for (const { sellerName, articleId, quantity, row } of leftOver) {
+    if (!row || !articleId || plan.rows.some((one) => one.decision !== "rejected" && String(one.articleId) === articleId && same(one.sellerDisplayName, sellerName))) continue;
+    let seller = plan.sellers.find((one) => same(one.sellerDisplayName, sellerName));
+    if (!seller) {
+      seller = { sellerId: "", sellerIndex: Math.max(-1, ...plan.sellers.map((one) => one.sellerIndex)) + 1, sellerDisplayName: sellerName, sellerProfileUrl: "", shipmentId: "", decision: "drop", reason: sellerDecisionReason("drop"),
+        selectedShippingMethod: "", shippingAssumption: { country: "Unknown", method: "", trackingStatus: "unknown", value: null }, trusteeAssumption: { value: null, source: "", label: "" }, matchConfidence: "medium", source: "candidate", wantsListId: row.wantsListId || "" };
+      plan.sellers.push(seller);
+    }
+    const { addQuantity, anyPrinting, ...known } = row;
+    plan.rows.push({ ...known, rowId: `left-${articleId}`, sellerIndex: seller.sellerIndex, decision: "rejected", quantity, selectedQuantity: 0, leftOver: true, reason: rowDecisionReason("rejected") });
+  }
 }
 
 // Sellers that are not in the cart but supply wants-page offers in the plan.

@@ -1,17 +1,17 @@
 // "Look for cheaper copies" on the Plan screen: which cards of the plan are worth a look at their page on
 // Cardmarket, the one press that reads those pages and then the stock of the best new sellers, and what came of
 // it. Pure model + DOM + run control. What to look at: dear-cards.mjs. The requests: extension/cartforge-card-sync.js.
-import { state } from './app-context.mjs?v=20261225z5';
-import { currentPlanChoices, planCosts, planHold, usableCardOffers } from './candidates-flow.mjs?v=20261225z5';
-import { normalizeSellerName } from './candidates.mjs?v=20261225z5';
-import { CARD_PAGES_KEY, freshReadings } from './card-offers.mjs?v=20261225z5';
-import { dearCards, sellersWorthReading, usualPriceFrom } from './dear-cards.mjs?v=20261225z5';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225z5';
-import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261225z5';
-import { isCardmarketUrl, minutes } from './panel-step-stock.mjs?v=20261225z5';
+import { state } from './app-context.mjs?v=20261225z7';
+import { currentPlanChoices, planCosts, planHold, usableCardOffers } from './candidates-flow.mjs?v=20261225z7';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z7';
+import { CARD_PAGES_KEY, freshReadings } from './card-offers.mjs?v=20261225z7';
+import { dearCards, sellersWorthReading, usualPriceFrom } from './dear-cards.mjs?v=20261225z7';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225z7';
+import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261225z7';
+import { isCardmarketUrl, minutes } from './panel-step-stock.mjs?v=20261225z7';
 import { announce } from './panel-a11y.mjs';
-import { svgIcon } from './panel-icons.mjs?v=20261225z5';
-import { alertBox, button, count, el, fold, icon, mountView, panelMoney } from './panel-view.mjs?v=20261225z5';
+import { svgIcon } from './panel-icons.mjs?v=20261225z7';
+import { alertBox, button, count, el, fold, icon, mountView, panelMoney } from './panel-view.mjs?v=20261225z7';
 
 export const PAGE_BUDGET = 100; // for one press: the card pages and the sellers after them
 const MAX_CARD_PAGES = 80;
@@ -68,8 +68,8 @@ export function cardStepModel({ cards = [], readings = [], run = null, result = 
     rows: targets.map(row), targets: targets.map(card => card.target), cards: targets,
     action: targets.length ? { label: `Check ${count(targets.length, 'card')}`, disabled: !pageOk || settling, title: pageOk ? '' : 'Open any Cardmarket tab first' } : null,
     result: ended && {
-      settling, tone: saved !== null && saved > EPSILON ? 'good' : '',
-      text: settling ? 'Working out the plan with these offers…' : saved === null ? '' : saved > EPSILON ? `${panelMoney(saved)} saved with what was found` : 'No cheaper plan with what was found',
+      settling, saved: saved > EPSILON, tone: saved > EPSILON && !result.unshownCopies?.length ? 'good' : '',
+      text: settling ? 'Working out the plan with these offers…' : saved === null ? '' : saved > EPSILON ? `${panelMoney(saved)} saved with what was found, shipping estimated` : 'No cheaper plan with what was found',
       side: ended.offers ? `${count(ended.offers, 'offer')} read` : '',
       rows: ended.cards.map(card => ({ key: card.target.key, name: card.cardName, ...outcomeOf(card, { result, reading: readingOf.get(card.target.key), state: ended.states[card.target.key] }) }))
     }
@@ -83,12 +83,12 @@ export function drawCardStep(root, model, run) {
     if (!model) return [];
     const { status, result } = model;
     if (status) {
-      const spinner = el('span', 'icon spin', svgIcon('loader')), bar = el('div', 'progress', el('span'));
+      const spinner = el('span', 'icon spin', svgIcon('loader')), fill = el('span'), bar = el('div', 'progress', fill);
       spinner.setAttribute('aria-hidden', 'true');
       bar.setAttribute('role', 'progressbar');
       bar.setAttribute('aria-label', 'Card pages read');
       bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100'); bar.setAttribute('aria-valuenow', String(status.percent));
-      bar.firstChild.style.width = `${status.percent}%`;
+      fill.style.width = `${status.percent}%`;
       const stop = button('link-btn p-end', status.stop.label, () => run('cancel-cards'), 'cancel-cards');
       stop.disabled = status.stop.disabled;
       return [el('div', 'p-status', spinner, status.name && el('span', 'p-check-name', status.name), el('span', status.name ? 'p-check-count' : 'p-min', status.text), stop), bar];
@@ -101,7 +101,7 @@ export function drawCardStep(root, model, run) {
     };
     return [
       ...model.alerts.map(({ tone, strong, text }) => alertBox(tone, strong, text)),
-      result && el('div', 'p-status', icon(result.settling ? 'loader' : result.tone ? 'check' : 'info'), el('span', result.tone ? 'p-min p-save' : 'p-min', result.text || 'Card pages read'), result.side && el('span', 'p-check-count p-end', result.side)),
+      result && el('div', 'p-status', icon(result.settling ? 'loader' : result.saved ? 'check' : 'info'), el('span', result.tone ? 'p-min p-save' : 'p-min', result.text || 'Card pages read'), result.side && el('span', 'p-check-count p-end', result.side)),
       result?.rows.length > 0 && fold('card-results', { glyph: 'list', label: `${count(result.rows.length, 'card')} checked`, open: result.rows.length <= 5 }, result.rows.map(line)),
       check && el('div', 'p-option', el('span', '', el('h3', 'p-title', model.title), el('span', 'p-hint', model.text)), check),
       model.rows.length > 0 && fold('card-list', { glyph: 'search', label: model.rows.length === 1 ? 'Which card' : `Which ${model.rows.length} cards`, note: 'cost in your plan' }, model.rows.map(line))
@@ -216,7 +216,7 @@ export function createCardStep({
   return {
     model, handles: action => Object.hasOwn(actions, action), run: action => actions[action]?.(),
     async init() {
-      state.cardPages = await readings();
+      use(await readings());
       onProgress(message => {
         if (message?.type !== CARD_PAGES_PROGRESS_MESSAGE) return false;
         const { runId, tabId, progress = {} } = message;

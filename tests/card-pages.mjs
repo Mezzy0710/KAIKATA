@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { cavernPage, parsePage, readPages, box } from "./helpers/card-pages.mjs";
 import { plain, suite, read, extension } from "./helpers/december.mjs";
-import { cardPageTarget } from "../src/card-page-address.mjs?v=20261225z5";
+import { cardPageTarget } from "../src/card-page-address.mjs?v=20261225z7";
 
 const { test, finish } = suite("card-pages");
 const page = parsePage(cavernPage, "https://www.cardmarket.com/en/Magic/Cards/Cavern-of-Souls", "2026-12-25T20:49:00.000Z");
@@ -23,7 +23,7 @@ await test("every offer of the real page is read", () => {
   }
   const { comment, capturedAt, ...cheapest } = offer("2226320912");
   assert.deepEqual(cheapest, {
-    idArticle: "2226320912", productId: "664069", idExpansion: "3489", cardName: "Cavern of Souls", sellerName: "Seller08", sellerCountry: "Germany", sellerType: "", sellerSales: 1220, sellerItems: 300,
+    idArticle: "2226320912", productId: "664069", idExpansion: "5070", cardName: "Cavern of Souls", sellerName: "Seller08", sellerCountry: "Germany", sellerType: "", sellerSales: 1220, sellerItems: 300,
     expansion: "Double Masters 2022", condition: "Excellent", conditionCode: "EX", language: "English", foil: false, extras: [], price: 42, available: 1
   });
   assert.equal(offer("2215973201").available, 3);
@@ -31,7 +31,7 @@ await test("every offer of the real page is read", () => {
 });
 
 await test("signs about shipping are read, also the one that stands before the price", () => {
-  assert.deepEqual(page.offers.filter((one) => one.trackedOnly).map((one) => [one.idArticle, one.price]), [["1530673828", 45], ["1444974374", 46.99], ["1982177064", 49.85]]);
+  assert.deepEqual(page.offers.filter((one) => one.trackedOnly).map((one) => [one.idArticle, one.price]), [["1530673828", 45], ["1444974374", 46.99], ["1982177064", 49.9]]);
   assert.deepEqual(page.offers.filter((one) => one.unavailable).map((one) => one.idArticle), ["2180931781", "2152237703"]);
 });
 
@@ -45,7 +45,7 @@ await test("check pages, empty results and logged-out pages", () => {
   assert.equal(parsePage("").isChallenge, true);
   const empty = parsePage('<main><h1>Sol Ring<span> 9 versions</span></h1><form id="FilterForm"></form></main>');
   assert.deepEqual([empty.isChallenge, empty.offers.length, empty.meta.cardName, empty.meta.filter], [false, 0, "Sol Ring", null]);
-  assert.equal(parsePage(cavernPage.replace("Put in shopping cart", "You have to be logged in to be able to buy items.")).meta.loggedOut, true);
+  assert.equal(parsePage(cavernPage.replaceAll("Put in shopping cart", "You have to be logged in to be able to buy items.")).meta.loggedOut, true);
 });
 
 await test("the address is the one that was seen to work", () => {
@@ -109,7 +109,7 @@ await test("the run stops at the first sign of trouble and keeps what it has", a
   const cards = [target(), target("Sol Ring"), target("Fire // Ice")], good = { html: cavernPage };
   const stops = [
     [{ status: 429 }, /slow down/], [{ status: 403 }, /HTTP 403/], [{ status: 503 }, /HTTP 503/], [{ url: "https://www.cardmarket.com/en/Magic/Login?redirectTo=x", html: "" }, /login page/],
-    [{ html: "<html>Just a moment…</html>" }, /check or error page/], [{ html: cavernPage.replace("Put in shopping cart", "You have to be logged in to be able to buy items.") }, /not logged in/]
+    [{ html: "<html>Just a moment…</html>" }, /check or error page/], [{ html: cavernPage.replaceAll("Put in shopping cart", "You have to be logged in to be able to buy items.") }, /not logged in/]
   ];
   for (const [answer, reason] of stops) {
     const run = await readPages(cards, (_url, index) => (index === 1 ? good : answer));
