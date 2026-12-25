@@ -1,7 +1,7 @@
 // The price of a card and the small price line: DOM only, the model comes from panel-price-model.mjs.
-import { heading3, alertBox, button, el, icon, panelMoney, select } from './panel-view.mjs?v=20261225n1';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225n1';
-import { shortDay } from './panel-price-model.mjs?v=20261225n1';
+import { heading3, alertBox, button, el, icon, panelMoney, select } from './panel-view.mjs?v=20261225m9';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225m9';
+import { shortDay } from './panel-price-model.mjs?v=20261225m9';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HEIGHT = 148, RIGHT = 44, TOP = 12, BOTTOM = 22;
@@ -135,10 +135,11 @@ function newsRow(news, act) {
   const check = news.action && button('link-btn', news.action.label, () => act('news'), 'news-check');
   if (check) { check.disabled = news.action.disabled; check.dataset.tip = 'Asks Scryfall one general question about announced cards.'; }
   return el('div', 'pg-news',
-    statusRow(news.found ? 'sparkles' : 'clock', news.found ? 'warn' : '', news.text, check),
+    statusRow(news.found ? 'sparkles' : 'clock', news.found ? 'warn' : '', news.text),
     ...news.more.map(line => el('p', 'pg-note', line)),
     news.found && news.stale && el('p', 'pg-note', `Checked ${news.checked}.`),
-    news.error && el('div', 'pg-pad', alertBox('danger', '', news.error)));
+    news.error && el('div', 'pg-pad', alertBox('danger', '', news.error)),
+    check && el('div', 'pg-check', check));
 }
 const costBox = cost => cost && el('div', 'pg-cost', el('b', '', cost.total), el('p', '', cost.parts), el('p', '', cost.caveat));
 const factRow = (label, small, value) => el('div', 'pg-row', el('span', '', label, small && el('small', '', small)), el('span', 'pg-value', value), el('span', 'pg-change', ''));
@@ -180,10 +181,10 @@ export function buildPriceView(model, { act, width, allPrintings, missing, whyOp
   if (more) more.setAttribute('aria-expanded', String(allPrintings));
   const facts = model.facts || {};
   return [picker, hero,
+    model.note && el('p', 'pg-note', model.note),
     newsRow(facts.news, act),
     costBox(facts.cost),
     history && el('div', 'pg-pad', history),
-    model.note && el('p', 'pg-note', model.note),
     model.chart && el('div', 'pg-pad', chartNode(model.chart, width, 'chart')),
     missing && statusRow('alert', 'warn', missing.text, retry(missing.action, () => act('history'), 'history-missing')),
     model.jump && statusRow('alert', 'warn', model.jump.text, why),

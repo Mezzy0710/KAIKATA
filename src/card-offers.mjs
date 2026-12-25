@@ -1,9 +1,9 @@
 // Offers read on the pages of single cards (extension/cartforge-card-sync.js), as extra sellers of a plan. Pure.
 // A card's page shows the cheapest copies of all sellers. It proves that these exist, and nothing else: an
 // article that is missing there is not sold, and a seller found there may have more cards of the list.
-import { normalizeSellerName } from './candidates.mjs?v=20261225n1';
-import { calculateShippingCost, calculateTrusteeFee } from './shipping.mjs?v=20261225n1';
-import { roundMoney } from './format.mjs?v=20261225n1';
+import { normalizeSellerName } from './candidates.mjs?v=20261225m9';
+import { calculateShippingCost, calculateTrusteeFee } from './shipping.mjs?v=20261225m9';
+import { roundMoney } from './format.mjs?v=20261225m9';
 
 export const CARD_PAGES_KEY = 'kaikataCardPagesV1';
 const FRESH_MS = 24 * 60 * 60 * 1000;
