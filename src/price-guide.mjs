@@ -92,16 +92,32 @@ export function cacheProducts(cache) {
   return cache.rows.map((row) => Object.fromEntries(columns.map((column, index) => [column, row[index]])));
 }
 
+export function hasCardNames(guide) {
+  for (const card in guide?.names) return Boolean(card);
+  return false;
+}
+
 /** Build product and metacard indexes without merging printing-specific values. */
 export function createPriceGuideLookup(cache) {
-  const products = cacheProducts(cache);
-  const byProductId = new Map(products.map((product) => [Number(product.idProduct), product]));
-  const byMetacardId = new Map();
-  for (const product of products) {
-    if (product.idMetacard == null) continue;
-    const key = Number(product.idMetacard);
+  // A compact row becomes an object only when it is asked for: there are over 125,000.
+  const compact = !Array.isArray(cache?.products) && Array.isArray(cache?.columns) && Array.isArray(cache?.rows);
+  const rows = compact ? cache.rows : cacheProducts(cache);
+  const idAt = compact ? cache.columns.indexOf("idProduct") : "idProduct", cardAt = compact ? cache.columns.indexOf("idMetacard") : "idMetacard";
+  const read = new Map();
+  const byProductId = { get(id) {
+    const row = rowsById.get(id);
+    if (!compact || !row) return row;
+    if (!read.has(id)) read.set(id, Object.fromEntries(cache.columns.map((column, index) => [column, row[index]])));
+    return read.get(id);
+  } };
+  const rowsById = new Map(), byMetacardId = new Map();
+  for (const row of rows) {
+    const id = Number(row[idAt]);
+    rowsById.set(id, row);
+    if (row[cardAt] == null) continue;
+    const key = Number(row[cardAt]);
     if (!byMetacardId.has(key)) byMetacardId.set(key, []);
-    byMetacardId.get(key).push(product);
+    byMetacardId.get(key).push(id);
   }
 
   return Object.freeze({
@@ -119,7 +135,7 @@ export function createPriceGuideLookup(cache) {
       return byProductId.get(Number(idProduct)) || null;
     },
     printingsOf(idMetacard) {
-      return [...(byMetacardId.get(Number(idMetacard)) || [])];
+      return (byMetacardId.get(Number(idMetacard)) || []).map((id) => byProductId.get(id));
     }
   });
 }

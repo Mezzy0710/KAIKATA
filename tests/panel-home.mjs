@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261225z';
-import { stageNumber } from '../src/panel-steps.mjs?v=20261225z';
+import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261225y2';
+import { stageNumber } from '../src/panel-steps.mjs?v=20261225y2';
 const cart = { parsed: { sellers: [{}] }, activePage: 'cart' };
 const pastLists = { ...cart, panelFlow: { listsAccepted: true } };
 const pastStock = { ...cart, candidateSellers: [{}], panelFlow: { listsAccepted: true, syncDone: true } };
@@ -72,6 +72,12 @@ const data = { kaikataWatchlistV1: { schemaVersion: 1, entries: [entry, { ...ent
 const storage = { set: async () => {}, get: async keys => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map(key => [key, data[key]])) };
 assert.deepEqual((await loadHomeData(storage, now)).watchSummary, { watches: 2, hits: 1 });
 assert.equal((await loadHomeData(storage, now + 86400000)).watchSummary.hits, 0);
+{ // the guide has several MB: once the panel has it, another change does not read it again
+  const asked = [], guide = { rows: [] }, counting = { ...storage, get: keys => { asked.push(...[].concat(keys)); return storage.get(keys); } };
+  assert.equal((await loadHomeData(counting, now, guide)).guideMeta, guide);
+  assert.ok(!asked.includes('kaikataPriceGuideV1'));
+  assert.equal((await loadHomeData(counting, now, null)).guideMeta, null);
+}
 data.kaikataWatchAlertsV1 = { crossings: { [JSON.stringify(['a', 'guide', 'trend'])]: { ruleId: 'a', below: true, observedAt: now } } };
 assert.equal((await loadHomeData(storage, now)).watchSummary.hits, 0, 'a trend alone is no price hit');
 console.log('panel-home: flow statuses, completion, counts, ages, page suggestions, live storage passed');

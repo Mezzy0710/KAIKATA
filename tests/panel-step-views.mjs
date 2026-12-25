@@ -3,21 +3,21 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225z';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225z';
-import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225z';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225y2';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225y2';
+import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225y2';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
-import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225z';
-import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225z';
-import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225z';
-import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225z';
-import { stepSummary } from '../src/panel-steps.mjs?v=20261225z';
-import { withEstimatedTrustee } from '../src/seller-cost.mjs?v=20261225z';
+import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225y2';
+import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225y2';
+import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225y2';
+import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225y2';
+import { stepSummary } from '../src/panel-steps.mjs?v=20261225y2';
+import { withEstimatedTrustee } from '../src/seller-cost.mjs?v=20261225y2';
 import { __testing } from '../src/app.mjs';
-import { state, ui } from '../src/app-context.mjs?v=20261225z';
+import { state, ui } from '../src/app-context.mjs?v=20261225y2';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225z';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225y2';
 
 const { optimizeCart } = __testing;
 ui.render = () => {};
@@ -247,7 +247,7 @@ assert.ok(lists({ parsed: wizard, offerGroups: buildOfferGroups(wizard.sellers),
 // ── watchlist ──────────────────────────────────────────────────────────────────────────────
 const guide = compactPriceGuide({
   savedAt: NOW - 86400000,
-  priceGuide: { createdAt: '2026-12-22T02:46:53+0100', priceGuides: [{ idProduct: 1, low: 29.5, trend: 31.2 }, { idProduct: 2, low: 40, trend: 45, 'low-foil': 90, 'trend-foil': 99 }, { idProduct: 3, low: 1, trend: 2 }] },
+  priceGuide: { createdAt: '2026-12-21T02:46:53+0100', priceGuides: [{ idProduct: 1, low: 29.5, trend: 31.2 }, { idProduct: 2, low: 40, trend: 45, 'low-foil': 90, 'trend-foil': 99 }, { idProduct: 3, low: 1, trend: 2 }] },
   productList: { createdAt: '2026-12-22T02:46:53+0100', products: [{ idProduct: 1, name: 'Cavern of Souls (V.1)', idExpansion: 10, idMetacard: 500 }, { idProduct: 2, name: 'Cavern of Souls', idExpansion: 11, idMetacard: 500 }, { idProduct: 3, name: 'Soul Cavern', idExpansion: 10, idMetacard: 501 }] }
 });
 assert.deepEqual(searchCards(guide, 'cavern'), [{ metacardId: '500', name: 'Cavern of Souls' }, { metacardId: '501', name: 'Soul Cavern' }]);
@@ -306,6 +306,20 @@ assert.equal(watchlistModel({ guide, entries: [{ ...saved[0], targetCents: 100 }
 assert.equal(watchlistModel({ guide, now: NOW + 2 * 86400000 }).guide.stale, true, 'Old after 2 days');
 assert.equal(watchlistModel({ formOpen: true, now: NOW }).primary.label, 'Save watch');
 assert.equal(watchlistModel({ now: NOW }).guide.loaded, false);
+// The product list is only as new as the last download on a press.
+assert.equal(watchlistModel({ guide, now: NOW + 15 * 86400000 }).guide.text, 'Prices from 16 days ago · refresh to find new cards');
+assert.equal(watchlistModel({ guide: { ...guide, savedAt: NOW }, now: NOW }).guide.text, 'Prices from yesterday', 'The day of the prices counts, not when they were written');
+const historyLine = over => { const { text, tone, action } = priceHistoryLine({ state: 'ready', share: 0, firstDay: '2026-09-22', lastDay: '2026-12-20', missing: [], problem: '', daily: true, ...over }, true); return [text, tone, action]; };
+const nothing = { firstDay: '', lastDay: '' };
+assert.deepEqual(historyLine({ ...nothing, state: 'empty' }), ['No price history yet', '', 'Load']);
+assert.equal(priceHistoryLine({ ...nothing, state: 'empty', missing: [], daily: true }, false).action, '', 'the card names come first');
+assert.deepEqual(historyLine({ state: 'loading', share: 0.424 }), ['Loading price history · 42%', '', '']);
+assert.match(historyLine({}).join('|'), /^Price history from 22 Sept? to 20 Dec\|good\|$/);
+assert.deepEqual(historyLine({ missing: ['2026-12-21'] }), ['Price history up to 20 Dec. 21 Dec is missing.', 'warn', 'Try again']);
+assert.deepEqual(historyLine({ state: 'failed', problem: 'offline', missing: ['2026-12-21', '2026-12-22', '2026-12-23'] }), ['Newer prices could not be loaded. 21 Dec to 23 Dec are missing.', 'warn', 'Try again']);
+assert.deepEqual(historyLine({ ...nothing, state: 'failed', problem: 'damaged' }), ['The price history could not be loaded.', 'warn', 'Try again']);
+assert.match(historyLine({ state: 'failed', problem: 'version' })[0], /KAIKATA needs an update/);
+assert.match(historyLine({ ...nothing, state: 'failed', problem: 'storage' })[0], /Chrome could not save the price history/);
 
 // ── DOM smoke run (no browser): every state draws, text stays text ──────────────────────────
 const { Node } = fakeDocument();
@@ -355,9 +369,21 @@ assert.equal(byText(root, 'button', 'Try again'), undefined, 'no dead retry butt
 const holder = new Node('main'), toasts = [];
 let watchView = null;
 const refresh = async () => watchView.update({ guide, entries: (await storage.get(WATCHLIST_KEY))[WATCHLIST_KEY].entries, alerts });
-watchView = initPanelWatchlist({ host: { storage }, view: holder, onHome() {}, toast: text => toasts.push(text), refresh });
+const priceCalls = [], priceListeners = [], prices = {
+  now: { state: 'empty', share: 0, firstDay: '', lastDay: '', missing: [], problem: '', daily: true },
+  status: () => prices.now, update: async options => { priceCalls.push(options); }, setDaily: async value => { priceCalls.push(value); }, onChange: listener => priceListeners.push(listener)
+};
+watchView = initPanelWatchlist({ host: { storage }, prices, view: holder, onHome() {}, toast: text => toasts.push(text), refresh });
 await refresh();
 assert.match(holder.text, /^Watchlist.*Your watches.*Price hit.*Offer seen.*Lowest in price guide.*Pause.*Watching.*above.*Paused.*Resume.*Prices from.*Refresh/);
+await byText(holder, 'button', 'Load').fire('click');
+const daily = holder.querySelectorAll('input').find(node => node.id === 'panelPricesDaily');
+assert.equal(daily.checked, true);
+daily.checked = false; await daily.fire('change');
+assert.deepEqual(priceCalls, [{ force: true }, false]);
+prices.now = { ...prices.now, state: 'loading', share: 0.5 };
+priceListeners[0]();
+assert.match(holder.text, /Loading price history · 50%.*Update prices once a day.*MTGJSON/);
 await byText(holder, 'button', 'New watch').fire('click');
 const title = () => holder.querySelector('h2').text;
 assert.deepEqual([title(), holder.querySelector('h2').tagName], ['New watch', 'H2']);

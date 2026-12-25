@@ -1,16 +1,16 @@
 // Reads, stores and applies wants lists and Wizard results for the panel. It has no screen of its
 // own: the step views show its `view` (lists, the list in use, every failure) and call its actions.
-import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261225z';
-import { importCartPayload } from './input-flow.mjs?v=20261225z';
-import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261225z';
-import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225z';
-import { buildShippingIndex } from './parser.mjs?v=20261225z';
-import { calculateShippingCost } from './shipping.mjs?v=20261225z';
-import { suggestSellers } from './seller-stock-sync.mjs?v=20261225z';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225z';
-import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225z';
-import { recognizeWantsList } from './wizard-list-match.mjs?v=20261225z';
-import { state, ui } from './app-context.mjs?v=20261225z';
+import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261225y2';
+import { importCartPayload } from './input-flow.mjs?v=20261225y2';
+import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261225y2';
+import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225y2';
+import { buildShippingIndex } from './parser.mjs?v=20261225y2';
+import { calculateShippingCost } from './shipping.mjs?v=20261225y2';
+import { suggestSellers } from './seller-stock-sync.mjs?v=20261225y2';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225y2';
+import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225y2';
+import { recognizeWantsList } from './wizard-list-match.mjs?v=20261225y2';
+import { state, ui } from './app-context.mjs?v=20261225y2';
 
 const LOAD_ERROR = 'Your saved wants lists could not be loaded. Try again, so nothing saved is overwritten.';
 

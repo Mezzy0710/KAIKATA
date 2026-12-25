@@ -33,7 +33,7 @@ export function initPriceGuideControl({ document: doc = globalThis.document, are
     showCurrent();
     onLoaded(cache);
   });
-  area.onChanged?.addListener?.((changes, name) => { if (name === "local" && changes[PRICE_GUIDE_STORAGE_KEY]) readStored(); });
+  area.onChanged?.addListener?.((changes, name) => { if (name === "local" && changes[PRICE_GUIDE_STORAGE_KEY]) { cache = changes[PRICE_GUIDE_STORAGE_KEY].newValue ?? null; showCurrent(); } });
   readStored();
   return { reload: readStored };
 }

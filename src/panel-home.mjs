@@ -1,9 +1,9 @@
 import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
 import { PRICE_GUIDE_STORAGE_KEY } from './price-guide.mjs';
-import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225z';
-import { svgIcon } from './panel-icons.mjs?v=20261225z';
-import { isCardmarketUrl } from './page-type.mjs?v=20261225z';
+import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225y2';
+import { svgIcon } from './panel-icons.mjs?v=20261225y2';
+import { isCardmarketUrl } from './page-type.mjs?v=20261225y2';
 
 export function suggestedTile(page) {
   const type = typeof page === 'string' ? page : page?.type;
@@ -65,12 +65,13 @@ export function hitRuleIds(entries, alerts, now = Date.now()) {
 }
 
 export const HOME_STORAGE_KEYS = [WATCHLIST_KEY, ALERTS_KEY, PRICE_GUIDE_STORAGE_KEY];
-export async function loadHomeData(storage, now = Date.now()) {
+// guide: the stored price guide if the caller has it already (null: there is none). It has several MB.
+export async function loadHomeData(storage, now = Date.now(), guide = undefined) {
   const entries = await createWatchlistStore({ storage }).load();
-  const values = await storage.get([ALERTS_KEY, PRICE_GUIDE_STORAGE_KEY]);
+  const values = await storage.get(guide === undefined ? [ALERTS_KEY, PRICE_GUIDE_STORAGE_KEY] : [ALERTS_KEY]);
   const alerts = values[ALERTS_KEY] || null;
   return {
     watchSummary: { watches: entries.length, hits: hitRuleIds(entries, alerts, now).size },
-    guideMeta: values[PRICE_GUIDE_STORAGE_KEY], entries, alerts
+    guideMeta: guide === undefined ? values[PRICE_GUIDE_STORAGE_KEY] ?? null : guide, entries, alerts
   };
 }
