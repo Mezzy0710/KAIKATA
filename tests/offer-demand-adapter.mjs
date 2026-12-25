@@ -37,7 +37,15 @@ assert.equal(candidateContext.stats.excludedByDemand, 1, 'a mismatched exact pri
 assert.equal(candidateContext.offerGroups[0].offers.at(-1).productId, '101');
 
 result = adaptSelectedWants({ capture: { wants: [want({ quantity: null, foil: null })], warnings: [] }, offerGroups: base });
-assert.equal(result.groups.length, 0, 'invalid quantities block the demand');
+assert.equal(result.groups.filter(group => group.wantId).length, 0, 'invalid quantities block the demand');
+// The row is named for review, but its card stays in the plan as the cart has it: leaving it out
+// would count its price as a saving.
+assert.deepEqual(result.groups.map(group => [group.cardName, group.notOnList, group.offers.length]), [['Island', true, 2]], 'the cart keeps the card of a row that cannot be used');
+assert.equal(result.desiredQuantityByCard.Island, base[0].requiredQuantity);
+{
+  const two = adaptSelectedWants({ capture: { wants: [want({ quantity: null }), want({ idWant: 'w2', row: 2 })], warnings: [] }, offerGroups: base });
+  assert.deepEqual(two.groups.map(group => group.wantId), ['w2'], 'a second, usable row for the same card is the demand; nothing is counted twice');
+}
 assert.ok(result.ambiguities[0].reasons.some(reason => /quantity/.test(reason)));
 
 // The wants list has condition codes, offers have full names (or codes).
@@ -76,7 +84,8 @@ assert.equal(result.ambiguities.length, 0);
 result = adaptSelectedWants({ capture: { wants: [want({ productPath: null })], warnings: [] }, offerGroups: [
   { cardName: 'Island (V.1)', offers: [offer()] }, { cardName: 'Island (V.2)', offers: [offer({ productId: '202' })] }
 ] });
-assert.equal(result.groups.length, 0);
+assert.equal(result.groups.filter(group => group.wantId).length, 0);
+assert.deepEqual(result.groups.map(group => group.notOnList), [true, true], 'both versions stay as the cart has them');
 assert.match(result.ambiguities[0].reasons.join(' '), /printing rule/);
 
 const wizard = wizardCaptureToCartPayload({ sourceUrl: 'https://cardmarket.test/wizard', data: {
