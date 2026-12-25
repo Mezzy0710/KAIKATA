@@ -3,14 +3,14 @@
 // MARKET_RUNS=100 for a longer run; it prints the average totals.
 import assert from "node:assert/strict";
 import { LIST, round, start, state } from "./helpers/december.mjs";
-import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225z6";
-import { host } from "../src/host.mjs?v=20261225z6";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z6";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z6";
-import { buildShippingIndex } from "../src/parser.mjs?v=20261225z6";
-import { suggestSellers } from "../src/seller-stock-sync.mjs?v=20261225z6";
-import { calculateShippingCost } from "../src/shipping.mjs?v=20261225z6";
-import { baseResult } from "../src/wizard-results.mjs?v=20261225z6";
+import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225m5";
+import { host } from "../src/host.mjs?v=20261225m5";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225m5";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225m5";
+import { buildShippingIndex } from "../src/parser.mjs?v=20261225m5";
+import { suggestSellers } from "../src/seller-stock-sync.mjs?v=20261225m5";
+import { calculateShippingCost } from "../src/shipping.mjs?v=20261225m5";
+import { baseResult } from "../src/wizard-results.mjs?v=20261225m5";
 
 host.surface = "panel"; // totals with estimated trustee fees
 console.info = () => {};

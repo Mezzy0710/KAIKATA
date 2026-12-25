@@ -3,11 +3,20 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
-## 3.5.1
+## 3.6.1
 
 Gone:
 
 - The round KAIKATA logo on the cart page and the box behind it ("Transfer to KAIKATA", "Copy to Clipboard", the wants stock list, "Only removals"). The side panel reads the cart by itself. The Keep and Remove marks of your plan stay on the page; "Start over" in the panel clears them.
+
+## 3.6.0
+
+Cards of your wants list that are not in your cart.
+
+- One press adds them to the plan. KAIKATA looks for them in the seller pages it has already read, with the printing, language, condition and quantity of your list. The Cart screen offers it whenever cards of the list are missing, the Plan screen when the loaded offers have at least one of them. Nothing is added without your press, because a cart may be only a part of the list on purpose.
+- What the added cards cost, shipping included, is shown apart. The saving still counts only the cards that were in your cart.
+- Copies nobody has are named, and one press leaves them out. "Undo" returns to the plan from before.
+- After a Shopping Wizard result, the saving no longer shrinks by the price of a card the Wizard had left out, and a card you left out can be added again.
 
 ## 3.5.0
 

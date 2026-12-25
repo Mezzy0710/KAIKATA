@@ -1,21 +1,22 @@
 // Controller of the step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225z6';
-import { englishUrl } from './page-type.mjs?v=20261225z6';
-import { state } from './app-context.mjs?v=20261225z6';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225z6';
-import { createBuyCheck } from './panel-plan-buy.mjs?v=20261225z6';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225z6';
-import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225z6';
-import { createOfferSearch } from './offer-search.mjs?v=20261225z6';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225z6';
-import { normalizeSellerName } from './candidates.mjs?v=20261225z6';
-import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225z6';
-import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225z6';
-import { createExactRunner } from './exact-runner.mjs?v=20261225z6';
-import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225z6';
-import { svgIcon } from './panel-icons.mjs?v=20261225z6';
-import { button, el } from './panel-view.mjs?v=20261225z6';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225m5';
+import { englishUrl } from './page-type.mjs?v=20261225m5';
+import { state } from './app-context.mjs?v=20261225m5';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225m5';
+import { createBuyCheck } from './panel-plan-buy.mjs?v=20261225m5';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225m5';
+import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225m5';
+import { createOfferSearch } from './offer-search.mjs?v=20261225m5';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225m5';
+import { normalizeSellerName } from './candidates.mjs?v=20261225m5';
+import { missingCards } from './missing-cards.mjs?v=20261225m5';
+import { currentPlanChoices, currentRunPlan, finishPlan, planCaptures, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225m5';
+import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225m5';
+import { createExactRunner } from './exact-runner.mjs?v=20261225m5';
+import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225m5';
+import { svgIcon } from './panel-icons.mjs?v=20261225m5';
+import { button, el } from './panel-view.mjs?v=20261225m5';
 import { announce, isShown, setDisabled } from './panel-a11y.mjs';
 
 const q = selector => document.querySelector(selector);
@@ -38,7 +39,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     release: () => controls.release(), createRunner: createChoiceRunner, input: planChoicesInput, changed: quietRedraw, toast, exact: createExactRunner()
   });
   const buy = createBuyCheck({ host, redraw: quietRedraw, guide: () => context().guide });
-  let buyShown = null;
+  let buyShown = null, beforeAdding = null; // the choices when the list's missing cards were added
   const views = { choices, captures: null, notice: null, primary: null, run, draw, mount, search, whileReading, openReadCart, openList };
   let listWanted = false;
   // "Adjust quantities or printings": the next Cart screen shows the list open.
@@ -67,6 +68,19 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     },
     accept: ({ key }) => views.captures?.accept(key),
     condition: ({ key, code }) => views.captures?.chooseCondition(key, code),
+    'add-missing': () => {
+      beforeAdding = { parsed: state.parsed, choices: choices.saved() };
+      views.captures?.addMissing();
+      toast('Added to your plan');
+    },
+    // Back to the plan from before, with the choices it had.
+    'undo-missing': () => {
+      views.captures?.undoMissing();
+      if (beforeAdding?.parsed === state.parsed) { choices.restore(beforeAdding.choices); redraw(); }
+      beforeAdding = null;
+      toast('Taken out of your plan again');
+    },
+    'drop-missing': () => views.captures?.dropMissing(state.optimizationResult?.insufficientGroups || []),
     retry: () => views.captures?.retry(),
     quantity: ({ cardName, value }) => changeWanted(() => { state.desiredQuantityByCard[cardName] = Math.max(0, Number.parseInt(value, 10) || 0); }),
     confirm: async () => {
@@ -192,7 +206,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
       // While something is being worked out, the plan from before stays on screen.
       const result = state.optimizationStale && !waiting ? null : state.optimizationResult;
       buyShown = buy.model(result);
-      model = planStepModel({ ...common, buy: buyShown, result, outcomes: stockOutcomes(), check, countries: stockCountries(), choices: choices.view(), confirmed: planCurrent && check.phase !== 'before', busy: planBusy, confirming, blocked: planBlocked,
+      model = planStepModel({ ...common, buy: buyShown, extra: missingCards({ view: views.captures?.view, demandGroups: state.activeDemandGroups, captures: planCaptures }), result, outcomes: stockOutcomes(), check, countries: stockCountries(), choices: choices.view(), confirmed: planCurrent && check.phase !== 'before', busy: planBusy, confirming, blocked: planBlocked,
         error: planError.result === state.optimizationResult ? planError.text : '' });
       drawPlanStep(q('#panelPlanView'), model, run);
       // The form that fixes a missing country or shipping price is the app's own.
