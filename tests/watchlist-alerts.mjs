@@ -124,4 +124,19 @@ assert.equal(data[ALERTS_KEY].schemaVersion, 2);
   assert.equal(step(lowered.next, watch).added.length, 1, "a higher price finds the hit at once");
   assert.deepEqual(step(hit.next, { ...watch, finish: "foil" }).next.crossings, {}, "another version has no hit yet");
 }
+// The public day arrives about ten hours after Cardmarket made it (audit of 25 Dec 2026): a panel
+// opened in the morning sees a day that is up to 34 hours old, and must still raise its alert.
+{
+  const made = Date.parse("2026-12-24T02:42:20+01:00"), at = new Date(made).toISOString();
+  const watch = { ...rule, paused: false, targetCents: 500, filters: {}, createdAt: at, updatedAt: at };
+  const empty = { schemaVersion: 1, enabled: false, muted: [], history: [], crossings: {} };
+  const seenAt = (berlin, saved = berlin) => updateAlerts(empty, [watch],
+    { schemaVersion: 1, savedAt: Date.parse(saved), priceGuideCreatedAt: at, products: [{ idProduct: 123, low: 4.5, trend: 9 }] }, {}, Date.parse(berlin));
+  assert.equal(seenAt("2026-12-24T14:00:00+01:00").added.length, 1, "the afternoon of its day");
+  assert.equal(seenAt("2026-12-25T09:00:00+01:00", "2026-12-24T14:00:00+01:00").added.length, 1, "the next morning, 30 hours old");
+  assert.equal(seenAt("2026-12-25T12:30:00+01:00", "2026-12-24T14:00:00+01:00").added.length, 1, "until the next day can be there");
+  assert.equal(seenAt("2026-12-25T15:00:00+01:00", "2026-12-24T14:00:00+01:00").added.length, 0, "an older day raises nothing");
+  const offer = { test: { offers: [{ productId: "123", idArticle: "7", sellerName: "Seller", price: 4, available: 2, foil: false, capturedAt: at }] } };
+  assert.equal(updateAlerts(empty, [watch], null, offer, made + 30 * 3600000).added.length, 0, "a seller's offer still counts for 24 hours only");
+}
 console.log("✓ watchlist alerts: crossings, restart, permission, acknowledgement, mute, offers and retry");
