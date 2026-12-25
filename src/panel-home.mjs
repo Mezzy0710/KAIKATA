@@ -2,6 +2,7 @@ import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
 import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225z2';
 import { createdAtMs } from './price-files.mjs';
+import { priceHit } from './price-hit.mjs';
 import { svgIcon } from './panel-icons.mjs?v=20261225z2';
 import { isCardmarketUrl } from './page-type.mjs?v=20261225z2';
 
@@ -70,23 +71,13 @@ export function renderPanelHome(root, state, watchSummary, onOpen) {
   if (focused) [...tiles.children].find(tile => tile.dataset.tile === focused)?.focus({ preventScroll: true });
 }
 
-// The trend is an average of past sales, not a price anyone asks: alone it is no hit here.
-const isTrend = key => { try { const [, kind, metric] = JSON.parse(key); return kind === 'guide' && metric === 'trend'; } catch { return false; } };
-
-// Live price hits: a crossing of an active watch seen in the last 24 hours.
-export function hitRuleIds(entries, alerts, now = Date.now()) {
-  const active = new Set(entries.filter(entry => !entry.paused).map(entry => entry.id));
-  return new Set(Object.entries(alerts?.crossings || {}).filter(([key]) => !isTrend(key)).map(([, item]) => item)
-    .filter(item => active.has(item.ruleId) && item.below && item.observedAt <= now && now - item.observedAt < 86400000)
-    .map(item => item.ruleId));
-}
-
 export const HOME_STORAGE_KEYS = [WATCHLIST_KEY, ALERTS_KEY];
-export async function loadHomeData(storage, now = Date.now()) {
+// guide: today's stored prices, already in memory. The number is that of the rows that show a price hit.
+export async function loadHomeData(storage, guide = null, now = Date.now()) {
   const entries = await createWatchlistStore({ storage }).load();
   const alerts = (await storage.get([ALERTS_KEY]))[ALERTS_KEY] || null;
   return {
-    watchSummary: { watches: entries.length, hits: hitRuleIds(entries, alerts, now).size },
+    watchSummary: { watches: entries.length, hits: entries.filter(entry => priceHit(entry, { guide, alerts, now })).length },
     entries, alerts
   };
 }

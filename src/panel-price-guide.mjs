@@ -42,9 +42,9 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   // The cards the screen needs a history for.
   function wantedIds() {
     if (!hasCardNames(data.guide)) return [];
-    if (screen === 'price') return printingIds(data.guide, card.metacardId);
+    if (screen === 'price') return printingIds(data.guide, card.metacardId, card.opened, card.scope);
     const cards = guideCards(data.guide, { entries: data.entries, cartNames: cartNames(), query: data.query });
-    return [...cards.results, ...cards.watched, ...cards.cart].flatMap(one => printingIds(data.guide, one.metacardId));
+    return [...cards.results, ...cards.watched, ...cards.cart].flatMap(one => printingIds(data.guide, one.metacardId, one.scope));
   }
   // Reads the stored history again when the cards or the stored days changed.
   async function load() {
@@ -94,7 +94,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
 
   function priceModelNow() {
     return priceViewModel({
-      guide: data.guide, metacardId: card.metacardId, name: card.name, scope: card.scope, finish: card.finish,
+      guide: data.guide, metacardId: card.metacardId, name: card.name, scope: card.scope, opened: card.opened, finish: card.finish,
       history: data.history, status: prices.status(), entries: data.entries, setNames: setNames()
     });
   }
@@ -102,8 +102,8 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   // A card from the lists, the search or a watch; `from` is where Back returns to.
   function openCard({ metacardId, name, scope = 'any', finish = 'nonfoil' }, from = null) {
     if (screen === 'guide' && visible) guideScroll = win()?.scrollY || 0;
-    const fallback = finish === 'foil' && !hasFoil(data.guide, metacardId) ? 'nonfoil' : finish;
-    card = { metacardId: String(metacardId), name, scope, finish: fallback };
+    const fallback = finish === 'foil' && !hasFoil(data.guide, metacardId, scope) ? 'nonfoil' : finish;
+    card = { metacardId: String(metacardId), name, scope, opened: scope, finish: fallback };
     screen = 'price'; origin = from; allPrintings = false; whyOpen = false; data.history = null; historyKey = '';
     visible = true;
     show();

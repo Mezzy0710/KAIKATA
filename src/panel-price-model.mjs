@@ -1,8 +1,9 @@
 // What the price screens show: the price of a card, the Price Guide lists and the small chart of a
 // watch. Pure: the stored price guide gives today's prices, price-history.mjs the days before.
-import { createPriceGuideLookup, hasCardNames } from './price-guide.mjs';
-import { editionName, isPlayableVersion } from './edition-names.mjs';
-import { MAX_LOW_TO_TREND, scopeFacts } from './insights.mjs';
+import { hasCardNames } from './price-guide.mjs';
+import { guidePrices, lookupFor, playable } from './price-hit.mjs';
+import { editionName } from './edition-names.mjs';
+import { scopeFacts } from './insights.mjs';
 import { cardStatistics } from './market-stats.mjs';
 import { withoutBlips } from './blips.mjs';
 import { RECENT_DAYS, jumpDetails, jumpHeadline, jumpIn } from './price-jumps.mjs';
@@ -14,12 +15,8 @@ const MIN_LINE_DAYS = 30;    // below this there is no line
 export const LINE_DAYS_NEEDED = 90;
 const JUMP_IS_NEWS_DAYS = 30; // this long a jump replaces the sentence about the ups and downs
 
-const lookups = new WeakMap(), nameLists = new WeakMap();
-export function lookupFor(guide) {
-  if (!guide) return null;
-  if (!lookups.has(guide)) lookups.set(guide, createPriceGuideLookup(guide));
-  return lookups.get(guide);
-}
+export { guidePrices, lookupFor };
+const nameLists = new WeakMap();
 
 export function searchCards(guide, query) {
   const wanted = String(query || '').trim().toLowerCase();
@@ -46,16 +43,22 @@ const finishKey = finish => (finish === 'foil' ? 'foil' : 'normal');
 const column = (key, finish) => (finish === 'foil' ? `${key}-foil` : key);
 const positive = value => (Number(value) > 0 ? Number(value) : null);
 
-// Every version of a card that counts as the card: no gold-bordered, collector or oversized one.
-function playable(guide, metacardId) {
-  return (lookupFor(guide)?.printingsOf(metacardId) || []).filter(isPlayableVersion);
+// The printings that count as the card. A collector edition, gold-bordered or oversized version never
+// counts as a cheaper copy, but whoever watches one sees its own price: `asked` names the product IDs
+// (or 'any') that were chosen themselves, and those of this card come after the others.
+function printings(guide, metacardId, asked = []) {
+  const rows = playable(guide, metacardId);
+  const own = [...new Set(asked.map(String))].map(id => lookupFor(guide)?.productFor(id))
+    .filter(row => row && String(row.idMetacard) === String(metacardId) && !rows.includes(row));
+  return [...rows, ...own];
 }
-export const hasFoil = (guide, metacardId) => playable(guide, metacardId).some(row => positive(row['trend-foil']) !== null);
-export const printingIds = (guide, metacardId) => playable(guide, metacardId).map(row => row.idProduct);
+export const hasFoil = (guide, metacardId, ...asked) => printings(guide, metacardId, asked).some(row => positive(row['trend-foil']) !== null);
+export const printingIds = (guide, metacardId, ...asked) => printings(guide, metacardId, asked).map(row => row.idProduct);
 
 // Set name and, when the set has several versions, "print 2"; the guide knows no collector numbers.
-export function printingParts(guide, metacardId, setNames = null) {
-  const rows = [...playable(guide, metacardId)].sort((a, b) => a.idProduct - b.idProduct);
+export function printingParts(guide, metacardId, setNames = null, ...asked) {
+  const main = playable(guide, metacardId).sort((a, b) => a.idProduct - b.idProduct);
+  const rows = [...main, ...printings(guide, metacardId, asked).slice(main.length)];
   const set = row => editionName(row.idExpansion) || setNames?.get(row.idExpansion) || 'Set unknown';
   const totals = new Map();
   for (const row of rows) totals.set(set(row), (totals.get(set(row)) || 0) + 1);
@@ -66,22 +69,8 @@ export function printingParts(guide, metacardId, setNames = null) {
     return [String(row.idProduct), { set: name, version: totals.get(name) > 1 ? `print ${at}` : '' }];
   }));
 }
-export const printingNames = (guide, metacardId, setNames = null) =>
-  new Map([...printingParts(guide, metacardId, setNames)].map(([id, { set, version }]) => [id, version ? `${set}, ${version}` : set]));
-
-// Lowest and trend price in euros from the daily guide. Both are of one printing: the given one, or
-// of all printings the one with the lowest offer (productId says which). An offer above twice its
-// trend means the trend is stale: such a printing is only taken when no other has an offer.
-// The Watchlist row and the price view both choose through this.
-export function guidePrices(guide, { productId, metacardId } = {}, foil = false) {
-  const lookup = lookupFor(guide);
-  const ids = productId ? [productId] : metacardId && lookup ? playable(guide, metacardId).map(product => product.idProduct) : [];
-  const rows = lookup ? ids.map(idProduct => ({ idProduct, low: lookup.lowFor({ idProduct, foil }), trend: lookup.trendFor({ idProduct, foil }) })) : [];
-  const plausible = rows.filter(row => row.low === null || row.trend === null || row.low <= MAX_LOW_TO_TREND * row.trend);
-  const cheapest = (list, key) => list.filter(row => row[key] !== null).sort((a, b) => a[key] - b[key])[0];
-  const best = cheapest(plausible, 'low') || cheapest(rows, 'low') || cheapest(rows, 'trend');
-  return { low: best?.low ?? null, trend: best?.trend ?? null, productId: best ? String(best.idProduct) : productId || '' };
-}
+export const printingNames = (guide, metacardId, setNames = null, ...asked) =>
+  new Map([...printingParts(guide, metacardId, setNames, ...asked)].map(([id, { set, version }]) => [id, version ? `${set}, ${version}` : set]));
 
 // The stored history with today's prices from the guide as its last day, so the large number is
 // the end of the line. Returns what scopeFacts reads: { days, cards: { id: { <finish>: { trend, low } } } }.
@@ -111,7 +100,7 @@ const observed = series => series.filter(Number.isFinite).length;
 // Watchlist) or one product.
 export function scopeData(guide, metacardId, scope, finish, history) {
   const ids = printingIds(guide, metacardId).map(String);
-  const { days, cards } = withToday(guide, history, ids, finish), key = finishKey(finish);
+  const { days, cards } = withToday(guide, history, printingIds(guide, metacardId, scope), finish), key = finishKey(finish);
   const facts = scopeFacts(days, cards, ids, key, { window: HISTORY_WINDOW });
   const priced = facts.ranking.map(row => ({ id: String(row.idProduct), trend: row.price }));
   const productId = scope === 'any' ? guidePrices(guide, { metacardId }, finish === 'foil').productId : scope;
@@ -156,12 +145,12 @@ function sentence(stats, days) {
 
 /**
  * The price view of one card. status: price-history.mjs status(); history: its historyFor() answer,
- * null while it is read.
+ * null while it is read. opened: the printing the view was opened with, which stays in the choice.
  */
-export function priceViewModel({ guide, metacardId, name, scope = 'any', finish = 'nonfoil', history = null, status = null, entries = [], setNames = null }) {
+export function priceViewModel({ guide, metacardId, name, scope = 'any', opened = 'any', finish = 'nonfoil', history = null, status = null, entries = [], setNames = null }) {
   const ids = printingIds(guide, metacardId).map(String);
-  const names = printingNames(guide, metacardId, setNames), parts = printingParts(guide, metacardId, setNames);
-  const picked = scope !== 'any' && ids.includes(String(scope)) ? String(scope) : 'any';
+  const names = printingNames(guide, metacardId, setNames, opened, scope), parts = printingParts(guide, metacardId, setNames);
+  const picked = names.has(String(scope)) ? String(scope) : 'any';
   const data = scopeData(guide, metacardId, picked, finish, history);
   const { series, days } = data;
   const n = observed(series);
@@ -170,6 +159,7 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', finish 
   const options = [['any', ids.length === 1 ? names.get(ids[0]) : `Cheapest of ${ids.length} printings`]]
     .concat(ids.length === 1 ? [] : data.priced.map(row => [row.id, names.get(row.id)]));
   if (picked !== 'any' && ids.length > 1 && !options.some(([id]) => id === picked)) options.push([picked, names.get(picked)]);
+  for (const [id, name] of names) if (!ids.includes(id) && !options.some(([other]) => other === id)) options.push([id, name]);
 
   // What there is of the history, and what it says.
   let state = 'ok';
@@ -209,7 +199,7 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', finish 
   const watched = watchFor(entries, ids, metacardId, picked, finish);
 
   return {
-    name, metacardId: String(metacardId), scope: picked, finish, foil: hasFoil(guide, metacardId),
+    name, metacardId: String(metacardId), scope: picked, finish, foil: hasFoil(guide, metacardId, opened, scope),
     options, camera: { productId: data.productId, set: names.get(data.productId) || '' },
     price: panelMoney(data.trend), offers: data.low === null ? 'no offer now' : `offers from ${panelMoney(data.low)}`,
     label: label ? LABELS[label] : '', labelTip: label ? `${tips[label]} This says nothing about tomorrow: in our test, cards marked low, normal or high all came close to a coin flip afterwards.` : '',
