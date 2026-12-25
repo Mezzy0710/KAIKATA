@@ -4477,6 +4477,8 @@ body.surface-panel .p-group span{font-weight:400;font-size:var(--text-xs);color:
 body.surface-panel .p-est{display:inline-flex;align-items:center;gap:3px;text-decoration:underline dotted;text-underline-offset:3px}
 body.surface-panel .p-group{display:flex;justify-content:space-between;gap:8px;margin:0 0 -6px;font:600 var(--text-sm)/1.4 var(--font);letter-spacing:0;color:var(--foreground)}
 body.surface-panel #panelCartView .item .meta.p-ask{color:color-mix(in srgb,var(--warning) 85%,var(--foreground));font-weight:500}
+body.surface-panel #panelCartView .p-choose{grid-column:1/-1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:6px}
+body.surface-panel #panelCartView .p-choose .btn{min-width:0;padding-inline:0}
 body.surface-panel .p-folds{margin:0 -16px}
 body.surface-panel .p-offer{display:grid;grid-template-columns:minmax(0,1fr) 27px auto;gap:8px;align-items:center;padding:6px 16px 6px 43px;font-size:var(--text-sm);border-top:1px solid var(--border)}
 body.surface-panel .p-offer .p-min{overflow-wrap:anywhere}

@@ -1,5 +1,5 @@
 // Review area: render, click/change handlers, and the seller breakdown it renders.
-import { elements, state, ui } from "./app-context.mjs?v=20261225b";
+import { elements, state, ui } from "./app-context.mjs?v=20261225x";
 import { escapeHtml, escapeAttribute } from "./utils.mjs";
 import {
   candidateStatusTemplate,
@@ -7,11 +7,11 @@ import {
   desiredCardsTableTemplate,
   cardVariantHint,
   variantBodyTemplate
-} from "./view-review.mjs?v=20261225b";
-import { runOptimizationPlaceholder, updateOptimizationPreview } from "./optimize-run.mjs?v=20261225b";
-import { moneyInputValue, coerceItemField, coerceSellerField } from "./format.mjs?v=20261225b";
-import { buildOfferGroups } from "./offer-groups.mjs?v=20261225b";
-import { offerContext } from "./candidates-flow.mjs?v=20261225b";
+} from "./view-review.mjs?v=20261225x";
+import { runOptimizationPlaceholder, updateOptimizationPreview } from "./optimize-run.mjs?v=20261225x";
+import { moneyInputValue, coerceItemField, coerceSellerField } from "./format.mjs?v=20261225x";
+import { buildOfferGroups } from "./offer-groups.mjs?v=20261225x";
+import { offerContext } from "./candidates-flow.mjs?v=20261225x";
 
 export function renderDesiredCards(offerGroups) {
   elements.desiredCardsReview.innerHTML = "";
