@@ -3,6 +3,14 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.5.0
+
+Fewer plans that turn out wrong in the cart.
+
+- Real shipping: "Check my cart" now compares each finished shipment with your plan. If one costs over €0.50 more than planned, Apply says so, and one press plans again with the real price. Cards in your cart stay, unless buying those of that shipment elsewhere saves more than €0.50; then the plan lists what to remove.
+- Sellers who only ship tracked: if an offer carries that sign, the plan no longer counts a cheap untracked letter for that seller. Offers of sellers who do not ship to you are left out.
+- Cardmarket takes at most 8 copies of one printing from different sellers. Plans now keep to that, and say so when copies are missing because of it.
+
 ## 3.4.0
 
 More sellers from your wants list.

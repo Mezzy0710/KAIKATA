@@ -39,6 +39,27 @@ function editCart(page, html, { remove = [], amount = {}, add = [] }) {
   }, { html, remove, amount, add });
 }
 
+// The summary of every seller as the plan counted it; more: seller name → euros of shipping on top.
+function pricedCart(page, html, plan, more = {}) {
+  const costs = plan.sellers.map(({ sellerIndex, sellerDisplayName: name, shippingAssumption, trusteeAssumption }) => ({
+    name, shipping: shippingAssumption?.value + (more[name] || 0), fee: trusteeAssumption?.value || 0,
+    value: plan.rows.filter(row => row.sellerIndex === sellerIndex).reduce((sum, row) => sum + (row.selectedQuantity || 0) * (row.currentUnitPrice ?? row.unitPrice), 0)
+  }));
+  return page.evaluate(({ html, costs }) => {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    for (const section of doc.querySelectorAll('section[id^="seller"]')) {
+      const cost = costs.find(({ name }) => section.querySelector(`a[href*="/Users/${name}"]`));
+      if (!cost) continue;
+      const write = (selector, amount) => section.querySelectorAll(selector).forEach(node => { node.textContent = `${amount.toFixed(2).replace('.', ',')} €`; });
+      // A summary without a fee has no line for it: then it goes into the shipping, the sum is what counts.
+      const fee = section.querySelector('.summary .service-cost') ? cost.fee : 0;
+      write('.summary .item-value', cost.value); write('.summary .shipping-price', cost.shipping + cost.fee - fee);
+      write('.summary .service-cost', fee); write('.summary span.strong.total', cost.value + cost.shipping + cost.fee);
+    }
+    return `<!DOCTYPE html>${doc.documentElement.outerHTML}`;
+  }, { html, costs });
+}
+
 // Exactly what a confirmed plan asks for on the cart page.
 function plannedCuts(plan) {
   const rows = plan.rows.filter(row => row.decision !== 'add');
@@ -162,7 +183,7 @@ async function checkCameras(panel, root) {
   return count;
 }
 
-module.exports = { createShots, editCart, plannedCuts, routePictures, checkCameras, sidePanelOf };;
+module.exports = { createShots, editCart, pricedCart, plannedCuts, routePictures, checkCameras, sidePanelOf };;
 
 // The real side panel is not a page to Playwright, so a button that opens it is checked over the
 // DevTools protocol. Returns evaluate(expression), or null while no side panel is open.

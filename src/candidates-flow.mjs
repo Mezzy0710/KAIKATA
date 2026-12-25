@@ -1,16 +1,16 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261225z5";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225z5";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225z5";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225z5";
-import { preferenceFilter } from "./demand-fill.mjs?v=20261225z5";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261225z5";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261225z5";
-import { isBetterScore } from "./optimizer-search.mjs?v=20261225z5";
-import { host } from "./host.mjs?v=20261225z5";
-import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225z5";
-import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225z5";
-import { adaptSelectedWants, candidateOfferEligible, wantMayShow, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225z5";
+import { state, ui } from "./app-context.mjs?v=20261225z6";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225z6";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225z6";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225z6";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261225z6";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261225z6";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261225z6";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261225z6";
+import { host } from "./host.mjs?v=20261225z6";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225z6";
+import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225z6";
+import { adaptSelectedWants, candidateOfferEligible, wantMayShow, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225z6";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Returns whether it changed.
@@ -36,7 +36,14 @@ const appliedListId = () => applied.parsed === state.parsed && state.activeDeman
 // moment of use: the captures in memory can still be those of the list used before.
 export function stockCaptures() {
   const listId = appliedListId();
-  return listId ? state.candidateSellers.filter((capture) => String(capture.wantsListId || "") === listId) : state.candidateSellers;
+  return (listId ? state.candidateSellers.filter((capture) => String(capture.wantsListId || "") === listId) : state.candidateSellers).map(buyable);
+}
+// Offers of sellers who do not ship here reach no plan. The same capture always gives the same object (planBasis).
+const buyableOf = new WeakMap();
+function buyable(capture) {
+  if (!capture?.offers?.some((offer) => offer?.unavailable === true)) return capture;
+  if (!buyableOf.has(capture)) buyableOf.set(capture, { ...capture, offers: capture.offers.filter((offer) => offer?.unavailable !== true) });
+  return buyableOf.get(capture);
 }
 // The Wizard results beside the imported one. They belong to the order, not to the seller stock: a
 // plan "with the cart only" uses them too. A cart takes none: Cardmarket may give copies in a cart a

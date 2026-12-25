@@ -1,21 +1,21 @@
 // Controller of the step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225z5';
-import { englishUrl } from './page-type.mjs?v=20261225z5';
-import { state } from './app-context.mjs?v=20261225z5';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225z5';
-import { createBuyCheck } from './panel-plan-buy.mjs?v=20261225z5';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225z5';
-import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225z5';
-import { createOfferSearch } from './offer-search.mjs?v=20261225z5';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225z5';
-import { normalizeSellerName } from './candidates.mjs?v=20261225z5';
-import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225z5';
-import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225z5';
-import { createExactRunner } from './exact-runner.mjs?v=20261225z5';
-import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225z5';
-import { svgIcon } from './panel-icons.mjs?v=20261225z5';
-import { button, el } from './panel-view.mjs?v=20261225z5';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225z6';
+import { englishUrl } from './page-type.mjs?v=20261225z6';
+import { state } from './app-context.mjs?v=20261225z6';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225z6';
+import { createBuyCheck } from './panel-plan-buy.mjs?v=20261225z6';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225z6';
+import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225z6';
+import { createOfferSearch } from './offer-search.mjs?v=20261225z6';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225z6';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z6';
+import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225z6';
+import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225z6';
+import { createExactRunner } from './exact-runner.mjs?v=20261225z6';
+import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225z6';
+import { svgIcon } from './panel-icons.mjs?v=20261225z6';
+import { button, el } from './panel-view.mjs?v=20261225z6';
 import { announce, isShown, setDisabled } from './panel-a11y.mjs';
 
 const q = selector => document.querySelector(selector);
@@ -95,6 +95,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     'show-again': () => show(search.current?.index),
     'plan-without': () => controls.planWithout(search.current.index, search.current.state === 'sold' ? 'sold' : 'changed'),
     // The cart page, not the checkout: that step is the user's.
+    'plan-real': () => controls.planWithRealCosts(),
     'check-out': () => { controls.planDone(); return open(controls.cartUrl()); },
     'check-cart': () => controls.checkCart(),
     'new-plan': () => controls.planOpenCart(),
@@ -175,7 +176,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
   }
 
   function draw(open, reviewing) {
-    const { activePage, cartReadAt, offerGroups, accepted, planCurrent, storedPlan, progress, planBusy, planBlocked, finished, checked, declared } = context();
+    const { activePage, cartReadAt, offerGroups, accepted, planCurrent, storedPlan, progress, planBusy, planBlocked, finished, checked, declared, parcels } = context();
     const common = { parsed: state.parsed, activePage, cartUrl: state.cardmarketCartUrl, editable: !reviewing };
     let model = null;
     planOpen = open === 'plan';
@@ -198,7 +199,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
       q('#recommendationSection').hidden = reviewing || !model.unresolved || model.primary.action === '';
     } else if (open === 'apply') {
       const result = state.optimizationResult, current = search.current?.sessionId === storedPlan?.optimizationSessionId ? search.current : null;
-      model = applyStepModel({ ...common, plan: storedPlan, progress, checked, declared, finished, busy, notice: views.notice, search: current, countries: planCountries(storedPlan),
+      model = applyStepModel({ ...common, parcels, plan: storedPlan, progress, checked, declared, finished, busy, notice: views.notice, search: current, countries: planCountries(storedPlan),
         summary: result && endOf(planStepModel({ parsed: state.parsed, result, check: stock.model(false) })) });
       drawApplyStep(q('#panelApplyView'), model, run);
     }
