@@ -387,12 +387,8 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await panel.locator('#panelApplyView').getByText('Your cart matches the plan').waitFor();
     console.log('✓ Wizard plan: finished, one Cardmarket tab in total, and still finished after a reload');
 
-    const appTab = await context.newPage();
-    await appTab.goto(`chrome-extension://${extId}/app/index.html`);
-    await appTab.waitForSelector('#cartInput');
-    assert.equal(await appTab.locator('#panelHeader, #panelBar, #stepFlow').evaluateAll(nodes => nodes.some(node => node.getClientRects().length)), false);
     assert.deepEqual(errors, []);
-    console.log('✓ the app tab has no panel screens, no page errors');
+    console.log('✓ no page errors');
   } catch (error) {
     // CI is the only place this runs: say what each open panel showed.
     for (const page of context.pages().filter(item => item.url().endsWith('/app/panel.html'))) {

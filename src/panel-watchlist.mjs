@@ -337,6 +337,7 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
     const set = (key, after = refreshForm) => value => { form[key] = value; after(); };
     const query = el('input', 'p-input');
     query.type = 'search'; query.autocomplete = 'off'; query.placeholder = 'Search by card name';
+    query.value = form.query;
     const results = el('div', 'list p-results'), cardHint = el('span', 'p-hint'), load = el('div');
     const printing = el('div'), hint = el('p', 'p-hint'), problem = el('div');
     const kind = select([['any', 'Any printing'], ['one', 'One printing']], form.printing, set('printing', () => refreshForm()));
