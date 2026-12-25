@@ -1,8 +1,8 @@
 // "Show" on a card of the Apply screen: opens the seller's page filtered for that card in KAIKATA's one tab,
 // asks the page for the article, and opens the page once more with the name alone before an offer counts as
 // gone. It adds nothing: Cardmarket's own button is the user's.
-import { conditionRank } from './offer-check.mjs?v=20261225w';
-import { sellerPageAddresses } from './seller-page-address.mjs?v=20261225w';
+import { conditionRank } from './offer-check.mjs?v=20261225x';
+import { sellerPageAddresses } from './seller-page-address.mjs?v=20261225x';
 
 const EPSILON = 0.005;
 

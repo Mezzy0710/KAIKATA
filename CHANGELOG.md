@@ -17,7 +17,7 @@ The side panel in three steps, part 1: new look and frame
 Part 2: one Cart screen
 
 - Cart and wants list are one screen: the total, the number of shipments, only the cards KAIKATA could not read as questions, and two folds (cards, sellers). "Make a plan" goes on.
-- Where your wants list shows no minimum condition, the question offers NM, EX and GD beside "Any is fine". "Change condition" in the card list asks again.
+- Where your wants list shows no minimum condition, the question offers every Cardmarket condition (MT to PO) beside "Any is fine". "Change condition" in the card list asks again.
 - Fixed: for a Shopping Wizard result the Cart screen showed a total without trustee fees, lower than the one the plan compares with.
 
 Part 3: one Plan screen

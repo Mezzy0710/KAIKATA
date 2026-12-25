@@ -1,12 +1,12 @@
 // The wants list part of the Cart screen (panel-step-cart.mjs). The model reads the applied wants capture and the app's own
 // quantities; every action goes back to an existing control (see panel-flow.mjs).
-import { chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225w';
-import { captureAge } from './page-captures.mjs?v=20261225w';
-import { makeVariantKey } from './offer-groups.mjs?v=20261225w';
-import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261225w';
+import { chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225x';
+import { captureAge } from './page-captures.mjs?v=20261225x';
+import { makeVariantKey } from './offer-groups.mjs?v=20261225x';
+import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261225x';
 
 // Offered where a list row shows no minimum condition. "Any is fine" stays beside them.
-const CONDITION_CHOICES = ['NM', 'EX', 'GD'];
+const CONDITION_CHOICES = ['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'];
 const PREFERENCES = [['any', 'Any'], ['prefer', 'Prefer'], ['require', 'Require'], ['exclude', 'Exclude']];
 const REASONS = {
   'no required card with this name exists in the cart or Wizard result': 'This card is not in your cart.',
@@ -209,18 +209,20 @@ export function listQuestions(model, run) {
   const rows = asked.map(row => {
     const info = el('span', 'p-min', el('span', 'title', row.name), el('span', 'meta p-block p-ask', row.question));
     info.title = row.why;
-    if (model.editable && row.conditions.length) info.append(el('span', 'p-choose', ...row.conditions.map(code => {
-      const choice = button('btn btn-sm btn-outline', code, () => run('condition', { key: row.key, code }), `condition-${row.key}-${code}`);
-      choice.setAttribute('aria-label', `${row.name}: ${conditionText(code)}`);
-      return choice;
-    })));
     let end = '';
     if (model.editable) {
       end = button('btn btn-sm btn-outline', row.answer, () => run('accept', { key: row.key }), `accept-${row.key}`);
       end.dataset.acceptWant = row.key;
       end.setAttribute('aria-label', `${row.answer}: ${row.name}`);
     }
-    return el('div', 'item', el('span', 'qty', `${row.qty}×`), info, el('span', 'end', end));
+    const item = el('div', 'item', el('span', 'qty', `${row.qty}×`), info, el('span', 'end', end));
+    // All seven need the whole width of the row to stay on one line at 360 px.
+    if (model.editable && row.conditions.length) item.append(el('div', 'p-choose', ...row.conditions.map(code => {
+      const choice = button('btn btn-sm btn-outline', code, () => run('condition', { key: row.key, code }), `condition-${row.key}-${code}`);
+      choice.setAttribute('aria-label', `${row.name}: ${conditionText(code)}`);
+      return choice;
+    })));
+    return item;
   });
   return [el('h2', 'p-group', asked.length === 1 ? 'One question about your cards' : `${asked.length} questions about your cards`, el('span', '', 'could not be read')), el('div', 'list p-questions', ...rows)];
 }

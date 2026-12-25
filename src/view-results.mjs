@@ -1,14 +1,14 @@
 // Result templates: summary, recommendations, warnings, assignment, assumptions, dropped sellers, advanced details.
 import { escapeHtml, escapeAttribute } from "./utils.mjs";
-import { formatMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20261225w";
-import { formatEstimatedMoney, offerSubtotal, countryFlag, countryOptions } from "./format.mjs?v=20261225w";
-import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225w";
-import { addOffersBySeller } from "./candidates.mjs?v=20261225w";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225w";
-import { enrichOfferWithReference } from "./reference-prices.mjs?v=20261225w";
-import { hasHighPricedCards, generateHighPriceNote } from "./price-verdict.mjs?v=20261225w";
-import { sellerPlanTemplate } from "./view-seller-plan.mjs?v=20261225w";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225w";
+import { formatMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20261225x";
+import { formatEstimatedMoney, offerSubtotal, countryFlag, countryOptions } from "./format.mjs?v=20261225x";
+import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225x";
+import { addOffersBySeller } from "./candidates.mjs?v=20261225x";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225x";
+import { enrichOfferWithReference } from "./reference-prices.mjs?v=20261225x";
+import { hasHighPricedCards, generateHighPriceNote } from "./price-verdict.mjs?v=20261225x";
+import { sellerPlanTemplate } from "./view-seller-plan.mjs?v=20261225x";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225x";
 import {
   emptyStateBlockTemplate,
   ICON_CHART,
@@ -16,9 +16,9 @@ import {
   ICON_LIST,
   ICON_INFO,
   selectFieldTemplate
-} from "./view-helpers.mjs?v=20261225w";
-import { cartRow } from "./plan-cuts.mjs?v=20261225w";
-import { state } from "./app-context.mjs?v=20261225w";
+} from "./view-helpers.mjs?v=20261225x";
+import { cartRow } from "./plan-cuts.mjs?v=20261225x";
+import { state } from "./app-context.mjs?v=20261225x";
 
 export function offerMatrixTemplate(offerGroups) {
   return `

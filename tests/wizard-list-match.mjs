@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225w";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225w";
-import { listFits, recognizeWantsList } from "../src/wizard-list-match.mjs?v=20261225w";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225x";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225x";
+import { listFits, recognizeWantsList } from "../src/wizard-list-match.mjs?v=20261225x";
 
 const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8");
 const sandbox = vm.createContext({ URL });

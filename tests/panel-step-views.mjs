@@ -3,21 +3,21 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225w';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225w';
-import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225w';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225x';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225x';
+import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225x';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
-import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225w';
-import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225w';
-import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225w';
-import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225w';
-import { stepSummary } from '../src/panel-steps.mjs?v=20261225w';
-import { withEstimatedTrustee } from '../src/seller-cost.mjs?v=20261225w';
+import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225x';
+import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225x';
+import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225x';
+import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225x';
+import { stepSummary } from '../src/panel-steps.mjs?v=20261225x';
+import { withEstimatedTrustee } from '../src/seller-cost.mjs?v=20261225x';
 import { __testing } from '../src/app.mjs';
-import { state, ui } from '../src/app-context.mjs?v=20261225w';
+import { state, ui } from '../src/app-context.mjs?v=20261225x';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225w';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225x';
 
 const { optimizeCart } = __testing;
 ui.render = () => {};
@@ -137,7 +137,7 @@ assert.ok(flagged.every(row => row.why && row.details.some(part => part.unknown)
 // A missing minimum condition can be chosen instead of accepting any copy.
 {
   const [first, second] = flagged;
-  assert.deepEqual([first.conditions, first.chosen], [['NM', 'EX', 'GD'], '']);
+  assert.deepEqual([first.conditions, first.chosen], [['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'], '']);
   const groupOf = (overrides) => applyWith(overrides).demandGroups.find(group => group.wantId === first.key);
   const chosen = lists(applyWith({ [first.key]: [conditionChoice('EX')] })), row = chosen.rows.find(item => item.key === first.key);
   assert.deepEqual([row.review, row.chosen, chosen.review], [false, 'EX', flagged.length - 1]);
