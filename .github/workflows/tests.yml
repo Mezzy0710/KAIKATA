@@ -78,6 +78,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/card-pages-e2e.cjs
 
+      - name: Price hits delivered
+        if: ${{ !cancelled() }}
+        run: node scripts/watch-check-e2e.cjs
+
       - name: Watchlist entry points
         if: ${{ !cancelled() }}
         run: node scripts/watchlist-entry-e2e.cjs

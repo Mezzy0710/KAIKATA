@@ -51,6 +51,8 @@ TEST_FILES=(
   "tests/extension-row-matching.mjs"
   "tests/extension-seller-location.mjs"
   "tests/find-offer.mjs"
+  "tests/watch-check.mjs"
+  "tests/panel-watch-check.mjs"
   "tests/host.mjs"
   "tests/import-versions.mjs"
   "tests/importer.mjs"

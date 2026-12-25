@@ -39,6 +39,7 @@ import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225m9";
 import { announce, focusHeading, initAnnouncer, leaveHidden } from "./panel-a11y.mjs";
 import { createStepViews } from "./panel-step-views.mjs?v=20261225m9";
 import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225m9";
+import { buildShippingIndex } from "./parser.mjs?v=20261225m9";
 import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261225m9";
 import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225m9";
 import { lookupFor } from "./panel-price-model.mjs?v=20261225m9";
@@ -120,12 +121,15 @@ function readGuide() {
     error => { guideMeta ??= null; console.warn("[KAIKATA] The stored prices could not be read.", error?.message); });
   return mine;
 }
+// The shipping table is loaded before the panel starts.
+let shippingIndex = null;
+const shippingTable = () => (shippingIndex ||= state.shippingData && buildShippingIndex(state.shippingData));
 async function refreshHomeData() {
   await (guideRead || readGuide());
   try {
-    const data = await loadHomeData(host.storage, guideMeta);
+    const data = await loadHomeData(host.storage, guideMeta, Date.now(), shippingTable());
     ({ watchSummary } = data);
-    watchlist?.update({ guide: guideMeta, entries: data.entries, alerts: data.alerts });
+    watchlist?.update({ guide: guideMeta, entries: data.entries, alerts: data.alerts, readings: data.readings, home: data.home });
     priceGuide?.update({ guide: guideMeta, entries: data.entries });
   } catch (error) {
     watchSummary = { failed: true };
@@ -386,7 +390,7 @@ export async function initPanel() {
   refreshConfirmedPlan();
   prices = createPriceHistory({ storage: host.storage });
   const pictures = initCardPictures({ storage: host.storage });
-  watchlist = initPanelWatchlist({ host, prices, view: q('#watchlistView'), toast, pictures, captures: () => stepViews.captures?.view, refresh: refreshHomeData, openPrices: openPricesFromWatch, onHistory: () => { if (homeVisible) renderPanelSteps(); } });
+  watchlist = initPanelWatchlist({ host, prices, view: q('#watchlistView'), toast, pictures, captures: () => stepViews.captures?.view, refresh: refreshHomeData, openPrices: openPricesFromWatch, records: shippingTable, onHistory: () => { if (homeVisible) renderPanelSteps(); } });
   priceGuide = initPriceGuide({ host, prices, view: q('#guideView'), toast, pictures, setNames: seenSetNames, cartNames: cartCardNames, openWatch: openWatchForm, leave: back => back(), show: showGuideView });
   await initPanelCaptures(host, { saved: savedWants, mayUseList: () => !flow.listsAccepted, onChange: api => { stepViews.captures = api; watchlist?.redraw(); renderPanelSteps(); schedulePanelPersist(); } });
   await refreshHomeData();

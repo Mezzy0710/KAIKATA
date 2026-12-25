@@ -64,7 +64,7 @@ await guide(5.01);
 const second = await guide(5);
 assert.equal(second.history.length, 2);
 assert.equal(sent.length, 1);
-assert.equal(sent[0].message, "Price hit: lowest offer €5.00, your price €5.00. Any condition or language.");
+assert.equal(sent[0].message, "Price hit: lowest offer €5.00, your price €5.00. Any country, condition or language.");
 clicked(sent[0].id);
 assert.equal(opened, api.runtime.getURL("alerts.html#" + second.history[0].id));
 await run({ type: "acknowledge", id: second.history[0].id });
@@ -232,6 +232,6 @@ assert.equal(data[ALERTS_KEY].schemaVersion, 2);
     if (row.state === "hit") { hits += 1; assert.ok(added.some(item => `€${(item.unitCents / 100).toFixed(2)}` === row.shown)); }
   }
   assert.ok(hits > 300 && hits < 2700, `${hits} hits`);
-  assert.equal(alertText({ kind: "guide", metric: "low", unitCents: 400, targetCents: 500, anyPrinting: true }), "Price hit: lowest offer €4.00, your price €5.00. Cheapest printing, any condition or language.");
+  assert.equal(alertText({ kind: "guide", metric: "low", unitCents: 400, targetCents: 500, anyPrinting: true }), "Price hit: lowest offer €4.00, your price €5.00. Cheapest printing, any country, condition or language.");
 }
 console.log("✓ watchlist alerts: crossings, restart, permission, acknowledgement, mute, offers and retry");

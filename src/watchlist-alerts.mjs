@@ -156,5 +156,5 @@ export function alertText(item) {
   if (item.kind === "offer") return "Price hit: " + item.seller + " offers it for " + yours + " Check the stock before you buy.";
   // Saved before 3.2.1, when the trend raised alerts too.
   if (item.metric === "trend") return "Trend price " + yours;
-  return "Price hit: lowest offer " + yours + (item.anyPrinting ? " Cheapest printing, any condition or language." : " Any condition or language.");
+  return "Price hit: lowest offer " + yours + (item.anyPrinting ? " Cheapest printing, any country, condition or language." : " Any country, condition or language.");
 }

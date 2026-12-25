@@ -3,6 +3,17 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.10.0
+
+Price hits with their delivery.
+
+- The lowest offer of the day can be in a country with dear shipping. The new button "Check in Germany" on the Watchlist reads the pages of the cards whose price was hit, in your condition and language, and shows what the copies cost delivered: price, shipping and trustee fee, side by side for Germany and abroad.
+- If no copy is worth it, the row says so and no longer counts as a price hit, on Home either. Worth it means: at or below your price, and delivered no dearer than a German copy at your price. If the pages do not show enough to tell, the price hit stays.
+- "Compare with offers from" changes the country. Delivery is always worked out to Germany.
+- Nothing is read without your press: one page at a time with pauses of 2 to 4 seconds, at most 3 pages per card and 100 per press, with a Stop button. Shipping is an estimate and is marked as one. Import tax for offers from outside the EU is not known, so they are shown but never counted.
+- The price notification says that the day's lowest offer can be from any country.
+- "Watch with KAIKATA" on a product page no longer takes the name of the set into the card name.
+
 ## 3.8.3
 
 - Wants list on Cardmarket: the "Watch with KAIKATA" buttons stand in one line at the right end of the Card column, also beside long card names. In a narrow window they stand in one line under the names.
