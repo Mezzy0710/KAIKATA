@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "KAIKATA",
   "description": "KAIKATA — Cardmarket cart optimizer.",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -57,8 +57,10 @@
       "js": [
         "cartforge-language.js",
         "cartforge-wants-parser.js",
+        "cartforge-card-parser.js",
         "cartforge-stock-capture.js",
         "cartforge-stock-sync.js",
+        "cartforge-card-sync.js",
         "stock-capture-content.js",
         "stock-sync-content.js"
       ],

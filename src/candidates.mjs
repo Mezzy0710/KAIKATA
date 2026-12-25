@@ -15,8 +15,8 @@
 // row keeps `cartQuantity` and, after a price change, `cartUnitPrice`; copies above cartQuantity
 // become an "add" of their own after the optimization (splitCartAdditions). A cart article that is
 // missing from the stock is left alone: a page does not prove that it was sold.
-import { conditionRank, isReadableOffer, shipsTrackedOnly } from "./offer-check.mjs?v=20261225m6";
-import { versionOf } from "./offer-groups.mjs?v=20261225m6";
+import { conditionRank, isReadableOffer, shipsTrackedOnly } from "./offer-check.mjs?v=20261225m7";
+import { versionOf } from "./offer-groups.mjs?v=20261225m7";
 
 const PRICE_EPSILON = 0.005;
 export const MAX_CANDIDATES_PER_CARD_SELLER = 3;
@@ -384,6 +384,7 @@ function candidateOffer(captured, group, seller, sellerIndex, capture) {
     altered: typeof captured.altered === "boolean" ? captured.altered : null,
     extras: Array.isArray(captured.extras) ? captured.extras : null, // null: not read
     comment: "",
+    note: captured.comment || "", // the seller's words, only to show: "not signed" is no sign
     quantity: captured.available,
     unitPrice: captured.price,
     sellerCountry: seller.sellerCountry,
@@ -423,7 +424,9 @@ function newCandidateSeller(capture) {
     items: [],
     rawText: "",
     source: "candidate",
+    ...(capture.cardPage ? { sellerLifetimeSales: capture.cardPage.sales } : {}), // the trustee fee depends on it
     candidate: {
+      ...(capture.cardPage ? { cardPage: capture.cardPage } : {}),
       wantsListId: String(capture.wantsListId || capture.offers?.[0]?.wantsListId || ""),
       capturedAt: capture.capturedAt || "",
       stale: Boolean(capture.stale)

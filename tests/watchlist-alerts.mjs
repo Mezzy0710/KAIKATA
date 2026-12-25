@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { createAlertService, updateAlerts, alertText, ALERTS_KEY, OFFERS_KEY } from "../src/watchlist-alerts.mjs";
 import { priceHit } from "../src/price-hit.mjs";
-import { loadHomeData } from "../src/panel-home.mjs?v=20261225m6";
-import { watchlistModel } from "../src/panel-watchlist.mjs?v=20261225m6";
+import { loadHomeData } from "../src/panel-home.mjs?v=20261225m7";
+import { watchlistModel } from "../src/panel-watchlist.mjs?v=20261225m7";
 import { requestDesktopAlerts, desktopAlert, registerAlertClicks } from "../src/watchlist-desktop.mjs";
 import { WATCHLIST_KEY } from "../src/watchlist.mjs";
 import { createGuideStore } from "../src/guide-store.mjs";

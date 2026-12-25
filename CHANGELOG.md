@@ -3,6 +3,15 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.8.0
+
+Cheaper copies from sellers the Shopping Wizard did not name.
+
+- Look for cheaper copies: the Plan screen lists the cards that could cost less from another seller, with what each costs in your plan: its price plus its share of the parcel. So a cheap card that needs a dear parcel is on the list too, also when a few cards share one.
+- One press reads the page of each of these cards on Cardmarket, only for countries with cheap shipping and for the language and condition of your wants list. Then it looks for the rest of your list at the best new sellers, because one parcel pays off with several cards. Your plan is worked out again with shipping, tracked shipping from €25 and the trustee fee. It never gets dearer from cheaper offers being found.
+- Shipping of a new seller is an estimate and is marked as one. "Nothing cheaper" is said only when the page proves it.
+- The rules stay: nothing is read without your press, one page at a time with pauses of 2 to 4 seconds, at most 100 pages, a Stop button, and an immediate stop on a login page, a robot check or when Cardmarket asks to slow down. A page that does not use the filter is noticed, and its other offers are left out.
+
 ## 3.7.0
 
 KAIKATA fills your cart.

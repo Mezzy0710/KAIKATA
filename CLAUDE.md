@@ -59,6 +59,7 @@ Design: `docs/ux/three-step-panel/` (`spec.md` decides behavior, the prototype d
 - **Missing list cards** (`missing-cards.mjs`, `addMissing` in the adapter): off for every new cart, on by the user's press, saved as `wantsApplied.addMissing` (the rows that press lifted, by row). They are demands without cart offers (`missingFromResult`). `newCard` ones do not count in the saving: `addedCost` (`separateNewCards` in `candidates-flow.mjs`) is their part of the total, so cart − saving + added cost = plan. A wanted printing that replaces the cart's other printing is no `newCard`.
 - **Seller check:** user-started, sequential GETs from an open Cardmarket tab, 2 to 4 s apart, 100 pages shared, stops on login, challenge or 429 (`extension/cartforge-stock-sync.js`, `panel-step-stock.mjs`). First an equal share per seller, then the pages left over finish the sellers that were cut short (`resume` of `walkWantsPages`).
 - **More sellers** (`moreSellers` in `panel-step-stock.mjs`): the same check with the sellers of the list's "Sellers with the Most Cards" table (`suggestSellers`), the order's open sellers first. The table is on the page only after its button was pressed and has no prices: never promise a saving. Reading it again (`readTopSellers`) must not apply the list again, or the user's quantities are lost.
+- **Cheaper copies** (`panel-step-cards.mjs`, only while the plan is not confirmed and the stock is used): `dear-cards.mjs` picks the cards. Cost in the plan = price + what the parcel would cost less without the card; compared with the usual price plus the cheapest delivery, from 2 € on; parcels of 2 to 5 cards are looked at as a whole. `card-page-address.mjs` builds the address (countries, language, minimum condition), `extension/cartforge-card-sync.js` reads (same pauses, stops and lock as the seller check; at most 80 card pages, the rest of the 100 for up to 10 new sellers through `stock.checkFound`), `cartforge-card-parser.js` parses. Only the page's own `filterSettings` proves that a filter was used; every offer is checked again either way. Readings (`kaikataCardPagesV1`, 24 h) join the captures in `card-offers.mjs`. A card page proves that an offer exists, never that one is gone. The plan is also made without the card pages, so it cannot get dearer. "Nothing cheaper" needs proof: all offers shown, or the last one too dear with the cheapest delivery. The seller's comment goes into `note`, never into `comment` ("not signed" would read as signed).
 
 ## Watchlist, prices, pictures
 - **Watchlist** (`panel-watchlist.mjs`): the card of a watch is fixed on edit; settings without a field are kept. **Shock emails** (`shock-email-list.mjs`, `panel-shock-emails.mjs`): a prefilled GitHub issue in the user's private archive; KAIKATA makes no request and holds no token.
@@ -74,6 +75,7 @@ Design: `docs/ux/three-step-panel/` (`spec.md` decides behavior, the prototype d
 - Destination is fixed to Germany. Country inference is probabilistic.
 - The 8-copy limit was never seen on a saved page. The shipping signs were seen on a card's page only, not on a seller's page; without a sign nothing changes.
 - Tried on live Cardmarket: the three-step flow with 3.2.1 (one Wizard order, 25 Dec 2026). Everything new in 3.3.0 and later was not.
+- Card pages: 50 offers, the first page only, one minimum condition per card. The filtered address was seen to work on one page of all versions of a card (25 Dec 2026), not on the page of a single version. Without a wants list only the Wizard's exact version is looked for.
 - Apply: the last copy of an offer leaves the seller's page. It counts as added only if the header's cart count rose by exactly those copies; otherwise the cart page decides. How the page looks after that press was never seen on a saved page. Automatic adding and removing were not tried live.
 - Cardmarket gives copies a new article ID when part of a listing goes into a cart; read the seller again.
 - With anything in the user's cart, KAIKATA cannot tell that a card was sold; it only warns. Only the last capture per seller is stored.
@@ -108,7 +110,7 @@ src/page-captures, panel-captures   wants lists and Wizard results (stored, then
 extension/                   manifest, content scripts (cart marks, seller pages, wants/Wizard readers),
                              worker.mjs (watch alerts, price day), alerts page
 scripts/                     packaging, fixtures, browser checks
-tests/                       Node tests, fixtures (anonymized real pages in fixtures/pages-2026-12/)
+tests/                       Node tests, fixtures (anonymized real pages in fixtures/pages-2026-12*/)
 docs/                        history.md, ux/three-step-panel/, overhaul-backlog.md, implementation-roadmap.md
 ```
 
@@ -121,6 +123,7 @@ node scripts/package-extension.mjs       # dist/kaikata-extension/ and the versi
 # Browser checks (need Playwright; CI job "browser"; run packaging first). E2E_SHOT=<dir> saves screenshots.
 node scripts/panel-e2e.cjs               # E2E_BROKEN=1 tries the "Cardmarket page changed" path
 node scripts/panel-captures-e2e.cjs
+node scripts/card-pages-e2e.cjs          # Look for cheaper copies
 node scripts/watchlist-entry-e2e.cjs
 node scripts/price-history-e2e.cjs
 ```

@@ -1097,6 +1097,13 @@ body.surface-panel .o-tag.new{color:color-mix(in srgb,var(--success) 85%,var(--f
 body.surface-panel .o-why{grid-column:1 / -1;font-size:var(--text-xs);color:var(--muted-foreground)}
 body.surface-panel .o-note{display:flex;gap:6px;margin:0;padding:6px 14px 2px 43px;font-size:var(--text-xs);color:var(--muted-foreground)}
 body.surface-panel .o-note.warn{padding-left:21px;color:color-mix(in srgb,var(--warning) 85%,var(--foreground))}
+/* Cheaper copies on the cards' own pages (panel-step-cards.mjs) */
+body.surface-panel .p-cards{display:grid;gap:10px}
+body.surface-panel .p-cards[hidden]{display:none}
+body.surface-panel .p-cards .c-row{padding-left:16px}
+body.surface-panel .c-note{grid-column:1 / -1;font-size:var(--text-xs);color:var(--muted-foreground);overflow-wrap:anywhere}
+body.surface-panel .c-note.good{color:color-mix(in srgb,var(--success) 85%,var(--foreground))}
+body.surface-panel .c-note.warn{color:color-mix(in srgb,var(--warning) 85%,var(--foreground))}
 /* Price against shipments, own choices, Swap and Keep (panel-plan-choices.mjs) */
 body.surface-panel .p-choices{display:grid;gap:10px}
 body.surface-panel .p-choices[hidden]{display:none}

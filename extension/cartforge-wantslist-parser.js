@@ -68,7 +68,8 @@
       idWant, cardName: words(link) || null, quantity,
       idProduct: imageMatch ? Number(imageMatch[2]) : null,
       idExpansion: imageMatch ? Number(imageMatch[1]) : null,
-      productPath, expansion, languages, languageAny, minCondition, conditionName,
+      productPath, pagePath: href.replace(/^https?:\/\/[^/]+\/[a-z]{2}\/[^/]+\//i, "").split(/[?#]/)[0] || null, // Cards/<name> or Products/Singles/<set>/<name>
+      expansion, languages, languageAny, minCondition, conditionName,
       foil: ternary(flags[0], warnings, "foil"),
       signed: ternary(flags[1], warnings, "signed"),
       altered: ternary(flags[2], warnings, "altered"),

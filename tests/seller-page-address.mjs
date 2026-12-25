@@ -1,6 +1,6 @@
 // The filtered address of a seller's page for one planned card (src/seller-page-address.mjs).
 import assert from "node:assert/strict";
-import { sellerPageAddresses } from "../src/seller-page-address.mjs?v=20261225m6";
+import { sellerPageAddresses } from "../src/seller-page-address.mjs?v=20261225m7";
 
 const row = (extra = {}) => ({ sellerDisplayName: "Seller02", cardName: "Sol Ring", ...extra });
 const query = (extra, index = 0) => Object.fromEntries(new URL(sellerPageAddresses(row(extra))[index]).searchParams);
@@ -15,11 +15,11 @@ for (const [code, name, id] of [["MT", "Mint", 1], ["NM", "Near Mint", 2], ["EX"
   assert.equal(query({ conditionCode: "2", condition: name }).condition, String(id), `${name}, with a code that is no condition`);
 }
 for (const [language, id] of [["English", 1], ["French", 2], ["German", 3], ["Spanish", 4], ["Italian", 5], ["S-Chinese", 6], ["Simplified Chinese", 6], ["Japanese", 7],
-  ["Portuguese", 8], ["Russian", 9], ["T-Chinese", 11], ["Traditional Chinese", 11], ["japanese ", 7]]) assert.equal(query({ language }).idLanguages, String(id), language);
+  ["Portuguese", 8], ["Russian", 9], ["Korean", 10], ["T-Chinese", 11], ["Traditional Chinese", 11], ["japanese ", 7]]) assert.equal(query({ language }).idLanguages, String(id), language);
 
 // What is not known is left out, never guessed.
 assert.deepEqual(query(), { name: "Sol Ring", sortBy: "name_asc" });
-assert.deepEqual(query({ language: "Korean", condition: "Unknown", conditionCode: "", expansionId: "Commander", foil: null, signed: undefined, altered: "no" }), { name: "Sol Ring", sortBy: "name_asc" });
+assert.deepEqual(query({ language: "Elvish", condition: "Unknown", conditionCode: "", expansionId: "Commander", foil: null, signed: undefined, altered: "no" }), { name: "Sol Ring", sortBy: "name_asc" });
 assert.equal(query({ expansionId: 0 }).idExpansions, undefined);
 assert.deepEqual([query({ foil: true }).isFoil, query({ signed: true }).isSigned, query({ altered: false }).isAltered], ["Y", "Y", "N"]);
 

@@ -6,9 +6,9 @@
 // The same page opened without the extension (Node tests, local browser checks) gets an inert host.
 //
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
-import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225m6";
+import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225m7";
 
-import { englishUrl } from "./page-type.mjs?v=20261225m6";
+import { englishUrl } from "./page-type.mjs?v=20261225m7";
 
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
 export const WATCH_INTENT_KEY = "kaikataWatchIntentV1";
@@ -34,6 +34,8 @@ export const CAPTURE_WANTS_STOCK_MESSAGE = "KAIKATA_CAPTURE_WANTS_STOCK";
 export const SYNC_SELLER_STOCK_MESSAGE = "KAIKATA_SYNC_SELLER_STOCK";
 export const CANCEL_SELLER_STOCK_SYNC_MESSAGE = "KAIKATA_CANCEL_SELLER_STOCK_SYNC";
 export const SELLER_STOCK_SYNC_PROGRESS_MESSAGE = "KAIKATA_SELLER_STOCK_SYNC_PROGRESS";
+export const READ_CARD_PAGES_MESSAGE = "KAIKATA_READ_CARD_PAGES";
+export const CARD_PAGES_PROGRESS_MESSAGE = "KAIKATA_CARD_PAGES_PROGRESS";
 export const SELLER_STOCK_SYNC_LOCK_KEY = "cartforgeSellerStockSyncLockV1";
 // The pages KAIKATA opens by itself: a seller's offers, the cart, the Wizard. Never a checkout page.
 const OPENS = /^\/[a-z]{2}\/[A-Za-z]+\/(Users\/[^/]+\/Offers\/Singles|ShoppingCart|Wants\/ShoppingWizard(\/(?!.*checkout)[^?#]*)?)\/?$/i;
@@ -403,7 +405,10 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
 
   // The panel sends a bounded plan to an already-open Cardmarket tab. That tab's content
   // script performs the credentialed GET requests and reports progress back to the panel.
-  async function runSellerStockSync({ page = null, runId, targets = [], maxPages = 100 } = {}) {
+  const runSellerStockSync = (options) => runInTab(SYNC_SELLER_STOCK_MESSAGE, options);
+  // The same for the pages of single cards (cartforge-card-sync.js). Cancelled with cancelSellerStockSync.
+  const runCardPages = (options) => runInTab(READ_CARD_PAGES_MESSAGE, options);
+  async function runInTab(type, { page = null, runId, targets = [], maxPages = 100 } = {}) {
     const { tabId, url } = page || await getActivePage();
     if (tabId === null || tabId === undefined) return { ok: false, code: "no-tab", error: "No active tab." };
     try {
@@ -412,7 +417,7 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
         return { ok: false, code: "wrong-page", error: "Open any Cardmarket tab, then check seller stock." };
       }
       const result = await chrome.tabs.sendMessage(tabId, {
-        type: SYNC_SELLER_STOCK_MESSAGE,
+        type,
         tabId,
         runId: String(runId || ""),
         targets,
@@ -486,6 +491,7 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     getOpenCapturePages,
     captureActiveSellerStock,
     runSellerStockSync,
+    runCardPages,
     getSellerStockSyncLock,
     onSellerStockSyncLockChanged: (callback) => onStorageKey(SELLER_STOCK_SYNC_LOCK_KEY, callback),
     cancelSellerStockSync,
@@ -522,6 +528,7 @@ export function createWebHost() {
     getOpenCapturePages: async () => [],
     captureActiveSellerStock: async () => unsupported,
     runSellerStockSync: async () => unsupported,
+    runCardPages: async () => unsupported,
     getSellerStockSyncLock: async () => null,
     onSellerStockSyncLockChanged: () => () => {},
     cancelSellerStockSync: async () => unsupported,

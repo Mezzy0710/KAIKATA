@@ -1,13 +1,14 @@
 // Plan screen of the side panel: the total, the seller check, every shipment with its shipping price,
 // and what the total includes. Before the check it shows the cart or Wizard result as it is.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { cartTotalNow } from './seller-cost.mjs?v=20261225m6';
-import { buyBlock } from './panel-plan-buy.mjs?v=20261225m6';
-import { drawStockStatus } from './panel-step-stock.mjs?v=20261225m6';
-import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225m6';
-import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225m6';
-import { planOffer } from './missing-cards.mjs?v=20261225m6';
-import { extraLine } from './panel-step-lists.mjs?v=20261225m6';
+import { cartTotalNow } from './seller-cost.mjs?v=20261225m7';
+import { buyBlock } from './panel-plan-buy.mjs?v=20261225m7';
+import { drawCardStep } from './panel-step-cards.mjs?v=20261225m7';
+import { drawStockStatus } from './panel-step-stock.mjs?v=20261225m7';
+import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225m7';
+import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225m7';
+import { planOffer } from './missing-cards.mjs?v=20261225m7';
+import { extraLine } from './panel-step-lists.mjs?v=20261225m7';
 import { announceSummary } from './panel-a11y.mjs';
 
 const EPSILON = 0.005;
@@ -90,10 +91,10 @@ function currentModel(parsed, check, wizard) {
 // result: the plan on screen (while a check runs, the one from before it). outcomes: what became of each
 // loaded offer (mergeCandidateOffers). check: stockStepModel, null when nobody can check here.
 // choices: what the user can choose instead (panel-plan-choices.mjs). busy: the plan is being worked out. blocked: why no plan can be made.
-export function planStepModel({ parsed, result, outcomes = [], check = null, countries, confirmed = false, choices = null, busy = false, confirming = false, blocked = '', error = '', editable = true, buy = null, extra = null } = {}) {
+export function planStepModel({ parsed, result, outcomes = [], check = null, countries, confirmed = false, choices = null, busy = false, confirming = false, blocked = '', error = '', editable = true, buy = null, cards = null, extra = null } = {}) {
   const wizard = parsed?.source === 'wizard-capture';
   const before = check?.phase === 'before' && !check.running && !check.ending, waiting = busy || check?.ending === true || Boolean(result && choices?.waiting);
-  const common = { error, blocked, editable, wizard, check, secondary: editable ? { action: 'adjust', label: 'Adjust quantities or printings' } : null };
+  const common = { error, blocked, editable, wizard, check, cards, secondary: editable ? { action: 'adjust', label: 'Adjust quantities or printings' } : null };
   const later = label => ({ label, action: '', disabled: true, note: check?.running ? 'Keep this Cardmarket tab open. You can use another one' : '' });
   if (before || !result) {
     const now = currentModel(parsed, check, wizard);
@@ -188,14 +189,14 @@ const ownNode = (own, run) => own && el('div', 'p-own', icon('hand'), el('span',
 
 const containers = new WeakMap();
 const spoken = ({ total, saving, shipments, shipmentsLabel: { text, fewer } }) => `Plan: ${[total, saving.text, `${shipments} ${text.replace(/,$/, '')}`, fewer].filter(Boolean).join(', ')}`;
-// Four parts that are redrawn on their own, so a running check leaves the list alone.
+// Five parts that are redrawn on their own, so a running check leaves the list alone.
 export function drawPlanStep(root, model, run) {
   if (!containers.has(root)) {
-    const parts = { top: el('div', 'p-stack'), dial: el('div', 'p-choices'), status: el('div', 'p-reading'), body: el('div', 'p-stack') };
+    const parts = { top: el('div', 'p-stack'), dial: el('div', 'p-choices'), status: el('div', 'p-reading'), cards: el('div', 'p-cards p-stack'), body: el('div', 'p-stack') };
     containers.set(root, parts);
-    root.replaceChildren(parts.top, parts.dial, parts.status, parts.body);
+    root.replaceChildren(parts.top, parts.dial, parts.status, parts.cards, parts.body);
   }
-  const { top, dial, status, body } = containers.get(root), { check, primary, dial: rows = { rows: [], searching: false, proof: '' }, own = null, extra = null, ...shown } = model;
+  const { top, dial, status, cards: pages, body } = containers.get(root), { check, cards = null, primary, dial: rows = { rows: [], searching: false, proof: '' }, own = null, extra = null, ...shown } = model;
   const { total, label, saving, badge, shipments, shipmentsLabel: side, totalNote } = shown;
   mountView(top, { total, label, saving, badge, shipments, side, totalNote }, () => {
     const tone = { good: 'p-save', warn: 'p-doubt' }[saving.tone] || 'p-plain', estimate = badgeNode(badge);
@@ -215,6 +216,7 @@ export function drawPlanStep(root, model, run) {
   const quiet = check && !check.status && !check.alerts.length && !check.hints.length && !check.actions.length && !check.more;
   status.className = `p-reading${quiet ? ' quiet' : ''}`;
   if (check) drawStockStatus(status, check, run);
+  drawCardStep(pages, cards, run);
   mountView(body, shown, () => {
     const folds = [restFold(shown.sellers, run), costFold(shown)].filter(Boolean);
     return [
