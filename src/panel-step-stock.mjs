@@ -221,7 +221,7 @@ export function drawStockStatus(root, model, run) {
       status?.note && el('p', 'p-hint', status.note),
       ...alerts.map(alert => {
         const node = alertBox(alert.tone, alert.strong, alert.text);
-        if (alert.tone !== 'danger') node.setAttribute('role', 'note'); // the live region speaks; only errors interrupt
+        if (alert.tone !== 'danger') { delete node.dataset.say; node.setAttribute('role', 'note'); } // the live region speaks; only errors interrupt
         return node;
       }),
       ...hints.map(text => el('p', 'p-hint', text)),

@@ -5,6 +5,7 @@ import { normalizeSellerName } from './candidates.mjs?v=20261225z2';
 import { conditionCode } from './panel-step-cart.mjs?v=20261225z2';
 import { conditionPill, svgIcon } from './panel-icons.mjs?v=20261225z2';
 import { alertBox, button, cardmarketUrl, count, el, keyNumber, mountView, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z2';
+import { announceSummary } from './panel-a11y.mjs';
 
 const HAND = "You press Cardmarket's own button. This buys nothing";
 // "Nykthos, Shrine to Nyx" → "Nykthos": a button has one line.
@@ -177,6 +178,8 @@ const notes = (title, hint, rows) => rows.length > 0 && el('div', 'p-stack', hea
   el('div', 'list', ...rows.map(row => el('div', 'item', el('span', 'p-min', el('span', '', row.name), el('span', 'meta p-block', row.meta)), el('span', 'end p-hint', row.text)))));
 
 export function drawApplyStep(root, model, run) {
+  // Cards reach the cart on Cardmarket's pages; here the count is said when it changes.
+  announceSummary(root, model.mode === 'done' ? 'Your cart matches the plan' : model.mode === 'open' ? `${model.done} of ${model.left + model.done} done` : '');
   mountView(root, model, () => {
     const alerts = model.alerts.map(alert => alertBox(alert.tone, alert.strong || '', alert.text));
     if (model.mode === 'none') return [el('p', 'p-text', 'There is no plan to apply yet.')];
@@ -184,7 +187,6 @@ export function drawApplyStep(root, model, run) {
     if (model.mode === 'done') {
       const { total, saving, badge, shipments, shipmentsLabel } = model.summary, tone = { good: 'p-save', warn: 'p-doubt' }[saving.tone] || 'p-plain';
       const title = el('div', 'a-finished', el('span', '', svgIcon('check', 'large')), el('h3', '', 'Your cart matches the plan'));
-      title.setAttribute('role', 'status');
       return [...alerts, title, keyNumber({
         value: total, side: shipments, label: [saving.text && el('strong', tone, saving.text), badge?.text === 'Estimate' && el('span', '', 'estimate')].filter(Boolean),
         sideLabel: [shipmentsLabel.text, shipmentsLabel.fewer && el('strong', 'p-save', shipmentsLabel.fewer)].filter(Boolean)

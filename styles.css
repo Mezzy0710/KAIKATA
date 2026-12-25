@@ -676,7 +676,7 @@ body.surface-panel{
   --popover:#0A0A0A; --popover-foreground:#FAFAFA;
   --primary:#C23F22; --primary-foreground:#FFFFFF;
   --muted:#F5F5F5; --muted-foreground:#686868;
-  --accent:#F5F5F5; --border:#E5E5E5; --input:#D4D4D4; --ring:#1D4ED8;
+  --accent:#F5F5F5; --border:#E5E5E5; --input:#D4D4D4; --field:#8A8A8A; --ring:#1D4ED8;
   --success:#15803D;
   --warning:#A84A06;
   --destructive:#B91C1C;
@@ -703,7 +703,7 @@ body.surface-panel{
  --panel-type-body:14px;--panel-type-secondary:13px;--panel-type-smallest:12px;
  background:var(--background);color:var(--foreground);font-size:14px;font-variant-numeric:tabular-nums;
 }
-body.surface-panel[data-mode=dark]{--background:#0A0A0A;--card:#171717;--foreground:#FAFAFA;--muted:#262626;--accent:#262626;--muted-foreground:#A3A3A3;--border:#2A2A2A;--input:#404040;--ring:#7DB2FF;--popover:#FAFAFA;--popover-foreground:#0A0A0A;
+body.surface-panel[data-mode=dark]{--background:#0A0A0A;--card:#171717;--foreground:#FAFAFA;--muted:#262626;--accent:#262626;--muted-foreground:#A3A3A3;--border:#2A2A2A;--input:#404040;--field:#737373;--ring:#7DB2FF;--popover:#FAFAFA;--popover-foreground:#0A0A0A;
   --success:#4ADE80;--warning:#FBBF24;--destructive:#F87171;--info:#7DB2FF;--primary:#F0623F;--primary-foreground:#0A0A0A;color-scheme:dark}
 /* Header: a row of tools and, in the optimizer, the three steps. It stays on top. */
 body.surface-panel .panel-top{position:sticky;top:0;z-index:30;border-bottom:1px solid var(--border);background:var(--card)}
@@ -798,6 +798,12 @@ body.surface-panel details.disc .body .item:first-child{border-top:0}
 body.surface-panel [hidden]{display:none!important}
 body.surface-panel :where(*){font-size:max(12px,1em)}
 body.surface-panel :focus-visible{outline:2px solid var(--ring);outline-offset:2px}
+/* Rows from edge to edge: outside them the ring would be cut off by the box or by the panel's edge. */
+body.surface-panel :is(summary,.p-result,.pg-press,.pg-more):focus-visible{outline-offset:-2px}
+/* A heading takes the focus when its screen opens; it is nothing to press, so it shows no ring. */
+body.surface-panel [data-screen]:focus-visible{outline:0}
+/* The app's own form for a missing country or shipping price. */
+body.surface-panel .unresolved-fix-form :is(select,input){border-color:var(--field)}
 body.surface-panel .app-shell{display:flex;flex-direction:column;width:100%;max-width:none;min-height:100dvh;padding:0;margin:0}
 body.surface-panel #panelBar{display:grid;gap:4px;margin:0;padding:12px 16px 0;border:0;border-radius:0;box-shadow:none;background:transparent}
 body.surface-panel #panelBar:not(:has(> :not([hidden],:empty))){display:none}
@@ -887,7 +893,7 @@ body.surface-panel .p-variants > summary{cursor:pointer;color:var(--foreground)}
 body.surface-panel .p-variant{display:grid;grid-template-columns:minmax(0,1fr) 104px;align-items:center;gap:8px;margin-top:8px}
 body.surface-panel .p-note-row{margin:0;padding:8px 12px;border-top:1px solid var(--border);font-size:12px;overflow-wrap:anywhere}
 body.surface-panel .p-field{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
-body.surface-panel .p-input{width:100%;height:36px;padding:0 10px;border:1px solid var(--input);border-radius:var(--radius);background:var(--card);color:var(--foreground);font-size:13px}
+body.surface-panel .p-input{width:100%;height:36px;padding:0 10px;border:1px solid var(--field);border-radius:var(--radius);background:var(--card);color:var(--foreground);font-size:13px}
 body.surface-panel .p-input::placeholder{color:var(--muted-foreground);opacity:1}
 body.surface-panel .p-input:focus-visible{border-color:var(--ring)}
 body.surface-panel .p-check{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px;min-height:24px;font-size:13px;overflow-wrap:anywhere}
@@ -1003,6 +1009,9 @@ body.surface-panel .cond-lp{background:#FD8B2B}
 body.surface-panel .cond-pl{background:#E56874}
 body.surface-panel .cond-po{background:#DB3645}
 body.surface-panel .p-key{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:end}
+body.surface-panel .p-key > :is(.p-key-value,.p-key-side){grid-row:1}
+body.surface-panel .p-key > .p-key-label{grid-column:1;grid-row:2}
+body.surface-panel .p-key > :is(.p-key-side,.p-key-end){grid-column:2}
 body.surface-panel :is(.p-key-value,.p-key-side){font-size:var(--text-key);font-weight:600;line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 body.surface-panel .p-key-side{display:flex;align-items:center;justify-content:flex-end;gap:7px}
 body.surface-panel .p-key-side .svg-icon{width:24px;height:24px;color:var(--muted-foreground);stroke-width:1.75}

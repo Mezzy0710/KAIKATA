@@ -468,7 +468,7 @@ assert.deepEqual([seller.children[0].children[1].title, seller.text], [longName,
 const plain = sellerRow({ name: 'Shop', country: '' });
 assert.deepEqual([plain.tagName, plain.children[0].children.length, plain.text], ['DIV', 5, 'Shop'], 'empty cells keep their place; no body, no chevron');
 assert.deepEqual(['new', 'out', 'partial', 'saved'].map(kind => rowMark(kind, 1).title), ['1 new', '1 out', 'Partly read', '1 shipment fewer']);
-assert.equal(keyNumber({ value: '€213.63', label: '€2.79 saved', side: 8, sideLabel: ['shipments, ', el('b', '', '1 fewer')] }).text, '€213.638€2.79 savedshipments, 1 fewer');
+assert.equal(keyNumber({ value: '€213.63', label: '€2.79 saved', side: 8, sideLabel: ['shipments, ', el('b', '', '1 fewer')] }).text, '€213.63€2.79 saved8shipments, 1 fewer');
 assert.equal(keyNumber({ value: '3', label: 'changes left' }).children.length, 2, 'without a second figure');
 const folded = fold('list', { glyph: 'list', label: 'Mono Black', note: '9 of 11 cards ready' }, [el('p', '', 'Rows')]);
 assert.deepEqual([folded.open, folded.dataset.key, folded.text], [false, 'list', 'Mono Black9 of 11 cards readyRows']);
@@ -505,6 +505,13 @@ for (const [mode, tokens] of [['light', light], ['dark', dark]]) {
     assert.ok(ratio >= 4.5, `${mode}: ${text} on ${back} is ${ratio.toFixed(2)}:1`);
   }
 }
+// What shows that something is a field, how far a run is, or what is chosen needs 3:1 (WCAG 1.4.11).
+const shapes = [[v('field'), v('card')], [v('field'), v('background')], [v('primary'), v('card')], [v('primary'), v('border')], [v('success'), v('border')], [v('ring'), v('card')], [v('ring'), v('background')], [v('ring'), v('muted')]];
+for (const [mode, tokens] of [['light', light], ['dark', dark]]) for (const [shape, back] of shapes) {
+  const ratio = contrast(shape, back, tokens);
+  assert.ok(ratio >= 3, `${mode}: ${shape} on ${back} is ${ratio.toFixed(2)}:1`);
+}
+assert.match(css, /surface-panel \.p-input\{[^}]*border:1px solid var\(--field\)/);
 // The tokens are the approved prototype's.
 const prototype = read('../prototypes/three-step-panel.html');
 const theirs = pattern => Object.fromEntries([...prototype.match(pattern)[1].matchAll(/--([\w-]+):(?:var\(--setpri,)?(#\w+)/g)].map(([, name, value]) => [name, value.toUpperCase().replace(/^#(\w)(\w)(\w)$/, '#$1$1$2$2$3$3')]));

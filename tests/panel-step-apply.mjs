@@ -209,7 +209,7 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
 {
   const countries = new Map([[1, "Germany"]]);
   let root = drawn(model(cartPlan, added({ 11: 2 }), null, { countries, ...page("other") }));
-  assert.match(root.text, /^41changes leftdoneNew in your planfrom the seller.*Seller02.*1 of 2.*2× Arcane Signet.*In cart.*1× Command Tower.*Show.*Not needed any more/s);
+  assert.match(root.text, /^4changes left1doneNew in your planfrom the seller.*Seller02.*1 of 2.*2× Arcane Signet.*In cart.*1× Command Tower.*Show.*Not needed any more/s);
   assert.doesNotMatch(root.text, /null|undefined|NaN|\bAdd\b/);
   const show = root.querySelectorAll("button").filter((node) => node.text === "Show");
   assert.deepEqual(show.map((node) => node.disabled), [false, false, true, true]);
@@ -220,7 +220,7 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
   root = drawn(model(wizardPlan, null, null, page("other")));
   assert.match(root.text, /cards to add.*Untick 1 card in the Wizard result first.*Forest.*Unchanged.*Wizard result.*New in your plan/s);
   root = drawn(model(cartPlan, null, seen([[0, 1], [1, 1], [3, 2], [4, 1], [5, 1]], 9), page("cart")));
-  assert.match(root.text, /Your cart matches the plan.*€324\.13.*8.*€12\.40 saved.*estimate.*2 fewer/s);
+  assert.match(root.text, /Your cart matches the plan.*€324\.13.*€12\.40 saved.*estimate.*8shipments.*2 fewer/s);
   root = drawn(model(cartPlan, null, seen([[0, 1], [null, 1, { cardName: "<img src=x>" }]], 9), page("cart")));
   assert.match(root.text, /Not in this plan.*<img src=x>/s);
   assert.equal(root.querySelectorAll("img").length, 0);

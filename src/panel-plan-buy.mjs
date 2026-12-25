@@ -133,7 +133,7 @@ function versionNode(note, version, run, key) {
   const open = button('link-btn b-open', `${version.set}${version.foil ? ', foil' : ''}`,
     () => run('open-version', { idProduct: version.idProduct, foil: version.foil, cardName: note.card }), `${key}-open-${version.idProduct}-${version.foil}`);
   open.setAttribute('aria-label', `Prices of ${note.card}, ${version.set}`);
-  const link = pageLink('link-btn b-market', 'Cardmarket', cardmarketUrl(`Products?idProduct=${version.idProduct}`, state.cardmarketCartUrl));
+  const link = pageLink('link-btn b-market', 'Cardmarket', cardmarketUrl(`Products?idProduct=${version.idProduct}`, state.cardmarketCartUrl), `${note.card}, ${version.set}`);
   link.append(icon('ext'));
   return el('div', 'o-row b-version',
     cameraButton({ productId: version.idProduct, name: note.card, set: version.set, key: `${key}-${version.idProduct}-${version.foil}` }),

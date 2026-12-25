@@ -7,7 +7,7 @@ import { buyNote } from './panel-plan-buy.mjs?v=20261225z2';
 import { cameraButton } from './panel-card-picture.mjs?v=20261225z2';
 import { conditionPill } from './panel-icons.mjs?v=20261225z2';
 import { offerId, signedMoney } from './panel-plan-choices.mjs?v=20261225z2';
-import { button, count, el, fold, icon, panelMoney, rowMark, sellerRow } from './panel-view.mjs?v=20261225z2';
+import { heading3, button, count, el, fold, icon, panelMoney, rowMark, sellerRow } from './panel-view.mjs?v=20261225z2';
 
 const nameKey = normalizeSellerName;
 const EPSILON = 0.005;
@@ -221,12 +221,12 @@ function buildSeller(seller, run) {
 export function shipmentRows(sellers, run) {
   const added = sum(sellers.buy.concat(sellers.gone), seller => seller.added), removed = sum(sellers.buy.concat(sellers.gone), seller => seller.removed);
   return el('div', 'p-sellers',
-    el('div', 's-line s-head', el('span', 's-title', `Your ${count(sellers.buy.length, 'shipment')}`, added > 0 && rowMark('new', added), removed > 0 && rowMark('out', removed)), el('span', 's-ship', 'shipping'), el('span', 's-total', 'total')),
+    el('div', 's-line s-head', heading3('s-title', `Your ${count(sellers.buy.length, 'shipment')}`, added > 0 && rowMark('new', added), removed > 0 && rowMark('out', removed)), el('span', 's-ship', 'shipping'), el('span', 's-total', 'total')),
     ...sellers.buy.map(seller => sellerNode(seller, run)));
 }
 
 const group = (title, side, list, run) => list.length > 0 && el('div', 'p-sellers',
-  el('div', 's-line s-head s-wide', el('span', 's-title', title), side && el('span', 's-total', side)), ...list.map(seller => sellerNode(seller, run)));
+  el('div', 's-line s-head s-wide', heading3('s-title', title), side && el('span', 's-total', side)), ...list.map(seller => sellerNode(seller, run)));
 export const saveRows = (sellers, run) => group('Could save a shipment', 'change to total', sellers.save || [], run);
 export const goneRows = (sellers, wizard, run) => group(wizard ? 'Not needed any more' : 'Leaving your cart', sellers.gone.some(seller => seller.total) ? 'cost of keeping' : '', sellers.gone, run);
 

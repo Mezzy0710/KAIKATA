@@ -6,6 +6,7 @@ import { buyBlock } from './panel-plan-buy.mjs?v=20261225z2';
 import { drawStockStatus } from './panel-step-stock.mjs?v=20261225z2';
 import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225z2';
 import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225z2';
+import { announceSummary } from './panel-a11y.mjs';
 
 const EPSILON = 0.005;
 export const MAX_UNSHOWN = 10;
@@ -175,6 +176,7 @@ const ownNode = (own, run) => own && el('div', 'p-own', icon('hand'), el('span',
   button('link-btn', own.count > 1 ? 'Undo all' : 'Undo it', () => run('undo-swaps'), 'undo-swaps'));
 
 const containers = new WeakMap();
+const spoken = ({ total, saving, shipments, shipmentsLabel: { text, fewer } }) => `Plan: ${[total, saving.text, `${shipments} ${text.replace(/,$/, '')}`, fewer].filter(Boolean).join(', ')}`;
 // Four parts that are redrawn on their own, so a running check leaves the list alone.
 export function drawPlanStep(root, model, run) {
   if (!containers.has(root)) {
@@ -192,6 +194,9 @@ export function drawPlanStep(root, model, run) {
       sideLabel: [side.text, side.fewer && el('strong', 'p-save', side.fewer)].filter(Boolean)
     }), totalNote && el('p', 'p-hint', totalNote)];
   });
+  // A plan that is ready, or another one the user chose, is said once; not while it is being worked out.
+  if (shown.mode !== 'plan') announceSummary(root, '');
+  else if (!primary.label.endsWith('…')) announceSummary(root, spoken(shown));
   dial.hidden = !rows.rows.length && !rows.searching && !own;
   mountView(dial, { rows, own }, () => [dialNode(rows, run), ownNode(own, run)]);
   status.hidden = !check;

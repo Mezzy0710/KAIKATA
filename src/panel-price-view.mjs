@@ -1,5 +1,5 @@
 // The price of a card and the small price line: DOM only, the model comes from panel-price-model.mjs.
-import { button, el, icon, panelMoney, select } from './panel-view.mjs?v=20261225z2';
+import { heading3, button, el, icon, panelMoney, select } from './panel-view.mjs?v=20261225z2';
 import { cameraButton } from './panel-card-picture.mjs?v=20261225z2';
 import { shortDay } from './panel-price-model.mjs?v=20261225z2';
 
@@ -107,20 +107,24 @@ const retry = (label, onClick, key) => {
   return node;
 };
 const statusRow = (glyph, tone, text, ...more) => el('div', 'w-guide pg-status', el('span', `w-glyph ${tone}`.trim(), icon(glyph)), el('span', '', text), ...more);
-const headRow = (left, right) => el('div', 'pg-head', el('span', '', left), el('span', '', right));
+const headRow = (left, right) => el('div', 'pg-head', heading3('', left), el('span', '', right));
 
 function historyBox(model, act) {
   if (model.state === 'loading') {
     const bar = el('div', 'progress', el('span'));
     bar.children[0].style.width = `${Math.round(model.share * 100)}%`;
     const node = box('Loading the price history', 'Once, about 7 MB. After that only the new days.', bar);
-    node.setAttribute('role', 'status');
+    bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', 'Price history loaded');
+    bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100'); bar.setAttribute('aria-valuenow', String(Math.round(model.share * 100)));
+    node.dataset.say = 'Loading the price history';
     return node;
   }
   if (model.state === 'unreachable' || model.state === 'none') {
-    return box(model.state === 'none' ? 'No price history yet' : 'The price history could not be loaded',
-      'The price above is from today. Until the history is here, there is no line and no low or high.',
+    const title = model.state === 'none' ? 'No price history yet' : 'The price history could not be loaded';
+    const node = box(title, 'The price above is from today. Until the history is here, there is no line and no low or high.',
       retry(model.state === 'none' ? 'Load' : 'Try again', () => act('history'), 'history-retry'));
+    node.dataset.say = title;
+    return node;
   }
   if (model.state === 'short') return box('No history for this printing', `Prices only since ${model.since}.`);
   return null;
