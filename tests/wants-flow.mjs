@@ -14,7 +14,7 @@ const NOW = Date.parse("2026-09-26T12:00:00.000Z");
 const minutesAgo = (minutes) => new Date(NOW - minutes * 60000).toISOString();
 const plain = (value) => JSON.parse(JSON.stringify(value)); // sandbox objects → this realm
 
-// --- 1. Cart extraction: wants link from a seller block + snapshot.
+// --- 1. Cart extraction: wants link from a seller block.
 function anchors(node, out = []) {
   if (node.tag === "a") {
     const text = (function textOf(n) { return n.tag === "#text" ? n.text : (n.children || []).map(textOf).join(""); })(node);
@@ -36,35 +36,6 @@ assert.deepEqual(wantsLink, {
 assert.equal(Flow.findWantsLink([{ text: "Artikel des Verkäufers auf meiner Wants-Liste", href: "/de/Magic/Users/X/Offers/Singles?idWantslist=77" }]).wantsListId, "77");
 assert.equal(Flow.findWantsLink([{ text: "Seller's Articles on My Wants List", href: "/en/Magic/Users/X/Offers/Singles" }]).wantsListId, "");
 assert.equal(Flow.findWantsLink([]).wantsUrl, "");
-
-const payload = {
-  url: "https://www.cardmarket.com/en/Magic/ShoppingCart",
-  sellers: [
-    {
-      sellerName: "SampleSeller",
-      ...wantsLink,
-      items: [
-        { cardName: "Sephiroth, Fabled SOLDIER // Sephiroth, One-Winged Angel (V.3)", price: "12,50 €", condition: "NM", quantity: 1 },
-        { cardName: "Grave Pact", price: "25,99 €", condition: "EX", quantity: 2 }
-      ]
-    },
-    { sellerName: "NoLinkSeller", wantsUrl: "", wantsListId: "", items: [{ cardName: "Sol Ring (V.1)", price: "1.234,56 €", condition: "NM", quantity: 1 }] }
-  ]
-};
-const snapshot = plain(Flow.buildCartSnapshot(payload, NOW));
-assert.equal(snapshot.capturedAt, "2026-09-26T12:00:00.000Z");
-assert.deepEqual(snapshot.wantsListIds, ["25431729"]);
-assert.equal(snapshot.cartUrl, payload.url);
-assert.deepEqual(snapshot.sellers[0], {
-  sellerName: "SampleSeller",
-  wantsUrl: wantsLink.wantsUrl,
-  wantsListId: "25431729",
-  cards: [
-    { name: "sephiroth fabled soldier sephiroth one winged angel", price: 12.5, condition: "NM" },
-    { name: "grave pact", price: 25.99, condition: "EX" }
-  ]
-});
-assert.deepEqual(snapshot.sellers[1].cards, [{ name: "sol ring", price: 1234.56, condition: "NM" }]);
 
 // Card names use exactly KAIKATA's grouping key (src/app.mjs normalizeOfferKey).
 for (const name of [
@@ -106,56 +77,4 @@ assert.equal(fallback.fallback, true);
 assert.equal(Flow.filterCapturesForTransfer(stored, undefined, NOW).fallback, true);
 assert.equal(Flow.filterCapturesForTransfer(stored, ["25431729"], NOW + 24 * 3600000).sellers.length, 0, "Everything is stale a day later.");
 
-// Send summary on the cart page counts only what will be transferred.
-const summary = plain(Flow.summarizeTransfer({ payload, captures: stored, now: NOW }));
-assert.deepEqual(summary, { cartSellers: 2, cartArticles: 4, stockSellers: 2, stockOffers: 10, excluded: { stale: 1, otherWantsList: 1 }, fallback: false });
-assert.equal(
-  Flow.formatTransferSummary(summary),
-  "Sends your cart (2 sellers, 4 articles) + wants stock from 2 sellers (10 offers). Not sent: 1 older than 24 h, 1 from another wants list."
-);
-assert.equal(
-  Flow.formatTransferSummary(Flow.summarizeTransfer({ payload, captures: {}, now: NOW })),
-  "Sends your cart (2 sellers, 4 articles) + no wants stock loaded."
-);
-
-// Checklist: one line per cart seller, extra sellers listed separately.
-const checklist = plain(Flow.sellerChecklist(snapshot, stored, NOW));
-assert.equal(checklist.total, 2);
-assert.equal(checklist.loadedCount, 1);
-assert.deepEqual(checklist.rows.map((row) => [row.sellerName, row.status, row.offerCount]), [["SampleSeller", "loaded", 4], ["NoLinkSeller", "not-loaded", 0]]);
-assert.equal(Flow.formatAge(checklist.rows[0].ageMs), "12 min ago");
-assert.deepEqual(checklist.extras.map((extra) => extra.sellerName), ["OtherList", "ExtraSeller"], "Fresh captures of sellers not in the cart.");
-assert.equal(checklist.extras[0].sameWantsList, false);
-const staleChecklist = plain(Flow.sellerChecklist(snapshot, { sampleseller: capture("SampleSeller", "25431729", minutesAgo(26 * 60)) }, NOW));
-assert.equal(staleChecklist.rows[0].status, "stale");
-const otherListChecklist = plain(Flow.sellerChecklist(snapshot, { sampleseller: capture("SampleSeller", "1", minutesAgo(1)) }, NOW));
-assert.equal(otherListChecklist.rows[0].status, "other-list");
-
-// "Next seller": first unloaded cart seller with a wants link, never the current one.
-const twoLinked = { ...snapshot, sellers: [snapshot.sellers[0], { ...snapshot.sellers[0], sellerName: "Second", wantsUrl: "https://www.cardmarket.com/en/Magic/Users/Second/Offers/Singles?idWantslist=25431729" }, snapshot.sellers[1]] };
-assert.equal(Flow.nextUnloadedSeller(twoLinked, {}, NOW)?.sellerName, "SampleSeller");
-assert.equal(Flow.nextUnloadedSeller(twoLinked, {}, NOW, "SampleSeller")?.sellerName, "Second");
-assert.equal(Flow.nextUnloadedSeller(twoLinked, stored, NOW)?.sellerName, "Second");
-assert.equal(Flow.nextUnloadedSeller(snapshot, stored, NOW), null, "NoLinkSeller has no wants link to open.");
-
-// --- 3. Wants-page comparison: K cards found, J cheaper than the lowest cart price.
-const cartForCompare = Flow.buildCartSnapshot({
-  sellers: [
-    { sellerName: "A", items: [{ cardName: "Grave Pact", price: "1,00 €" }, { cardName: "Food Chain", price: "5,00 €" }] },
-    { sellerName: "B", items: [{ cardName: "Grave Pact", price: "0,80 €" }, { cardName: "Sol Ring (V.1)", price: "2,00 €" }, { cardName: "Unpriced", price: null }] }
-  ]
-}, NOW);
-const comparison = plain(Flow.compareStockToCart(cartForCompare, [
-  { cardName: "Sol Ring (V.2)", price: 1.5 },           // cheaper; "(V.x)" ignored
-  { cardName: "Grave Pact", price: 0.9 },               // found, but 0.80 in the cart is lower
-  { cardName: "Grave Pact", price: 0.8 },               // equal is not cheaper
-  { cardName: "Food Chain", price: 5.5 },               // found, dearer
-  { cardName: "Black Lotus", price: 0.01 },             // not in the cart
-  { cardName: "Unpriced", price: 0.1 }                  // found; no cart price to compare
-]));
-assert.equal(comparison.found, 4);
-assert.equal(comparison.cheaper, 1);
-assert.deepEqual(comparison.cheaperCards, ["sol ring"]);
-assert.deepEqual(plain(Flow.compareStockToCart(null, [{ cardName: "Grave Pact", price: 1 }])), { found: 0, cheaper: 0, foundCards: [], cheaperCards: [] });
-
-console.log(JSON.stringify({ wantsFlow: "ok", transferred: transfer.sellers.length, excluded: transfer.excluded, comparison: { found: comparison.found, cheaper: comparison.cheaper } }));
+console.log(JSON.stringify({ wantsFlow: "ok", transferred: transfer.sellers.length, excluded: transfer.excluded }));

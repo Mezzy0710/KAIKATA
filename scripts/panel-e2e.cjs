@@ -14,7 +14,7 @@ const { chromium } = require("playwright");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { createShots, editCart, plannedCuts } = require("./panel-e2e-tools.cjs");
+const { cartReady, createShots, editCart, plannedCuts } = require("./panel-e2e-tools.cjs");
 const choiceSteps = require("./panel-choices-steps.cjs");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -71,7 +71,8 @@ const shots = createShots(check);
 
     const cart = await context.newPage();
     await cart.goto(CART_URL);
-    await cart.waitForSelector("#cartforge-cardmarket-extractor", { timeout: 15000 });
+    await cartReady(worker);
+    check("nothing is added to the cart page without a plan", await cart.locator('[id^="cartforge"], [data-cartforge-mark], [data-cartforge-badge]').count() === 0);
     const cartTabId = await worker.evaluate(async () => (await chrome.tabs.query({ url: "https://www.cardmarket.com/*" }))[0].id);
 
     const openPanel = async ({ stay = false } = {}) => {
@@ -386,7 +387,7 @@ const shots = createShots(check);
       const cuts = plannedCuts(confirmedPlan), added = { seller: 'Seller06', from: '2226977109', id: '1', name: 'Sol Ring', price: 1.5, amount: 2 };
       const first = [...cuts.remove, ...Object.keys(cuts.amount)][0];
       const setCart = async (edit) => { health = await editCart(cart, html, edit); };
-      const cartIs = async (edit) => { await setCart(edit); await own.reload(); await own.waitForSelector('#cartforge-cardmarket-extractor'); };
+      const cartIs = async (edit) => { await setCart(edit); await own.reload(); await cartReady(worker); };
       await setCart({ remove: cuts.remove.filter((id) => id === first), amount: first in cuts.amount ? { [first]: cuts.amount[first] } : {},
         add: [added, { seller: 'Seller01', from: '2226977109', id: '777', name: 'Black Lotus', price: 3 }] });
       await panel.click('#panelPrimary');
@@ -482,7 +483,7 @@ const shots = createShots(check);
       // The existing Cardmarket content script observes plan replacement, but not deletion.
       // Verify persisted removal after reload; live overlay cleanup is outside this panel-only change.
       await cart.reload();
-      await cart.waitForSelector('#cartforge-cardmarket-extractor');
+      await cartReady(worker);
       check('cleared plan has no marks after cart reload', await cart.locator('[data-cartforge-mark]').count() === 0);
       check('Clear plan removes both wire keys and keeps the cart',
         Object.keys(await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys)).length === 0
