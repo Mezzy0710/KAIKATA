@@ -1,7 +1,7 @@
 // The exact calculation in tests: the solver itself, small orders, and every plan of an order tried one by one.
 import loadHighs from "../../vendor/highs/highs.mjs";
-import { estimateSellerCost } from "../../src/seller-cost.mjs?v=20261225z2";
-import { exactRows } from "../../src/exact-plan.mjs?v=20261225z2";
+import { estimateSellerCost } from "../../src/seller-cost.mjs?v=20261225z3";
+import { exactRows } from "../../src/exact-plan.mjs?v=20261225z3";
 import { start, state } from "./december.mjs";
 
 export const highs = await loadHighs();

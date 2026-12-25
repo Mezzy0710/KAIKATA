@@ -1,4 +1,4 @@
-import { englishUrl } from './page-type.mjs?v=20261225z2';
+import { englishUrl } from './page-type.mjs?v=20261225z3';
 
 // Separate from cart/plan persistence: capture review must never alter a live seller walk.
 export const CAPTURES_KEY = 'kaikataPageCapturesV1';

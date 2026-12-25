@@ -7,7 +7,7 @@ import { scopeFacts } from './insights.mjs';
 import { cardStatistics } from './market-stats.mjs';
 import { withoutBlips } from './blips.mjs';
 import { RECENT_DAYS, jumpDetails, jumpHeadline, jumpIn } from './price-jumps.mjs';
-import { panelMoney } from './panel-view.mjs?v=20261225z2';
+import { panelMoney } from './panel-view.mjs?v=20261225z3';
 
 const MAX_RESULTS = 8;
 const HISTORY_WINDOW = 94;   // days in the line of the cheapest of several printings

@@ -32,7 +32,7 @@
 // therefore at most its current weight (wants-page candidates can exceed it, see 2.).
 // Exception: threshold offers ("Free shipping over 100€"). Those only exist *because*
 // the cart value is high and would wrongly make smaller subsets free, so they are ignored.
-import { TRACKED_VALUE_THRESHOLD, estimateShipmentWeight, normalizeCountryForLookup, recordPaysFullTrusteeRate } from "./shipping.mjs?v=20261225z2";
+import { TRACKED_VALUE_THRESHOLD, estimateShipmentWeight, normalizeCountryForLookup, recordPaysFullTrusteeRate } from "./shipping.mjs?v=20261225z3";
 
 const PRICE_EPSILON = 0.005;
 const PRICED_LINE = /^(.*?)\s*\(\s*([\d.,]+)\s*€\s*\)\s*(?:max\.?\s*weight:?\s*([\d.,]+)\s*g)?\s*$/i;

@@ -21,7 +21,7 @@ A browser extension that lowers the total of a Cardmarket order: it reads the ca
 - **Icons:** Lucide (`panel-icons.mjs`), never text symbols. Text contrast 4.5:1 in light and dark; widths 360 to 420 px.
 
 ## One surface
-The side panel (`app/panel.html`, packaged from `index.html` plus a surface marker) is the only app page; the old tab page went with 3.5.0 (before that: `docs/history.md`). "Transfer to KAIKATA" on the cart page and "Watch with KAIKATA" on product and wants pages store what they hand over (`cartforgeIncomingCartV1`, `kaikataWatchIntentV1`), then the worker opens the panel (`chrome.sidePanel.open`, which Chrome allows only if nothing is awaited before it). The panel reads each once, when it starts and while open. A handed-over cart counts like "Read my cart", so a confirmed plan is compared, not replaced.
+The side panel (`app/panel.html`, packaged from `index.html` plus a surface marker) is the only app page; the old tab page went with 3.3.0 (before that: `docs/history.md`). "Transfer to KAIKATA" on the cart page and "Watch with KAIKATA" on product and wants pages store what they hand over (`cartforgeIncomingCartV1`, `kaikataWatchIntentV1`), then the worker opens the panel (`chrome.sidePanel.open`, which Chrome allows only if nothing is awaited before it). The panel reads each once, when it starts and while open. A handed-over cart counts like "Read my cart", so a confirmed plan is compared, not replaced.
 
 `index.html` also holds two hidden parts: `#cartInput` (the cart JSON as saved) and the form for unknown shipping (`plan-unresolved.mjs`), which moves into Plan.
 
@@ -36,39 +36,54 @@ Design: `docs/ux/three-step-panel/` (`spec.md` decides behavior, the prototype d
 - **Apply:** pure `applyStepModel` decides groups, order, states and the next press; `offer-search.mjs` does "Show" through `host.openPage` (one tab; cart, Wizard and seller pages only) and `KAIKATA_FIND_OFFER` in `wants-page.js`. In the cart = `planProgress(plan, cartRecord(...))`. "Check my cart" never re-imports the cart; only "Use this cart for a new plan" does, after a question.
 - **Before you buy:** `panel-plan-buy.mjs` words and draws the facts of `card-check.mjs` (notes under planned cards and one block). Downloads only on its button; never advice, and "not checked" never reads as "nothing cheaper".
 - **Planning again with cards in the cart:** `plan-hold.mjs` (`planBase` → `buildHold` → `setPlanHold`).
+- **Another printing in the cart:** plan rows carry `anyPrinting` (`anyPrintingListings` in `confirmed-plan.mjs`) only when every wants row they serve takes any printing and the user chose no version. Then another printing with the same known condition, language, extras and price counts; any other stays unmatched and is named (`otherPrintingOf`).
+- **Saving the panel state:** `createSaver` (`store.mjs`) saves 400 ms after the first change. It must not wait for redraws to end, because a calculation keeps them coming.
+- **Accessibility** (`docs/accessibility.md`, `panel-a11y.mjs`): never put `role="status"`, `role="alert"` or `aria-live` on something that is drawn; an `alertBox` in a `mountView` is announced by itself, anything else through `announce()`. Field borders use `--field`, not `--input`.
+- **English only:** `extension/cartforge-language.js` is the first script of every content script group and refuses pages in another language; `englishUrl` (`page-type.mjs`) is the panel's side. Why, and what full support would take: `docs/german-cardmarket-plan.md`.
 
 ## Calculation
 - **Demands:** `offer-groups.mjs` merges all printings of a card unless one seller's cart holds several versions (then one demand each). `offer-demand-adapter.mjs` applies the wants list's rules per want; unknown fields block matching and are asked. Shared listing capacity: `optimizer-search.mjs` (`assertListingCapacity`). Incomplete plans cannot be confirmed and show no saving.
 - **Stock offers** (`candidates.mjs`): one article is one listing; only offers really read count (`offer-check.mjs`); `stockCaptures()` in `candidates-flow.mjs` is the only source of captures. With a wants list only that list's stock counts.
-- **Search:** `optimizer-search.mjs`, then `optimizer-refine.mjs` (never dearer), split copies only if cheaper. A heuristic, not proven optimal. Loading more sellers or results never makes the plan dearer.
+- **Search:** `optimizer-search.mjs`, then `optimizer-refine.mjs` (never dearer), split copies only if cheaper. A heuristic, not proven optimal; `plan-choices.mjs` results stay `proven: false`. Loading more sellers or results never makes the plan dearer.
+- **Exact calculation:** after the search, HiGHS as WebAssembly (`vendor/highs/`, update steps in its `README.md`; the manifest needs `'wasm-unsafe-eval'`) looks for the cheapest plan and proves it. `exact-model.mjs` reads every parcel cost out of `estimateSellerCost`, so shipping and fee rules are not written twice. The exception is a parcel a Wizard result showed (`boxesOf`, `boxCells`): change that together with `splitWizardCharge` and `observedElsewhere`. The model must never price a parcel dearer than the app, or a false "proven" is possible; `tests/exact-plan-wizard.mjs` (`ORDER_RUNS`, `ORDER_SEED`) compares with every possible plan. `exact-plan.mjs` solves up to four shipment counts (20 s each, 60 s in all), `exact-runner.mjs` starts one `exact-worker.mjs` per calculation. Not calculated: plans with missing copies or unknown shipping. "Proven" means with the loaded offers and KAIKATA's own estimates.
 - **Shipping:** `shipping_data.json` (to Germany; refresh about every 3 months with `scripts/shipping-refresh-snippet.js`), calibrated per cart from each seller's dropdown (`shipping-calibration.mjs`, reasons in its header).
-- **Trustee fee:** the cart's own fee when a seller's selection is unchanged, else estimated (≥25 € or <5 sales: 1 % tracked letter, 0.5 % parcel). A Wizard result has no fee: always estimated in the panel.
+- **Trustee fee:** the cart's own fee when a seller's selection is unchanged, else estimated from 25 € (or <5 sales): 1 % for tracked letters and tracked parcels whose table row ends at 150 € or less (`FULL_TRUSTEE_RATE_MAX_VALUE`), else 0.5 %. Derived from receipts, not a published rule; no receipt seen for limits between 150 and 500 €. In whole cents (`calculateTrusteeFee`). A Wizard's shipping price already holds the fee: never add one on top of an unchanged Wizard parcel (`trusteeSource: "in_shipping"`); where the parcel changes, `splitWizardCharge` takes the old fee out first.
 - **Wizard results** (`wizard-results.mjs`): all of the last 24 h; `baseResult` is imported and alone sets wanted copies, the others add offers. A newer reading decides price, copies and "sold"; a results page never proves that fewer copies are left. A card is gone only on a complete, unfiltered stock page read with an empty cart. Otherwise name it (`unshownCopies`), do not add rules about what a missing card proves.
+- **Wizard left a card out:** a listed card the result lacks completely is a demand without offers (`adaptSelectedWants({ missingAsDemand })`, `missingFromResult`), so the plan names it and cannot be confirmed until a seller's page shows a copy or the user presses "Leave it out". A real cart never has to hold the whole list.
 - **Seller check:** user-started, sequential GETs from an open Cardmarket tab, 2 to 4 s apart, 40 pages shared, stops on login, challenge or 429 (`extension/cartforge-stock-sync.js`, `panel-step-stock.mjs`).
 
 ## Watchlist, prices, pictures
 - **Watchlist** (`panel-watchlist.mjs`): the card of a watch is fixed on edit; settings without a field are kept. **Shock emails** (`shock-email-list.mjs`, `panel-shock-emails.mjs`): a prefilled GitHub issue in the user's private archive; KAIKATA makes no request and holds no token.
-- **Price history:** public price files (`price-files.mjs`) → `price-history-worker.mjs` → IndexedDB `kaikata-prices`; screens use only `price-history.mjs`. Loads by itself: first when the Watchlist is open and card names are stored, then at most hourly while today's file is missing; switch `kaikataPriceFilesV1`. One price everywhere: a newer public day is written into the stored guide (`extension/worker.mjs`). Never read the 6 MB guide again where it is in memory.
+- **Price hit** (rules decided by Kevin, 25 Dec 2026): the lowest offer known now is at or below the price of the watch, never the trend. Only `priceHit` in `price-hit.mjs` decides it, for the row and Home; the alerts use its `guideOffer`. The guide counts for 36 hours (`GUIDE_MAX_AGE_MS`, because the daily file arrives during the morning), an offer read on a seller's page for 24. A collector edition never counts as a cheaper copy, but a watch on it shows its own price everywhere (`printingIds`, `hasFoil`, `opened` of `priceViewModel`). After an edit only a changed price or condition may alert again about prices that were already there; unmuting alerts once if it is still a hit.
+- **Price history:** public price files (`price-files.mjs`) → `price-history-worker.mjs` → IndexedDB `kaikata-prices`; screens use only `price-history.mjs`. Loads by itself: first when the Watchlist is open and card names are stored, then at most hourly while today's file is missing; switch `kaikataPriceFilesV1`. One price everywhere: a newer public day is written into the stored guide (`extension/worker.mjs`). Never read the 6 MB guide again where it is in memory. Months nobody can see (older than 120 days) are deleted when a new day is stored.
+- **Today's price guide:** one record in the same database, only through `createGuideStore({ storage })` (`guide-store.mjs`). Never read or write the old key `kaikataPriceGuideV1` in chrome.storage.local (`move()` empties it). After each write the note `kaikataPriceGuideDayV1` changes, and the panel and the alerts read the guide again.
 - **Sudden price jumps:** the detector runs outside this repo; KAIKATA only reads the public `jumps.json` (`price-jumps.mjs`, stored with the price history). The file has the card, days and reasons as fixed words; amounts come from the line on screen. A reason is "likely" or "possible", never certain; without one, say that about 1 in 4 was coincidence. A failed load of the jumps never shows as a price problem.
-- **Price Guide** (`panel-price-*.mjs`, `insights.mjs`, `blips.mjs`, `market-stats.mjs`): facts only, no advice. "Any printing" uses `guidePrices` everywhere.
+- **Price Guide** (`panel-price-*.mjs`, `insights.mjs`, `blips.mjs`, `market-stats.mjs`): facts only, no advice. "Any printing" uses `guidePrices` (`price-hit.mjs`) everywhere.
 - **Card pictures** (`panel-card-picture.mjs`): from Scryfall, only on hover, click or focus; never preloaded or stored; always the whole card.
 - `edition-names.mjs` is generated by `scripts/edition-names.mjs`; regenerate after a new set.
 - **Calculated, no screen yet:** suggested sellers (`suggestSellers`).
 
 ## Known limits (by design or open)
 - Destination is fixed to Germany. Country inference is probabilistic.
-- Not tried on live Cardmarket: the three-step flow since 3.0.0.
+- Tried on live Cardmarket: the three-step flow with 3.2.1 (one Wizard order, 25 Dec 2026). Everything new in 3.3.0 was not.
 - Apply: the last copy of an offer leaves the seller's page, so only "Check my cart" proves it.
 - Cardmarket gives copies a new article ID when part of a listing goes into a cart; read the seller again.
 - With anything in the user's cart, KAIKATA cannot tell that a card was sold; it only warns. Only the last capture per seller is stored.
 - A cart card that the applied list names only in another printing leaves the plan without a question, and its price counts as a saving.
 - Without an applied wants list, another Wizard result only adds the exact printings of the base. Two real results of one list were never compared. A results page first read after the stock counts as newer. Whether Cardmarket's saved filters show in the filter form was never seen. The Plan step calls all these offers "seller stock". `plan-choices.mjs` results carry no `unshownCopies`.
 - Parcel options: an offer with fewer copies than wanted gets no figure; `cheaperThanPlan > 0` means the screen shows `plans[0]`; 60 to 100 cards take 5 to 17 s, so it runs in slices.
+- Contradicting Wizard readings can cost the proof of the exact calculation. Swap figures still come from the search.
 - `offer-demand-adapter.mjs` compares the list's condition codes with full names, so it flags "condition cannot be compared" on most rows.
-- Any-printing watches show prices but never raise a price hit (signals and offers match by product ID). The product list has no set names. One price-guide write a day stalls the panel for up to a second. Price files begin 22 Sep 2026, lowest offers 21 Dec; 14 Oct is missing.
+- Sellers' offers are matched to a watch by product ID, so an any-printing watch gets price hits from the daily guide only. The product list has no set names. Price files begin 22 Sep 2026, lowest offers 21 Dec; 14 Oct is missing.
 - Wants-list cards outside the cart are listed, not optimized.
 - Austria's 75 g tracked letter is only used up to 17 cards. Some below-25 € trustee fees are unexplained.
 - Not used by any screen: `watchlist-opportunities.mjs`, the old loader in `price-guide.mjs`.
+
+## Rules from the audit of 25 Dec 2026
+Findings, fixes and what is still open: `docs/implementation-roadmap.md`, "State on 25 Dec 2026". Rules that changed with it:
+- Wants rows (`offer-demand-adapter.mjs`): an offer read with an `extras` list, even an empty one, is known to be neither signed nor altered (`extras: null` = not read). A row that cannot be used (no quantity, unknown printing rule or ID) is named for review and its card stays in the plan as the cart has it (`notOnList`).
+- Plan choices (`panel-plan-choices.mjs`): a saved shipment count that no plan reaches after a new reading is given up with a message; a message's Undo does nothing once the offers were read again (`run` in the snapshot).
+- Apply: cart rows of a confirmed plan carry `sellerDisplayName`; the next press is never a card to remove.
 
 ## Files
 ```
@@ -79,6 +94,7 @@ src/host.mjs                 all extension transports
 src/panel-*.mjs              side panel (see above); panel-shell, panel-theme, panel-tooltip, panel-home
 src/input-flow, plan-unresolved, optimize-run   cart intake, one run, the shipping form
 src/optimiz*, cart-optimizer, seller-cost, shipping*, demand-fill, candidate*, plan-*   calculation and plan
+src/exact-*, vendor/highs/   exact calculation of the cheapest plan
 src/parser.mjs, importer.mjs cart text and extension payload
 src/page-captures, panel-captures   wants lists and Wizard results (stored, then applied)
 extension/                   manifest, content scripts (cart marks, seller pages, wants/Wizard readers),

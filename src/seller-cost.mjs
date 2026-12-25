@@ -1,7 +1,7 @@
 // Per-seller shipping + trustee estimate for a set of offers, including the trustee-observed rule (S4.0).
-import { roundMoney, offerSubtotal } from "./format.mjs?v=20261225z2";
-import { applyShippingOverride } from "./shipping-override.mjs?v=20261225z2";
-import { calculateShippingCost, calculateTrusteeFee, normalizeCountryForLookup, recordIsTracked, recordPaysFullTrusteeRate } from "./shipping.mjs?v=20261225z2";
+import { roundMoney, offerSubtotal } from "./format.mjs?v=20261225z3";
+import { applyShippingOverride } from "./shipping-override.mjs?v=20261225z3";
+import { calculateShippingCost, calculateTrusteeFee, normalizeCountryForLookup, recordIsTracked, recordPaysFullTrusteeRate } from "./shipping.mjs?v=20261225z3";
 
 export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords) {
   const articleValue = roundMoney(offerSubtotal(offers));
