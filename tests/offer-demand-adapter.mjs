@@ -55,7 +55,17 @@ assert.equal(eligible({ expansion: 'Alpha' }, { setName: '' }), true);
 assert.equal(eligible({}, { productId: '202' }), false, 'another printing stays out');
 assert.equal(eligible({}, { productId: '' }), false, 'without an ID the printing is unknown');
 
-const unknown = [{ cardName: 'Island', offers: [offer({ language: '', condition: '', foil: null, signed: null, altered: null, extras: [] })] }];
+// A seller page read with no special marks on the offer (extras: []) shows it is neither signed nor altered.
+{
+  const plain = { ...fetched, idArticle: '78', extras: [] };
+  delete plain.signed; delete plain.altered;
+  const row = adaptSelectedWants({ capture: { data: { wants: [want()], warnings: [] } }, offerGroups: base }).groups[0].selectedWant;
+  assert.equal(candidateOfferEligible({ want: row, offer: plain }), true, 'a plain stock offer passes "signed: no" and "altered: no"');
+  assert.equal(candidateOfferEligible({ want: row, offer: { ...plain, extras: ['Signed'] } }), false, 'a signed one does not');
+  assert.equal(candidateOfferEligible({ want: row, offer: { ...plain, extras: null } }), false, 'extras that were not read stay unknown');
+}
+
+const unknown = [{ cardName: 'Island', offers: [offer({ language: '', condition: '', foil: null, signed: null, altered: null, extras: null })] }];
 result = adaptSelectedWants({ capture: { wants: [want()], warnings: [] }, offerGroups: unknown });
 assert.equal(result.groups[0].offers.length, 0, 'unknown fields never pass silently');
 assert.ok(result.ambiguities[0].reasons.length >= 4);

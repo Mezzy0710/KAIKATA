@@ -22,7 +22,8 @@ export function withChosenCondition(want, accepted) {
 function offerFlag(offer, field) {
   if (typeof offer[field] === 'boolean') return { known: true, value: offer[field] };
   const source = [offer.comment, ...(Array.isArray(offer.extras) ? offer.extras : [])].filter(has).join(' ');
-  if (!source) return { known: false, value: null };
+  // A read list of extras (even an empty one) shows every special mark the page gave the offer.
+  if (!source && !Array.isArray(offer.extras)) return { known: false, value: null };
   const yes = new RegExp(`\\b${field}\\b`, 'i').test(source);
   return { known: true, value: yes };
 }
