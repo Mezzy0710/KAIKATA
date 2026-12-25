@@ -5,11 +5,20 @@ A client-side browser extension that optimizes Cardmarket shopping carts for the
 
 **Tech Stack**: Vanilla JavaScript (ES modules), HTML, CSS
 **Deployment**: browser extension only (`scripts/package-extension.mjs`). The GitHub Pages website was retired on 24 Dec 2026: no deploy, no URL-hash import, no postMessage bridge. Older entries below that mention the website describe the past. `createWebHost` in `src/host.mjs` is now an inert host for the same page opened without the extension (Node tests, local browser checks)
-**Latest Release**: v1.0 (May 2026)
+**Latest Release**: extension 3.2.0 on `main` (25 Dec 2026). 3.2.1 to 3.5.0 wait in pull requests 135 to 138, not merged
 
 ---
 
-## Current Status Assessment (updated Dec 21, 2026)
+## Current Status Assessment (updated Dec 25, 2026)
+
+**Audit of 25 Dec 2026 (roadmap step 11, PR 139):** everything merged since 3.0.0 began was reviewed by five reviewers that had not seen the code being written; `docs/implementation-roadmap.md` ("State on 25 Dec 2026") has the fixes, the open findings and the list for a real-browser check. Rules that changed with it:
+- Price alerts: a guide price counts for 36 hours (`GUIDE_ALERT_MAX_AGE_MS` in `watchlist-alerts.mjs`; offers keep 24), because Cardmarket's daily file arrives during the morning. A guide alert is raised for the lowest offer only, never for the trend.
+- Trustee fee: `calculateTrusteeFee` (`shipping.mjs`) multiplies in cents; 112.00 € at 0.5 % is 0.56 €.
+- Wants rows (`offer-demand-adapter.mjs`): an offer read with an `extras` list, even an empty one, is known to be neither signed nor altered (`extras: null` = not read). A row that cannot be used (no quantity, unknown printing rule or ID) is named for review and its card stays in the plan as the cart has it (`notOnList`).
+- Plan choices (`panel-plan-choices.mjs`): a saved shipment count that no plan reaches after a new reading is given up with a message; a message's Undo does nothing once the offers were read again (`run` in the snapshot).
+- Apply: cart rows of a confirmed plan carry `sellerDisplayName`; the next press is never a card to remove.
+- Fixtures `tests/fixtures/pages-2026-12-23/` (Wizard result and five seller pages, anonymized) with `tests/capture-2026-12-23.mjs`.
+Known and open: the cheapest plan is still missed on some orders with several copies per card (worst found 16.75 €); the full list is in the roadmap. Not tried on live Cardmarket: the whole three-step flow since 3.0.0.
 
 **3.0.0 three-step panel (being built, `docs/ux/three-step-panel/`: `README.md` has the order, `spec.md` the rules, one prompt per step):** steps 01 (frame), 02 (Cart), 03 (Plan with the seller check), 04 (choices) and 05 (Apply, pressed by hand) are done. Cart: `panel-step-cart.mjs` joins cart and wants list (`panel-step-lists.mjs` is its list part), `lists` is no longer a step, and `cartTotalNow` (`seller-cost.mjs`) is the one "now" (Wizard: estimated trustee fee). A want without a minimum condition can be given one (MT to PO); it is kept in `wantsApplied.overrides` as `choice:minCondition:EX` (`offer-demand-adapter.mjs`) and never replaces a condition read from the list. The user sees three steps (Cart, Plan, Apply). The steps are `cart`, `plan`, `apply` (`panel-steps.mjs`); old saves with `walk` or `verify` open Apply.
 Plan (step 03): `planStepModel` shows the cart as it is until the check is done or skipped (`checkPhase(flow)`: before / done / skipped), then the plan. `panel-plan-sellers.mjs` builds the seller rows (`{ buy, gone, rest }`; row totals add up to the key number, shipping is that of the planned cards). A saving that depends on `result.unshownCopies` is never green.
@@ -344,7 +353,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 
 ## Next Steps
 
-Follow the phase order in `docs/overhaul-backlog.md`. Roadmap steps 1, 3, 4, 5, 5a, 5b, 6A–6C, and 9 are implemented; E9/A1 storage, A2, A3 and A4 are implemented. Resolve the demand and cost audit findings before Step 7 savings comparisons. **The approved 2.9.0 panel shell is implemented as part A; part C will restyle the step contents and Watchlist**; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Follow the approved side-panel design spec for the remaining screen work. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
+Decide the open findings of the 25 Dec 2026 audit first (`docs/implementation-roadmap.md`, "State on 25 Dec 2026"). Roadmap steps 1 to 6C, 8, 9, 11 and 13 (as the three-step panel) are implemented, step 7 only as the saving against the Wizard result, step 10 not at all; E9/A1 storage, A2, A3 and A4 are implemented. Resolve the demand and cost audit findings before Step 7 savings comparisons. **The approved 2.9.0 panel shell is implemented as part A; part C will restyle the step contents and Watchlist**; the owner's notes are in `docs/ui-journey-notes.md` and `docs/designer-brief.md`. Follow the approved side-panel design spec for the remaining screen work. Cloud sessions need the "KAIKATA" environment, which allows `downloads.s3.cardmarket.com`. Raw captures go in `_private/` (gitignored) and through `scripts/anonymize-page.mjs` before commit.
 
 ---
 
@@ -484,8 +493,7 @@ open index.html
 
 ---
 
-Last Updated: December 20, 2026 (Step 6C reconciliation with latest main, extension 2.6.0)
-Branch: `codex/step-6c-optimizer-integration`
+Last Updated: December 25, 2026 (audit of everything since 3.0.0, extension 3.2.0 on `main`)
 
 
 ✅ **Step 6C demand and Wizard integration** (20 Dec 2026, extension 2.5.0): `src/offer-demand-adapter.mjs` consumes the selected `kaikataPageCapturesV1` capture through an explicit boundary. It creates per-want demands only for cards already in cart/Wizard input, with each row's quantity and restrictions (printing, language, minimum condition, foil, signed, altered). Unknown fields block matching and are listed in the panel; an explicit row override is required to proceed with unverified details. Wizard captures convert to the existing extracted-cart payload and preserve observed shipping charges and article quantities. Trustee remains unknown; known-cost subtotals are labelled and savings are suppressed. Changed Wizard shipment contents are identified as uncertain (since 2.9.0 estimated from the shipping table; unknown only without a valid row). Wizard imports skip Scryfall enrichment, preserving the no-background-request boundary. Website, standalone tab, cart-only optimizer snapshots, panel step flow and seller-walk progress remain covered. Against latest main, the suite plus performance passes 53/53 and packaging passes at 2.6.0 (78 files). Both Chromium panel fixture scripts passed in a separate checkout with cached Playwright. Live Cardmarket remains unverified.

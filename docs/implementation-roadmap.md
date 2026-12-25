@@ -1,6 +1,6 @@
 # KAIKATA implementation roadmap
 
-18 Dec 2026 · derived from `docs/overhaul-backlog.md` after Phase 0 · steps 5a and 5b added 19 Dec 2026 from the side panel flow spec
+18 Dec 2026 · derived from `docs/overhaul-backlog.md` after Phase 0 · steps 5a and 5b added 19 Dec 2026 from the side panel flow spec · state checked against the code on 25 Dec 2026 (see "State on 25 Dec 2026")
 
 Twelve steps, one Claude Code session each. Every step ends green in CI and is useful on its own; you can stop after any step. Steps 1 and 5 fix correctness problems found in the Dec 2026 fixtures and come before the features that would otherwise build on wrong numbers.
 
@@ -8,22 +8,22 @@ Twelve steps, one Claude Code session each. Every step ends green in CI and is u
 
 | Step | Scope (backlog ids) | Depends on | Size | Exit criterion |
 | --- | --- | --- | --- | --- |
-| 0 | Merge Phase 0 branch into `main` | — | XS | CI green on the PR, merged |
+| 0 | Merge Phase 0 branch into `main` — done | — | XS | CI green on the PR, merged |
 | 1 | Shipping model correctness (S4.0) — done 18 Dec 2026 | 0 | S | `real-cart-2026-12` known gaps closed; other snapshots unchanged or explained |
-| 2 | Plan the `app.mjs` split (S1.2, plan only) — plan written 18 Dec 2026, awaiting your approval | 0 | S | `docs/app-split-plan.md` approved by you |
+| 2 | Plan the `app.mjs` split (S1.2, plan only) — done 18 Dec 2026 (executed as step 3) | 0 | S | `docs/app-split-plan.md` approved by you |
 | 3 | Execute the split, no behavior change (S1.2) — done 18 Dec 2026 | 2 | M | `app.mjs` and every module the split creates < 800 lines; all tests and snapshots identical |
 | 4 | Side panel foundation (S1.1, S1.3, S3.2, S7.1 cart) — done 18 Dec 2026 | 3 | M | Full cart run in the panel without opening the web app |
 | 5 | Demand model: per-product demand, multi-offer fill — done 18 Dec 2026 | 1, 3 | M | Swamp case plans 21 of 21; fuzz gate equal for single-offer demands |
 | 5a | Panel step shell (flow spec, 19 Dec 2026) — done 20 Dec 2026 (PR 69, review fixes PR 71, extension 2.2.1) | 4 | M | One open step at a time in the panel; tab and website unchanged |
-| 5b | Live "In cart" badge, remove the floating wants-page box | 5a | S | Seller-page rows show In cart after an add (before/after capture as fixture) |
+| 5b | Live "In cart" badge, remove the floating wants-page box — done (extension 2.3.0) | 5a | S | Seller-page rows show In cart after an add (before/after capture as fixture) |
 | 6 | Wants lists and Wizard reader (S2.1–S2.3, S3.1) — 6A–6C done 20 Dec 2026 | 4, 5 | M | Dropdown lists all wants lists; Wizard result enters optimizer; per-want constraints are explicit |
-| 7 | Headroom, flags, savings vs Wizard (S4.1, S4.2, E8) | 1, 6 | M | Flags with euros at stake on the 2026-12 fixtures |
-| 8 | Targeted capture (S5.1, S5.2) | 7 | M | One budgeted, cancellable run over flagged sellers |
+| 7 | Headroom, flags, savings vs Wizard (S4.1, S4.2, E8) — partly: the saving against the Wizard result is built; headroom and the 25 EUR / 100 EUR flags are not | 1, 6 | M | Flags with euros at stake on the 2026-12 fixtures |
+| 8 | Targeted capture (S5.1, S5.2) — done 21 Dec 2026 (extension 2.8.0, "Check seller stock"); it checks the sellers of the order, not flagged ones, because step 7's flags do not exist | 7 | M | One budgeted, cancellable run over flagged sellers |
 | 9 | Price guide ingestion (E8 trend prices) — implemented 20 Dec 2026 | 4 | S | Printing-specific lookup, compact daily cache, stale-data result; tested on the subset |
-| 10 | Pickup optimizer (S2.4, S6.1–S6.3) | 5, 8, 9 | L | Acceptance gate (backlog, Optimization approach) passes |
-| 11 | Independent audit of steps 5 and 10 | 10 | S | Findings report; confirmed bugs fixed or ticketed |
+| 10 | Pickup optimizer (S2.4, S6.1–S6.3) — not built | 5, 8, 9 | L | Acceptance gate (backlog, Optimization approach) passes |
+| 11 | Independent audit — done 25 Dec 2026, widened to everything merged since 3.0.0 began (PR 139); step 10 did not exist to audit | 10 | S | Findings report; confirmed bugs fixed or ticketed |
 | 12 | Extras and language (S7.3, remaining E8) | 6 | S each | Chosen by real use |
-| 13 | Guided-flow UI/UX overhaul (parked on purpose until the features exist) | 10 | L | Panel picks its phase from state; journey in `docs/ui-journey-notes.md` implemented and checked in a real browser |
+| 13 | Guided-flow UI/UX overhaul — built ahead of step 10 as the three-step panel (Cart, Plan, Apply; 3.0.0); never checked on live Cardmarket | 10 | L | Panel picks its phase from state; journey in `docs/ui-journey-notes.md` implemented and checked in a real browser |
 
 Steps 2 and 1 can run in parallel; step 9 can run any time after 4. Steps 5a and 5b come from the side panel flow spec (19 Dec 2026, Claude Doc "KAIKATA side panel flow spec") and can run before step 6.
 
@@ -36,6 +36,60 @@ Steps 2 and 1 can run in parallel; step 9 can run any time after 4. Steps 5a and
 - At most two wants lists: the first is required, the second is always a pickup list and stays hidden until step 10 (step 6).
 - The floating wants-page box goes; only the row marks stay (step 5b).
 - Headroom shows in the sync step's seller ranking; 25 EUR / 100 EUR warnings in the plan and lock-in steps (step 7).
+
+## State on 25 Dec 2026
+
+Checked against `main` at 3.2.0 (commit 804fe85) during the audit of roadmap step 11.
+
+**On `main`:** 3.0.0 three-step panel (Cart, Plan with the seller check, Apply; shipments, Swap, Keep, Undo, "Plan without this offer", planning again with cards in the cart), 3.1.0 price history and card pictures, 3.2.0 Price Guide screens. The GitHub Pages website was retired on 24 Dec 2026; KAIKATA is the extension only.
+
+**In open pull requests, not merged:** 135 (3.2.1 cleanup, shorter CLAUDE.md), 136 (3.3.0 "Before you buy" in Plan), 137 (3.4.0 sudden price jumps), 138 (3.5.0 both Cardmarket buttons open the panel), to be merged in that order; 139 (this audit: ten fixes, the 23 Dec 2026 capture as fixtures).
+
+**Steps that differ from the table's original plan:**
+- Step 13 was built before step 10. The flow-spec decisions below describe six steps; the panel has three since 3.0.0, and the seller walk is the Apply list.
+- Step 7 exists only as the saving against the Wizard result. There is no headroom calculation in `src/`.
+- Step 10 (pickup list, second wants list) is not started. Wants-list cards outside the cart are listed, not optimized.
+- The "Watchlist and alerts" track: A1 to A4 are built. A5 and A6 were not checked in this audit.
+
+**Audit of 25 Dec 2026 (step 11).** Five reviewers that had not seen the code being written tried to break the optimizer, seller stock and demand fill, the plan choices, the Apply list and the price screens. Every finding was run again before it counted. Fixed in PR 139, each with a test that fails without the fix:
+1. "Show" on a card to keep opened `/Users/undefined`.
+2. The Plan screen waited forever when a saved shipment count was out of reach after the offers were read again.
+3. The extra shipment of a swap was lost when the card was swapped a second time.
+4. The Undo of a message brought back a plan with a sold offer.
+5. The Apply list named a card to remove as the next press.
+6. No price alert before the new daily file arrived (guide prices now count for 36 hours).
+7. A price alert on the trend, and two alerts for one card on one day (now the lowest offer only).
+8. The trustee fee was one cent too high on some values (112.00 € at 0.5 %).
+9. A want that must not be signed or altered rejected every plain stock offer.
+10. A wants row without a usable quantity or printing took its card out of the plan and showed its price as a saving.
+
+**Open after the audit, each needs a decision before more is built on it:**
+- Cheapest plan: with several copies per card the search still misses plans (worst case found 16.75 € on 182.80 €), and the order of the sellers can change the total. An exact solver is the undecided alternative.
+- Shipping: when two sellers of one country show different prices for one method, the higher price is used for both, so a plan can come out dearer than the cart (0.61 € in the failing cart).
+- Trustee fee of an unchanged Wizard parcel is always estimated at 0.5 %, also for a tracked letter (1 %).
+- A stock offer without a product ID joins the last cart version of its card whatever its name (Swamp V.1 offer counted as V.3). Documented as intended; the audit shows the wrong plan it gives.
+- A listed card that the Wizard result lacks completely is not counted as missing, so the plan can be confirmed.
+- The limit of three versions per card and seller can drop the listing that covers the wanted copies.
+- For a row whose minimum condition the user chose, a proven sale is neither applied nor named.
+- The figure beside a swap is often not what the press does (never too low, up to 22 € too high).
+- "Done" and "Check out" can come from a cart reading that is older than later additions.
+- A planned article whose price moved may not be recognized in the cart, which would lead to a duplicate (needs a live check).
+- Watchlist: "price hit" means three different things across notification, Home and row; a collector-edition watch shows three prices; editing a watch alerts again the same day; muting during a drop swallows the alert for good.
+- Tests that cannot fail: `optimizer-exhaustive.mjs` compares the exhaustive search with itself; the "finished cart" case of `plan-hold.mjs`; no Node test covers `KAIKATA_FIND_OFFER`.
+
+**Only a check in a real browser on live Cardmarket can confirm:**
+1. The three-step flow from a real cart and from a real Wizard result to the last press of Apply. It was never run live since 3.0.0.
+2. "Show" in Apply: a card to keep, and sellers or cards with a comma, an apostrophe or "(V.2)" in the name.
+3. What the cart shows after a planned article changed its price, and after the last copy of an offer went into the cart.
+4. One article ID in two cart rows (part of a listing in the cart).
+5. An offer on page 2 of a seller's page: does "Show" say "Not found"?
+6. The background worker waking up and a real desktop notification for a price alert.
+7. When Cardmarket publishes the daily price file, measured over several days.
+8. Confirming a plan while the shipment search is still running.
+9. Whether saved personal filters show in the seller page's filter form.
+10. The price alert at 36 hours on a morning before the new file is there.
+
+The automated browser tests are paused (local note in `AGENTS.md`); this audit ran the Node tests only (104 of 104 pass).
 
 ## Watchlist and alerts
 
@@ -339,7 +393,7 @@ Do:
 Acceptance gate (all four, on real-cart fixtures and the 300-cart fuzz set): (1) no pickups → totals equal step 5's optimizer; (2) per seller, pickups' combined added cost ≤ sum of their ceilings; (3) removing any single pickup does not lower the score; (4) never worse than the Wizard seed. Add a test per point; include the six calibration scenarios A–F from open question 5 as unit tests of the ceiling rule.
 ```
 
-### Step 11 — Independent audit
+### Step 11 — Independent audit (done 25 Dec 2026, see "State on 25 Dec 2026")
 
 ```text
 Task: audit the optimizer changes from steps 5 and 10 for correctness. Read-only first: do not change code until you have reported findings.
