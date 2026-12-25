@@ -1,19 +1,19 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261225m9";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225m9";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225m9";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225m9";
-import { preferenceFilter } from "./demand-fill.mjs?v=20261225m9";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261225m9";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261225m9";
-import { isBetterScore } from "./optimizer-search.mjs?v=20261225m9";
-import { host } from "./host.mjs?v=20261225m9";
-import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225m9";
-import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225m9";
-import { withCardOffers, withoutDominated } from "./card-offers.mjs?v=20261225m9";
-import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261225m9";
-import { buildShippingIndex } from "./parser.mjs?v=20261225m9";
-import { adaptSelectedWants, candidateOfferEligible, wantMayShow, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225m9";
+import { state, ui } from "./app-context.mjs?v=20261225n1";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225n1";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225n1";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225n1";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261225n1";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261225n1";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261225n1";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261225n1";
+import { host } from "./host.mjs?v=20261225n1";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225n1";
+import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225n1";
+import { withCardOffers, withoutDominated } from "./card-offers.mjs?v=20261225n1";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261225n1";
+import { buildShippingIndex } from "./parser.mjs?v=20261225n1";
+import { adaptSelectedWants, candidateOfferEligible, wantMayShow, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225n1";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Returns whether it changed.
@@ -165,7 +165,7 @@ const articlesOf = (entries) => new Set(entries.flatMap((seller) => (seller.arti
 // The saving of a Wizard plan compares with the best single result that can still be ordered today: not
 // with one whose cards were sold since, and not with a dearer one than necessary.
 function compareWithResults(result) {
-  const { total, soldOut } = bestSingleResult(importedResult(state.parsed), wizardOffers(), cartOnly ? [] : stockCaptures(), stockCovers);
+  const { total, soldOut } = bestSingleResult(importedResult(state.parsed), wizardOffers(), cartOnly ? [] : stockCaptures(), stockCovers, buildShippingIndex(state.shippingData));
   if (soldOut) result.costNotes.push("Cards of the imported Wizard result were sold since.");
   if (soldOut && total === null) result.savings = null;
   else if (result.savings !== null && total !== null && (soldOut || total < result.comparisonTotal)) {

@@ -2,11 +2,11 @@
 // cart and Wizard result: what is in the user's cart stays in the plan and is never asked for twice.
 import assert from "node:assert/strict";
 import { SOURCES, buildOfferGroups, capture, extension, itemsOf, plain, state, stockRow, suite, withStock } from "./helpers/december.mjs";
-import { lastInputs, planHold, setPlanHold } from "../src/candidates-flow.mjs?v=20261225m9";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225m9";
-import { buildHold, carryProgress, planBase } from "../src/plan-hold.mjs?v=20261225m9";
-import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261225m9";
-import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225m9";
+import { lastInputs, planHold, setPlanHold } from "../src/candidates-flow.mjs?v=20261225n1";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225n1";
+import { buildHold, carryProgress, planBase } from "../src/plan-hold.mjs?v=20261225n1";
+import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261225n1";
+import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225n1";
 
 const { test, finish } = suite("plan-hold");
 let seed = 7;

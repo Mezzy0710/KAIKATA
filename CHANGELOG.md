@@ -16,6 +16,13 @@ Fixed:
 
 - "Cheapest of 3 printings" listed only two when one had no price or no offer. It is listed now, with the reason.
 
+## 3.8.2
+
+Fixes from the audit of 3.2.2 to 3.8.0, second part.
+
+- A planned card whose seller lowered the price after the plan was made now counts as the planned card in your cart, instead of standing under "Not in this plan" while the card is listed as still to add. Only the plan's own offer counts this way: Cardmarket's article number has to be the same, and no shown detail may differ. A dearer copy, or a cheaper one with another article number, is still named and left alone.
+- A Wizard order whose cards got dearer or cheaper since the Wizard ran is compared at today's trustee fee and shipping method. The same order could show as a few cents, and across the €25 limit for tracked shipping as several euros, more than now.
+
 ## 3.8.1
 
 Fixes from the audit of 3.2.2 to 3.8.0.

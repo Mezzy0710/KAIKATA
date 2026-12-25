@@ -14,13 +14,14 @@
 // never proves that fewer are left. A stock page does, and a complete one also proves that an article is
 // gone. A Wizard page also shows what shipping costs for exactly those articles: `wizardShipments`,
 // used by seller-cost.mjs.
-import { isReadableOffer, shipsTrackedOnly } from "./offer-check.mjs?v=20261225m9";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225m9";
-import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261225m9";
-import { resultKey } from "./page-captures.mjs?v=20261225m9";
-import { listFits } from "./wizard-list-match.mjs?v=20261225m9";
-import { roundMoney } from "./format.mjs?v=20261225m9";
-import { estimateCurrentTotal, observedShippingOf } from "./seller-cost.mjs?v=20261225m9";
+import { isReadableOffer, shipsTrackedOnly } from "./offer-check.mjs?v=20261225n1";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225n1";
+import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261225n1";
+import { resultKey } from "./page-captures.mjs?v=20261225n1";
+import { recordIsTracked } from "./shipping.mjs?v=20261225n1";
+import { listFits } from "./wizard-list-match.mjs?v=20261225n1";
+import { roundMoney } from "./format.mjs?v=20261225n1";
+import { estimateCurrentTotal, estimateSellerCost, observedShippingOf } from "./seller-cost.mjs?v=20261225n1";
 
 const FRESH_MS = 24 * 60 * 60 * 1000;
 
@@ -75,7 +76,9 @@ const withShipping = (seller, shipping) => (shipping === seller.shipping ? selle
   : { ...seller, shipping, total: Number.isFinite(seller.total) ? roundMoney(seller.total - seller.shipping + shipping) : seller.total });
 
 // The same result at today's prices and charges, with only the copies that are still for sale.
-function resultToday(capture, known) {
+// recordsOf(seller name): the shipping table for that seller. With it the charge also follows new prices, like in
+// a plan (chargeToday). Without it (baseResult) it stays as read, because it is imported beside the old prices.
+function resultToday(capture, known, recordsOf = null) {
   return { ...capture, data: { ...capture.data, sellers: capture.data.sellers.map((seller) => {
     const entry = known.get(nameKey(seller.sellerName));
     const articles = seller.articles.map((article) => {
@@ -86,16 +89,30 @@ function resultToday(capture, known) {
     const change = seller.articles.reduce((sum, article, index) => sum + (articles[index].unitPrice - article.unitPrice) * article.quantity, 0);
     const parcel = entry?.shipments.get(contentsOf(shipmentOf(seller)));
     const priced = Number.isFinite(change) && change ? { ...seller, articleValue: roundMoney(seller.articleValue + change), total: roundMoney(seller.total + change) } : seller;
-    return { ...withShipping(priced, parcel && Number.isFinite(seller.shipping) ? parcel.shipping : seller.shipping), articles };
+    const charge = !parcel || !Number.isFinite(seller.shipping) ? seller.shipping : recordsOf ? chargeToday(seller, parcel, articles, recordsOf(seller.sellerName)) : parcel.shipping;
+    return { ...withShipping(priced, charge), articles };
   }) } };
+}
+
+// What the Wizard's charge for this parcel becomes at today's prices: it holds the trustee fee, and a dearer parcel
+// can need another shipping method. The plan pays both (seller-cost.mjs), so the comparison must as well.
+function chargeToday(seller, parcel, articles, records) {
+  const today = new Map(articles.map((article) => [String(article.idArticle), article.unitPrice]));
+  const observed = { sellerCountry: seller.country, shippingCostObserved: true, shippingCostOverride: parcel.shipping, items: parcel.articles };
+  const offers = parcel.articles.map((article, itemIndex) => ({ ...article, itemIndex, requiredQuantity: article.quantity, unitPrice: today.get(article.articleId), cartUnitPrice: article.price }));
+  const { totalCost } = estimateSellerCost(observed, 0, offers, records);
+  return Number.isFinite(totalCost) ? totalCost : parcel.shipping;
 }
 
 // What the best single result costs today: one that can still be ordered completely and holds the same
 // cards and copies as `imported`. total: null when there is none. soldOut: `imported` itself can't be.
-export function bestSingleResult(imported, results, stock = [], covers) {
+// shippingRecords: the shipping table (buildShippingIndex).
+export function bestSingleResult(imported, results, stock = [], covers, shippingRecords = []) {
   const known = replay([imported, ...results], stock, covers);
+  const tracked = new Set(stock.filter(shipsTrackedOnly).map((capture) => nameKey(capture.sellerName)));
+  const recordsOf = (sellerName) => (tracked.has(nameKey(sellerName)) ? shippingRecords.filter(recordIsTracked) : shippingRecords);
   const complete = [imported, ...results].filter((capture) => sameCopies(capture, imported) && sameCopies(resultToday(capture, known), imported));
-  const totals = complete.map((capture) => totalOf(resultToday(capture, known))).filter(Number.isFinite);
+  const totals = complete.map((capture) => totalOf(resultToday(capture, known, recordsOf))).filter(Number.isFinite);
   return { total: totals.length ? Math.min(...totals) : null, soldOut: !complete.includes(imported) };
 }
 
