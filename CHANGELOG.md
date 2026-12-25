@@ -13,6 +13,7 @@ Price hits with their delivery.
 - Nothing is read without your press: one page at a time with pauses of 2 to 4 seconds, at most 3 pages per card and 100 per press, with a Stop button. Shipping is an estimate and is marked as one. Import tax for offers from outside the EU is not known, so they are shown but never counted.
 - The price notification says that the day's lowest offer can be from any country.
 - "Watch with KAIKATA" on a product page no longer takes the name of the set into the card name.
+- New extension icon: the K of the side panel on its red tile, in Chrome's toolbar, on the extensions page and in notifications.
 
 ## 3.9.0
 
