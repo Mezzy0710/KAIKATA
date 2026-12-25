@@ -66,7 +66,7 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     await view.locator("[data-panel-watch]").waitFor();
     assert.match(await view.locator("[data-panel-watch]").innerText(), /your price €28[.]00/);
     await view.locator("[data-panel-watch] summary").click();
-    assert.match(await view.innerText(), /Below €28[.]00 · Excellent or better · English · Any printing/);
+    assert.match(await view.innerText(), /EX\s+or better · Below €28[.]00 · English · Any printing/);
     console.log("✓ Panel watchlist: card search, any printing, saved without a product ID");
     // Edit a saved watch: filled in, saved in place.
     if (!(await view.locator("[data-panel-watch]").evaluate(node => node.open))) await view.locator("[data-panel-watch] summary").click();
@@ -77,7 +77,8 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
     if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "edit-watch.png") });
     await panel.getByRole("button", { name: "Save changes" }).click();
-    await view.getByText(/Below €25[.]50 · Near Mint/).waitFor({ state: "attached" });
+    await view.getByText(/Below €25[.]50 · /).waitFor({ state: "attached" });
+    assert.equal(await view.locator("[data-panel-watch] summary .cond").textContent(), "NM");
     assert.equal(await view.locator("[data-panel-watch]").count(), 1);
     console.log("✓ Panel watchlist: a saved watch can be edited");
     // Price shock emails: the wants list open in the first tab was read; the link holds the whole list.

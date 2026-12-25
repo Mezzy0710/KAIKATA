@@ -5,12 +5,15 @@ import { alertText } from './watchlist-alerts.mjs';
 import { parseCents } from './watchlist-ui.mjs?v=20261225b';
 import { createPriceGuideLookup } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
-import { dataAge, hitRuleIds } from './panel-home.mjs?v=20261225b';
-import { alertBox, button, disclosure, el, icon, mountView, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225b';
+import { dataAge } from './panel-home.mjs?v=20261225c';
+import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225b';
 import { initShockEmails } from './panel-shock-emails.mjs';
-import { editionName } from './edition-names.mjs';
+import { conditionPill } from './panel-icons.mjs?v=20261225b';
+import { productPageAddress } from './seller-page-address.mjs?v=20261225c';
+import { editionName, isPlayableVersion } from './edition-names.mjs';
 
-const CONDITIONS = ['M', 'NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, conditionText(code)]).concat([['PO', 'Poor or better']]);
+// The codes of the cart's condition labels first, then what they mean as a lowest condition.
+const CONDITIONS = ['M', 'NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, `${code === 'M' ? 'MT' : code} · ${conditionText(code)}`]).concat([['PO', 'PO · Poor or better']]);
 // Where your price stands on a row's bar, in percent: above it there is room for a dearer card.
 const MARK_AT = 66;
 const LANGUAGES = ['English', 'French', 'German', 'Spanish', 'Italian', 'Simplified Chinese', 'Japanese', 'Portuguese', 'Russian', 'Korean', 'Traditional Chinese'];
@@ -38,15 +41,16 @@ export function searchCards(guide, query) {
     .slice(0, MAX_RESULTS).map(({ metacardId, name }) => ({ metacardId, name }));
 }
 
-// Lowest and trend price in euros from the daily guide: one printing, or the lowest over all.
+// Lowest and trend price in euros from the daily guide. Both are of one printing: the watched
+// one, or of all printings the one with the lowest price. productId says which.
 export function guidePrices(guide, { productId, metacardId } = {}, foil = false) {
   const lookup = lookupFor(guide);
-  const ids = productId ? [productId] : metacardId && lookup ? lookup.printingsOf(metacardId).map(product => product.idProduct) : [];
-  const lowest = read => {
-    const values = lookup ? ids.map(idProduct => lookup[read]({ idProduct, foil })).filter(value => value !== null) : [];
-    return values.length ? Math.min(...values) : null;
-  };
-  return { low: lowest('lowFor'), trend: lowest('trendFor') };
+  // Gold-bordered, collector and oversized versions are not a cheaper copy of the card.
+  const ids = productId ? [productId] : metacardId && lookup ? lookup.printingsOf(metacardId).filter(isPlayableVersion).map(product => product.idProduct) : [];
+  const rows = lookup ? ids.map(idProduct => ({ idProduct, low: lookup.lowFor({ idProduct, foil }), trend: lookup.trendFor({ idProduct, foil }) })) : [];
+  const cheapest = key => rows.filter(row => row[key] !== null).sort((a, b) => a[key] - b[key])[0];
+  const best = cheapest('low') || cheapest('trend');
+  return { low: best?.low ?? null, trend: best?.trend ?? null, productId: best ? String(best.idProduct) : productId || '' };
 }
 
 // The product list has set numbers but no set names. A set newer than the bundled list can still
@@ -110,34 +114,74 @@ export function watchEdits(entry, form) {
 export function formHint(guide, form, alerts) {
   const prices = form.metacardId && (form.printing === 'any' || form.productId)
     ? guidePrices(guide, form.printing === 'one' ? { productId: form.productId } : { metacardId: form.metacardId }, form.finish === 'foil') : null;
-  const now = prices ? `Trend now ${panelMoney(prices.trend)} · lowest ${panelMoney(prices.low)}. ` : '';
+  const now = prices ? `Trend now ${panelMoney(prices.trend)} · lowest ${panelMoney(prices.low)}${form.printing === 'any' ? ' (cheapest printing)' : ''}. ` : '';
   if (form.printing === 'any') return `${now}Prices show here. Price hits need one printing for now.`;
   return `${now}Price hits show here${alerts?.enabled ? ' and as a Chrome notification.' : '. Chrome notifications are off.'}`;
 }
 
+// The cheapest seller offer seen in the last 24 hours that meets the watch. Only such an offer
+// confirms a price: the daily guide knows neither condition nor language.
+function seenOffer(ruleId, alerts, now) {
+  const prices = Object.entries(alerts?.crossings || {}).flatMap(([key, item]) => {
+    if (item.ruleId !== ruleId || !item.below || item.observedAt > now || now - item.observedAt >= 86400000) return [];
+    let kind, article;
+    try { [, kind, article] = JSON.parse(key); } catch { return []; }
+    if (kind !== 'offer') return [];
+    // Crossings saved before the price was stored: take it from the history.
+    const cents = item.unitCents ?? (alerts.history || []).find(entry => entry.ruleId === ruleId && entry.articleId === article)?.unitCents;
+    return Number.isFinite(cents) ? [cents] : [];
+  });
+  return prices.length ? Math.min(...prices) / 100 : null;
+}
+
+// Why the lowest offer and the trend can be far apart, as far as the daily guide lets us say.
+export function trendNote(low, trend) {
+  if (!low || !trend || Math.abs(low - trend) / trend < 0.3) return '';
+  const percent = Math.round(Math.abs(low - trend) / trend * 100);
+  return low < trend
+    ? `The lowest offer is ${percent}% under the trend price. It may be in a worse condition or another language than you want.`
+    : `The lowest offer is ${percent}% over the trend price. The trend comes from past sales and can be out of date for a version that rarely sells.`;
+}
+
+// How far a price is from yours, in euros and percent.
+export function priceGap(price, targetCents) {
+  const cents = Math.round(price * 100) - targetCents;
+  if (!cents) return 'at your price';
+  const percent = Math.round(Math.abs(cents) / targetCents * 100);
+  return `${panelMoney(Math.abs(cents) / 100)} (${percent || '<1'}%) ${cents < 0 ? 'below' : 'above'}`;
+}
+
 export function watchlistModel({ guide = null, entries = [], alerts = null, loading = false, error = '', deleting = '', formOpen = false, editing = '', now = Date.now() } = {}) {
   const info = describePriceGuide(guide, now);
-  const hits = hitRuleIds(entries, alerts, now);
-  const order = { hit: 0, watching: 1, paused: 2 };
+  const order = { hit: 0, possible: 1, watching: 2, paused: 3 };
   const watches = entries.map(entry => {
-    const { low, trend } = guidePrices(guide, entry.printing, entry.finish === 'foil');
-    const state = entry.paused ? 'paused' : hits.has(entry.id) ? 'hit' : 'watching';
-    const latest = state === 'hit' && (alerts?.history || []).filter(item => item.ruleId === entry.id).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || b.observedAt - a.observedAt)[0];
+    const { low, trend, productId } = guidePrices(guide, entry.printing, entry.finish === 'foil');
     const target = entry.targetCents / 100, any = !entry.printing.productId, delivered = entry.targetBasis === 'delivered';
+    const offer = delivered || entry.paused ? null : seenOffer(entry.id, alerts, now);
+    const price = offer ?? low;
     // A delivered total for several copies cannot be compared with the price of one card.
-    const reached = !delivered && low !== null && Math.round(low * 100) <= entry.targetCents;
-    const set = !any && (setName(lookupFor(guide)?.productFor(entry.printing.productId)?.idExpansion) || entry.printing.expansion);
-    const price = delivered ? `${panelMoney(target)} delivered for ${entry.quantity}` : panelMoney(target);
+    const reached = !delivered && price !== null && Math.round(price * 100) <= entry.targetCents;
+    const state = entry.paused ? 'paused' : offer !== null ? 'hit' : reached ? 'possible' : 'watching';
+    const latest = state === 'hit' && (alerts?.history || []).filter(item => item.ruleId === entry.id && item.kind === 'offer').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || b.observedAt - a.observedAt)[0];
+    const gap = delivered || price === null ? '' : priceGap(price, entry.targetCents);
+    const status = state === 'paused' ? ['Paused', gap].filter(Boolean).join(' · ')
+      : state === 'hit' ? `Offer seen: ${gap}` : state === 'possible' ? `Possibly ${gap}` : gap.replace(/^at/, 'At');
+    const printed = setName(lookupFor(guide)?.productFor(productId)?.idExpansion);
+    const set = !any && (printed || entry.printing.expansion);
+    const limit = delivered ? `${panelMoney(target)} delivered for ${entry.quantity}` : panelMoney(target);
     return {
       id: entry.id, name: entry.cardName, state,
-      sub: [`Below ${price}`, conditionText(entry.filters.condition), entry.filters.language || 'Any language',
+      condition: entry.filters.condition || '',
+      sub: [`Below ${limit}`, entry.filters.language || 'Any language',
         any ? 'Any printing' : set || 'One printing', entry.finish === 'foil' && 'Foil'].filter(Boolean).join(' · '),
-      low: panelMoney(low), trend: panelMoney(trend), reached,
-      good: reached && state !== 'paused',
-      status: state === 'paused' ? 'Paused' : reached ? 'Below your price' : state === 'hit' ? 'Price hit' : '',
-      limit: `your price ${price}`,
-      bar: delivered || low === null ? null : Math.min(100, Math.round(low / target * MARK_AT)),
-      hit: latest ? alertText(latest) : '', any, deleting: deleting === entry.id
+      low: panelMoney(low), trend: panelMoney(trend), apart: trendNote(low, trend), shown: panelMoney(price), reached,
+      tone: state === 'hit' ? 'good' : state === 'possible' ? 'warn' : '',
+      status,
+      limit: `your price ${limit}`,
+      bar: delivered || price === null ? null : Math.min(100, Math.round(price / target * MARK_AT)),
+      hit: latest ? alertText(latest) : '', any, deleting: deleting === entry.id,
+      url: productPageAddress({ productId, language: entry.filters.language, condition: entry.filters.condition, foil: entry.finish === 'foil' }),
+      cheapestIn: any && productId ? printed || 'a set not named here' : ''
     };
   }).sort((a, b) => order[a.state] - order[b.state]);
   return {
@@ -151,16 +195,24 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
   };
 }
 
-const STATES = { hit: ['bell', 'Price hit'], watching: ['eye', 'Watching'], paused: ['pause', 'Paused'] };
+const STATES = { hit: ['bell', 'Price hit'], possible: ['bell', 'Possible price hit'], watching: ['eye', 'Watching'], paused: ['pause', 'Paused'] };
 
 // Price against your own price. The words under the bar say the same, so the bar is decoration.
 function gauge(watch) {
-  const bar = el('span', `w-gauge${watch.good ? ' hit' : ''}`), fill = el('i'), mark = el('u');
+  const bar = el('span', `w-gauge ${watch.tone}`.trim()), fill = el('i'), mark = el('u');
   fill.style.width = `${watch.bar}%`;
   mark.style.left = `${MARK_AT}%`;
   bar.append(fill, mark);
   bar.setAttribute('aria-hidden', 'true');
   return bar;
+}
+
+// The name opens the card's offers; the rest of the row opens and closes it.
+function cardLink(watch) {
+  const link = pageLink('w-link', watch.name, watch.url);
+  link.title = 'Open the offers on Cardmarket';
+  link.dataset.key = `offers-${watch.id}`;
+  return link;
 }
 
 function watchNode(watch, act) {
@@ -172,15 +224,20 @@ function watchNode(watch, act) {
       button('btn btn-sm btn-outline', watch.state === 'paused' ? 'Resume' : 'Pause', () => act('toggle', watch.id), `toggle-${watch.id}`),
       button('btn btn-sm btn-ghost', 'Delete', () => act('ask-delete', watch.id), `delete-${watch.id}`)];
   const [glyph, words] = STATES[watch.state];
+  const tone = watch.tone ? ` ${watch.tone}` : '';
   const node = disclosure(`watch-${watch.id}`, watch.deleting,
-    [el('span', `w-glyph${watch.state === 'hit' ? ' good' : ''}`, icon(glyph), el('span', 'sr-only', words)),
-      el('span', 'w-name', watch.name),
-      el('span', `w-low${watch.good ? ' good' : ''}`, el('span', 'sr-only', 'Lowest price '), watch.low),
-      el('span', 'w-under', watch.bar === null ? null : gauge(watch), el('span', 'w-meta', el('span', '', watch.status), el('span', '', watch.limit)))],
+    [el('span', `w-glyph${tone}`, icon(glyph), el('span', 'sr-only', words)),
+      el('span', 'w-name', watch.url ? cardLink(watch) : watch.name, watch.condition && conditionPill(watch.condition)),
+      el('span', `w-low${tone}`, el('span', 'sr-only', watch.state === 'hit' ? 'Seen offer ' : 'Lowest price '), watch.shown),
+      el('span', 'w-under', watch.bar === null ? null : gauge(watch), el('span', 'w-meta', el('span', `w-gap${tone}`, watch.status), el('span', '', watch.limit)))],
     [el('div', 'p-pad p-stack',
-      el('p', 'p-hint', watch.sub),
-      el('div', 'p-grid2', price('Lowest offer', watch.low), price('Trend price', watch.trend)),
-      watch.any && el('p', 'p-hint', 'Lowest over all printings in the daily guide, in any condition and language.'),
+      el('p', 'p-hint w-sub', watch.condition ? conditionPill(watch.condition) : null,
+        el('span', '', `${watch.condition && watch.condition !== 'M' ? 'or better · ' : ''}${watch.condition ? '' : 'Any condition · '}${watch.sub}`)),
+      el('div', 'p-grid2', price('Lowest in price guide', watch.low), price('Trend price', watch.trend)),
+      watch.apart && el('p', 'p-hint', watch.apart),
+      watch.state !== 'hit' && el('p', 'p-hint', watch.any
+        ? `Both prices are of the cheapest printing${watch.cheapestIn ? `, ${watch.cheapestIn}` : ''}. They cover any condition and language. KAIKATA can only confirm a price hit for one printing.`
+        : 'The daily guide shows the lowest price in any condition and language. A price hit is confirmed once KAIKATA sees a matching offer.'),
       watch.hit && alertBox('success', '', watch.hit), el('div', 'p-row', ...actions))]);
   node.className += ' w-row';
   node.dataset.panelWatch = watch.id;

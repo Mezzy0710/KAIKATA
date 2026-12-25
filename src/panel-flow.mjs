@@ -38,8 +38,8 @@ import { initPanelTheme } from "./panel-theme.mjs?v=20261225b";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225b";
 import { createStepViews } from "./panel-step-views.mjs?v=20261225b";
 import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225b";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225b";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225b";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225c";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225c";
 
 import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225b";
 

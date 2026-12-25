@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261225b';
+import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261225c';
 import { stageNumber } from '../src/panel-steps.mjs?v=20261225b';
 const cart = { parsed: { sellers: [{}] }, activePage: 'cart' };
 const pastLists = { ...cart, panelFlow: { listsAccepted: true } };
@@ -72,4 +72,6 @@ const data = { kaikataWatchlistV1: { schemaVersion: 1, entries: [entry, { ...ent
 const storage = { set: async () => {}, get: async keys => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map(key => [key, data[key]])) };
 assert.deepEqual((await loadHomeData(storage, now)).watchSummary, { watches: 2, hits: 1 });
 assert.equal((await loadHomeData(storage, now + 86400000)).watchSummary.hits, 0);
+data.kaikataWatchAlertsV1 = { crossings: { [JSON.stringify(['a', 'guide', 'trend'])]: { ruleId: 'a', below: true, observedAt: now } } };
+assert.equal((await loadHomeData(storage, now)).watchSummary.hits, 0, 'a trend alone is no price hit');
 console.log('panel-home: flow statuses, completion, counts, ages, page suggestions, live storage passed');
