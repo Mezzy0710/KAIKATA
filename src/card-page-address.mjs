@@ -2,9 +2,9 @@
 // Seen to work (25 Dec 2026, page saved while logged in): /Cards/<name> with sellerCountry, language and
 // minCondition. The filters of a single version's page were not tried; extension/cartforge-card-sync.js
 // compares what each page says about its filter and never trusts the address.
-import { conditionRank } from './offer-check.mjs?v=20261225m6';
-import { languageId } from './seller-page-address.mjs?v=20261225m6';
-import { cardmarketUrl } from './panel-view.mjs?v=20261225m6';
+import { conditionRank } from './offer-check.mjs?v=20261225m7';
+import { languageId } from './seller-page-address.mjs?v=20261225m7';
+import { cardmarketUrl } from './panel-view.mjs?v=20261225m7';
 
 // Cardmarket's numbers, from the page's own filter form.
 const COUNTRY_IDS = {

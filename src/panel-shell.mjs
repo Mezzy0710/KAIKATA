@@ -1,6 +1,6 @@
 // Panel shell rendering only. Flow data and navigation are supplied by the controller.
-import { STEP_COPY, describeStages, isPlanCurrent } from './panel-steps.mjs?v=20261225m6';
-import { svgIcon } from './panel-icons.mjs?v=20261225m6';
+import { STEP_COPY, describeStages, isPlanCurrent } from './panel-steps.mjs?v=20261225m7';
+import { svgIcon } from './panel-icons.mjs?v=20261225m7';
 import { announce, focusHeading, focusLost, isShown } from './panel-a11y.mjs';
 const q = selector => document.querySelector(selector);
 function el(tag, className = '', text) {

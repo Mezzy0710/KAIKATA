@@ -3,15 +3,15 @@
 import assert from "node:assert/strict";
 import { LIST, capture, read, round, state, suite } from "./helpers/december.mjs";
 import vm from "node:vm";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225m6";
-import { sellerPageAddresses } from "../src/seller-page-address.mjs?v=20261225m6";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225m7";
+import { sellerPageAddresses } from "../src/seller-page-address.mjs?v=20261225m7";
 import { article, cavernPage, order, readPages, want, wizardSeller } from "./helpers/card-pages.mjs";
-import { host } from "../src/host.mjs?v=20261225m6";
-import { currentPlanChoices, lastInputs, planCosts, runPlanOptimization, setPlanCartOnly, usableCardOffers } from "../src/candidates-flow.mjs?v=20261225m6";
-import { buildOfferGroups } from "../src/offer-groups.mjs?v=20261225m6";
-import { freshReadings, withCardOffers, withoutDominated } from "../src/card-offers.mjs?v=20261225m6";
-import { cheapCountries, dearCards, sellersWorthReading, usualPriceFrom } from "../src/dear-cards.mjs?v=20261225m6";
-import { buildShippingIndex } from "../src/parser.mjs?v=20261225m6";
+import { host } from "../src/host.mjs?v=20261225m7";
+import { currentPlanChoices, lastInputs, planCosts, runPlanOptimization, setPlanCartOnly, usableCardOffers } from "../src/candidates-flow.mjs?v=20261225m7";
+import { buildOfferGroups } from "../src/offer-groups.mjs?v=20261225m7";
+import { freshReadings, withCardOffers, withoutDominated } from "../src/card-offers.mjs?v=20261225m7";
+import { cheapCountries, dearCards, sellersWorthReading, usualPriceFrom } from "../src/dear-cards.mjs?v=20261225m7";
+import { buildShippingIndex } from "../src/parser.mjs?v=20261225m7";
 
 host.surface = "panel";
 const { test, finish } = suite("dear-cards");
