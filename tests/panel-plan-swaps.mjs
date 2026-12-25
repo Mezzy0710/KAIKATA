@@ -1,9 +1,9 @@
 // Swap, Undo and a reload on the Plan screen (src/panel-plan-choices.mjs, swapCard and planFrom).
 import assert from "node:assert/strict";
-import { currentPlanChoices, currentRunPlan, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225y4";
+import { currentPlanChoices, currentRunPlan, runPlanOptimization, setPlanHold } from "../src/candidates-flow.mjs?v=20261225y4";
 import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225y4";
 import { listingKey } from "../src/plan-choices.mjs?v=20261225y4";
-import { round, state, suite } from "./helpers/december.mjs";
+import { capture, round, start, state, stockRow, suite } from "./helpers/december.mjs";
 import { articlesOf, copies, panel, ready, september, stocked, total } from "./helpers/plan-choices.mjs";
 
 const { test, finish } = suite("panel-plan-swaps");
@@ -96,6 +96,46 @@ await test("undo while a level is chosen returns to that level, also when the sw
   await one.done(one.choices.swap(more.id));
   await one.done(one.choices.undo(more.demand));
   assert.deepEqual([total(), state.optimizationResult.usedSellers.length], [before, 11]);
+});
+
+// ── audit of 25 Dec 2026: a number of shipments that cannot be reached any more ────────────
+const madeSeller = (sellerName, items, sellerCountry = "Germany") => ({
+  sellerName, sellerCountry, countrySource: "manual", shippingMethod: "", trackingStatus: "untracked", shippingValue: 0, trusteeValue: null,
+  articleValue: items.reduce((sum, [, price]) => sum + price, 0), total: null,
+  items: items.map(([cardName, price], index) => ({ id: `${sellerName}-${index}`, cardName, setName: "", condition: "NM", language: "English", quantity: 1, price }))
+});
+function madeCart(sellers) {
+  setPlanHold(null);
+  start({ sellers });
+  state.candidateSellers = [];
+}
+const settled = (one) => { let view; for (let i = 0; i < 5; i += 1) view = one.settle(); return view; };
+
+await test("a chosen number of shipments that newly read stock cannot reach is given up with a message, also after a reload", async () => {
+  const cart = () => {
+    const sellers = [madeSeller("S0", [["Card A", 5]]), madeSeller("S1", [["Card B", 4]])];
+    sellers.forEach((seller, at) => Object.assign(seller.items[0], { articleId: String(1000 + at), productId: String(565 + at), foil: false }));
+    return sellers;
+  };
+  // "Fresh" holds both cards, so one shipment is possible; then its Card B is sold.
+  const stock = (sellers, both) => [capture("Fresh", sellers.slice(0, both ? 2 : 1).map((seller, at) => stockRow({ seller, item: seller.items[0] }, { sellerName: "Fresh", idArticle: String(9000 + at), price: 6 - at, available: 1 })))];
+  for (const reload of [false, true]) {
+    let sellers = cart();
+    madeCart(sellers);
+    state.candidateSellers = stock(sellers, true);
+    let one = panel();
+    one.settle();
+    await one.done(one.choices.choose(1));
+    assert.deepEqual([total(), state.optimizationResult.usedSellers.length, one.settle().waiting], [12.25, 1, false]);
+    const saved = JSON.parse(JSON.stringify(one.choices.saved()));
+    if (reload) { sellers = cart(); madeCart(sellers); state.candidateSellers = stock(sellers, false); one = panel({ saved }); }
+    else { state.candidateSellers = stock(sellers, false); one.rerun(); }
+    const view = settled(one);
+    assert.deepEqual([view.waiting, one.choices.pending()], [false, false], reload ? "after a reload" : "stock read again");
+    assert.deepEqual([total(), state.optimizationResult.usedSellers.length], [11.5, 2]);
+    assert.equal(one.choices.saved(), null, "the number of shipments is given up");
+    assert.match(one.toasts.at(-1), /1 shipment is no longer possible/);
+  }
 });
 
 finish("choose, swap, undo, reload, confirm");

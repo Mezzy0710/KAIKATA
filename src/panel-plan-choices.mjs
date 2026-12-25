@@ -99,6 +99,14 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
       toast(`Your choice for ${demand} was dropped: it no longer fits your other choices.`);
       return sync();
     }
+    // The chosen number of shipments is out of reach with these choices or this stock: go to the fewest that are possible.
+    const reach = outcome?.plans.length ? Math.min(...outcome.plans.map(plan => plan.parcels)) : null;
+    if (reach !== null && limit() !== null && reach > limit() && !now.fixed) {
+      toast(`${shipments(level)} ${level === 1 ? 'is' : 'are'} no longer possible: ${reach === outcome.plans[0].parcels ? 'this is the cheapest plan' : `the plan has ${reach}`}.`);
+      level = reach === outcome.plans[0].parcels ? null : reach;
+      for (const [demand, one] of swaps) swaps.set(demand, { ...one, parcels: 0 });
+      if (level === null && !swaps.size && shown.result === base) listings = null;
+    }
     if (outcome?.plans.length && !now.fixed) {
       const { result } = pick(outcome.plans);
       if (!fits() || result.selectedTotal < shown.result.selectedTotal - EPSILON) show(result);
