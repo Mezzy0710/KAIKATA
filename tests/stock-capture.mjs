@@ -108,10 +108,10 @@ assert.equal(contentFetches, 0);
   assert.deepEqual(memory[KEY].week, before.week, "what stays is not changed");
   assert.equal(memory[KEY].sampleseller.offers.length, 3);
   // A write that fails deletes nothing.
-  const kept = structuredClone(memory[KEY]);
+  const kept = JSON.stringify(memory[KEY]);
   await assert.rejects(capture({ parser, mode: "page", pageUrl: url, html, fetchPage: forbiddenFetch, now: now + 30 * day,
     storage: { ...area, set: async () => { throw new Error("quota"); } } }), /quota/);
-  assert.deepEqual(memory[KEY], kept);
+  assert.equal(JSON.stringify(memory[KEY]), kept);
 }
 
 console.log("✓ stock-capture: manual page/full capture, merge, sequential walk, no automatic requests");
