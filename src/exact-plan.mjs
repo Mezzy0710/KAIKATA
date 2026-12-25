@@ -5,9 +5,9 @@
 // ran to its end, and the app prices every parcel of the solution exactly as the model did. Where it does not
 // (two Wizard results that contradict each other, a new price that needs another shipping method), the model
 // takes over the app's price for that kind of parcel and is solved again: maybe a better plan, no proof.
-import { optimizeCart, planProblem } from "./cart-optimizer.mjs?v=20261225m8";
-import { buildExactModel } from "./exact-model.mjs?v=20261225m8";
-import { listingKey } from "./plan-choices.mjs?v=20261225m8";
+import { optimizeCart, planProblem } from "./cart-optimizer.mjs?v=20261225m9";
+import { buildExactModel } from "./exact-model.mjs?v=20261225m9";
+import { listingKey } from "./plan-choices.mjs?v=20261225m9";
 
 const OPTIMAL = 7, INFEASIBLE = 8, FEASIBLE = 2; // HiGHS: model status, solution status
 const CORRECTIONS = 3;

@@ -3,19 +3,19 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225m8';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225m8';
-import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225m8';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225m9';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225m9';
+import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225m9';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
-import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225m8';
-import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225m8';
-import { cartStepModel, classifyCartRead, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225m8';
-import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225m8';
+import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225m9';
+import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225m9';
+import { cartStepModel, classifyCartRead, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225m9';
+import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225m9';
 import { __testing } from '../src/app.mjs';
-import { state, ui } from '../src/app-context.mjs?v=20261225m8';
+import { state, ui } from '../src/app-context.mjs?v=20261225m9';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225m8';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225m9';
 
 const { optimizeCart } = __testing;
 ui.render = () => {};

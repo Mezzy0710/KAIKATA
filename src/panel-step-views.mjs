@@ -1,25 +1,25 @@
 // Controller of the step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225m8';
-import { englishUrl } from './page-type.mjs?v=20261225m8';
-import { state } from './app-context.mjs?v=20261225m8';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225m8';
-import { createBuyCheck } from './panel-plan-buy.mjs?v=20261225m8';
-import { createCardStep } from './panel-step-cards.mjs?v=20261225m8';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225m8';
-import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225m8';
-import { createOfferSearch } from './offer-search.mjs?v=20261225m8';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225m8';
-import { normalizeSellerName } from './candidates.mjs?v=20261225m8';
-import { currentPlanChoices, currentRunPlan, finishPlan, planCaptures, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225m8';
-import { missingCards } from './missing-cards.mjs?v=20261225m8';
-import { createCartPress, pressRows } from './cart-press.mjs?v=20261225m8';
-import { confirmPress, pressQuestion } from './panel-press-confirm.mjs?v=20261225m8';
-import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225m8';
-import { createExactRunner } from './exact-runner.mjs?v=20261225m8';
-import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225m8';
-import { svgIcon } from './panel-icons.mjs?v=20261225m8';
-import { button, el } from './panel-view.mjs?v=20261225m8';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225m9';
+import { englishUrl } from './page-type.mjs?v=20261225m9';
+import { state } from './app-context.mjs?v=20261225m9';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225m9';
+import { createBuyCheck } from './panel-plan-buy.mjs?v=20261225m9';
+import { createCardStep } from './panel-step-cards.mjs?v=20261225m9';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225m9';
+import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225m9';
+import { createOfferSearch } from './offer-search.mjs?v=20261225m9';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225m9';
+import { normalizeSellerName } from './candidates.mjs?v=20261225m9';
+import { currentPlanChoices, currentRunPlan, finishPlan, planCaptures, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225m9';
+import { missingCards } from './missing-cards.mjs?v=20261225m9';
+import { createCartPress, pressRows } from './cart-press.mjs?v=20261225m9';
+import { confirmPress, pressQuestion } from './panel-press-confirm.mjs?v=20261225m9';
+import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225m9';
+import { createExactRunner } from './exact-runner.mjs?v=20261225m9';
+import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225m9';
+import { svgIcon } from './panel-icons.mjs?v=20261225m9';
+import { button, el } from './panel-view.mjs?v=20261225m9';
 import { announce, isShown, setDisabled } from './panel-a11y.mjs';
 
 const q = selector => document.querySelector(selector);
