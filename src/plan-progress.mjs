@@ -67,7 +67,7 @@ export function planProgress(plan, record) {
   return {
     state: done ? "done" : "open", message: "",
     // A Wizard plan starts outside the cart: has any of its own articles arrived?
-    inCart: rows.some((row) => !row.add && row.cart > 0),
+    inCart: rows.some((row) => !row.add && !plan.rows[row.index].leftOver && row.cart > 0),
     rows, unknown, totals
   };
 }

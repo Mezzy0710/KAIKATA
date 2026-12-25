@@ -30,6 +30,7 @@ export async function buildCurrentConfirmedPlan() {
   return {
     ok: true,
     plan: await buildConfirmedPlan(state.parsed, state.optimizationResult, {
+      leftOver: planHold()?.added,
       anyPrinting: anyPrintingListings(state.optimizationResult, state.activeDemandGroups, state.variantPreferences)
     })
   };

@@ -9,8 +9,10 @@
 //
 // Only cards that have an offer move; which copies are missing never changes here. Pure: the cost of
 // one seller's parcel is injected.
+import { copiesTooMany } from "./product-limit.mjs?v=20261225z4";
+
 const EPSILON = 0.005;
-const UNRESOLVED = 1e6; // unknown shipping: fewer such sellers always win, as in the ranking of the first pass
+const UNRESOLVED = 1e6; // unknown shipping, or a copy above the limit of a product: fewer always win, as in the ranking of the first pass
 const PATIENCE = 60; // steps without a new best
 const QUICK_PATIENCE = 20;
 const SELLER_PATIENCE = 12; // the same after leaving out or adding a whole seller
@@ -164,14 +166,14 @@ function createModel(groups, sellerCost, known) {
     const signature = `${key}|${copies}`;
     if (!signatures.has(signature)) signatures.set(signature, [hash(), hash()]);
     const [high, low] = signatures.get(signature);
-    return { offer, copies, article: String(offer.articleId ?? ""), seller: offer.sellerIndex, listing: listing.id, capacity: listing.capacity, price: copies * Number(offer.unitPrice || 0), high, low };
+    return { offer, copies, article: String(offer.articleId ?? ""), seller: offer.sellerIndex, listing: listing.id, capacity: listing.capacity, limited: offer.limitedProduct || "", price: copies * Number(offer.unitPrice || 0), high, low };
   };
   const wantedBy = new Map(); // listing → number of groups that can use it
   for (const group of groups) for (const offer of group.candidates || []) wantedBy.set(listingKey(offer), (wantedBy.get(listingKey(offer)) || 0) + 1);
   // Of a seller's stock listings that only this group can use, the cheapest is enough.
   const worthTrying = (group) => {
     const cheapest = new Map();
-    const alone = (offer) => offer.source === "candidate" && wantedBy.get(listingKey(offer)) === 1 && !known.has(`${offer.sellerIndex}:${offer.articleId}`);
+    const alone = (offer) => offer.source === "candidate" && !offer.limitedProduct && wantedBy.get(listingKey(offer)) === 1 && !known.has(`${offer.sellerIndex}:${offer.articleId}`);
     const candidates = group.candidates || [];
     for (const offer of candidates) {
       if (alone(offer) && !(cheapest.get(offer.sellerIndex)?.unitPrice <= offer.unitPrice)) cheapest.set(offer.sellerIndex, offer);
@@ -223,7 +225,10 @@ function searchFrom(model, start, { patience, budget, allowed = null }) {
     parcel.high = (parcel.high + option.high) >>> 0;
     parcel.low = (parcel.low + option.low) >>> 0;
   });
+  const counts = new Map(); // product with a limit → seller → copies
+  for (const option of current) if (option?.limited) count(option, 1);
   let total = 0;
+  for (const bySeller of counts.values()) total += UNRESOLVED * copiesTooMany([...bySeller.values()]);
   for (const [seller, parcel] of parcels) {
     parcel.cost = priced(seller, parcel.high, parcel.low, parcel.members.size, -1, null);
     total += parcel.cost;
@@ -258,6 +263,7 @@ function searchFrom(model, start, { patience, budget, allowed = null }) {
           const target = parcelOf(option.seller);
           change = leaving + option.price - target.cost + priced(option.seller, (target.high + option.high) >>> 0, (target.low + option.low) >>> 0, target.members.size + 1, -1, option);
         }
+        if (from.limited || option.limited) change += limitChange(from, option);
         if (blockedUntil[index] >= step && total + change >= best - EPSILON) continue;
         if (!move || change < move.change - 1e-9) move = { index, option, change };
       }
@@ -274,6 +280,23 @@ function searchFrom(model, start, { patience, budget, allowed = null }) {
   }
   return { total: best, options: bestOptions };
 
+  function count(option, sign) {
+    if (!counts.has(option.limited)) counts.set(option.limited, new Map());
+    const bySeller = counts.get(option.limited);
+    bySeller.set(option.seller, (bySeller.get(option.seller) || 0) + sign * option.copies);
+  }
+  // What a move does to the copies above the limit of a product.
+  function limitChange(from, option) {
+    if (from.limited === option.limited && from.seller === option.seller) return 0;
+    const over = () => [...new Set([from.limited, option.limited])].reduce((sum, product) => sum + (counts.has(product) ? copiesTooMany([...counts.get(product).values()]) : 0), 0);
+    const before = over();
+    if (from.limited) count(from, -1);
+    if (option.limited) count(option, 1);
+    const after = over();
+    if (from.limited) count(from, 1);
+    if (option.limited) count(option, -1);
+    return UNRESOLVED * (after - before);
+  }
   function apply(index, option) {
     const from = current[index];
     shift(from, -1);
@@ -285,6 +308,7 @@ function searchFrom(model, start, { patience, budget, allowed = null }) {
     }
     function shift(moved, sign) {
       used[moved.listing] += sign * moved.copies;
+      if (moved.limited) count(moved, sign);
       if (!parcels.has(moved.seller)) parcels.set(moved.seller, parcelOf(moved.seller));
       const parcel = parcels.get(moved.seller);
       if (sign > 0) parcel.members.add(index); else parcel.members.delete(index);

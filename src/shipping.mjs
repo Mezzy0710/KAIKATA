@@ -179,8 +179,9 @@ export function recordIsTracked(record) {
   return record?.tracked === true || record?.tracked === "tracked";
 }
 
-// Which methods pay 1 % and which 0.5 %. Cardmarket's help pages name no rate, so this comes from real
-// carts and Wizard results (September and December 2026):
+// Which methods pay 1 % and which 0.5 %. Cardmarket's fee table says "0,5% to 1% of the order's total article
+// value (depending on the selected shipping method)", rounded up to the next cent, so at least 0.01 €. It does not
+// say which method costs what. That comes from real carts and Wizard results (September and December 2026):
 //   1 %    every tracked letter, and the tracked parcels Cardmarket lists for orders up to 150 € (Italy
 //          "Posteminibox Exprès", 0.72 € on 71.85 €; Spain "Paq Light Internacional", 0.41 € on 41.00 €)
 //   0.5 %  the parcels listed up to 500 € or more (DHL Paket, Bpost Parcel, DPD, a 3 kg "registered" parcel)

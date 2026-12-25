@@ -45,8 +45,9 @@ function foundText(search, row, left) {
 // plan: the confirmed plan. progress: planProgress() of both records. checked: the cart page was read for this
 // plan. search: { index, state, … } of offer-search.mjs. countries: seller index → country.
 // summary: { total, saving, badge, shipments, shipmentsLabel } of the Plan screen, for the end.
+// parcels: dearerParcels() of plan-parcels.mjs, the shipments that cost more in the cart than planned.
 // declared: an older version was told that the adds are done.
-export function applyStepModel({ plan, progress, checked = false, search = null, countries = new Map(), summary = null, declared = false, finished = false, activePage = {}, cartUrl = '', busy = false, notice = null, editable = true } = {}) {
+export function applyStepModel({ plan, progress, checked = false, search = null, countries = new Map(), summary = null, declared = false, finished = false, parcels = [], activePage = {}, cartUrl = '', busy = false, notice = null, editable = true } = {}) {
   if (!plan || !progress) return { mode: 'none', alerts: [], primary: { label: 'Open your cart', action: 'open-cart', disabled: true, note: 'Use a plan first' } };
   const alerts = notice ? [notice] : [], onCart = activePage.type === 'cart', wizard = plan.source === 'wizard-capture';
   const readCart = (extra = {}) => ({ label: busy ? 'Reading…' : 'Read cart again', action: 'check-cart', disabled: busy, note: '', outline: true, ...extra });
@@ -55,8 +56,12 @@ export function applyStepModel({ plan, progress, checked = false, search = null,
     alerts.push({ tone: 'danger', strong: 'The cart page could not be read.', text: `${progress.message} Nothing was checked. Reload the cart page and read it again.` });
     return { mode: 'unreadable', alerts, primary: onCart ? readCart() : openCart('Open your cart') };
   }
+  const dearer = parcels.length ? {
+    lines: parcels.map(one => ({ title: `Shipping from ${one.sellerName} is ${panelMoney(one.difference)} dearer than planned.`, text: `Your cart: ${panelMoney(one.real)}${one.method ? ` (${one.method})` : ''}, with the trustee fee. The plan: ${panelMoney(one.planned)}.` })),
+    again: editable, disabled: busy
+  } : null;
   if (progress.state === 'done' && checked) {
-    return { mode: 'done', alerts, summary, primary: { label: 'Check out on Cardmarket', action: 'check-out', disabled: false, note: 'You pay there, not here', glyph: 'ext' } };
+    return { mode: 'done', alerts, summary, dearer, primary: { label: 'Check out on Cardmarket', action: 'check-out', disabled: false, note: 'You pay there, not here', glyph: 'ext' } };
   }
   if (finished) alerts.push({ tone: 'info', strong: 'You finished this plan.', text: 'Your cart has changed since then.' });
 
@@ -112,11 +117,11 @@ export function applyStepModel({ plan, progress, checked = false, search = null,
 
   const note = (row, text) => ({ name: row.cardName, meta: [row.sellerName, row.condition].filter(Boolean).join(', '), text });
   const model = {
-    mode: 'open', alerts, left: open.length, done: all.length - open.length,
+    mode: 'open', alerts, dearer, left: open.length, done: all.length - open.length,
     labels: removed.length || !wizard ? [open.length === 1 ? 'change left' : 'changes left', 'done'] : [open.length === 1 ? 'card to add' : 'cards to add', 'in your cart'],
     groups,
     // Cards of the Wizard result the plan buys elsewhere. Of several copies the plan keeps, one leaves later.
-    untick: waitsForWizard ? rows.filter(row => row.decision !== 'add' && !seen(row).keep).map(row => note({ ...row, sellerName: seen(row).sellerName }, count(Number(row.quantity) || 1, 'copy', 'copies'))) : [],
+    untick: waitsForWizard ? rows.filter(row => row.decision !== 'add' && !row.leftOver && !seen(row).keep).map(row => note({ ...row, sellerName: seen(row).sellerName }, count(Number(row.quantity) || 1, 'copy', 'copies'))) : [],
     review: progress.rows.filter(row => row.state === 'review').map(row => note(row, 'Check it')),
     // The same card, but not the printing the plan buys: said by name, or it looks like a card KAIKATA missed.
     versions: progress.unknown.filter(row => row.otherPrinting).map(row => ({ ...note(row, count(row.cart, 'copy', 'copies')), printing: row.otherPrinting.printing, planned: printingOf(plan.rows[row.otherPrinting.row]) })),
@@ -177,6 +182,15 @@ const heading = (title, hint) => el('h3', 'p-group', title, el('span', '', hint)
 const notes = (title, hint, rows) => rows.length > 0 && el('div', 'p-stack', heading(title, hint),
   el('div', 'list', ...rows.map(row => el('div', 'item', el('span', 'p-min', el('span', '', row.name), el('span', 'meta p-block', row.meta)), el('span', 'end p-hint', row.text)))));
 
+// The real price of a parcel is only known once its cards are in the cart.
+const dearerNode = (dearer, run) => {
+  if (!dearer) return false;
+  const again = dearer.again && button('btn btn-outline', 'Plan again with the real price', () => run('plan-real'), 'apply-plan-real');
+  if (again) again.disabled = dearer.disabled;
+  return el('div', 'p-stack', ...dearer.lines.map(line => alertBox('warning', line.title, line.text)), again,
+    again && el('p', 'p-hint', 'Cards in your cart stay, unless buying those of this shipment elsewhere saves more than €0.50.'));
+};
+
 export function drawApplyStep(root, model, run) {
   // Cards reach the cart on Cardmarket's pages; here the count is said when it changes.
   announceSummary(root, model.mode === 'done' ? 'Your cart matches the plan' : model.mode === 'open' ? `${model.done} of ${model.left + model.done} done` : '');
@@ -187,7 +201,7 @@ export function drawApplyStep(root, model, run) {
     if (model.mode === 'done') {
       const { total, saving, badge, shipments, shipmentsLabel } = model.summary, tone = { good: 'p-save', warn: 'p-doubt' }[saving.tone] || 'p-plain';
       const title = el('div', 'a-finished', el('span', '', svgIcon('check', 'large')), el('h3', '', 'Your cart matches the plan'));
-      return [...alerts, title, keyNumber({
+      return [...alerts, title, dearerNode(model.dearer, run), keyNumber({
         value: total, side: shipments, label: [saving.text && el('strong', tone, saving.text), badge?.text === 'Estimate' && el('span', '', 'estimate')].filter(Boolean),
         sideLabel: [shipmentsLabel.text, shipmentsLabel.fewer && el('strong', 'p-save', shipmentsLabel.fewer)].filter(Boolean)
       })];
@@ -198,7 +212,7 @@ export function drawApplyStep(root, model, run) {
     bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', 'Cards done');
     bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100'); bar.setAttribute('aria-valuenow', String(percent)); bar.setAttribute('aria-valuetext', `${model.done} of ${total} done`);
     return [
-      ...alerts,
+      ...alerts, dearerNode(model.dearer, run),
       el('div', 'p-stack a-top', keyNumber({ value: String(model.left), label: model.labels[0], side: model.done, sideLabel: model.labels[1], sideIcon: 'check' }), bar),
       model.untick.length > 0 && el('div', 'p-stack', alertBox('info', `Untick ${count(model.untick.length, 'card')} in the Wizard result first.`, 'Your plan buys them elsewhere, or not at all.'),
         el('div', 'list', ...model.untick.map(row => el('div', 'item', el('span', 'p-min', el('span', '', row.name), el('span', 'meta p-block', row.meta)), el('span', 'end p-hint', row.text))))),

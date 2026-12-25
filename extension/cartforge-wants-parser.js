@@ -240,6 +240,11 @@
     return Number(count) === 0 && parseEuro(amount[1]) === 0;
   }
 
+  // Some sellers ship nothing untracked. Other tools read that from a sign beside the price; none of the saved
+  // pages has one, so only its words count, and a row without them says nothing.
+  const showsTrackedOnly = (row) => findAll(row, hasClass("price-container")).some((prices) => findAll(prices, (node) => Object.entries(node.attrs || {})
+    .some(([name, value]) => /^(title|aria-label|data-(bs-)?(original-)?title)$/.test(name) && /tracked shipping/i.test(value) && !/untracked shipping/i.test(value))).length > 0);
+
   function parseRow(row, context) {
     const idArticle = String(row.attrs.id || "").replace(/^stockRow/, "");
     const info = find(row, hasClass("col-sellerProductInfo")) || row;
@@ -271,6 +276,7 @@
     return {
       ...(productId ? { productId } : {}),
       // Preserve the legacy quantity fallback, but never certify it for watch rules.
+      ...(showsTrackedOnly(row) ? { trackedOnly: true } : {}),
       ...(!/^[1-9]\d*$/.test(stockText) ? { stockUnknown: true } : {}),
       idArticle,
       sellerName: context.sellerName,

@@ -9,6 +9,8 @@
 // splitCopies: every demand as unit slots. cart-optimizer.mjs searches with atomic demands first and
 // then with these, so copies are split across listings only where that lowers the total.
 // allows(offer, demandIndex) leaves offers out (plan-choices.mjs).
+import { limitedProducts } from "./product-limit.mjs?v=20261225z4";
+
 export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantPreferences, makeVariantKey, allows = null, splitCopies = false }) {
   const groups = [];
   const demands = [];
@@ -31,6 +33,9 @@ export function buildDemandGroups(offerGroups, { desiredQuantityByCard, variantP
     }
     return row;
   });
+  // A product this order could buy more often than Cardmarket allows: the search and the exact calculation count its copies.
+  const limited = limitedProducts(prepared.map(({ eligibleOffers }, index) => ({ copies: desiredQuantityByCard[offerGroups[index].cardName] ?? 1, offers: eligibleOffers })).filter(({ copies }) => copies > 0));
+  if (limited.size) for (const row of prepared) row.eligibleOffers = row.eligibleOffers.map((offer) => (limited.has(String(offer.productId || "")) ? { ...offer, limitedProduct: String(offer.productId) } : offer));
 
   for (const [demandIndex, sourceGroup] of offerGroups.entries()) {
     const desiredQuantity = desiredQuantityByCard[sourceGroup.cardName] ?? 1;

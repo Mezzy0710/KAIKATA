@@ -95,6 +95,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     'show-again': () => show(search.current?.index),
     'plan-without': () => controls.planWithout(search.current.index, search.current.state === 'sold' ? 'sold' : 'changed'),
     // The cart page, not the checkout: that step is the user's.
+    'plan-real': () => controls.planWithRealCosts(),
     'check-out': () => { controls.planDone(); return open(controls.cartUrl()); },
     'check-cart': () => controls.checkCart(),
     'new-plan': () => controls.planOpenCart(),
@@ -175,7 +176,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
   }
 
   function draw(open, reviewing) {
-    const { activePage, cartReadAt, offerGroups, accepted, planCurrent, storedPlan, progress, planBusy, planBlocked, finished, checked, declared } = context();
+    const { activePage, cartReadAt, offerGroups, accepted, planCurrent, storedPlan, progress, planBusy, planBlocked, finished, checked, declared, parcels } = context();
     const common = { parsed: state.parsed, activePage, cartUrl: state.cardmarketCartUrl, editable: !reviewing };
     let model = null;
     planOpen = open === 'plan';
@@ -198,7 +199,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
       q('#recommendationSection').hidden = reviewing || !model.unresolved || model.primary.action === '';
     } else if (open === 'apply') {
       const result = state.optimizationResult, current = search.current?.sessionId === storedPlan?.optimizationSessionId ? search.current : null;
-      model = applyStepModel({ ...common, plan: storedPlan, progress, checked, declared, finished, busy, notice: views.notice, search: current, countries: planCountries(storedPlan),
+      model = applyStepModel({ ...common, parcels, plan: storedPlan, progress, checked, declared, finished, busy, notice: views.notice, search: current, countries: planCountries(storedPlan),
         summary: result && endOf(planStepModel({ parsed: state.parsed, result, check: stock.model(false) })) });
       drawApplyStep(q('#panelApplyView'), model, run);
     }

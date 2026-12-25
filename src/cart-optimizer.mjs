@@ -13,6 +13,7 @@ import {
   scoreSelection,
   MAX_OPTIMIZATION_ITERATIONS
 } from "./optimizer-search.mjs?v=20261225z4";
+import { COPIES_FROM_SEVERAL_SELLERS, limitExcess, withinLimit } from "./product-limit.mjs?v=20261225z4";
 import { currentTotalToday, estimateCurrentTotal } from "./seller-cost.mjs?v=20261225z4";
 
 // What a plan is chosen from: the demands with the offers each may use, and every seller's shipping rows:
@@ -52,6 +53,12 @@ export function optimizeCart(sellers, offerGroups, { allows = null, quick = fals
   if (!picks && !quick && demands.some(({ mode, desiredQuantity, group }) => mode === "single" && desiredQuantity > 1 && eligibleByDemand.get(group.demandId).length > 1)) {
     const slots = buildDemandGroups(offerGroups, { ...demandOptions, splitCopies: true }).groups;
     optimization = splitWhereCheaper(optimization, slots, sellers, sellerShippingRecords, { costs });
+  }
+  // More copies of a product than Cardmarket takes from several sellers never reach a plan: the rest is missing.
+  const overLimit = limitExcess(optimization.selectedOffers);
+  if (overLimit) {
+    const selectedOffers = withinLimit(optimization.selectedOffers);
+    optimization = { ...optimization, selectedOffers, score: scoreSelection(selectedOffers, sellers, sellerShippingRecords) };
   }
   const allocatedByDemand = new Map();
   optimization.selectedOffers.forEach((offer) => {
@@ -113,6 +120,10 @@ export function optimizeCart(sellers, offerGroups, { allows = null, quick = fals
       const label = group.wantRow ? `Wants row ${group.wantRow} (${group.displayCardName || group.cardName})` : (group.displayCardName || group.cardName);
       warnings.push(`⚠️ ${label}: ${group.allocatedQuantity} of ${group.desiredQuantity} requested copies allocated; ${group.missingQuantity} missing.`);
     });
+  }
+
+  if (overLimit) {
+    warnings.push(`${overLimit} ${overLimit === 1 ? "copy" : "copies"} left out: Cardmarket takes at most ${COPIES_FROM_SEVERAL_SELLERS} copies of one printing from different sellers.`);
   }
 
   if (!shippingRecords.length) {
@@ -193,6 +204,7 @@ export function optimizeCart(sellers, offerGroups, { allows = null, quick = fals
     comparisonIncomplete,
     estimated,
     partialPlan,
+    overLimit,
     unknownTrustee: unknownTrusteeSellers.length > 0,
     usedSellers,
     droppedSellers,

@@ -15,7 +15,7 @@
 // row keeps `cartQuantity` and, after a price change, `cartUnitPrice`; copies above cartQuantity
 // become an "add" of their own after the optimization (splitCartAdditions). A cart article that is
 // missing from the stock is left alone: a page does not prove that it was sold.
-import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261225z4";
+import { conditionRank, isReadableOffer, shipsTrackedOnly } from "./offer-check.mjs?v=20261225z4";
 import { versionOf } from "./offer-groups.mjs?v=20261225z4";
 
 const PRICE_EPSILON = 0.005;
@@ -74,6 +74,8 @@ export function mergeCandidateOffers({
       sellers.push(newCandidateSeller(capture));
       sellerIndexByName.set(nameKey, sellerIndex);
       stats.newSellers += 1;
+    } else if (shipsTrackedOnly(capture)) {
+      sellers[sellerIndex] = { ...sellers[sellerIndex], ...(capture.wizardShipments ? { wizardShipments: capture.wizardShipments } : {}), trackedOnly: true };
     } else if (capture.wizardShipments) {
       sellers[sellerIndex] = { ...sellers[sellerIndex], wizardShipments: capture.wizardShipments };
     }
@@ -415,6 +417,7 @@ function newCandidateSeller(capture) {
     countryInference: { country: country || "Unknown", ambiguous: false, source: "capture" },
     observedShipping: null,
     ...(capture.wizardShipments ? { wizardShipments: capture.wizardShipments } : {}),
+    ...(shipsTrackedOnly(capture) ? { trackedOnly: true } : {}),
     // A manual fix from the unresolved-shipping form is stored on the capture entry.
     shippingCostOverride: Number.isFinite(capture.shippingCostOverride) ? capture.shippingCostOverride : null,
     items: [],

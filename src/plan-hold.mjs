@@ -2,12 +2,14 @@
 //
 // A hold says what the new plan must keep (`kept`: copies in the cart, per demand and listing) and which
 // listings have no more to give (`limits`: an offer that was sold, or a cart row the user removed).
+//   `parcels` holds what the cart page said a parcel costs (plan-parcels.mjs).
 //   planBase()       which listings a confirmed plan buys
 //   buildHold()      from the plan that is being left and what the cart holds of it
 //   applyHold()      the offers of a run with those facts; splitHeld() turns them into demands for the optimizer:
 //                    one that can only be filled by the held listing, and one for the copies still open
 //   carryProgress()  the two progress records of the new plan, so that nothing is asked for twice
 import { normalizeSellerName as nameKey } from './candidates.mjs?v=20261225z4';
+import { sameArticles, withRealParcels } from './plan-parcels.mjs?v=20261225z4';
 
 const whole = value => Math.max(0, Math.trunc(Number(value)) || 0);
 const articleOf = offer => String(offer.articleId || offer.stockArticleId || '');
@@ -31,18 +33,19 @@ export function planBase(sessionId, result, { sellers = [], offerGroups = [] }) 
 
 // plan: the confirmed plan. progress: planProgress() of what is in the cart now. base: planBase() of that plan. previous: the hold that plan was made with.
 // without: index of the plan row to leave out, why: its reason in the panel ("sold" or "changed").
+// parcels: real prices of parcels in the cart. free: sellers whose cards may move elsewhere, although they are in the cart.
 // all: keep everything that is in the cart; otherwise a plan made from a cart keeps only what was added.
-export function buildHold({ plan, progress, base: { allocations = [], groups = [], sellers = {} } = {}, previous = null, without = null, why = 'sold', all = true, at = new Date().toISOString() }) {
+export function buildHold({ plan, progress, base: { allocations = [], groups = [], sellers = {} } = {}, previous = null, without = null, why = 'sold', all = true, parcels = [], free = [], at = new Date().toISOString() }) {
   const wizard = plan.source === 'wizard-capture';
   const rows = plan.rows.map((row, index) => ({ row, ...progress.rows[index] }));
   const ofListing = offer => rows.filter(({ row }) => row.sellerIndex === offer.sellerIndex
     && (row.decision === 'add' ? row.articleId !== '' && String(row.articleId) === articleOf(offer) : row.itemIndex === offer.itemIndex));
   const sum = (list, read) => list.reduce((total, one) => total + read(one), 0);
 
-  const left = new Map(), kept = [];
+  const left = new Map(), kept = [], movable = new Set(free.map(nameKey));
   for (const { demandIndex, sellerIndex, itemIndex, quantity } of allocations) {
     const offer = groups[demandIndex]?.offers.find(one => one.sellerIndex === sellerIndex && one.itemIndex === itemIndex);
-    if (!offer) continue;
+    if (!offer || movable.has(nameKey(entryOf(offer, sellers).sellerName))) continue;
     const key = listingKey(offer);
     if (!left.has(key)) left.set(key, sum(ofListing(offer), one => (one.add || wizard || all ? Math.min(one.cart, one.keep) : 0)));
     const copies = Math.min(quantity, left.get(key));
@@ -54,7 +57,7 @@ export function buildHold({ plan, progress, base: { allocations = [], groups = [
   const limits = [];
   const limit = (offer, quantity, reason) => limits.push({ ...entryOf(offer, sellers), quantity, reason });
   // Copies the user took out of the cart are not there to be kept again.
-  if (!wizard) for (const one of rows) if (!one.add && one.removed) limit(one.row, one.cart, '');
+  if (!wizard) for (const one of rows) if (!one.add && !one.row.leftOver && one.removed) limit(one.row, one.cart, '');
   if (without !== null && rows[without]) {
     const { row } = rows[without];
     const offer = groups.flatMap(group => group.offers).find(one => one.sellerIndex === row.sellerIndex
@@ -63,11 +66,13 @@ export function buildHold({ plan, progress, base: { allocations = [], groups = [
   }
   const same = (a, b) => isListing(a, b, b.sellerName);
   const older = (previous?.limits || []).filter(entry => !limits.some(one => same(entry, one)));
-  if (!kept.length && !limits.length && !older.length) return null;
+  const known = [...parcels, ...(previous?.parcels || []).filter(old => !parcels.some(one => nameKey(one.sellerName) === nameKey(old.sellerName) && sameArticles(one.articles, old.articles)))];
+  if (!kept.length && !limits.length && !older.length && !known.length) return null;
   return {
-    at, kept, limits: [...older, ...limits],
-    inCart: rows.filter(one => !one.add && one.cart).map(one => ({ sellerIndex: one.row.sellerIndex, itemIndex: one.row.itemIndex, quantity: one.cart })),
-    added: rows.filter(one => one.add && one.cart).map(one => ({ sellerName: one.sellerName, articleId: String(one.row.articleId || ''), quantity: one.cart }))
+    at, kept, limits: [...older, ...limits], ...(known.length ? { parcels: known } : {}),
+    inCart: rows.filter(one => !one.add && !one.row.leftOver && one.cart).map(one => ({ sellerIndex: one.row.sellerIndex, itemIndex: one.row.itemIndex, quantity: one.cart })),
+    // `row`: if the next plan drops the card again, that plan has to name it as one to remove.
+    added: rows.filter(one => (one.add || one.row.leftOver) && one.cart).map(one => ({ sellerName: one.sellerName, articleId: String(one.row.articleId || ''), quantity: one.cart, row: one.row }))
   };
 }
 
@@ -114,7 +119,7 @@ export function applyHold({ sellers, offerGroups, wanted = {}, hold }) {
     const own = Number.isInteger(offer.itemIndex) && offer.cartQuantity === undefined ? { cartQuantity: whole(allSellers[offer.sellerIndex]?.items?.[offer.itemIndex]?.quantity) } : {};
     return { ...offer, ...own, quantity: need };
   });
-  return { sellers: allSellers, offerGroups: groups, held };
+  return { sellers: withRealParcels(allSellers, hold.parcels), offerGroups: groups, held };
 }
 
 // Demands for the optimizer. origin[index]: the group of offerGroups each one belongs to.
@@ -150,7 +155,7 @@ export function carryProgress(plan, hold) {
   const stamp = { updatedAt: hold.at };
   const rows = plan.rows.flatMap((row, index) => {
     const add = row.decision === 'add';
-    const found = add ? hold.added.find(one => one.articleId !== '' && one.articleId === String(row.articleId) && nameKey(one.sellerName) === nameKey(row.sellerDisplayName))
+    const found = add || row.leftOver ? hold.added.find(one => one.articleId !== '' && one.articleId === String(row.articleId) && nameKey(one.sellerName) === nameKey(row.sellerDisplayName))
       : hold.inCart.find(one => one.sellerIndex === row.sellerIndex && one.itemIndex === row.itemIndex);
     const quantity = add ? Math.min(whole(found?.quantity), whole(row.addQuantity || row.selectedQuantity)) : whole(found?.quantity);
     if (!quantity) return [];
