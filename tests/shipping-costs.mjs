@@ -252,6 +252,19 @@ assert.equal(recordIsRegistered({ raw: { isRegistered: true } }), true);
 assert.equal(recordIsRegistered({ raw: { isRegistered: false } }), false);
 assert.equal(recordIsRegistered({ raw: { registered_mail: "true" } }), true);
 
+// The fee is rounded up to the cent exactly (audit of 25 Dec 2026): 28.00 € at 1 % is 0.28 €, not
+// 0.29 €, and 112.00 € at 0.5 % is 0.56 €. Every article value from 25.00 € to 2000.00 €, both rates.
+for (const [value, isRegistered, expected] of [[28, true, 0.28], [55, true, 0.55], [110, true, 1.1], [112, false, 0.56], [25.01, true, 0.26], [25.01, false, 0.13]]) {
+  assert.equal(calculateTrusteeFee({ articleValue: value, tracked: true, isRegistered }).fee, expected, `${value} € ${isRegistered ? "1 %" : "0.5 %"}`);
+}
+for (let cents = 2500; cents <= 200000; cents += 1) {
+  for (const [isRegistered, perTenThousand] of [[true, 100], [false, 50]]) {
+    const whole = Math.floor(cents * perTenThousand / 10000), exact = cents * perTenThousand % 10000 === 0 ? whole : whole + 1;
+    const fee = calculateTrusteeFee({ articleValue: cents / 100, tracked: true, isRegistered }).fee;
+    if (Math.round(fee * 100) !== exact) assert.fail(`${cents / 100} € at ${perTenThousand / 100} %: ${fee}, expected ${exact / 100}`);
+  }
+}
+
 console.log(JSON.stringify({
   italyAtThreshold: {
     method: italyAtThreshold.method,

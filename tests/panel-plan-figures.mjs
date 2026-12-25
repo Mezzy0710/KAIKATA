@@ -1,6 +1,6 @@
 // The figure beside a swap against what the total then does, for many swaps in a row.
 import assert from "node:assert/strict";
-import { changeText } from "../src/panel-plan-choices.mjs?v=20261225y4";
+import { changeText } from "../src/panel-plan-choices.mjs?v=20261225z1";
 import { state, suite } from "./helpers/december.mjs";
 import { copies, panel, ready, september, stocked, total } from "./helpers/plan-choices.mjs";
 

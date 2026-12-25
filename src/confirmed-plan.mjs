@@ -90,6 +90,8 @@ export async function buildConfirmedPlan(parsed, optimizationResult, options = {
           rowId: item.id || "",
           sellerId: seller.sellerId || "",
           sellerIndex,
+          // "Show" and the seller's page find a kept card by its seller's name, like an added one.
+          sellerDisplayName: seller.sellerName || `Seller ${sellerIndex + 1}`,
           itemIndex,
           articleId: item.articleId || "",
           productId: item.productId || "",

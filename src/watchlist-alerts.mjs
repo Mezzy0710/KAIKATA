@@ -7,6 +7,10 @@ import { createWatchlistStore } from "./watchlist.mjs";
 export const ALERTS_KEY = "kaikataWatchAlertsV1";
 export const OFFERS_KEY = "cartforgeCandidatesV1";
 const DAY = 86400000;
+// A guide day counts until the next one can be there: Cardmarket makes the file at about 02:45
+// Berlin, the public price files hold it from about 12:40, so in the morning the newest day is
+// up to 34 hours old. With 24 hours a panel opened only in the morning never raised an alert.
+export const GUIDE_ALERT_MAX_AGE_MS = 36 * 3600000;
 const initial = () => ({ schemaVersion: 1, enabled: false, muted: [], history: [], crossings: {} });
 
 function observations(entries, guide, captures, now) {
@@ -14,10 +18,12 @@ function observations(entries, guide, captures, now) {
   if (guide?.schemaVersion === 1 && cacheProducts(guide).length > 0) {
     const signals = evaluateWatchlistSignals(entries, {
       cache: guide, lookup: createPriceGuideLookup(guide), freshness: "fresh"
-    }, { now });
+    }, { now, maxAgeMs: GUIDE_ALERT_MAX_AGE_MS });
     for (const signal of signals.entries) {
       for (const metric of signal.metrics) {
-        if (!Number.isSafeInteger(metric.valueCents) || metric.valueCents <= 0) continue;
+        // Only a price somebody sells at: the trend can lie far below the lowest offer, and the
+        // Watchlist row counts the lowest offer alone.
+        if (metric.metric !== "low" || !Number.isSafeInteger(metric.valueCents) || metric.valueCents <= 0) continue;
         events.push({ ruleId: signal.entryId, kind: "guide", metric: metric.metric,
           unitCents: metric.valueCents, observedAt: Date.parse(signal.guideDate) });
       }
@@ -54,7 +60,7 @@ export function updateAlerts(state, entries, guide, captures, now) {
     const key = JSON.stringify([rule.id, event.kind, event.metric ?? event.articleId]);
     const prior = crossings[key];
     if (!Number.isFinite(event.observedAt) || event.observedAt > now ||
-        now - event.observedAt >= DAY || prior?.observedAt >= event.observedAt) continue;
+        now - event.observedAt >= (event.kind === 'guide' ? GUIDE_ALERT_MAX_AGE_MS : DAY) || prior?.observedAt >= event.observedAt) continue;
     const below = event.unitCents <= rule.targetCents;
     crossings[key] = { ruleId: rule.id, observedAt: event.observedAt, below, unitCents: event.unitCents, settings: settingsOf(rule) };
     if (!below || prior?.below || muted.includes(rule.id)) continue;

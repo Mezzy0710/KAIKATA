@@ -37,7 +37,15 @@ assert.equal(candidateContext.stats.excludedByDemand, 1, 'a mismatched exact pri
 assert.equal(candidateContext.offerGroups[0].offers.at(-1).productId, '101');
 
 result = adaptSelectedWants({ capture: { wants: [want({ quantity: null, foil: null })], warnings: [] }, offerGroups: base });
-assert.equal(result.groups.length, 0, 'invalid quantities block the demand');
+assert.equal(result.groups.filter(group => group.wantId).length, 0, 'invalid quantities block the demand');
+// The row is named for review, but its card stays in the plan as the cart has it: leaving it out
+// would count its price as a saving.
+assert.deepEqual(result.groups.map(group => [group.cardName, group.notOnList, group.offers.length]), [['Island', true, 2]], 'the cart keeps the card of a row that cannot be used');
+assert.equal(result.desiredQuantityByCard.Island, base[0].requiredQuantity);
+{
+  const two = adaptSelectedWants({ capture: { wants: [want({ quantity: null }), want({ idWant: 'w2', row: 2 })], warnings: [] }, offerGroups: base });
+  assert.deepEqual(two.groups.map(group => group.wantId), ['w2'], 'a second, usable row for the same card is the demand; nothing is counted twice');
+}
 assert.ok(result.ambiguities[0].reasons.some(reason => /quantity/.test(reason)));
 
 // The wants list has condition codes, offers have full names (or codes).
@@ -55,7 +63,17 @@ assert.equal(eligible({ expansion: 'Alpha' }, { setName: '' }), true);
 assert.equal(eligible({}, { productId: '202' }), false, 'another printing stays out');
 assert.equal(eligible({}, { productId: '' }), false, 'without an ID the printing is unknown');
 
-const unknown = [{ cardName: 'Island', offers: [offer({ language: '', condition: '', foil: null, signed: null, altered: null, extras: [] })] }];
+// A seller page read with no special marks on the offer (extras: []) shows it is neither signed nor altered.
+{
+  const plain = { ...fetched, idArticle: '78', extras: [] };
+  delete plain.signed; delete plain.altered;
+  const row = adaptSelectedWants({ capture: { data: { wants: [want()], warnings: [] } }, offerGroups: base }).groups[0].selectedWant;
+  assert.equal(candidateOfferEligible({ want: row, offer: plain }), true, 'a plain stock offer passes "signed: no" and "altered: no"');
+  assert.equal(candidateOfferEligible({ want: row, offer: { ...plain, extras: ['Signed'] } }), false, 'a signed one does not');
+  assert.equal(candidateOfferEligible({ want: row, offer: { ...plain, extras: null } }), false, 'extras that were not read stay unknown');
+}
+
+const unknown = [{ cardName: 'Island', offers: [offer({ language: '', condition: '', foil: null, signed: null, altered: null, extras: null })] }];
 result = adaptSelectedWants({ capture: { wants: [want()], warnings: [] }, offerGroups: unknown });
 assert.equal(result.groups[0].offers.length, 0, 'unknown fields never pass silently');
 assert.ok(result.ambiguities[0].reasons.length >= 4);
@@ -66,7 +84,8 @@ assert.equal(result.ambiguities.length, 0);
 result = adaptSelectedWants({ capture: { wants: [want({ productPath: null })], warnings: [] }, offerGroups: [
   { cardName: 'Island (V.1)', offers: [offer()] }, { cardName: 'Island (V.2)', offers: [offer({ productId: '202' })] }
 ] });
-assert.equal(result.groups.length, 0);
+assert.equal(result.groups.filter(group => group.wantId).length, 0);
+assert.deepEqual(result.groups.map(group => group.notOnList), [true, true], 'both versions stay as the cart has them');
 assert.match(result.ambiguities[0].reasons.join(' '), /printing rule/);
 
 const wizard = wizardCaptureToCartPayload({ sourceUrl: 'https://cardmarket.test/wizard', data: {

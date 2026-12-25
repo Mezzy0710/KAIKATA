@@ -1,9 +1,9 @@
 // The Apply screen: the pure model (order, states, next press), the two progress records behind it, the
 // search for an offer on the seller's page, and the DOM on a tiny fake document.
 import assert from "node:assert/strict";
-import { applyStepModel, drawApplyStep, wizardAddress } from "../src/panel-step-apply.mjs?v=20261225y4";
-import { cartRecord, correctedAdditions, planProgress } from "../src/plan-progress.mjs?v=20261225y4";
-import { createOfferSearch, judgeOffer } from "../src/offer-search.mjs?v=20261225y4";
+import { applyStepModel, drawApplyStep, wizardAddress } from "../src/panel-step-apply.mjs?v=20261225z1";
+import { cartRecord, correctedAdditions, planProgress } from "../src/plan-progress.mjs?v=20261225z1";
+import { createOfferSearch, judgeOffer } from "../src/offer-search.mjs?v=20261225z1";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const sellers = [{ sellerIndex: 0, sellerDisplayName: "Seller01", decision: "keep" }, { sellerIndex: 1, sellerDisplayName: "Seller02", decision: "keep" },
@@ -218,5 +218,39 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
   await root.querySelectorAll("button").find((node) => /new plan/.test(node.text)).fire("click");
   assert.equal(calls.pop()[0], "new-plan");
   for (const one of [applyStepModel({}), model(cartPlan, null, seen([], 1, { status: "unreadable", message: "x" }), page("cart"))]) assert.ok(drawn(one).text.length > 10);
+}
+
+// ── "Show" on a kept card of a plan built by buildConfirmedPlan (audit of 25 Dec 2026) ─────
+// The rows above are made by hand. A real plan's kept rows had no seller name, so "Show" opened
+// /Users/undefined/Offers/Singles and the seller's page answered "wrong page".
+{
+  const { SOURCES, state, plain, optimizeCart, buildOfferGroups } = await import("./helpers/december.mjs");
+  const { buildConfirmedPlan } = await import("../src/confirmed-plan.mjs?v=20261225z1");
+  for (const [source, load] of SOURCES) {
+    load();
+    const plan = plain(await buildConfirmedPlan(state.parsed, optimizeCart(state.parsed.sellers, buildOfferGroups(state.parsed.sellers)), { confirmedAt: "2026-12-25T00:00:00Z" }));
+    const index = plan.rows.findIndex((row) => row.decision === "selected");
+    const seller = plan.sellers.find((one) => one.sellerIndex === plan.rows[index].sellerIndex).sellerDisplayName;
+    assert.ok(plan.rows.every((row) => row.sellerDisplayName === plan.sellers.find((one) => one.sellerIndex === row.sellerIndex).sellerDisplayName), `${source}: every row names its seller`);
+    // Everything the plan keeps is in the cart, except that one card.
+    const record = { schemaVersion: 1, sessionId: plan.optimizationSessionId, status: "ok", message: "", rows: plan.rows.flatMap((row, i) => (i !== index && row.selectedQuantity ? [{ row: i, quantity: row.selectedQuantity }] : [])) };
+    const next = applyStepModel({ plan, progress: planProgress(plan, record), checked: true, activePage: { type: "other" } }).primary;
+    assert.deepEqual([next.action, next.index], ["show", index], source);
+    const opened = [], asked = [];
+    const search = createOfferSearch({ redraw() {}, host: { openPage: async (url) => { opened.push(url); return { ok: true, tabId: 1 }; }, findOffer: async (_tab, message) => { asked.push(message); return { ok: true, offer: null, pages: 1, cartCopies: 0 }; } } });
+    await search.show({ ...plan.rows[index], index }, { sessionId: plan.optimizationSessionId, inCart: 0, left: 1, copies: 0 });
+    assert.ok(opened.length > 0 && opened.every((url) => url.includes(`/Users/${encodeURIComponent(seller)}/Offers/Singles?`)), `${source}: ${opened[0]}`);
+    assert.ok(asked.every((message) => message.sellerName === seller), `${source}: seller sent to the page`);
+  }
+}
+
+// ── One copy too many of the card shown last, another card still to add (audit of 25 Dec 2026) ──
+// The next press was "Show" for the card to remove, on its seller's page, and never moved on.
+{
+  const add = (articleId, cardName, sellerIndex) => ({ sellerIndex, sellerDisplayName: `S${sellerIndex}`, itemIndex: null, articleId, cardName, quantity: 0, selectedQuantity: 1, addQuantity: 1, unitPrice: 1, decision: "add" });
+  const plan = { optimizationSessionId: "s", source: "", sellers: [0, 1].map((sellerIndex) => ({ sellerIndex, sellerDisplayName: `S${sellerIndex}`, decision: "keep" })), rows: [add("1", "Sol Ring", 0), add("2", "Island", 1)] };
+  const check = { schemaVersion: 1, sessionId: "s", status: "ok", message: "", rows: [{ row: 0, quantity: 2 }], loadedAt: "2026-12-25T10:00:00Z" };
+  const next = applyStepModel({ plan, progress: planProgress(plan, cartRecord(plan, null, check)), checked: true, search: { index: 0, sessionId: "s", state: "found" }, activePage: { type: "other" } }).primary;
+  assert.deepEqual([next.action, next.index, next.label], ["show", 1, "Show Island"]);
 }
 console.log("✓ panel-step-apply: order, states, records, search and DOM");

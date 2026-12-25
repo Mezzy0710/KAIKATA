@@ -1,7 +1,7 @@
 // Explicit boundary between 6B page captures and the existing cart offer groups.
 // Every unresolved field remains a blocking ambiguity until the user records an override.
-import { conditionRank } from './offer-check.mjs?v=20261225y4';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261225y4';
+import { conditionRank } from './offer-check.mjs?v=20261225z1';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261225z1';
 
 const norm = value => String(value ?? '').trim().toLocaleLowerCase();
 const has = value => value !== null && value !== undefined && value !== '';
@@ -22,7 +22,8 @@ export function withChosenCondition(want, accepted) {
 function offerFlag(offer, field) {
   if (typeof offer[field] === 'boolean') return { known: true, value: offer[field] };
   const source = [offer.comment, ...(Array.isArray(offer.extras) ? offer.extras : [])].filter(has).join(' ');
-  if (!source) return { known: false, value: null };
+  // A read list of extras (even an empty one) shows every special mark the page gave the offer.
+  if (!source && !Array.isArray(offer.extras)) return { known: false, value: null };
   const yes = new RegExp(`\\b${field}\\b`, 'i').test(source);
   return { known: true, value: yes };
 }
@@ -95,17 +96,22 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }
   const desiredQuantityByCard = {};
   const ambiguities = [];
   const warnings = [...(data.warnings || [])];
+  // A row that could not be used must not take its card out of the plan: the cart's own groups stay.
+  const unread = new Set();
+  const used = new Set();
+  const skip = (found, entry) => { for (const group of found) unread.add(group); ambiguities.push(entry); };
   for (const listed of data.wants) {
     const key = String(listed.idWant || `row-${listed.row || groups.length + 1}`);
     const want = withChosenCondition(listed, overrides[key]);
     let sourceGroups = offerGroups.filter(group => group.offers.some(offer => normalizeOfferKey(offer.cardName) === normalizeOfferKey(want.cardName)));
+    const named = sourceGroups;
     if (!sourceGroups.length) {
       ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: ['no required card with this name exists in the cart or Wizard result'] });
       continue;
     }
     if (want.productPath === 'product') {
       if (!has(want.idProduct)) {
-        ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: ['selected printing ID is unknown'] });
+        skip(named, { key, row: want.row, cardName: want.cardName, reasons: ['selected printing ID is unknown'] });
         continue;
       }
       sourceGroups = sourceGroups.filter(group => group.offers.some(offer => String(offer.productId || '') === String(want.idProduct)));
@@ -114,13 +120,14 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }
         continue;
       }
     } else if (want.productPath !== 'any') {
-      ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: ['printing rule is unknown'] });
+      skip(named, { key, row: want.row, cardName: want.cardName, reasons: ['printing rule is unknown'] });
       continue;
     }
     if (!Number.isInteger(want.quantity) || want.quantity < 1) {
-      ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: ['want quantity is missing or invalid'] });
+      skip(named, { key, row: want.row, cardName: want.cardName, reasons: ['want quantity is missing or invalid'] });
       continue;
     }
+    for (const group of sourceGroups) used.add(group);
     const base = { ...sourceGroups[0], offers: sourceGroups.flatMap(group => group.offers) };
     const checked = base.offers.map(offer => ({ offer, check: checkWantOffer(want, offer) }));
     const unknown = [...new Set(checked.flatMap(item => item.check.reasons))];
@@ -133,7 +140,7 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }
     desiredQuantityByCard[demandKey] = want.quantity;
   }
   for (const group of offerGroups) {
-    if (onList(group, data.wants)) continue;
+    if (onList(group, data.wants) && !(unread.has(group) && !used.has(group))) continue;
     groups.push({ ...group, notOnList: true });
     desiredQuantityByCard[group.cardName] = group.requiredQuantity;
   }

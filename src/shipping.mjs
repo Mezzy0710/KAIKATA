@@ -1,4 +1,4 @@
-import { parseMoney } from "./parser.mjs?v=20261225y4";
+import { parseMoney } from "./parser.mjs?v=20261225z1";
 
 export const DESTINATION_COUNTRY = "Germany";
 export const TRACKED_VALUE_THRESHOLD = 25;
@@ -153,7 +153,9 @@ export function calculateTrusteeFee({ articleValue, shippingMethod, tracked = fa
   }
 
   const rawFee = normalizedArticleValue * rate;
-  const fee = Math.ceil(rawFee * 100) / 100;
+  // Rounded up to the cent, in whole numbers: 28.00 × 0.01 is 0.28000000000000004 as a fraction,
+  // which rounded up to 0.29.
+  const fee = Math.ceil(moneyToCents(normalizedArticleValue) * Math.round(rate * 10000) / 10000) / 100;
 
   return {
     applies: true,

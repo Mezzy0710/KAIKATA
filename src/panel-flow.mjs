@@ -1,18 +1,18 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
-import { state, elements, ui } from "./app-context.mjs?v=20261225y4";
-import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225y4";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261225y4";
-import { createStore } from "./store.mjs?v=20261225y4";
-import { detectPageType } from "./page-type.mjs?v=20261225y4";
-import { setMessage } from "./view-helpers.mjs?v=20261225y4";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225y4";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261225y4";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225y4";
-import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225y4";
-import { captureNotes } from "./candidate-impact.mjs?v=20261225y4";
-import { createStockStep } from "./panel-step-stock.mjs?v=20261225y4";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225y4";
+import { state, elements, ui } from "./app-context.mjs?v=20261225z1";
+import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225z1";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261225z1";
+import { createStore } from "./store.mjs?v=20261225z1";
+import { detectPageType } from "./page-type.mjs?v=20261225z1";
+import { setMessage } from "./view-helpers.mjs?v=20261225z1";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225z1";
+import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261225z1";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225z1";
+import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225z1";
+import { captureNotes } from "./candidate-impact.mjs?v=20261225z1";
+import { createStockStep } from "./panel-step-stock.mjs?v=20261225z1";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225z1";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -30,23 +30,23 @@ import {
   sellerFromOffersUrl,
   summarizeConfirmedPlan,
   walkKeyOf
-} from "./panel-steps.mjs?v=20261225y4";
-import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225y4";
-import { buildHold, planBase } from "./plan-hold.mjs?v=20261225y4";
-import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261225y4";
-import { initPanelTheme } from "./panel-theme.mjs?v=20261225y4";
-import { initCardPictures } from "./panel-card-picture.mjs?v=20261225y4";
-import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225y4";
-import { createStepViews } from "./panel-step-views.mjs?v=20261225y4";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225y4";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225y4";
-import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225y4";
-import { lookupFor } from "./panel-price-model.mjs?v=20261225y4";
+} from "./panel-steps.mjs?v=20261225z1";
+import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225z1";
+import { buildHold, planBase } from "./plan-hold.mjs?v=20261225z1";
+import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261225z1";
+import { initPanelTheme } from "./panel-theme.mjs?v=20261225z1";
+import { initCardPictures } from "./panel-card-picture.mjs?v=20261225z1";
+import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225z1";
+import { createStepViews } from "./panel-step-views.mjs?v=20261225z1";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z1";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225z1";
+import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225z1";
+import { lookupFor } from "./panel-price-model.mjs?v=20261225z1";
 import { PRICE_GUIDE_STORAGE_KEY } from "./price-guide.mjs";
 import { createPriceHistory } from "./price-history.mjs";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225y4";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225z1";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225y4";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225z1";
 
 let stockLoaded = false; // the stock and the wants list are back after the start
 let homeVisible = true, watchSummary = {}, guideMeta, cartReadAt = null, restoringCart = false;

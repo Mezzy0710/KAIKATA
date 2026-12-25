@@ -3,6 +3,16 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.2.1
+
+Fixes from the audit of everything since 3.0.0.
+
+- Apply: "Show" on a card you keep opened a page that does not exist. The next press is no longer a card you have to remove.
+- Plan: the screen could stay on "Preparing your plan…" for good when the number of shipments you chose was out of reach after the offers were read again. A card swapped a second time keeps the extra shipment it needs. "Undo" in a message does nothing once the offers were read again, instead of bringing back a sold offer.
+- Wants list: a row KAIKATA cannot use (no quantity, unknown printing) no longer takes its card out of the plan and shows its price as a saving. A row that must not be signed or altered accepts plain offers from a seller's page.
+- Price alerts: an alert comes from the lowest offer only, not from the trend, so no more two alerts for one card on one day. Alerts also work in the morning before Cardmarket's new daily prices are there.
+- Trustee fee: one cent too high on some values (28.00 € at 1 % was 0.29 €).
+
 ## 3.2.0
 
 - Price Guide: the third tile on Home opens it. Search any card, or pick one you watch or had in your last cart. A card shows its usual price, the lowest offer, whether that is low, normal or high for the last 90 days, the price line, what it cost a week, a month and three months ago, and all printings.

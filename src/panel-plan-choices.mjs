@@ -6,9 +6,9 @@
 // seller and article, so a reload or newly read stock keeps them, and one whose offer is gone is
 // dropped and named. The plan on screen always keeps the choices: until a search has ended it is the
 // one from before, a plan of the very same offers, or the result of the swap itself.
-import { listingKey } from './plan-choices.mjs?v=20261225y4';
-import { normalizeSellerName } from './candidates.mjs?v=20261225y4';
-import { panelMoney } from './panel-view.mjs?v=20261225y4';
+import { listingKey } from './plan-choices.mjs?v=20261225z1';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z1';
+import { panelMoney } from './panel-view.mjs?v=20261225z1';
 
 const EPSILON = 0.005;
 export const MAX_ROWS = 4;
@@ -44,7 +44,7 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     if (cardsOf.result !== shown.result) cardsOf = { result: shown.result, cards: choices.cards(shown.result) };
     return cardsOf.cards;
   };
-  const snapshot = () => ({ level, swaps: new Map(swaps), result: shown.result });
+  const snapshot = () => ({ level, swaps: new Map(swaps), result: shown.result, run });
 
   function show(result) {
     shown = { result, view: adopt(result), key: keyNow() };
@@ -98,6 +98,14 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
       swaps.delete(demand);
       toast(`Your choice for ${demand} was dropped: it no longer fits your other choices.`);
       return sync();
+    }
+    // The chosen number of shipments is out of reach with these choices or this stock: go to the fewest that are possible.
+    const reach = outcome?.plans.length ? Math.min(...outcome.plans.map(plan => plan.parcels)) : null;
+    if (reach !== null && limit() !== null && reach > limit() && !now.fixed) {
+      toast(`${shipments(level)} ${level === 1 ? 'is' : 'are'} no longer possible: ${reach === outcome.plans[0].parcels ? 'this is the cheapest plan' : `the plan has ${reach}`}.`);
+      level = reach === outcome.plans[0].parcels ? null : reach;
+      for (const [demand, one] of swaps) swaps.set(demand, { ...one, parcels: 0 });
+      if (level === null && !swaps.size && shown.result === base) listings = null;
     }
     if (outcome?.plans.length && !now.fixed) {
       const { result } = pick(outcome.plans);
@@ -171,8 +179,9 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     if (read().fixed) return;
     if (effect.state !== 'ready') return toast('This offer cannot be used in your plan.');
     notice = { before, said: '' };
-    const [seller, article] = offerId(offer).split(/\|(?=[^|]*$)/), most = limit();
+    const [seller, article] = offerId(offer).split(/\|(?=[^|]*$)/);
     swaps.delete(card.demand);
+    const most = limit(); // without the card's earlier swap, which may have raised it
     swaps.set(card.demand, { card: card.demand, seller, article, parcels: most !== null && effect.parcels > most ? effect.parcels : 0,
       lock: { card: { demandIndex: card.demandIndex, wanted: card.wanted }, other: { offer } } });
     show(effect.result);
@@ -181,6 +190,8 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     if (plans && !(plans.length && pick(plans).total <= effect.total + EPSILON)) outcomes.delete(keyNow());
   }
   function restore(before) {
+    // A plan of an earlier run may hold offers that are sold by now.
+    if (before.run !== run) return toast('The offers were read again since then, so there is nothing to undo.');
     level = before.level; swaps = new Map(before.swaps); notice = null;
     show(before.result);
   }
