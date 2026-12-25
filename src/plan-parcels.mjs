@@ -3,9 +3,9 @@
 //   realParcels()      each planned parcel that lies in the cart exactly as planned: planned and real shipping + fee
 //   dearerParcels()    those that cost clearly more than the plan said
 //   withRealParcels()  the sellers of a run, with the real price for exactly that parcel (kept in the hold, plan-hold.mjs)
-import { normalizeSellerName as nameKey } from './candidates.mjs?v=20261225z6';
-import { planProgress } from './plan-progress.mjs?v=20261225z6';
-import { splitWizardCharge } from './seller-cost.mjs?v=20261225z6';
+import { normalizeSellerName as nameKey } from './candidates.mjs?v=20261225m5';
+import { planProgress } from './plan-progress.mjs?v=20261225m5';
+import { splitWizardCharge } from './seller-cost.mjs?v=20261225m5';
 
 export const CLEARLY_DEARER = 0.5; // €: less than that is the shipping table a little behind, or a rounded fee
 const round = value => Math.round(value * 100) / 100;
