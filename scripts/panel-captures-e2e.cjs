@@ -178,7 +178,8 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? 'âœ“' : 'â
     assert.equal((await stored(KEY)).lists['90000001'].capture.data.cardCount, 30);
     listHtml = wantsHtml;
     await wants.reload();
-    await panel.waitForFunction(() => !document.querySelector('#panelCartView .alert-danger'));
+    // The note goes once the list was read and stored again; before that the storage must not fail.
+    await lists.locator('.alert').filter({ hasText: 'in another Cardmarket tab could not be read.' }).waitFor({ state: 'detached' });
     await panel.evaluate(() => { window.__realSet = chrome.storage.local.set.bind(chrome.storage.local); chrome.storage.local.set = async () => { throw new Error('test quota'); }; });
     await wants.reload();
     await lists.locator('.alert-danger').filter({ hasText: 'Your wants lists are not saved: test quota.' }).waitFor();
