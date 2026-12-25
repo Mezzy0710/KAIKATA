@@ -1,0 +1,217 @@
+// The Price Guide of the side panel: its start (search, watched cards, last cart), the price of one
+// card, and its settings. The numbers come from panel-price-model.mjs.
+import { createWatchlistStore } from './watchlist.mjs';
+import { hasCardNames } from './price-guide.mjs';
+import { createRawStorageAdapter, downloadPriceGuide } from './price-guide-loader.mjs';
+import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261225y4';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225y4';
+import { guideCards, guideDay, guideModel, lookupFor, printingIds, priceViewModel, hasFoil, watchFor } from './panel-price-model.mjs?v=20261225y4';
+import { buildPriceView } from './panel-price-view.mjs?v=20261225y4';
+import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261225y4';
+
+/**
+ * openWatch(prefill, done): shows the watch form filled in; done() comes back here.
+ * leave(): the price view was opened elsewhere, give that screen back.
+ */
+export function initPriceGuide({ host, view, toast, prices, pictures, setNames = () => null, cartNames = () => [], openWatch, leave, show }) {
+  const data = { guide: null, entries: [], history: null, error: '', loading: false, query: '' };
+  let screen = 'guide', card = null, origin = null, allPrintings = false, guideScroll = 0, historyKey = '', token = 0, visible = false;
+
+  const title = el('h2', 'step-title', 'Price Guide');
+  const search = el('input', 'p-input');
+  search.type = 'search'; search.autocomplete = 'off'; search.placeholder = 'Search any card'; search.dataset.key = 'guide-search';
+  search.setAttribute('aria-label', 'Search any card');
+  search.addEventListener('input', () => { data.query = search.value; load(); draw(); });
+  const searchBox = el('div', 'pg-search', search), listBox = el('div'), guideFoot = el('div'), startBox = el('div', '', searchBox, listBox, guideFoot);
+  const priceBox = el('div'), errorBox = el('div', 'p-pad');
+  const back = button('btn btn-outline', '', () => goBack());
+  back.append(icon('left'), 'Back');
+  const watchButton = button('btn btn-primary btn-block', '', () => watch());
+  const footer = el('footer', 'panel-actions', back, watchButton);
+  const root = el('section', 'p-watch pg', title, errorBox, el('div', 'w-screen', startBox, priceBox), footer);
+  root.id = 'panelGuide';
+  root.setAttribute('aria-label', 'Price Guide');
+  view.append(root);
+
+  const win = () => view.ownerDocument?.defaultView;
+
+  // The cards the screen needs a history for.
+  function wantedIds() {
+    if (!hasCardNames(data.guide)) return [];
+    if (screen === 'price') return printingIds(data.guide, card.metacardId);
+    const cards = guideCards(data.guide, { entries: data.entries, cartNames: cartNames(), query: data.query });
+    return [...cards.results, ...cards.watched, ...cards.cart].flatMap(one => printingIds(data.guide, one.metacardId));
+  }
+  // Reads the stored history again when the cards or the stored days changed.
+  async function load() {
+    const ids = wantedIds(), status = prices.status();
+    const key = JSON.stringify([ids, status.lastDay, status.firstDay, guideDay(data.guide)]);
+    if (key === historyKey) return;
+    historyKey = key;
+    const mine = ++token;
+    if (screen === 'price') data.history = null;
+    const history = await prices.historyFor(ids);
+    if (mine !== token) return;
+    data.history = history;
+    draw();
+  }
+
+  async function refresh() {
+    if (data.loading) return;
+    data.loading = true; data.error = ''; draw();
+    const result = await downloadPriceGuide({ storage: createRawStorageAdapter(host.storage) });
+    data.loading = false;
+    if (result.ok) { data.guide = result.cache; toast('Daily prices updated'); } else data.error = result.error;
+    await load(); draw();
+  }
+
+  function act(action, value) {
+    if (action === 'history') { prices.update({ force: true }); return; }
+    if (action === 'more') allPrintings = !allPrintings;
+    if (action === 'scope') { card.scope = value; win()?.scrollTo(0, 0); }
+    if (action === 'foil') card.finish = value;
+    draw();
+  }
+
+  function watch() {
+    const model = priceModelNow();
+    const existing = model.watched && data.entries.find(entry => entry.id === model.watched);
+    const productId = model.scope === 'any' ? '' : model.scope;
+    const row = lookupFor(data.guide).productFor(model.camera.productId);
+    const low = Number(row?.[model.finish === 'foil' ? 'low-foil' : 'low']);
+    openWatch(existing ? { id: existing.id } : { metacardId: model.metacardId, name: model.name, productId, finish: model.finish, price: low >= 1 ? Math.floor(low).toFixed(2) : '' }, () => {
+      show();
+      visible = true;
+      draw();
+    });
+  }
+
+  function priceModelNow() {
+    return priceViewModel({
+      guide: data.guide, metacardId: card.metacardId, name: card.name, scope: card.scope, finish: card.finish,
+      history: data.history, status: prices.status(), entries: data.entries, setNames: setNames()
+    });
+  }
+
+  // A card from the lists, the search or a watch; `from` is where Back returns to.
+  function openCard({ metacardId, name, scope = 'any', finish = 'nonfoil' }, from = null) {
+    if (screen === 'guide' && visible) guideScroll = win()?.scrollY || 0;
+    const fallback = finish === 'foil' && !hasFoil(data.guide, metacardId) ? 'nonfoil' : finish;
+    card = { metacardId: String(metacardId), name, scope, finish: fallback };
+    screen = 'price'; origin = from; allPrintings = false; data.history = null; historyKey = '';
+    visible = true;
+    show();
+    load(); draw();
+    win()?.scrollTo(0, 0);
+    prices.open({ view: true, guide: data.guide });
+  }
+
+  function goBack() {
+    screen = 'guide'; card = null; historyKey = '';
+    if (origin) { const done = origin; origin = null; visible = false; leave(done); return; }
+    load(); draw();
+    win()?.scrollTo(0, guideScroll);
+  }
+
+  function row(one) {
+    const press = button('pg-press', '', () => openCard(one), `card-${one.metacardId}`);
+    press.append(el('span', 'pg-name', one.name), el('span', 'pg-value', one.price), el('span', 'pg-change', one.change), icon('right'));
+    return el('div', 'pg-line', cameraButton({ productId: one.productId, name: one.name, key: `guide-${one.metacardId}` }), press);
+  }
+
+  function settings(daily) {
+    const check = (label, hint, id, checked, onChange) => {
+      const input = el('input');
+      input.type = 'checkbox'; input.id = id; input.checked = checked; input.dataset.key = id;
+      input.addEventListener('change', () => onChange(input.checked));
+      return el('label', 'p-check pg-setting', input, el('span', '', el('span', 'p-block', label), el('span', 'p-hint', hint)));
+    };
+    return fold('guide-settings', { label: 'Pictures and daily prices' }, [
+      check('Card pictures', 'Loaded from Scryfall only when you point at a camera. Scryfall then sees which card, as with any website.', 'panelCardPictures', pictures.enabled,
+        value => pictures.setEnabled(value).catch(() => toast('This setting could not be saved'))),
+      check('Update prices once a day', 'When you open KAIKATA. It loads the same files for everyone, so nobody learns which cards you look at. About 0.1 MB a day, 7 MB the first time.', 'panelPricesDaily', daily,
+        value => prices.setDaily(value).catch(() => toast('Your choice could not be saved. Try again.'))),
+      el('p', 'p-hint pg-source', 'Prices come from Cardmarket. The days before 21 December 2026 come from Cardmarket through MTGJSON.')]);
+  }
+
+  function draw() {
+    if (!visible) return;
+    const status = prices.status();
+    const names = hasCardNames(data.guide);
+    const line = priceHistoryLine(status, names);
+    title.textContent = screen === 'price' ? card.name : 'Price Guide';
+    startBox.hidden = screen !== 'guide';
+    priceBox.hidden = screen !== 'price';
+    footer.hidden = screen !== 'price';
+    errorBox.hidden = !data.error;
+    mountView(errorBox, data.error, error => [error && alertBox('danger', '', error)]);
+    if (screen === 'price') {
+      const model = priceModelNow();
+      const missing = status.lastDay && line.tone === 'warn' ? line : null;
+      const width = view.clientWidth - 32;
+      mountView(priceBox, { model, allPrintings, missing, width }, () => buildPriceView(model, { act, width, allPrintings, missing }));
+      watchButton.replaceChildren(icon(model.watched ? 'bell' : 'plus'), model.watched ? 'Change my price' : 'Watch this card');
+      return;
+    }
+    searchBox.hidden = !names;
+    const model = guideModel({ guide: data.guide, entries: data.entries, cartNames: cartNames(), query: data.query, history: data.history });
+    const load = () => Object.assign(button('btn btn-outline', data.loading ? 'Loading…' : 'Load daily prices', refresh, 'guide-load'), { disabled: data.loading });
+    mountView(listBox, { model, loading: data.loading }, () => {
+      if (!model.names) return [el('div', 'p-pad p-stack', alertBox('info', '', 'Load daily prices to search cards by name.'), load())];
+      const group = (heading, rows) => rows.length && el('section', '', el('div', 'pg-head', el('span', '', heading), el('span', '', '30 days')), ...rows.map(row));
+      if (model.searching) {
+        return [group(`${model.results.length} ${model.results.length === 1 ? 'card' : 'cards'}`, model.results) || el('p', 'p-hint p-pad', 'No card with this name.')];
+      }
+      return [group('Your watched cards', model.watched), group('In your last cart', model.cart),
+        !model.watched.length && !model.cart.length && el('p', 'p-hint p-pad', 'Search for a card to see its price.')];
+    });
+    const age = watchlistModel({ guide: data.guide, loading: data.loading }).guide;
+    mountView(guideFoot, { age, line, daily: status.daily, pictures: pictures.enabled, names }, () => {
+      const action = names && button('link-btn w-refresh', '', refresh, 'guide-refresh');
+      if (action) {
+        action.append(icon('refresh'), age.loaded ? 'Refresh' : 'Load');
+        action.disabled = age.loading;
+        action.setAttribute('aria-label', 'Refresh daily prices');
+        action.dataset.tip = "Downloads Cardmarket's public price guide (about 47 MB). Used for today's prices and for the card search.";
+      }
+      const history = button('link-btn w-refresh', '', () => prices.update({ force: true }), 'guide-history');
+      if (line.action) history.append(icon('refresh'), line.action);
+      const [glyph, tone] = age.loading ? ['loader', ''] : !age.loaded ? ['clock', ''] : age.stale ? ['clock', 'warn'] : ['check', 'good'];
+      return [el('div', 'w-guide', el('span', `w-glyph ${tone}`.trim(), icon(glyph)), el('span', '', age.text), action),
+        (line.tone === 'warn' || status.state === 'loading') && el('div', 'w-guide', el('span', `w-glyph ${line.tone}`.trim(), icon(line.icon)), el('span', '', line.text), line.action && history),
+        settings(status.daily)];
+    });
+  }
+
+  prices.onChange(() => { if (visible) { load(); draw(); } });
+  pictures.ready.then(() => draw());
+
+  return {
+    openCard,
+    async openStart() {
+      screen = 'guide'; card = null; origin = null; historyKey = ''; visible = true;
+      show();
+      // The stored watches may have changed on another screen.
+      try { data.entries = await createWatchlistStore({ storage: host.storage }).load(); } catch { /* keeps what it had */ }
+      load(); draw();
+      win()?.scrollTo(0, 0);
+      prices.open({ view: true, guide: data.guide });
+    },
+    hide() { visible = false; },
+    // Fresh storage data.
+    update({ guide = null, entries, error = '' }) {
+      data.guide = guide;
+      if (entries) data.entries = entries;
+      if (error) data.error = error;
+      if (visible) { load(); draw(); }
+    },
+    redraw: draw,
+    openScope: (entry, from) => {
+      const productId = entry.printing.productId || '';
+      const metacardId = entry.printing.metacardId || lookupFor(data.guide)?.productFor(productId)?.idMetacard;
+      if (!metacardId) return false;
+      openCard({ metacardId, name: entry.cardName, scope: productId ? String(productId) : 'any', finish: entry.finish }, from);
+      return true;
+    }
+  };
+}

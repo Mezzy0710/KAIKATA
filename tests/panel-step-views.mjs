@@ -3,21 +3,21 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225y2';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225y2';
-import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225y2';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225y4';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225y4';
+import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225y4';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
-import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225y2';
-import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225y2';
-import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225y2';
-import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225y2';
-import { stepSummary } from '../src/panel-steps.mjs?v=20261225y2';
-import { withEstimatedTrustee } from '../src/seller-cost.mjs?v=20261225y2';
+import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225y4';
+import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225y4';
+import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225y4';
+import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225y4';
+import { stepSummary } from '../src/panel-steps.mjs?v=20261225y4';
+import { withEstimatedTrustee } from '../src/seller-cost.mjs?v=20261225y4';
 import { __testing } from '../src/app.mjs';
-import { state, ui } from '../src/app-context.mjs?v=20261225y2';
+import { state, ui } from '../src/app-context.mjs?v=20261225y4';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225y2';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225y4';
 
 const { optimizeCart } = __testing;
 ui.render = () => {};
@@ -371,19 +371,17 @@ let watchView = null;
 const refresh = async () => watchView.update({ guide, entries: (await storage.get(WATCHLIST_KEY))[WATCHLIST_KEY].entries, alerts });
 const priceCalls = [], priceListeners = [], prices = {
   now: { state: 'empty', share: 0, firstDay: '', lastDay: '', missing: [], problem: '', daily: true },
-  status: () => prices.now, update: async options => { priceCalls.push(options); }, setDaily: async value => { priceCalls.push(value); }, onChange: listener => priceListeners.push(listener)
+  status: () => prices.now, update: async options => { priceCalls.push(options); }, historyFor: async () => ({ days: [], cards: {} }), setDaily: async value => { priceCalls.push(value); }, onChange: listener => priceListeners.push(listener)
 };
 watchView = initPanelWatchlist({ host: { storage }, prices, view: holder, onHome() {}, toast: text => toasts.push(text), refresh });
 await refresh();
 assert.match(holder.text, /^Watchlist.*Your watches.*Price hit.*Offer seen.*Lowest in price guide.*Pause.*Watching.*above.*Paused.*Resume.*Prices from.*Refresh/);
 await byText(holder, 'button', 'Load').fire('click');
-const daily = holder.querySelectorAll('input').find(node => node.id === 'panelPricesDaily');
-assert.equal(daily.checked, true);
-daily.checked = false; await daily.fire('change');
-assert.deepEqual(priceCalls, [{ force: true }, false]);
+assert.deepEqual(priceCalls, [{ force: true }]);
+assert.ok(!holder.querySelectorAll('input').some(node => ['panelPricesDaily', 'panelCardPictures'].includes(node.id)), 'the switches are in the Price Guide');
 prices.now = { ...prices.now, state: 'loading', share: 0.5 };
 priceListeners[0]();
-assert.match(holder.text, /Loading price history · 50%.*Update prices once a day.*MTGJSON/);
+assert.match(holder.text, /Loading price history · 50%/);
 await byText(holder, 'button', 'New watch').fire('click');
 const title = () => holder.querySelector('h2').text;
 assert.deepEqual([title(), holder.querySelector('h2').tagName], ['New watch', 'H2']);

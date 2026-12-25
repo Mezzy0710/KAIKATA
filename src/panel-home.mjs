@@ -1,9 +1,10 @@
 import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
 import { PRICE_GUIDE_STORAGE_KEY } from './price-guide.mjs';
-import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225y2';
-import { svgIcon } from './panel-icons.mjs?v=20261225y2';
-import { isCardmarketUrl } from './page-type.mjs?v=20261225y2';
+import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225y4';
+import { createdAtMs } from './price-files.mjs';
+import { svgIcon } from './panel-icons.mjs?v=20261225y4';
+import { isCardmarketUrl } from './page-type.mjs?v=20261225y4';
 
 export function suggestedTile(page) {
   const type = typeof page === 'string' ? page : page?.type;
@@ -19,8 +20,13 @@ export function dataAge(value, now = Date.now()) {
   return days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
 }
 
+// The age of the stored prices, in the words of the Watchlist. createdAt: Cardmarket's date of them.
+export function guideStatus(createdAt, now = Date.now()) {
+  return Number.isFinite(createdAtMs(createdAt)) ? `Prices from ${dataAge(createdAtMs(createdAt), now)}` : 'No prices yet';
+}
+
 // Completion must be explicit, never inferred from confirmation alone.
-export function homeTileStatus(state = {}, watchSummary = {}) {
+export function homeTileStatus(state = {}, watchSummary = {}, now = Date.now()) {
   const saved = state.optimizationResult?.savings;
   const optimizer = state.planDone === true
     ? `Plan done${Number.isFinite(saved) && saved > 0 ? ` · €${saved.toFixed(2)} saved${state.optimizationResult.estimated ? ' (estimate)' : ''}` : ''}`
@@ -30,7 +36,7 @@ export function homeTileStatus(state = {}, watchSummary = {}) {
   return {
     optimizer, hits,
     watchlist: watchSummary.failed ? 'Could not be read' : hits ? `${hits} price ${hits === 1 ? 'hit' : 'hits'}` : watches ? `${watches} ${watches === 1 ? 'watch' : 'watches'}, no price hit` : 'No watches yet',
-    guide: 'Coming later'
+    guide: guideStatus(state.pricesCreatedAt, now)
   };
 }
 
@@ -46,8 +52,8 @@ export function renderPanelHome(root, state, watchSummary, onOpen) {
     const copy = el('span', '', el('span', 'tile-name', name), status);
     if (suggested === id && statuses[id] !== 'Ready for this page') copy.append(el('span', 'sr-only', 'Fits this page'));
     tile.append(el('span', 'tile-icon', svgIcon(icon, 'large')), copy);
-    if (id === 'guide') { tile.dataset.tip = 'Planned: price history and trend statistics per card, to judge whether to buy now or wait.'; tile.setAttribute('aria-disabled', 'true'); }
-    else { tile.append(el('span', 'chev', svgIcon('right'))); tile.addEventListener('click', () => onOpen(id)); }
+    tile.append(el('span', 'chev', svgIcon('right')));
+    tile.addEventListener('click', () => onOpen(id));
     tiles.append(tile);
   }
   root.replaceChildren(el('h1', 'sr-only', 'Home'), tiles, el('p', 'home-note', 'Never buys. Never changes your cart.'));

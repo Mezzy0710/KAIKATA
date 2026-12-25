@@ -2,17 +2,19 @@
 // watchlist, alert and price-guide modules; this file only shows them.
 import { createWatchlistStore } from './watchlist.mjs';
 import { alertText } from './watchlist-alerts.mjs';
-import { parseCents } from './watchlist-ui.mjs?v=20261225y2';
-import { createPriceGuideLookup, hasCardNames } from './price-guide.mjs';
+import { parseCents } from './watchlist-ui.mjs?v=20261225y4';
+import { hasCardNames } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { createdAtMs } from './price-files.mjs';
-import { dataAge } from './panel-home.mjs?v=20261225y2';
-import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225y2';
+import { dataAge } from './panel-home.mjs?v=20261225y4';
+import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225y4';
 import { initShockEmails } from './panel-shock-emails.mjs';
-import { conditionPill } from './panel-icons.mjs?v=20261225y2';
-import { productPageAddress } from './seller-page-address.mjs?v=20261225y2';
-import { editionName, isPlayableVersion } from './edition-names.mjs';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225y2';
+import { conditionPill } from './panel-icons.mjs?v=20261225y4';
+import { productPageAddress } from './seller-page-address.mjs?v=20261225y4';
+import { editionName } from './edition-names.mjs';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225y4';
+import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261225y4';
+import { chartNode } from './panel-price-view.mjs?v=20261225y4';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.
 const CONDITIONS = ['M', 'NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, `${code === 'M' ? 'MT' : code} · ${conditionText(code)}`]).concat([['PO', 'PO · Poor or better']]);
@@ -25,34 +27,7 @@ export const WATCH_FORM_DEFAULTS = Object.freeze({
   query: '', metacardId: '', name: '', printing: 'any', productId: '', condition: 'EX', language: 'English', finish: 'nonfoil', price: ''
 });
 
-const lookups = new WeakMap(), nameLists = new WeakMap();
-function lookupFor(guide) {
-  if (!guide) return null;
-  if (!lookups.has(guide)) lookups.set(guide, createPriceGuideLookup(guide));
-  return lookups.get(guide);
-}
-
-export function searchCards(guide, query) {
-  const wanted = String(query || '').trim().toLowerCase();
-  if (wanted.length < 2 || !hasCardNames(guide)) return [];
-  if (!nameLists.has(guide)) nameLists.set(guide, Object.entries(guide.names).map(([metacardId, name]) => ({ metacardId, name, lower: name.toLowerCase() })));
-  const rank = card => card.lower === wanted ? 0 : card.lower.startsWith(wanted) ? 1 : 2;
-  return nameLists.get(guide).filter(card => card.lower.includes(wanted))
-    .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name))
-    .slice(0, MAX_RESULTS).map(({ metacardId, name }) => ({ metacardId, name }));
-}
-
-// Lowest and trend price in euros from the daily guide. Both are of one printing: the watched
-// one, or of all printings the one with the lowest price. productId says which.
-export function guidePrices(guide, { productId, metacardId } = {}, foil = false) {
-  const lookup = lookupFor(guide);
-  // Gold-bordered, collector and oversized versions are not a cheaper copy of the card.
-  const ids = productId ? [productId] : metacardId && lookup ? lookup.printingsOf(metacardId).filter(isPlayableVersion).map(product => product.idProduct) : [];
-  const rows = lookup ? ids.map(idProduct => ({ idProduct, low: lookup.lowFor({ idProduct, foil }), trend: lookup.trendFor({ idProduct, foil }) })) : [];
-  const cheapest = key => rows.filter(row => row[key] !== null).sort((a, b) => a[key] - b[key])[0];
-  const best = cheapest('low') || cheapest('trend');
-  return { low: best?.low ?? null, trend: best?.trend ?? null, productId: best ? String(best.idProduct) : productId || '' };
-}
+export { searchCards, guidePrices };
 
 // The product list has set numbers but no set names. A set newer than the bundled list can still
 // be named by a page the user already read.
@@ -169,7 +144,7 @@ export function priceHistoryLine({ state, share, firstDay, lastDay, missing, pro
     : { text: `Price history from ${shortDay(firstDay)} to ${shortDay(lastDay)}`, icon: 'check', tone: 'good', action: '', daily };
 }
 
-export function watchlistModel({ guide = null, entries = [], alerts = null, loading = false, error = '', deleting = '', formOpen = false, editing = '', now = Date.now() } = {}) {
+export function watchlistModel({ guide = null, entries = [], alerts = null, loading = false, error = '', deleting = '', formOpen = false, editing = '', history = null, now = Date.now() } = {}) {
   const info = describePriceGuide(guide, now);
   const order = { hit: 0, possible: 1, watching: 2, paused: 3 };
   const watches = entries.map(entry => {
@@ -199,7 +174,8 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
       bar: delivered || price === null ? null : Math.min(100, Math.round(price / target * MARK_AT)),
       hit: latest ? alertText(latest) : '', any, deleting: deleting === entry.id,
       url: productPageAddress({ productId, language: entry.filters.language, condition: entry.filters.condition, foil: entry.finish === 'foil' }),
-      cheapestIn: any && productId ? printed || 'a set not named here' : ''
+      cheapestIn: any && productId ? printed || 'a set not named here' : '',
+      chart: watchChart(guide, entry, history)
     };
   }).sort((a, b) => order[a.state] - order[b.state]);
   return {
@@ -233,12 +209,12 @@ function cardLink(watch) {
   return link;
 }
 
-function watchNode(watch, act) {
+function watchNode(watch, act, width) {
   const price = (label, value) => el('span', '', el('span', 'p-hint', label), el('strong', '', value));
   const actions = watch.deleting
     ? [el('span', 'p-grow', 'Delete this watch?'), button('btn btn-sm btn-destructive', 'Delete', () => act('delete', watch.id), `confirm-${watch.id}`),
       button('btn btn-sm btn-outline', 'Keep', () => act('ask-delete', ''), `keep-${watch.id}`)]
-    : [button('btn btn-sm btn-outline', 'Edit', () => act('edit', watch.id), `edit-${watch.id}`),
+    : [pricesButton(watch, act), button('btn btn-sm btn-outline', 'Edit', () => act('edit', watch.id), `edit-${watch.id}`),
       button('btn btn-sm btn-outline', watch.state === 'paused' ? 'Resume' : 'Pause', () => act('toggle', watch.id), `toggle-${watch.id}`),
       button('btn btn-sm btn-ghost', 'Delete', () => act('ask-delete', watch.id), `delete-${watch.id}`)];
   const [glyph, words] = STATES[watch.state];
@@ -250,6 +226,8 @@ function watchNode(watch, act) {
       el('span', `w-low${tone}`, el('span', 'sr-only', watch.state === 'hit' ? 'Seen offer ' : 'Lowest price '), watch.shown),
       el('span', 'w-under', watch.bar === null ? null : gauge(watch), el('span', 'w-meta', el('span', `w-gap${tone}`, watch.status), el('span', '', watch.limit)))],
     [el('div', 'p-pad p-stack',
+      watch.chart && chartNode(watch.chart, width, `watch-chart-${watch.id}`),
+      watch.chart?.lead && el('p', 'p-hint', 'This printing is new in the price history. The line shows the cheapest of the others.'),
       el('p', 'p-hint w-sub', watch.condition ? conditionPill(watch.condition) : null,
         el('span', '', `${watch.condition && watch.condition !== 'M' ? 'or better · ' : ''}${watch.condition ? '' : 'Any condition · '}${watch.sub}`)),
       el('div', 'p-grid2', price('Lowest in price guide', watch.low), price('Trend price', watch.trend)),
@@ -263,9 +241,16 @@ function watchNode(watch, act) {
   return node;
 }
 
-export function initPanelWatchlist({ host, view, toast, pictures, captures = () => null, refresh = async () => {}, prices = null }) {
+function pricesButton(watch, act) {
+  const node = button('btn btn-sm btn-outline', '', () => act('prices', watch.id), `prices-${watch.id}`);
+  node.append(icon('chart'), 'Prices');
+  return node;
+}
+
+export function initPanelWatchlist({ host, view, toast, pictures, captures = () => null, refresh = async () => {}, prices = null, openPrices = () => false }) {
   const store = createWatchlistStore({ storage: host.storage });
-  const data = { guide: null, entries: [], alerts: null, loading: false, error: '', deleting: '', formOpen: false, editing: '' };
+  const data = { guide: null, entries: [], alerts: null, loading: false, error: '', deleting: '', formOpen: false, editing: '', history: null };
+  let done = null, historyKey = '';
   let form = { ...WATCH_FORM_DEFAULTS };
 
   const guideBox = el('div'), historyBox = el('div'), formBox = el('div'), listBox = el('div', 'w-list'), errorBox = el('div', 'p-pad');
@@ -275,14 +260,7 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
   back.append(icon('left'), 'Back');
   const primary = button('btn btn-primary btn-block', '', () => act(watchlistModel(data).primary.action));
   primary.id = 'panelWatchPrimary';
-  const picturesOn = el('input');
-  picturesOn.type = 'checkbox'; picturesOn.id = 'panelCardPictures';
-  picturesOn.addEventListener('change', () => pictures.setEnabled(picturesOn.checked).catch(() => toast('This setting could not be saved')));
-  const pictureSwitch = el('label', 'p-check w-pictures', picturesOn, el('span', 'p-min', el('span', 'p-block', 'Card pictures'),
-    el('span', 'p-hint', 'Loaded from Scryfall only when you point at a camera. Scryfall then sees which card, as with any website.')));
-  pictures?.ready.then(() => { picturesOn.checked = pictures.enabled; });
-  pictureSwitch.hidden = !pictures;
-  const listScreen = el('div', 'w-screen', listBox, guideBox, historyBox, pictureSwitch, el('div', 'w-shocks', shocks.root));
+  const listScreen = el('div', 'w-screen', listBox, guideBox, historyBox, el('div', 'w-shocks', shocks.root));
   const root = el('section', 'p-watch', title, errorBox, listScreen, formBox, el('footer', 'panel-actions', back, primary));
   root.id = 'panelWatchlist';
   root.setAttribute('aria-label', 'Watchlist');
@@ -304,6 +282,7 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
       }
       else if (action === 'close') closeForm();
       else if (action === 'save') { formBox.querySelector('form').requestSubmit(); return; }
+      else if (action === 'prices') { if (!openPrices(data.entries.find(item => item.id === id))) data.error = 'No daily prices for this card.'; }
       else if (action === 'ask-delete') data.deleting = id;
       else if (action === 'toggle') await store.setPaused(id, !data.entries.find(entry => entry.id === id).paused);
       else if (action === 'delete') { await store.remove(id); data.deleting = ''; if (data.editing === id) closeForm(); toast('Watch deleted'); }
@@ -316,6 +295,10 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
     const wasOpen = data.formOpen;
     data.formOpen = false; data.editing = ''; formBox.replaceChildren();
     if (wasOpen) { draw(); primary.focus(); }
+    // The form was opened from another screen: go back there.
+    const back = done;
+    done = null;
+    back?.();
   }
 
   let refreshForm = () => {};
@@ -432,8 +415,9 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
       return [el('div', 'w-guide', el('span', `w-glyph${tone}`, icon(glyph)), el('span', '', guide.text), load)];
     });
     drawHistory();
+    const width = view.clientWidth - 58;
     mountView(listBox, model.watches, watches => (watches.length
-      ? [el('h3', 'sr-only', 'Your watches'), ...watches.map(watch => watchNode(watch, act))]
+      ? [el('h3', 'sr-only', 'Your watches'), ...watches.map(watch => watchNode(watch, act, width))]
       : [el('p', 'p-hint p-pad', 'No watches yet. Add a card and the price you want to pay. The Watch button on a Cardmarket product or wants-list page fills in the card for you, in the KAIKATA tab.')]));
     shocks.draw(data);
     primary.replaceChildren(...(model.formOpen ? [] : [icon('plus')]), model.primary.label);
@@ -444,22 +428,42 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
     if (prices) mountView(historyBox, priceHistoryLine(prices.status(), hasCardNames(data.guide)), line => {
       const load = line.action && button('link-btn w-refresh', '', () => prices.update({ force: true }), 'load-history');
       if (load) load.append(icon('refresh'), line.action);
-      const daily = el('input');
-      daily.type = 'checkbox'; daily.id = 'panelPricesDaily'; daily.checked = line.daily; daily.dataset.key = 'prices-daily';
-      daily.addEventListener('change', () => prices.setDaily(daily.checked).catch(() => toast('Your choice could not be saved. Try again.')));
-      return [el('div', 'w-guide', el('span', `w-glyph ${line.tone}`.trim(), icon(line.icon)), el('span', '', line.text), load),
-        el('label', 'p-check w-daily', daily, el('span', '', el('span', 'p-block', 'Update prices once a day'),
-          el('span', 'p-hint', 'About 0.1 MB a day, 7 MB the first time. Prices from Cardmarket, before 21 December 2026 through MTGJSON.')))];
+      return [el('div', 'w-guide', el('span', `w-glyph ${line.tone}`.trim(), icon(line.icon)), el('span', '', line.text), load)];
     });
   }
-  prices?.onChange(drawHistory);
+  // The stored history of the watched cards, for the line in an opened row.
+  async function loadHistory() {
+    if (!prices || !hasCardNames(data.guide)) return;
+    const lookup = lookupFor(data.guide);
+    const cards = data.entries.map(entry => entry.printing.metacardId || lookup.productFor(entry.printing.productId)?.idMetacard).filter(Boolean);
+    const ids = [...new Set(cards.flatMap(card => printingIds(data.guide, card)))];
+    const key = JSON.stringify([ids, prices.status().lastDay, data.guide.priceGuideCreatedAt]);
+    if (key === historyKey) return;
+    historyKey = key;
+    const history = await prices.historyFor(ids);
+    if (key === historyKey) { data.history = history; draw(); }
+  }
+  prices?.onChange(() => { drawHistory(); loadHistory(); });
   draw();
   return {
     redraw: draw,
+    // The watch form filled in for a card seen elsewhere ({ id } edits that watch). onDone: saved or left.
+    openForm(prefill, onDone) {
+      done = onDone;
+      data.deleting = '';
+      if (prefill.id) { act('edit', prefill.id); return; }
+      const { metacardId, name, productId, finish, price } = prefill;
+      form = { ...WATCH_FORM_DEFAULTS, query: name, metacardId, name, printing: productId ? 'one' : 'any', productId, finish, price };
+      data.formOpen = true; data.editing = '';
+      buildForm();
+    },
+    // Home or the Price Guide is opened while a form from another screen is up: it is dropped.
+    dropForm() { if (done) { done = null; closeForm(); } },
     // Called with fresh storage data; an open form keeps what the user typed.
     update({ guide = null, entries, alerts = null, error = '' }) {
       Object.assign(data, { guide, alerts, ...(entries ? { entries } : {}), ...(error ? { error } : {}) });
       draw();
+      loadHistory();
     }
   };
 }

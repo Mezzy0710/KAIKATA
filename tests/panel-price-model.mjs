@@ -1,0 +1,155 @@
+// What the price screens show, on invented prices.
+import assert from 'node:assert/strict';
+import { compactPriceGuide } from '../src/price-guide-loader.mjs';
+import { watchlistModel } from '../src/panel-watchlist.mjs?v=20261225y4';
+import { priceViewModel, watchChart, guideModel, withToday, metacardByName, printingNames, watchFor } from '../src/panel-price-model.mjs?v=20261225y4';
+
+const DAY = 86400000;
+const days = Array.from({ length: 95 }, (_, i) => new Date(Date.parse('2026-09-22') + i * DAY).toISOString().slice(0, 10));
+const today = days.at(-1);
+
+// Card 500: printing 1 (rising), 2 (flat, dearer), 3 (no offer), 4 (offered far over its trend). Card 501: one printing.
+const series = {
+  1: days.map((_, i) => 10 + i / 10), 2: days.map((_, i) => 30 + (i % 3) / 10), 3: days.map(() => 0.5), 4: days.map(() => 1),
+  9: days.map((_, i) => 5 + (i % 2) / 10)
+};
+const metacard = { 1: 500, 2: 500, 3: 500, 4: 500, 9: 501 };
+function guideOf(prices = {}) {
+  const row = id => ({ idProduct: id, trend: series[id].at(-1), low: id === 3 ? null : id === 4 ? 30 : series[id].at(-1) * 0.8, ...prices[id] });
+  return compactPriceGuide({
+    savedAt: Date.parse(today),
+    priceGuide: { createdAt: `${today}T02:00:00+0100`, priceGuides: [1, 2, 3, 4, 9].map(row) },
+    productList: { createdAt: `${today}T02:00:00+0100`, products: [1, 2, 3, 4, 9].map(id => ({ idProduct: id, name: metacard[id] === 500 ? 'Invented Cavern (V.1)' : 'Plain Card', idExpansion: 990000 + id % 2, idMetacard: metacard[id] })) }
+  });
+}
+const guide = guideOf();
+const historyOf = (ids = [1, 2, 3, 4, 9], change = () => {}) => {
+  const cards = Object.fromEntries(ids.map(id => [id, { normal: { trend: [...series[id]], low: days.map(() => null) }, foil: { trend: days.map(() => null), low: days.map(() => null) } }]));
+  change(cards);
+  return { days: [...days], cards };
+};
+const status = over => ({ state: 'ready', share: 0, firstDay: days[0], lastDay: today, missing: [], problem: '', daily: true, ...over });
+const view = over => priceViewModel({ guide, metacardId: '500', name: 'Invented Cavern', history: historyOf(), status: status(), ...over });
+
+// Cheapest of the printings: the set-aside ones are neither listed nor the cheapest.
+let model = view({});
+assert.equal(model.price, '€19.40');
+assert.equal(model.offers, 'offers from €15.52');
+assert.deepEqual(model.printings.map(row => row.id), ['1', '2']);
+assert.equal(model.options[0][1], 'Cheapest of 4 printings');
+assert.equal(model.state, 'ok');
+assert.equal(model.chart.values.at(-1), 19.4, 'the large number is the end of the line');
+assert.equal(model.chart.own, null, 'no price of your own without a watch');
+assert.equal(model.label, 'High');
+assert.match(model.labelTip, /cost less on \d+ of the last 90 days/);
+assert.deepEqual(model.rows.map(row => row.label), ['A week ago', 'A month ago', 'Three months ago', 'Usual move in a week']);
+assert.deepEqual([model.rows[0].value, model.rows[0].change], ['€18.70', '+€0.70']);
+assert.equal(model.sentence.text, 'Rose more than usual over the last three months');
+// One printing.
+model = view({ scope: '2' });
+assert.equal(model.price, '€30.10');
+assert.equal(model.printingsTitle, 'Other printings');
+assert.deepEqual(model.printings.map(row => [row.id, row.change]), [['1', '−€10.70']]);
+assert.equal(model.label, 'Normal');
+assert.equal(model.sentence.text, 'Normal ups and downs for this card');
+// A printing that is set aside can still be looked at.
+assert.ok(view({ scope: '3' }).options.some(([id]) => id === '3'));
+// A missing day is a gap in the line, not a zero.
+const gap = view({ scope: '1', history: historyOf(undefined, cards => { cards[1].normal.trend[50] = null; }) });
+assert.equal(gap.chart.values[50], null);
+
+// A rise far beyond its ups and downs is said.
+assert.equal(view({ metacardId: '500', scope: '1', history: historyOf(undefined, cards => { cards[1].normal.trend = days.map((_, i) => (i < 93 ? 10 + (i % 2) / 10 : 19.4)); }) }).sentence.text, 'Rose more than usual over the last week');
+// Too few sales: no label, and the sentence says so.
+const weak = view({ scope: '2', history: historyOf(undefined, cards => { cards[2].normal.trend = days.map((_, i) => (i < 80 ? 30 : 30.1)); }) });
+assert.deepEqual([weak.label, weak.sentence.text], ['', 'Too few sales: the price changed on 1 of 90 days']);
+// Days of prices so far: no label below 90 days.
+const sixty = historyOf();
+sixty.days = sixty.days.slice(-60);
+for (const card of Object.values(sixty.cards)) for (const finish of Object.values(card)) for (const key of Object.keys(finish)) finish[key] = finish[key].slice(-60);
+const young = view({ scope: '1', history: sixty, status: status({ firstDay: sixty.days[0] }) });
+assert.deepEqual([young.label, young.sentence.text], ['', '60 days of prices so far, 90 make it complete']);
+assert.deepEqual(young.rows.map(row => row.label), ['A week ago', 'A month ago']);
+
+// The cheapest printing is new in the data: the line shows the others, without a label or older prices.
+const fresh = view({ history: historyOf(undefined, cards => { cards[1].normal.trend = days.map(() => null); }) });
+assert.match(fresh.note, /new here/);
+assert.deepEqual([fresh.label, fresh.rows.length, fresh.price], ['', 0, '€19.40']);
+assert.equal(fresh.chart.values.at(-1), 30.1, 'no price drop is drawn');
+// A single printing with almost no days.
+const short = view({ scope: '1', history: historyOf(undefined, cards => { cards[1].normal.trend = days.map((_, i) => (i > 80 ? 19 : null)); }) });
+assert.deepEqual([short.state, short.chart, short.since], ['short', null, '12 Dec']);
+
+// History loading, not reachable the first time, and not loaded yet.
+const empty = { days: [], cards: {} };
+const none = { firstDay: '', lastDay: '' };
+assert.equal(view({ history: empty, status: status({ ...none, state: 'loading', share: 0.4 }) }).state, 'loading');
+assert.equal(view({ history: empty, status: status({ ...none, state: 'failed' }) }).state, 'unreachable');
+assert.equal(view({ history: empty, status: status({ ...none, state: 'empty' }) }).state, 'none');
+const without = view({ history: empty, status: status({ ...none, state: 'failed' }) });
+assert.deepEqual([without.price, without.chart, without.label, without.printings.length], ['€19.40', null, '', 2], 'today’s price and all printings stay');
+assert.equal(view({ history: null }).state, 'reading');
+// Days that could not be loaded: today still comes from the guide.
+const behind = withToday(guide, { days: days.slice(0, -2), cards: {} }, ['1'], 'nonfoil');
+assert.equal(behind.days.at(-1), today);
+assert.deepEqual(behind.cards[1].normal.trend.slice(-3), [null, null, 19.4]);
+
+// Foil.
+const foiled = guideOf({ 2: { 'trend-foil': 80, 'low-foil': 70 } });
+assert.equal(view({}).foil, false);
+assert.equal(view({ guide: foiled }).foil, true);
+const foil = view({ guide: foiled, finish: 'foil', history: historyOf(undefined, cards => { cards[2].foil.trend = days.map(() => 80); }) });
+assert.deepEqual([foil.price, foil.offers, foil.printings.map(row => row.id)], ['€80.00', 'offers from €70.00', ['2']]);
+
+// Your own price: a watch of this scope, and for the cheapest of all any watch of the card.
+const watch = { id: 'w', cardName: 'Invented Cavern', printing: { productId: '2' }, finish: 'nonfoil', targetCents: 2500, targetBasis: 'unit' };
+assert.equal(view({ entries: [watch], scope: '2' }).chart.own, 25);
+assert.equal(view({ entries: [watch], scope: '1' }).chart.own, null);
+assert.equal(view({ entries: [watch] }).chart.own, 25);
+assert.equal(view({ entries: [watch], scope: '2' }).watched, 'w');
+assert.equal(view({ entries: [watch] }).watched, '', 'that watch is for one printing');
+assert.equal(watchFor([{ ...watch, printing: { metacardId: '500' } }], ['1', '2'], '500', 'any', 'nonfoil').id, 'w');
+
+// "Any printing": the Watchlist row, the price view and the Price Guide show the same printing and
+// usual price, the one with the lowest offer. An offer above twice its trend does not count.
+{
+  const anyWatch = { ...watch, filters: {}, printing: { metacardId: '500', name: 'Invented Cavern' } };
+  for (const [prices, productId] of [[{}, '1'], [{ 2: { low: 12 } }, '2'], [{ 4: { low: 3 } }, '1'], [{ 3: { low: 0.4 } }, '3']]) {
+    const other = guideOf(prices);
+    const row = watchlistModel({ guide: other, entries: [anyWatch] }).watches[0];
+    const seen = view({ guide: other, entries: [anyWatch] });
+    const listed = guideModel({ guide: other, entries: [anyWatch], history: historyOf() }).watched[0];
+    assert.deepEqual([row.productId, seen.camera.productId, listed.productId], [productId, productId, productId]);
+    assert.deepEqual([seen.price, listed.price], [row.trend, row.trend]);
+    assert.equal(seen.offers, `offers from ${row.low}`);
+    assert.equal(seen.chart.values.at(-1).toFixed(2), row.trend.slice(1), 'the line is of that printing');
+  }
+}
+
+// The small chart of a watch.
+assert.equal(watchChart(guide, watch, historyOf()).values.at(-1), 30.1);
+assert.equal(watchChart(guide, watch, empty), null);
+assert.equal(watchChart(guide, watch, null), null);
+
+// The Price Guide: watched cards, then the last cart without them, and the search.
+const lists = guideModel({ guide, entries: [watch], cartNames: ['Plain Card', 'Invented Cavern', 'Plain Card', 'Unknown'], history: historyOf() });
+assert.deepEqual(lists.watched.map(row => [row.name, row.price, row.scope]), [['Invented Cavern', '€30.10', '2']]);
+assert.match(lists.watched[0].change, /€|same/);
+assert.deepEqual(lists.cart.map(row => row.name), ['Plain Card']);
+assert.equal(guideModel({ guide, query: 'plain' }).results[0].name, 'Plain Card');
+assert.equal(guideModel({ guide, entries: [watch] }).watched[0].change, '', 'no change without a history');
+assert.equal(guideModel({ guide: null }).names, false);
+assert.equal(metacardByName(guide, 'invented cavern (V.3)'), '500');
+assert.deepEqual([...printingNames(guide, '500').values()], ['Set unknown, print 1', 'Set unknown, print 2', 'Set unknown, print 3', 'Set unknown, print 4']);
+
+// A card with 100 printings opens fast.
+const many = Array.from({ length: 100 }, (_, i) => i + 1);
+const bulk = compactPriceGuide({
+  savedAt: 1, priceGuide: { createdAt: `${today}T02:00:00+0100`, priceGuides: many.map(id => ({ idProduct: id, trend: id, low: id })) },
+  productList: { createdAt: `${today}T02:00:00+0100`, products: many.map(id => ({ idProduct: id, name: 'Forest', idExpansion: 990000 + id, idMetacard: 7 })) }
+});
+const bulkHistory = { days: [...days], cards: Object.fromEntries(many.map(id => [id, { normal: { trend: days.map((_, i) => id + (i % 4) / 10), low: days.map(() => null) } }])) };
+const started = performance.now();
+assert.equal(priceViewModel({ guide: bulk, metacardId: '7', name: 'Forest', history: bulkHistory, status: status() }).printings.length, 100);
+assert.ok(performance.now() - started < 300, `100 printings took ${performance.now() - started} ms`);
+console.log('✓ price view model');
