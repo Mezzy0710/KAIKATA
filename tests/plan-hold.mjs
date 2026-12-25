@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { SOURCES, buildOfferGroups, capture, itemsOf, plain, state, stockRow, suite, withStock } from "./helpers/december.mjs";
 import { lastInputs, planHold, setPlanHold } from "../src/candidates-flow.mjs?v=20261225y4";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225y4";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z1";
 import { buildHold, carryProgress, planBase } from "../src/plan-hold.mjs?v=20261225y4";
 import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261225y4";
 import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225y4";

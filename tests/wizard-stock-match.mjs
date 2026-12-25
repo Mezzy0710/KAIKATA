@@ -9,7 +9,7 @@ import { applyWantsCapture, loadCandidatesFromExtension, mergeStock, runPlanOpti
 import { describeCandidateImpact, headlineText } from "../src/candidate-impact.mjs?v=20261225y4";
 import { createExtensionHost, host } from "../src/host.mjs?v=20261225y4";
 import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225y4";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225y4";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z1";
 import { estimateSellerCost } from "../src/seller-cost.mjs?v=20261225y4";
 import { buildShippingIndex } from "../src/parser.mjs?v=20261225y4";
 import { buildBuyingPlanText } from "../src/plan-confirm.mjs?v=20261225y4";

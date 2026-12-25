@@ -43,7 +43,7 @@ Checked against `main` at 3.2.0 (commit 804fe85) during the audit of roadmap ste
 
 **On `main`:** 3.0.0 three-step panel (Cart, Plan with the seller check, Apply; shipments, Swap, Keep, Undo, "Plan without this offer", planning again with cards in the cart), 3.1.0 price history and card pictures, 3.2.0 Price Guide screens. The GitHub Pages website was retired on 24 Dec 2026; KAIKATA is the extension only.
 
-**In open pull requests, not merged:** 135 (3.2.1 cleanup, shorter CLAUDE.md), 136 (3.3.0 "Before you buy" in Plan), 137 (3.4.0 sudden price jumps), 138 (3.5.0 both Cardmarket buttons open the panel), to be merged in that order; 139 (this audit: ten fixes, the 23 Dec 2026 capture as fixtures).
+**In open pull requests, not merged:** 139 first (this audit as 3.2.1: ten fixes, the 23 Dec 2026 capture as fixtures), then 135 (cleanup, shorter CLAUDE.md; takes 3.2.2), 136 (3.3.0 "Before you buy" in Plan), 137 (3.4.0 sudden price jumps), 138 (3.5.0 both Cardmarket buttons open the panel).
 
 **Steps that differ from the table's original plan:**
 - Step 13 was built before step 10. The flow-spec decisions below describe six steps; the panel has three since 3.0.0, and the seller walk is the Apply list.

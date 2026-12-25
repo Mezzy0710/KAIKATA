@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225y4";
 import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261225y4";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225y4";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z1";
 import { homeTileStatus } from "../src/panel-home.mjs?v=20261225y4";
 import { planStepModel } from "../src/panel-step-plan.mjs?v=20261225y4";
 import { stepSummary, summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261225y4";

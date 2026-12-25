@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { wizardCaptureToCartPayload, adaptSelectedWants } from "../src/offer-demand-adapter.mjs?v=20261225y4";
+import { wizardCaptureToCartPayload, adaptSelectedWants } from "../src/offer-demand-adapter.mjs?v=20261225z1";
 import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225y4";
 import { buildOfferGroups, unresolvedOfferRows } from "../src/offer-groups.mjs?v=20261225y4";
 import { coerceItemField } from "../src/format.mjs?v=20261225y4";

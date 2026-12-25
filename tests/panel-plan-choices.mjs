@@ -2,7 +2,7 @@
 // shipments, a new run, a confirmed plan, the worker, and what the screen shows of it.
 import assert from "node:assert/strict";
 import { currentPlanChoices, currentRunPlan, stockOutcomes } from "../src/candidates-flow.mjs?v=20261225y4";
-import { MAX_ROWS, changeText, createPlanChoicesPanel, signedMoney } from "../src/panel-plan-choices.mjs?v=20261225y4";
+import { MAX_ROWS, changeText, createPlanChoicesPanel, signedMoney } from "../src/panel-plan-choices.mjs?v=20261225z1";
 import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225y4";
 import { createChoiceEngine, createChoiceRunner } from "../src/plan-choice-engine.mjs?v=20261225y4";
 import { round, state, suite, wizardResult, capture, stockRow } from "./helpers/december.mjs";

@@ -11,7 +11,7 @@ import { host } from "./host.mjs?v=20261225y4";
 import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261225y4";
 import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225y4";
 import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225y4";
-import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225y4";
+import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225z1";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Always false in the app tab. Returns whether it changed.

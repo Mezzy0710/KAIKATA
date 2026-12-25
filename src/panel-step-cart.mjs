@@ -3,7 +3,7 @@
 // controls; see STEP_ACTIONS in panel-flow.mjs.
 import { parseExtractedCartPayload } from './importer.mjs?v=20261225y4';
 import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225y4';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225y4';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225z1';
 import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225y4';
 import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225y4';
 import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225y4';

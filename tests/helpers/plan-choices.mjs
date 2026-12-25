@@ -3,7 +3,7 @@
 import { currentPlanChoices, currentRunPlan, finishPlan, runPlanOptimization } from "../../src/candidates-flow.mjs?v=20261225y4";
 import { host } from "../../src/host.mjs?v=20261225y4";
 import { parseExtractedCartPayload } from "../../src/importer.mjs?v=20261225y4";
-import { createPlanChoicesPanel } from "../../src/panel-plan-choices.mjs?v=20261225y4";
+import { createPlanChoicesPanel } from "../../src/panel-plan-choices.mjs?v=20261225z1";
 import { createChoiceEngine } from "../../src/plan-choice-engine.mjs?v=20261225y4";
 import { buildOfferGroups, capture, findItem, read, round, SOURCES, start, state, stockRow } from "./december.mjs";
 

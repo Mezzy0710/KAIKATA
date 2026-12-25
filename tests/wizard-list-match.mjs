@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225y4";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225y4";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z1";
 import { listFits, recognizeWantsList } from "../src/wizard-list-match.mjs?v=20261225y4";
 
 const read = (path) => fs.readFileSync(new URL(path, import.meta.url), "utf8");

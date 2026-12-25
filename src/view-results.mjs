@@ -2,7 +2,7 @@
 import { escapeHtml, escapeAttribute } from "./utils.mjs";
 import { formatMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20261225y4";
 import { formatEstimatedMoney, offerSubtotal, countryFlag, countryOptions } from "./format.mjs?v=20261225y4";
-import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225y4";
+import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225z1";
 import { addOffersBySeller } from "./candidates.mjs?v=20261225y4";
 import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225y4";
 import { enrichOfferWithReference } from "./reference-prices.mjs?v=20261225y4";

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261225y4";
 import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261225y4";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225y4";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z1";
 import { computeSellerSavings } from "../src/seller-savings.mjs?v=20261225y4";
 import { describeCandidateImpact } from "../src/candidate-impact.mjs?v=20261225y4";
 import { planStepModel } from "../src/panel-step-plan.mjs?v=20261225y4";

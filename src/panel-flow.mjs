@@ -12,7 +12,7 @@ import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=2026
 import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225y4";
 import { captureNotes } from "./candidate-impact.mjs?v=20261225y4";
 import { createStockStep } from "./panel-step-stock.mjs?v=20261225y4";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225y4";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225z1";
 import {
   STEP_IDS,
   INITIAL_FLOW,

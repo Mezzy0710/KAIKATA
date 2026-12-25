@@ -5,7 +5,7 @@ A client-side browser extension that optimizes Cardmarket shopping carts for the
 
 **Tech Stack**: Vanilla JavaScript (ES modules), HTML, CSS
 **Deployment**: browser extension only (`scripts/package-extension.mjs`). The GitHub Pages website was retired on 24 Dec 2026: no deploy, no URL-hash import, no postMessage bridge. Older entries below that mention the website describe the past. `createWebHost` in `src/host.mjs` is now an inert host for the same page opened without the extension (Node tests, local browser checks)
-**Latest Release**: extension 3.2.0 on `main` (25 Dec 2026). 3.2.1 to 3.5.0 wait in pull requests 135 to 138, not merged
+**Latest Release**: extension 3.2.0 on `main` (25 Dec 2026). 3.2.1 (the audit fixes) is pull request 139; pull requests 135 to 138 follow it, and 135 takes 3.2.2. None is merged
 
 ---
 

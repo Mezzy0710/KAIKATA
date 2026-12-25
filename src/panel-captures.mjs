@@ -3,9 +3,9 @@
 import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261225y4';
 import { importCartPayload } from './input-flow.mjs?v=20261225y4';
 import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261225y4';
-import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225y4';
+import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225z1';
 import { buildShippingIndex } from './parser.mjs?v=20261225y4';
-import { calculateShippingCost } from './shipping.mjs?v=20261225y4';
+import { calculateShippingCost } from './shipping.mjs?v=20261225z1';
 import { suggestSellers } from './seller-stock-sync.mjs?v=20261225y4';
 import { buildOfferGroups } from './offer-groups.mjs?v=20261225y4';
 import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225y4';

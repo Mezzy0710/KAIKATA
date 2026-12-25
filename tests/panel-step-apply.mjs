@@ -1,7 +1,7 @@
 // The Apply screen: the pure model (order, states, next press), the two progress records behind it, the
 // search for an offer on the seller's page, and the DOM on a tiny fake document.
 import assert from "node:assert/strict";
-import { applyStepModel, drawApplyStep, wizardAddress } from "../src/panel-step-apply.mjs?v=20261225y4";
+import { applyStepModel, drawApplyStep, wizardAddress } from "../src/panel-step-apply.mjs?v=20261225z1";
 import { cartRecord, correctedAdditions, planProgress } from "../src/plan-progress.mjs?v=20261225y4";
 import { createOfferSearch, judgeOffer } from "../src/offer-search.mjs?v=20261225y4";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
@@ -225,7 +225,7 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
 // /Users/undefined/Offers/Singles and the seller's page answered "wrong page".
 {
   const { SOURCES, state, plain, optimizeCart, buildOfferGroups } = await import("./helpers/december.mjs");
-  const { buildConfirmedPlan } = await import("../src/confirmed-plan.mjs?v=20261225y4");
+  const { buildConfirmedPlan } = await import("../src/confirmed-plan.mjs?v=20261225z1");
   for (const [source, load] of SOURCES) {
     load();
     const plan = plain(await buildConfirmedPlan(state.parsed, optimizeCart(state.parsed.sellers, buildOfferGroups(state.parsed.sellers)), { confirmedAt: "2026-12-25T00:00:00Z" }));

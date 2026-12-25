@@ -1,7 +1,7 @@
 // The marks on the cart page and the counts in Check while a plan with seller stock is carried out:
 // copies the plan buys are never marked REMOVE, whatever article IDs and rows Cardmarket gives them.
 import assert from "node:assert/strict";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225y4";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z1";
 import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261225y4";
 import { planProgress } from "../src/plan-progress.mjs?v=20261225y4";
 import { SOURCES, addsOf, capture, cartResult, extension, findItem, groupsNow, itemsOf, listData, plain, round, state, stockRow, suite, withStock, wizardResult } from "./helpers/december.mjs";

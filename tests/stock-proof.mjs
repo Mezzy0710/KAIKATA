@@ -5,7 +5,7 @@ import { LIST, extension, listData, plain, read, round, start, state, suite, wiz
 import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225y4";
 import { createExtensionHost, host } from "../src/host.mjs?v=20261225y4";
 import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225y4";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225y4";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z1";
 import { reusableCapture } from "../src/seller-stock-sync.mjs?v=20261225y4";
 
 host.surface = "panel";

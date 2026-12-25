@@ -4,10 +4,10 @@ import assert from "node:assert/strict";
 import { applyWantsCapture, stockCaptures } from "../src/candidates-flow.mjs?v=20261225y4";
 import { host } from "../src/host.mjs?v=20261225y4";
 import { listsStepModel } from "../src/panel-step-lists.mjs?v=20261225y4";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225y4";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z1";
 import { LIST, SOURCES, addsOf, capture, copiesOf, findItem, listData, merge, state, stockRow, suite, wizardData, wizardResult, withStock, plain, start } from "./helpers/december.mjs";
 import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225y4";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225y4";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z1";
 
 const { test, finish } = suite("stock-rules");
 const entity = "Crystalline Entity", OTHER = "777";

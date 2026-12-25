@@ -1,6 +1,6 @@
 // The wants list part of the Cart screen (panel-step-cart.mjs). The model reads the applied wants capture and the app's own
 // quantities; every action goes back to an existing control (see panel-flow.mjs).
-import { chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225y4';
+import { chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225z1';
 import { captureAge } from './page-captures.mjs?v=20261225y4';
 import { cameraButton } from './panel-card-picture.mjs?v=20261225y4';
 import { makeVariantKey } from './offer-groups.mjs?v=20261225y4';

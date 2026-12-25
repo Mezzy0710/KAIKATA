@@ -16,7 +16,7 @@
 // used by seller-cost.mjs.
 import { isReadableOffer } from "./offer-check.mjs?v=20261225y4";
 import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225y4";
-import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261225y4";
+import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261225z1";
 import { resultKey } from "./page-captures.mjs?v=20261225y4";
 import { listFits } from "./wizard-list-match.mjs?v=20261225y4";
 import { roundMoney } from "./format.mjs?v=20261225y4";

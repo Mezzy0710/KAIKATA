@@ -4,7 +4,7 @@ import { formatMoney } from "./parser.mjs?v=20261225y4";
 import { wantsPageUrl } from "./candidates.mjs?v=20261225y4";
 import { sellerCartCuts } from "./plan-cuts.mjs?v=20261225y4";
 import { offerSubtotal, roundMoney, countryFlag, formatEstimatedMoney } from "./format.mjs?v=20261225y4";
-import { estimateShipmentWeight, SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225y4";
+import { estimateShipmentWeight, SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225z1";
 import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225y4";
 import { tooltipChip } from "./view-helpers.mjs?v=20261225y4";
 import {
