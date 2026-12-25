@@ -2,16 +2,16 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { __testing } from "../src/app.mjs?v=20261225v";
-import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225v";
-import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261225v";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225v";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225v";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225v";
-import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225v";
-import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261225v";
-import { cartTotalNow } from "../src/seller-cost.mjs?v=20261225v";
-import { stepSummary } from "../src/panel-steps.mjs?v=20261225v";
+import { __testing } from "../src/app.mjs?v=20261225w";
+import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225w";
+import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261225w";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225w";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225w";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225w";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225w";
+import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261225w";
+import { cartTotalNow } from "../src/seller-cost.mjs?v=20261225w";
+import { stepSummary } from "../src/panel-steps.mjs?v=20261225w";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const { state, buildOfferGroups, optimizeCart, makeVariantKey, normalizeOfferKey } = __testing;

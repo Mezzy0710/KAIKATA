@@ -1,16 +1,16 @@
 // Reads, stores and applies wants lists and Wizard results for the panel. It has no screen of its
 // own: the step views show its `view` (lists, the list in use, every failure) and call its actions.
-import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261225v';
-import { importCartPayload } from './input-flow.mjs?v=20261225v';
-import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261225v';
-import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225v';
-import { buildShippingIndex } from './parser.mjs?v=20261225v';
-import { calculateShippingCost } from './shipping.mjs?v=20261225v';
-import { suggestSellers } from './seller-stock-sync.mjs?v=20261225v';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225v';
-import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225v';
-import { recognizeWantsList } from './wizard-list-match.mjs?v=20261225v';
-import { state, ui } from './app-context.mjs?v=20261225v';
+import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261225w';
+import { importCartPayload } from './input-flow.mjs?v=20261225w';
+import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261225w';
+import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225w';
+import { buildShippingIndex } from './parser.mjs?v=20261225w';
+import { calculateShippingCost } from './shipping.mjs?v=20261225w';
+import { suggestSellers } from './seller-stock-sync.mjs?v=20261225w';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225w';
+import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225w';
+import { recognizeWantsList } from './wizard-list-match.mjs?v=20261225w';
+import { state, ui } from './app-context.mjs?v=20261225w';
 
 const LOAD_ERROR = 'Your saved wants lists could not be loaded. Try again, so nothing saved is overwritten.';
 

@@ -1,14 +1,14 @@
 // Confirmed plan building and sending, plan text.
-import { state } from "./app-context.mjs?v=20261225v";
-import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261225v";
-import { host } from "./host.mjs?v=20261225v";
-import { carryProgress, planBase } from "./plan-hold.mjs?v=20261225v";
-import { lastInputs, planHold } from "./candidates-flow.mjs?v=20261225v";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225v";
-import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261225v";
-import { formatMoney } from "./parser.mjs?v=20261225v";
-import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225v";
-import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261225v";
+import { state } from "./app-context.mjs?v=20261225w";
+import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261225w";
+import { host } from "./host.mjs?v=20261225w";
+import { carryProgress, planBase } from "./plan-hold.mjs?v=20261225w";
+import { lastInputs, planHold } from "./candidates-flow.mjs?v=20261225w";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225w";
+import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261225w";
+import { formatMoney } from "./parser.mjs?v=20261225w";
+import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225w";
+import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261225w";
 
 export async function buildCurrentConfirmedPlan() {
   const unresolved = unresolvedOfferRows(state.parsed.sellers || []);

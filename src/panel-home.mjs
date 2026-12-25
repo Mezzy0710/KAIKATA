@@ -1,9 +1,9 @@
 import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
 import { PRICE_GUIDE_STORAGE_KEY } from './price-guide.mjs';
-import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225v';
-import { svgIcon } from './panel-icons.mjs?v=20261225v';
-import { isCardmarketUrl } from './page-type.mjs?v=20261225v';
+import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225w';
+import { svgIcon } from './panel-icons.mjs?v=20261225w';
+import { isCardmarketUrl } from './page-type.mjs?v=20261225w';
 
 export function suggestedTile(page) {
   const type = typeof page === 'string' ? page : page?.type;

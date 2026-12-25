@@ -1,9 +1,9 @@
 // The wants list part of the Cart screen (panel-step-cart.mjs). The model reads the applied wants capture and the app's own
 // quantities; every action goes back to an existing control (see panel-flow.mjs).
-import { chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225v';
-import { captureAge } from './page-captures.mjs?v=20261225v';
-import { makeVariantKey } from './offer-groups.mjs?v=20261225v';
-import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261225v';
+import { chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225w';
+import { captureAge } from './page-captures.mjs?v=20261225w';
+import { makeVariantKey } from './offer-groups.mjs?v=20261225w';
+import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261225w';
 
 // Offered where a list row shows no minimum condition. "Any is fine" stays beside them.
 const CONDITION_CHOICES = ['NM', 'EX', 'GD'];
@@ -137,7 +137,7 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
       key, name: want.cardName || 'Unknown card', details: detailsFor(withChosenCondition(want, own), reasons, rule), absent, review, chosen,
       conditions: choosable ? CONDITION_CHOICES : [],
       // Without a matching copy, or without a quantity, the row is left out rather than widened.
-      ...(review ? { question: questionText(reasons), answer: group && !reasons.some(reason => /quantity/.test(reason)) ? 'Any is fine' : 'Leave it out' } : {}),
+      ...(review ? { question: choosable ? questionText(reasons).replace('Which condition?', 'Lowest condition?') : questionText(reasons), answer: group && !reasons.some(reason => /quantity/.test(reason)) ? 'Any is fine' : 'Leave it out' } : {}),
       why: absent ? ambiguity.reasons.includes(ABSENT[1]) ? 'Only another printing is there.' : '' : why,
       ...(group ? quantity(group) : { qtyKey: '', qty: want.quantity ?? '?', editQty: false, inCart: 0, variants: [] })
     };
@@ -209,7 +209,7 @@ export function listQuestions(model, run) {
   const rows = asked.map(row => {
     const info = el('span', 'p-min', el('span', 'title', row.name), el('span', 'meta p-block p-ask', row.question));
     info.title = row.why;
-    if (model.editable && row.conditions.length) info.append(el('span', 'p-choose', el('span', 'p-hint', 'At least'), ...row.conditions.map(code => {
+    if (model.editable && row.conditions.length) info.append(el('span', 'p-choose', ...row.conditions.map(code => {
       const choice = button('btn btn-sm btn-outline', code, () => run('condition', { key: row.key, code }), `condition-${row.key}-${code}`);
       choice.setAttribute('aria-label', `${row.name}: ${conditionText(code)}`);
       return choice;

@@ -14,13 +14,13 @@
 // never proves that fewer are left. A stock page does, and a complete one also proves that an article is
 // gone. A Wizard page also shows what shipping costs for exactly those articles: `wizardShipments`,
 // used by seller-cost.mjs.
-import { isReadableOffer } from "./offer-check.mjs?v=20261225v";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225v";
-import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261225v";
-import { resultKey } from "./page-captures.mjs?v=20261225v";
-import { listFits } from "./wizard-list-match.mjs?v=20261225v";
-import { roundMoney } from "./format.mjs?v=20261225v";
-import { estimateCurrentTotal, observedShippingOf, withEstimatedTrustee } from "./seller-cost.mjs?v=20261225v";
+import { isReadableOffer } from "./offer-check.mjs?v=20261225w";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225w";
+import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261225w";
+import { resultKey } from "./page-captures.mjs?v=20261225w";
+import { listFits } from "./wizard-list-match.mjs?v=20261225w";
+import { roundMoney } from "./format.mjs?v=20261225w";
+import { estimateCurrentTotal, observedShippingOf, withEstimatedTrustee } from "./seller-cost.mjs?v=20261225w";
 
 const FRESH_MS = 24 * 60 * 60 * 1000;
 

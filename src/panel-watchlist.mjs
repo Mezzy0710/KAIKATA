@@ -2,14 +2,14 @@
 // watchlist, alert and price-guide modules; this file only shows them.
 import { createWatchlistStore } from './watchlist.mjs';
 import { alertText } from './watchlist-alerts.mjs';
-import { parseCents } from './watchlist-ui.mjs?v=20261225v';
+import { parseCents } from './watchlist-ui.mjs?v=20261225w';
 import { createPriceGuideLookup } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
-import { dataAge } from './panel-home.mjs?v=20261225v';
-import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225v';
+import { dataAge } from './panel-home.mjs?v=20261225w';
+import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225w';
 import { initShockEmails } from './panel-shock-emails.mjs';
-import { conditionPill } from './panel-icons.mjs?v=20261225v';
-import { productPageAddress } from './seller-page-address.mjs?v=20261225v';
+import { conditionPill } from './panel-icons.mjs?v=20261225w';
+import { productPageAddress } from './seller-page-address.mjs?v=20261225w';
 import { editionName, isPlayableVersion } from './edition-names.mjs';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.
