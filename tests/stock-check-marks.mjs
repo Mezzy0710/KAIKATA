@@ -1,9 +1,9 @@
 // The marks on the cart page and the counts in Check while a plan with seller stock is carried out:
 // copies the plan buys are never marked REMOVE, whatever article IDs and rows Cardmarket gives them.
 import assert from "node:assert/strict";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225m5";
-import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261225m5";
-import { planProgress } from "../src/plan-progress.mjs?v=20261225m5";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225m6";
+import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261225m6";
+import { planProgress } from "../src/plan-progress.mjs?v=20261225m6";
 import { SOURCES, addsOf, capture, cartResult, extension, findItem, groupsNow, itemsOf, listData, plain, round, state, stockRow, suite, withStock, wizardResult } from "./helpers/december.mjs";
 
 console.info = console.debug = () => {}; // run times of the optimizer
@@ -121,7 +121,7 @@ await test("a cart copy the user excluded is not kept as a top-up", async () => 
   cartResult();
   const own = findItem(ENTITY);
   want(ENTITY, 3);
-  const { makeVariantKey } = await import("../src/offer-groups.mjs?v=20261225m5");
+  const { makeVariantKey } = await import("../src/offer-groups.mjs?v=20261225m6");
   const group = groupsNow().find((one) => one.offers.some((offer) => offer.cardName === ENTITY));
   const cartOffer = group.offers.find((offer) => offer.articleId === own.item.articleId);
   const captures = [capture(own.seller.sellerName, [stockRow(own, { idArticle: "777", available: 6, expansion: "Some Set" })])];

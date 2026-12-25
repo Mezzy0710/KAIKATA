@@ -1,16 +1,16 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261225m5";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225m5";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225m5";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225m5";
-import { preferenceFilter } from "./demand-fill.mjs?v=20261225m5";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261225m5";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261225m5";
-import { isBetterScore } from "./optimizer-search.mjs?v=20261225m5";
-import { host } from "./host.mjs?v=20261225m5";
-import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225m5";
-import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225m5";
-import { adaptSelectedWants, candidateOfferEligible, wantMayShow, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225m5";
+import { state, ui } from "./app-context.mjs?v=20261225m6";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225m6";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225m6";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225m6";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261225m6";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261225m6";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261225m6";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261225m6";
+import { host } from "./host.mjs?v=20261225m6";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225m6";
+import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225m6";
+import { adaptSelectedWants, candidateOfferEligible, wantMayShow, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225m6";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Returns whether it changed.
@@ -61,7 +61,7 @@ export const stockCovers = (offer, capture) => someWant(offer, capture, (want) =
 const stockMayCover = (offer, capture) => !wantsOf(capture) || someWant(offer, capture, (want) => wantMayShow(want, offer));
 const withOtherResults = (captures) => (isWizard()
   ? withResultOffers(captures, wizardOffers(), { wantsListId: appliedListId(), imported: importedResult(state.parsed), covers: stockCovers }) : captures);
-const planCaptures = () => withOtherResults(cartOnly ? [] : stockCaptures());
+export const planCaptures = () => withOtherResults(cartOnly ? [] : stockCaptures());
 
 // The one merge of captures into the cart's offers, with the user's demand and preferences.
 export function mergeStock(sellers, offerGroups, captures, { everyOffer = false } = {}) {
@@ -145,10 +145,43 @@ export function finishPlan(plan) {
     compareWithResults(result);
     result.unshownCopies = unshownCopies(withoutHeld(result.selectedOffers), [importedResult(state.parsed), ...wizardOffers()], cartOnly ? [] : stockCaptures(), stockMayCover);
   }
+  separateNewCards(result, plan);
   if (state.demandAmbiguities.length) {
     result.warnings.push(`${state.demandAmbiguities.length} want row(s) need review; unresolved restrictions were not relaxed.`);
   }
   return result;
+}
+
+// Cards the cart or Wizard result never held (newCard, offer-demand-adapter.mjs) cost money that is no loss: the
+// saving counts the others alone, and addedCost is the rest of the total. The others alone cost at most what the
+// best plan without the new cards costs, and at most what they cost in this very plan. A plan the user chose
+// instead is as much dearer for them as it is in all, unless their part of it is cheaper.
+function separateNewCards(result, plan) {
+  const isNew = lastRun ? newDemands(lastRun) : [];
+  if (!isNew.length) return;
+  result.addedCost = null;
+  if (result.partialPlan || result.totalIncomplete) return;
+  const alone = lastRun.withoutNew ??= costWithoutNew(lastRun);
+  const cost = Math.min(plan.selectedTotal, partWithoutNew(lastRun, plan), Math.max(alone.best, plan.selectedTotal - alone.added));
+  if (!Number.isFinite(cost)) { result.savings = null; return; }
+  result.addedCost = roundCents(plan.selectedTotal - cost);
+  if (result.savings !== null) result.savings = roundCents(result.savings + result.addedCost);
+}
+const roundCents = (value) => Math.round(value * 100) / 100;
+const runGroups = (run) => run.split?.groups || run.inputs.offerGroups;
+const runWanted = (run) => run.split?.wanted || state.desiredQuantityByCard;
+const newDemands = (run) => runGroups(run).filter((group) => group.newCard && runWanted(run)[group.cardName] > 0).map((group) => group.cardName);
+const wantedWithoutNew = (run) => ({ ...runWanted(run), ...Object.fromEntries(newDemands(run).map((name) => [name, 0])) });
+const totalOf = (result) => (result.partialPlan || result.totalIncomplete ? Infinity : result.selectedTotal);
+function costWithoutNew(run) {
+  const best = Math.min(run.result.selectedTotal, totalOf(optimizeWithResults(run.inputs.sellers, runGroups(run), wantedWithoutNew(run))), partWithoutNew(run, run.result));
+  return { best, added: run.result.selectedTotal - best };
+}
+// The plan's own offers for the other cards, as an order of their own.
+function partWithoutNew(run, plan) {
+  const { every } = choiceInput(run), left = new Set(newDemands(run));
+  const picks = plan.allocations.filter(({ demandIndex }) => !left.has(every[demandIndex].cardName));
+  return totalOf(optimizeCart(run.inputs.sellers, every, { picks, wanted: wantedWithoutNew(run) }));
 }
 
 // What became of every loaded offer in the last run, for "Checked but not used" in the panel.
@@ -253,11 +286,11 @@ export function planChoicesInput() {
   return { ...input, context: { shippingData: state.shippingData, desiredQuantityByCard: wanted, variantPreferences: state.variantPreferences } };
 }
 
-export function applyWantsCapture(capture, overrides = {}) {
+export function applyWantsCapture(capture, overrides = {}, { addMissing = false } = {}) {
   const listId = String((capture?.data || capture)?.id || "");
   const listChanged = appliedListId() !== listId;
   const base = buildOfferGroups(state.parsed.sellers || []);
-  const adapted = adaptSelectedWants({ capture, offerGroups: base, overrides, missingAsDemand: isWizard() });
+  const adapted = adaptSelectedWants({ capture, offerGroups: base, overrides, missingAsDemand: isWizard(), addMissing });
   state.activeDemandGroups = adapted.groups;
   state.desiredQuantityByCard = adapted.desiredQuantityByCard;
   state.demandAmbiguities = adapted.ambiguities;

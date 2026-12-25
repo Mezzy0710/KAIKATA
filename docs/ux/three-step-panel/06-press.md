@@ -4,7 +4,7 @@ Model: Opus, because this is the first code that changes the real cart. Branch: 
 
 > LIVE TEST: add = YES, remove = YES, Wizard = not tested (25 December 2026)
 
-**Built in 3.6.0**, with two changes by the owner on 25 December 2026: one press for the whole plan instead of one per seller, and a question before every run. `spec.md` sections 6 and 7 hold what counts now. The Wizard's buttons (task 5) were left out.
+**Built in 3.7.0**, with two changes by the owner on 25 December 2026: one press for the whole plan instead of one per seller, and a question before every run. `spec.md` sections 6 and 7 hold what counts now. The Wizard's buttons (task 5) were left out.
 
 If a value is empty, stop and ask. Build only the parts that worked; the table in `00-live-test.md` says what the others become.
 
