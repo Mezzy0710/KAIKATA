@@ -9,7 +9,7 @@ import { __testing } from "../src/app.mjs";
 // that attaches CartforgeMatching to its global object.
 const sandbox = {};
 vm.runInNewContext(await readFile(new URL("../extension/cartforge-matching.js", import.meta.url), "utf8"), sandbox);
-const { matchRowsToPlan, markLabel, stripMarkText, summarizeMarks } = sandbox.CartforgeMatching;
+const { matchRowsToPlan, markLabel, stripMarkText } = sandbox.CartforgeMatching;
 
 // --- 1. Real cart: rows as the extension reads them vs the plan KAIKATA builds.
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
@@ -57,9 +57,7 @@ assert.deepEqual(
 assert.equal(markLabel(seller04[korvoldIndex]), "KEEP 1 OF 2");
 assert.deepEqual(statusesBySeller.get("Seller19").map((match) => match.status), ["keep", "keep", "keep", "keep", "keep"]);
 
-const summary = summarizeMarks([...statusesBySeller.values()].flat());
-console.log(`Real cart marks: remove ${summary.removeArticles} articles, reduce ${summary.reduceRows}, unmatched ${summary.unmatchedRows}`);
-assert.equal(summary.unmatchedRows, 0);
+assert.ok([...statusesBySeller.values()].flat().every((match) => match.status !== "unmatched"));
 
 // A row the user already reduced to the kept quantity reads as done.
 const reduced = matchRowsToPlan(

@@ -224,28 +224,6 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     assert.equal(stored.kaikataWatchIntentV1, undefined, "the handed-over card is read once");
     assert.equal(stored.kaikataWatchlistV1.entries[0].printing.productId, "445566");
     await side(`chrome.storage.local.remove("kaikataWatchlistV1")`);
-    // "Transfer to KAIKATA" on the cart page: the open panel takes the cart, and so does a panel that was closed.
-    const shopping = "https://www.cardmarket.com/en/Magic/ShoppingCart";
-    await context.route(shopping, route => route.fulfill({ path: path.resolve(__dirname, "../tests/fixtures/pages-2026-12/cart.html") }));
-    await page.goto(shopping);
-    const transfer = async () => {
-      await page.locator("#cartforge-cardmarket-extractor > div").first().click();
-      await page.locator('[data-cartforge-action="open-app"]').click();
-      await page.getByText(/^Transferred: /).waitFor();
-    };
-    const cartShown = `document.querySelector("#cartInput")?.value.length > 100 && !document.querySelector("#optimizerView").classList.contains("hidden")`;
-    await transfer();
-    await sideUntil(cartShown);
-    assert.deepEqual(await side(`chrome.storage.local.get("cartforgeIncomingCartV1")`), {}, "the handed-over cart is read once");
-    await side("setTimeout(() => window.close(), 0)");
-    await side(`chrome.storage.local.clear()`).catch(() => {});
-    await page.reload();
-    await transfer();
-    side = null;
-    for (let tries = 0; !side && tries < 50; tries += 1) { await page.waitForTimeout(100); side = await sidePanelOf(context, page); }
-    assert.ok(side, "the side panel opened again");
-    await sideUntil(cartShown);
-    console.log("✓ Transfer to KAIKATA: an open side panel and a closed one both take the cart");
     assert.equal(failed, 0);
     console.log("✓ Watch with KAIKATA: opens the side panel, then fills the open panel");
   } finally { await context.close(); }

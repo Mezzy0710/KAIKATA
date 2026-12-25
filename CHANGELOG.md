@@ -3,6 +3,12 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.4.1
+
+Gone:
+
+- The round KAIKATA logo on the cart page and the box behind it ("Transfer to KAIKATA", "Copy to Clipboard", the wants stock list, "Only removals"). The side panel reads the cart by itself. The Keep and Remove marks of your plan stay on the page; "Start over" in the panel clears them.
+
 ## 3.3.0
 
 One build for everything finished on 25 Dec 2026.

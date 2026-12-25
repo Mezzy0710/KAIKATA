@@ -162,7 +162,21 @@ async function checkCameras(panel, root) {
   return count;
 }
 
-module.exports = { createShots, editCart, plannedCuts, routePictures, checkCameras, sidePanelOf };;
+// The cart page shows nothing of KAIKATA's without a plan, so its script is asked: ready once every open cart tab answers.
+async function cartReady(worker, tries = 150) {
+  for (let attempt = 0; attempt < tries; attempt += 1) {
+    const ready = await worker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({ url: "https://www.cardmarket.com/*/ShoppingCart" });
+      const answers = await Promise.all(tabs.map((tab) => chrome.tabs.sendMessage(tab.id, { type: "KAIKATA_READ_CART" }).catch(() => null)));
+      return answers.length > 0 && answers.every(Boolean);
+    });
+    if (ready) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("The cart page's script did not answer.");
+}
+
+module.exports = { createShots, editCart, plannedCuts, routePictures, checkCameras, sidePanelOf, cartReady };
 
 // The real side panel is not a page to Playwright, so a button that opens it is checked over the
 // DevTools protocol. Returns evaluate(expression), or null while no side panel is open.

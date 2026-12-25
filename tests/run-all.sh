@@ -64,6 +64,7 @@ TEST_FILES=(
   "tests/panel-price-model.mjs"
   "tests/panel-price-guide.mjs"
   "tests/price-jumps.mjs"
+  "tests/cart-page-quiet.mjs"
   "tests/page-health.mjs"
   "tests/page-captures.mjs"
   "tests/offer-demand-adapter.mjs"

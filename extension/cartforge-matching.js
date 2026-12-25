@@ -266,17 +266,6 @@
     return result;
   }
 
-  // Live counter summary from mark statuses (article counts use cart quantities).
-  function summarizeMarks(marks) {
-    return (marks || []).reduce((summary, mark) => {
-      if (mark.status === "remove") summary.removeArticles += Number(mark.cartQty) || 1;
-      if (mark.status === "reduce") summary.reduceRows += 1;
-      if (mark.status === "unmatched") summary.unmatchedRows += 1;
-      if (mark.status === "review") summary.reviewRows += 1;
-      return summary;
-    }, { removeArticles: 0, reduceRows: 0, unmatchedRows: 0, reviewRows: 0 });
-  }
-
   // The cart page can hold a second, flattened copy of a row (see dropNestedDuplicateRows in
   // content-script.js): one article is one row, and the readable copy wins.
   function mergeRowCopies(items) {
@@ -354,7 +343,6 @@
     printingOf,
     matchRowsToPlan,
     markLabel,
-    stripMarkText,
-    summarizeMarks
+    stripMarkText
   };
 })();

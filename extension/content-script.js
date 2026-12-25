@@ -1,23 +1,15 @@
 (() => {
-  const PANEL_ID = "cartforge-cardmarket-extractor";
   const STORAGE_KEY = "cartforgeConfirmedPlanV3";
   // How this cart compares with the confirmed plan, for the panel's Apply step.
   const CHECK_PROGRESS_KEY = "cartforgeCheckProgressV1";
   // Cards added in another tab since then are not on this page yet (cartRecord in src/plan-progress.mjs).
   const PAGE_LOADED_AT = new Date(globalThis.performance?.timeOrigin || Date.now()).toISOString();
-  // Cart handed to the KAIKATA extension page (read once, then removed, by src/host.mjs).
-  const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
-  const FILTER_STORAGE_KEY = "cartforgeOverlayFilterV1";
   const MARK_SELECTOR = "[data-cartforge-mark]";
   const Matching = globalThis.CartforgeMatching;
-  // Pure wants-stock helpers (cartforge-wants-flow.js); the panel works without them.
+  // Finds a seller's wants link (cartforge-wants-flow.js); the cart is read without it, too.
   const Flow = globalThis.CartforgeWantsFlow;
   // Anchor check for the cart markup (cartforge-page-health.js): changed page → no partial data.
   const Health = globalThis.CartforgePageHealth;
-  // Panel elements updated after every marking pass (set by renderFloatingPanel).
-  const overlayUi = { counterEl: null, doneEl: null, addedEl: null, filter: "all", setFilterButtons: null };
-  // "Wants stock" checklist + send summary (set by the panel builders).
-  const wantsUi = { section: null, summaryEl: null, signature: "", snapshotSignature: "", started: false };
   // Set to true in the browser console to log per-seller extraction diagnostics.
   const CARTFORGE_DEBUG = false;
 
@@ -31,24 +23,14 @@
     return;
   }
 
-  if (document.getElementById(PANEL_ID)) {
-    return;
-  }
-
-
-  // Try to load a confirmed plan from extension storage; fall back to the
-  // extraction panel if storage is unavailable or empty.
+  // Marks the rows of a confirmed plan. Without a plan nothing is added to the page.
   try {
     chrome.storage.local.get([STORAGE_KEY], (result) => {
       const plan = result && result[STORAGE_KEY]?.plan;
-      if (plan && Array.isArray(plan.sellers) && plan.sellers.length > 0) {
-        renderPlanOverlay(plan);
-      } else {
-        renderExtractionPanel();
-      }
+      if (plan && Array.isArray(plan.sellers) && plan.sellers.length > 0) renderPlanOverlay(plan);
     });
   } catch {
-    renderExtractionPanel();
+    // Storage unavailable: the page stays as it is.
   }
 
   // A plan confirmed in the KAIKATA side panel arrives while this page is open: show the marks
@@ -76,7 +58,6 @@
         location.reload();
         return;
       }
-      document.getElementById(PANEL_ID)?.remove();
       renderPlanOverlay(plan);
     });
   } catch {
@@ -106,96 +87,26 @@
       } else if (!payload.sellers.length || countItems(payload) === 0) {
         sendResponse({ ok: false, code: "empty", error: "No cart items detected on this page." });
       } else {
-        saveCartSnapshot(payload);
         sendResponse({ ok: true, payload });
       }
       return false;
     });
   } catch {
-    // Messaging unavailable: the page panel and the side panel keep working.
+    // Messaging unavailable: the marks still work.
   }
 
   // ── Shared UI helpers ─────────────────────────────────────────────────────
-
-  function kLogo(size = 20) {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 120 120");
-    svg.setAttribute("width", String(size));
-    svg.setAttribute("height", String(size));
-    svg.setAttribute("fill", "none");
-    svg.setAttribute("stroke", "#D84A2B");
-    svg.setAttribute("stroke-width", "2.5");
-    svg.setAttribute("stroke-linecap", "round");
-    svg.setAttribute("stroke-linejoin", "round");
-    svg.setAttribute("aria-hidden", "true");
-    const lines = [
-      [30, 20, 30, 100],
-      [30, 60, 90, 20],
-      [30, 60, 90, 100]
-    ];
-    for (const [x1, y1, x2, y2] of lines) {
-      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
-      line.setAttribute("x1", String(x1));
-      line.setAttribute("y1", String(y1));
-      line.setAttribute("x2", String(x2));
-      line.setAttribute("y2", String(y2));
-      svg.append(line);
-    }
-    return svg;
-  }
 
   function css(el, styles) {
     Object.assign(el.style, styles);
   }
 
-  const PANEL_BASE = {
-    position: "fixed",
-    right: "16px",
-    bottom: "16px",
-    zIndex: "2147483647",
-    font: "14px/1.5 'Geist',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif",
-    color: "#1C1A17",
-    background: "#FFF9EF",
-    border: "1.5px solid #DED3C2",
-    boxShadow: "0 4px 16px rgba(28,26,23,0.12)",
-    overflow: "hidden"
-  };
-
-  const COLLAPSED = {
-    width: "48px",
-    height: "48px",
-    borderRadius: "50%",
-    cursor: "pointer",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center"
-  };
-
-  const EXPANDED = {
-    width: "288px",
-    height: "auto",
-    borderRadius: "12px",
-    cursor: "default",
-    display: "block",
-    alignItems: "",
-    justifyContent: ""
-  };
-
   // ── Plan overlay ──────────────────────────────────────────────────────────
 
   function renderPlanOverlay(plan) {
     overlayPlanId = plan?.optimizationSessionId || "";
-    renderFloatingPanel(plan);
     const start = () => {
-      try {
-        chrome.storage.local.get([FILTER_STORAGE_KEY], (result) => {
-          overlayUi.filter = result?.[FILTER_STORAGE_KEY] === "removals" ? "removals" : "all";
-          overlayUi.setFilterButtons?.();
-          refreshOverlay(plan);
-        });
-      } catch {
-        refreshOverlay(plan);
-      }
+      refreshOverlay(plan);
       observeCartMutations(plan);
     };
     if (document.readyState === "loading") {
@@ -215,31 +126,25 @@
     overlayObserver = { disconnect() { clearTimeout(debounceTimer); observer.disconnect(); } };
   }
 
-  // Removes the marks, badges and panel of the plan. Nothing on the page itself changes.
+  // Removes the marks and badges of the plan. Nothing on the page itself changes.
   function clearPlanOverlay() {
     overlayObserver?.disconnect();
     overlayObserver = null;
     overlayPlanId = null;
     publishedCheck = "";
-    showFilteredElements();
     removeAllRowMarks();
     document.querySelectorAll("[data-cartforge-badge]").forEach((el) => el.remove());
     document.querySelectorAll("[data-cartforge-accordion]").forEach((el) => el.remove());
     document.querySelectorAll("[data-cartforge-section]").forEach((el) => el.removeAttribute("data-cartforge-section"));
-    document.getElementById(PANEL_ID)?.remove();
   }
 
-  // The cart as it is on the page now, matched with the plan. Hidden rows read as flattened
-  // text, so the "Only removals" filter has to be off (refreshOverlay) or lifted meanwhile.
+  // The cart as it is on the page now, matched with the plan.
   function readCheckProgress(plan) {
-    const filtered = Boolean(document.querySelector("[data-cartforge-hidden]"));
-    if (filtered) showFilteredElements();
     const health = Health ? Health.checkCartHealth(Health.countCartAnchors(document)) : null;
     const sellers = health?.ok === false ? [] : findSellerSections(document).map((section, sellerIndex) => ({
       name: extractSellerNameFromSection(section, visibleText(section)),
       items: findItemRows(section).map((row, rowIndex) => extractItem(row, sellerIndex, rowIndex))
     }));
-    if (filtered) applyFilter();
     return Matching.buildCheckProgress(plan, { health, sellers });
   }
 
@@ -256,225 +161,19 @@
   }
 
   // One marking pass. Idempotent: it only touches the DOM when a mark changes, so the
-  // MutationObserver settles after Cardmarket re-renders. Rows hidden by the
-  // "Only removals" filter are shown first (all synchronous, no repaint in between),
-  // because innerText of a hidden element falls back to flattened textContent.
+  // MutationObserver settles after Cardmarket re-renders.
   function refreshOverlay(plan) {
-    if (!document.getElementById(PANEL_ID)) {
-      return;
-    }
-    showFilteredElements();
+    if (overlayPlanId === null) return; // cleared meanwhile
     findAndBadgeSellerSections(plan);
     if (!Matching) {
       return; // cartforge-matching.js failed to load: keep the seller badges only.
     }
     const planSellers = new Map(plan.sellers.map((seller) => [seller.sellerIndex, seller]));
-    const addedRows = new Set();
     document.querySelectorAll("[data-cartforge-section]").forEach((section) => {
       const planSeller = planSellers.get(Number(section.getAttribute("data-cartforge-section")));
-      if (planSeller) {
-        const matches = markSectionRows(section, planSeller, (plan.rows || []).filter((row) => row.sellerIndex === planSeller.sellerIndex));
-        matches.forEach((match) => {
-          if (match.planRow?.decision === "add") addedRows.add(match.planRow);
-          if (match.addRow) addedRows.add(match.addRow);
-        });
-      }
+      if (planSeller) markSectionRows(section, planSeller, (plan.rows || []).filter((row) => row.sellerIndex === planSeller.sellerIndex));
     });
     publishCheckProgress(readCheckProgress(plan));
-    applyFilter();
-    updateCounter();
-    updateAddedCounter(addedRows.size, (plan.rows || []).filter((row) => row.decision === "add").length);
-  }
-
-  function renderFloatingPanel(plan) {
-    const keepSellers = plan.sellers.filter((s) => s.decision === "keep");
-
-    const panel = document.createElement("div");
-    panel.id = PANEL_ID;
-    css(panel, { ...PANEL_BASE, ...COLLAPSED });
-
-    // ── Collapsed: logo bubble ──
-    const logoBubble = document.createElement("div");
-    css(logoBubble, { display: "flex", alignItems: "center", justifyContent: "center" });
-    logoBubble.append(kLogo(22));
-
-    // ── Expanded: header ──
-    const header = document.createElement("div");
-    header.style.display = "none";
-    css(header, { alignItems: "center", gap: "8px", padding: "12px 16px 0", marginBottom: "12px" });
-
-    const planBadge = document.createElement("span");
-    planBadge.textContent = "Plan active";
-    css(planBadge, {
-      fontSize: "10px",
-      fontWeight: "600",
-      padding: "2px 7px",
-      borderRadius: "999px",
-      background: "rgba(79,122,90,0.12)",
-      color: "#4F7A5A",
-      border: "1px solid rgba(79,122,90,0.25)",
-      letterSpacing: "0.04em"
-    });
-
-    const collapseBtn = document.createElement("button");
-    collapseBtn.textContent = "×";
-    collapseBtn.setAttribute("aria-label", "Collapse panel");
-    css(collapseBtn, {
-      background: "none",
-      border: "none",
-      color: "#A89D8F",
-      fontSize: "20px",
-      lineHeight: "1",
-      cursor: "pointer",
-      padding: "0",
-      fontFamily: "inherit",
-      marginLeft: "auto"
-    });
-
-    header.append(kLogo(20));
-    const wordmark = document.createElement("span");
-    wordmark.textContent = "KAIKATA";
-    css(wordmark, {
-      flex: "1",
-      fontWeight: "700",
-      fontSize: "13px",
-      letterSpacing: "0.08em",
-      color: "#1C1A17",
-      marginLeft: "6px"
-    });
-    header.append(wordmark, planBadge, collapseBtn);
-
-    // ── Expanded: body ──
-    const body = document.createElement("div");
-    body.style.display = "none";
-    css(body, { padding: "0 16px 16px" });
-
-    const buyLine = document.createElement("p");
-    buyLine.textContent = `Buy from ${keepSellers.length} seller${keepSellers.length !== 1 ? "s" : ""}`;
-    css(buyLine, { margin: "0 0 10px", color: "#6E6257", fontSize: "13px" });
-    body.append(buyLine);
-
-    if (keepSellers.length > 0) {
-      const chipsWrap = document.createElement("div");
-      css(chipsWrap, { display: "flex", flexWrap: "wrap", gap: "6px", marginBottom: "14px" });
-      for (const seller of keepSellers) {
-        const chip = document.createElement("span");
-        chip.textContent = seller.sellerDisplayName;
-        css(chip, {
-          fontSize: "11px",
-          fontWeight: "600",
-          padding: "3px 9px",
-          borderRadius: "999px",
-          background: "rgba(79,122,90,0.10)",
-          color: "#4F7A5A",
-          border: "1px solid rgba(79,122,90,0.25)"
-        });
-        chipsWrap.append(chip);
-      }
-      body.append(chipsWrap);
-    }
-
-    // Live cut list counter, computed from the marks present in the page.
-    const counter = document.createElement("p");
-    counter.setAttribute("data-cartforge-counter", "");
-    css(counter, { margin: "0 0 6px", color: "#1C1A17", fontSize: "12.5px", fontWeight: "600" });
-    const done = document.createElement("p");
-    done.textContent = "Cart matches your plan ✓";
-    css(done, { margin: "0 0 10px", color: "#4F7A5A", fontSize: "12.5px", fontWeight: "700", display: "none" });
-    const added = document.createElement("p");
-    css(added, { margin: "0 0 6px", color: "#1C1A17", fontSize: "12.5px", fontWeight: "600", display: "none" });
-    body.append(counter, added, done);
-    overlayUi.counterEl = counter;
-    overlayUi.addedEl = added;
-    overlayUi.doneEl = done;
-
-    const filterWrap = document.createElement("div");
-    filterWrap.setAttribute("role", "group");
-    filterWrap.setAttribute("aria-label", "Rows to show");
-    css(filterWrap, { display: "flex", gap: "0", marginBottom: "12px", border: "1.5px solid #DED3C2", borderRadius: "999px", overflow: "hidden" });
-    const filterButtons = [["all", "All"], ["removals", "Only removals"]].map(([value, label]) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = label;
-      button.setAttribute("data-cartforge-filter", value);
-      css(button, { flex: "1", border: "none", padding: "6px 8px", fontFamily: "inherit", fontSize: "12px", fontWeight: "600", cursor: "pointer" });
-      button.addEventListener("click", () => {
-        overlayUi.filter = value;
-        overlayUi.setFilterButtons();
-        try {
-          chrome.storage.local.set({ [FILTER_STORAGE_KEY]: value });
-        } catch {
-          // Storage unavailable: the choice lasts for this page only.
-        }
-        showFilteredElements();
-        applyFilter();
-      });
-      filterWrap.append(button);
-      return button;
-    });
-    overlayUi.setFilterButtons = () => {
-      filterButtons.forEach((button) => {
-        const active = button.getAttribute("data-cartforge-filter") === overlayUi.filter;
-        button.setAttribute("aria-pressed", String(active));
-        css(button, active ? { background: "#1C1A17", color: "#FFFFFF" } : { background: "transparent", color: "#6E6257" });
-      });
-    };
-    overlayUi.setFilterButtons();
-    body.append(filterWrap);
-
-    const clearBtn = document.createElement("button");
-    clearBtn.textContent = "Clear plan";
-    css(clearBtn, {
-      width: "100%",
-      border: "1.5px solid #DED3C2",
-      borderRadius: "999px",
-      background: "transparent",
-      color: "#6E6257",
-      padding: "9px 14px",
-      fontFamily: "inherit",
-      fontSize: "13px",
-      fontWeight: "600",
-      cursor: "pointer"
-    });
-    body.append(buildWantsStockSection(), clearBtn);
-
-    panel.append(logoBubble, header, body);
-    document.body.append(panel);
-    startWantsStock();
-
-    // State toggle
-    let expanded = false;
-
-    const expand = () => {
-      expanded = true;
-      logoBubble.style.display = "none";
-      css(panel, EXPANDED);
-      header.style.display = "flex";
-      body.style.display = "block";
-    };
-
-    const collapse = () => {
-      expanded = false;
-      header.style.display = "none";
-      body.style.display = "none";
-      css(panel, COLLAPSED);
-      logoBubble.style.display = "flex";
-    };
-
-    logoBubble.addEventListener("click", expand);
-    collapseBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      collapse();
-    });
-
-    // Clear plan — remove storage, badges, and panel
-    clearBtn.addEventListener("click", () => {
-      try {
-        chrome.storage.local.remove([STORAGE_KEY, CHECK_PROGRESS_KEY], clearPlanOverlay);
-      } catch {
-        panel.remove();
-      }
-    });
   }
 
   function findAndBadgeSellerSections(plan) {
@@ -543,7 +242,6 @@
         mark.remove();
       }
     });
-    return matches;
   }
 
   function markHost(row) {
@@ -634,55 +332,6 @@
   function removeAllRowMarks() {
     document.querySelectorAll("[data-cartforge-row]").forEach(restoreRowStyle);
     document.querySelectorAll('[data-cartforge-mark="row"]').forEach((mark) => mark.remove());
-  }
-
-  // "Only removals": hide KEEP rows, and whole Keep-seller sections with nothing to cut.
-  function applyFilter() {
-    if (overlayUi.filter !== "removals") return;
-    document.querySelectorAll('[data-cartforge-row="keep"]').forEach(hideElement);
-    document.querySelectorAll("[data-cartforge-section]").forEach((section) => {
-      const statuses = [...section.querySelectorAll('[data-cartforge-mark="row"]')].map((mark) => mark.getAttribute("data-cartforge-status"));
-      if (statuses.length && statuses.every((status) => status === "keep")) {
-        hideElement(section);
-      }
-    });
-  }
-
-  function hideElement(element) {
-    if (element.hasAttribute("data-cartforge-hidden")) return;
-    element.setAttribute("data-cartforge-hidden", element.style.display || "");
-    element.style.display = "none";
-  }
-
-  function showFilteredElements() {
-    document.querySelectorAll("[data-cartforge-hidden]").forEach((element) => {
-      element.style.display = element.getAttribute("data-cartforge-hidden");
-      element.removeAttribute("data-cartforge-hidden");
-    });
-  }
-
-  // Wants-page articles the plan adds: how many are in the cart now.
-  function updateAddedCounter(added, total) {
-    if (!overlayUi.addedEl) return;
-    overlayUi.addedEl.textContent = total ? `Added: ${added} / ${total}` : "";
-    overlayUi.addedEl.style.display = total ? "block" : "none";
-  }
-
-  function updateCounter() {
-    if (!overlayUi.counterEl) return;
-    const marks = [...document.querySelectorAll('[data-cartforge-mark="row"]')].map((mark) => ({
-      status: mark.getAttribute("data-cartforge-status"),
-      cartQty: Number(mark.getAttribute("data-cartforge-qty")) || 1
-    }));
-    const summary = Matching.summarizeMarks(marks);
-    const parts = [
-      `To remove: ${summary.removeArticles} article${summary.removeArticles === 1 ? "" : "s"}`,
-      `Reduce: ${summary.reduceRows}`,
-      `Unmatched: ${summary.unmatchedRows}`
-    ];
-    if (summary.reviewRows) parts.push(`Review: ${summary.reviewRows}`);
-    overlayUi.counterEl.textContent = parts.join(" · ");
-    overlayUi.doneEl.style.display = marks.length && summary.removeArticles === 0 && summary.reduceRows === 0 ? "block" : "none";
   }
 
   function matchPlanSeller(sectionName, planByName) {
@@ -873,373 +522,6 @@
       .toLowerCase()
       .trim()
       .replace(/\s+/g, " ");
-  }
-
-  // ── Extraction panel (no plan active) ────────────────────────────────────
-
-  function renderExtractionPanel() {
-    const panel = document.createElement("div");
-    panel.id = PANEL_ID;
-    css(panel, { ...PANEL_BASE, ...COLLAPSED });
-
-    // ── Collapsed: logo bubble ──
-    const logoBubble = document.createElement("div");
-    css(logoBubble, { display: "flex", alignItems: "center", justifyContent: "center" });
-    logoBubble.append(kLogo(22));
-
-    // ── Expanded: header ──
-    const header = document.createElement("div");
-    header.style.display = "none";
-    css(header, { alignItems: "center", gap: "8px", padding: "12px 16px 0", marginBottom: "12px" });
-
-    const wordmark = document.createElement("span");
-    wordmark.textContent = "KAIKATA";
-    css(wordmark, {
-      flex: "1",
-      fontWeight: "700",
-      fontSize: "13px",
-      letterSpacing: "0.08em",
-      color: "#1C1A17",
-      marginLeft: "6px"
-    });
-
-    const collapseBtn = document.createElement("button");
-    collapseBtn.textContent = "×";
-    collapseBtn.setAttribute("aria-label", "Collapse panel");
-    css(collapseBtn, {
-      background: "none",
-      border: "none",
-      color: "#A89D8F",
-      fontSize: "20px",
-      lineHeight: "1",
-      cursor: "pointer",
-      padding: "0",
-      fontFamily: "inherit"
-    });
-
-    header.append(kLogo(20), wordmark, collapseBtn);
-
-    // ── Expanded: body ──
-    const body = document.createElement("div");
-    body.style.display = "none";
-    css(body, { padding: "0 16px 16px" });
-
-    const descEl = document.createElement("p");
-    descEl.textContent = "Import your Cardmarket cart into KAIKATA for smart seller cost optimisation.";
-    css(descEl, { margin: "0 0 14px", color: "#6E6257", fontSize: "13px", lineHeight: "1.5" });
-
-    const transferBtn = document.createElement("button");
-    transferBtn.setAttribute("data-cartforge-action", "open-app");
-    transferBtn.textContent = "Transfer to KAIKATA";
-    css(transferBtn, {
-      width: "100%",
-      border: "0",
-      borderRadius: "999px",
-      background: "#D84A2B",
-      color: "#FFF9EF",
-      padding: "10px 14px",
-      fontFamily: "inherit",
-      fontSize: "13px",
-      fontWeight: "600",
-      cursor: "pointer",
-      marginBottom: "8px"
-    });
-
-    const copyBtn = document.createElement("button");
-    copyBtn.setAttribute("data-cartforge-action", "copy");
-    copyBtn.textContent = "Copy to Clipboard";
-    css(copyBtn, {
-      width: "100%",
-      border: "1.5px solid #DED3C2",
-      borderRadius: "999px",
-      background: "transparent",
-      color: "#6E6257",
-      padding: "9px 14px",
-      fontFamily: "inherit",
-      fontSize: "13px",
-      fontWeight: "600",
-      cursor: "pointer"
-    });
-
-    const statusEl = document.createElement("p");
-    statusEl.setAttribute("data-cartforge-status", "");
-    css(statusEl, { margin: "10px 0 0", color: "#A89D8F", fontSize: "12px", lineHeight: "1.4" });
-
-    // What "Transfer" sends: the cart plus the wants stock that passes the 24 h / wants-list rule.
-    const summaryEl = document.createElement("p");
-    summaryEl.setAttribute("data-cartforge-send-summary", "");
-    css(summaryEl, { margin: "-2px 0 10px", color: "#6E6257", fontSize: "12px", lineHeight: "1.4" });
-    wantsUi.summaryEl = summaryEl;
-
-    body.append(descEl, buildWantsStockSection(), transferBtn, summaryEl, copyBtn, statusEl);
-    panel.append(logoBubble, header, body);
-    document.body.append(panel);
-    startWantsStock();
-
-    // State toggle
-    let expanded = false;
-
-    const expand = () => {
-      expanded = true;
-      logoBubble.style.display = "none";
-      css(panel, EXPANDED);
-      header.style.display = "flex";
-      body.style.display = "block";
-      refreshWantsStock();
-    };
-
-    const collapse = () => {
-      expanded = false;
-      header.style.display = "none";
-      body.style.display = "none";
-      css(panel, COLLAPSED);
-      logoBubble.style.display = "flex";
-    };
-
-    logoBubble.addEventListener("click", expand);
-    collapseBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      collapse();
-    });
-
-    panel.addEventListener("click", async (event) => {
-      const action = event.target?.dataset?.cartforgeAction;
-      if (!action) {
-        return;
-      }
-
-      const payload = extractCartPayload(document);
-      const itemCount = countItems(payload);
-
-      if (payload.health && payload.health.ok === false) {
-        setStatus(statusEl, payload.warnings[0]);
-        return;
-      }
-      if (!payload.sellers.length || itemCount === 0) {
-        setStatus(statusEl, "No cart items detected on this page yet. Open the Cardmarket cart page and try again.");
-        return;
-      }
-
-      saveCartSnapshot(payload);
-
-      if (action === "open-app") {
-        const opened = await openInApp(payload);
-        setStatus(statusEl, opened.ok
-          ? `Transferred: ${payload.sellers.length} seller(s), ${itemCount} item row(s).`
-          : "Could not open the side panel. Click the KAIKATA icon in the toolbar.");
-      }
-
-      if (action === "copy") {
-        try {
-          await navigator.clipboard.writeText(`CARTFORGE_CART=${JSON.stringify(payload, null, 2)}`);
-          setStatus(statusEl, `Copied: ${payload.sellers.length} seller(s), ${itemCount} item row(s).`);
-        } catch {
-          setStatus(statusEl, "Could not copy payload. Check clipboard permissions and try again.");
-        }
-      }
-    });
-  }
-
-  function setStatus(statusEl, message) {
-    statusEl.textContent = message;
-  }
-
-  // The cart goes to the side panel through storage, then the worker opens the panel.
-  async function openInApp(payload) {
-    try {
-      await chrome.storage.local.set({ [INCOMING_CART_KEY]: { payload, storedAt: new Date().toISOString() } });
-      const response = await chrome.runtime.sendMessage({ type: "CARTFORGE_V3_OPEN_APP" });
-      return response?.ok ? response : { ok: false, error: response?.error || "no answer from the extension" };
-    } catch (error) {
-      return { ok: false, error: error?.message || "extension unavailable" };
-    }
-  }
-
-  // ── Wants stock checklist (both panels) ──────────────────────────────────
-  // Which cart sellers' "Articles on My Wants List" stock is loaded, with links to load
-  // the rest. Navigation only ever happens on a user click ("Open wants page", "Next seller").
-
-  function storageGet(key) {
-    return new Promise((resolve) => {
-      try {
-        chrome.storage.local.get([key], (result) => resolve(result?.[key]));
-      } catch {
-        resolve(undefined);
-      }
-    });
-  }
-
-  function offersText(count) {
-    return `${count} offer${count === 1 ? "" : "s"}`;
-  }
-
-  function isCardmarketUrl(url) {
-    try {
-      const parsed = new URL(url);
-      return parsed.protocol === "https:" && /(^|\.)cardmarket\.com$/i.test(parsed.hostname);
-    } catch {
-      return false;
-    }
-  }
-
-  function buildWantsStockSection() {
-    const section = document.createElement("div");
-    section.setAttribute("data-cartforge-wants-stock", "");
-    css(section, { margin: "0 0 12px", padding: "10px 12px", border: "1.5px solid #DED3C2", borderRadius: "10px", background: "#FFFFFF" });
-    section.style.display = Flow ? "block" : "none";
-    wantsUi.section = section;
-    return section;
-  }
-
-  function startWantsStock() {
-    if (!Flow || wantsUi.started) return;
-    wantsUi.started = true;
-    refreshWantsStock();
-    // Cart edits on this page (ignore the panel's own DOM changes).
-    let timer = null;
-    new MutationObserver((records) => {
-      const panel = document.getElementById(PANEL_ID);
-      if (panel && records.every((record) => panel.contains(record.target))) return;
-      clearTimeout(timer);
-      timer = setTimeout(refreshWantsStock, 800);
-    }).observe(document.body, { childList: true, subtree: true });
-    // Captures made on wants pages (other tabs) or removed there.
-    try {
-      chrome.storage.onChanged.addListener((changes, area) => {
-        if (area === "local" && changes[Flow.CANDIDATES_KEY]) refreshWantsStock();
-      });
-    } catch {
-      // Storage events unavailable: the list refreshes on cart changes and on expand.
-    }
-    document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") refreshWantsStock();
-    });
-  }
-
-  async function refreshWantsStock() {
-    if (!Flow || !wantsUi.section) return;
-    const payload = extractCartPayload(document);
-    const hasCart = payload.sellers.length > 0 && countItems(payload) > 0;
-    if (hasCart) saveCartSnapshot(payload);
-    const captures = (await storageGet(Flow.CANDIDATES_KEY)) || {};
-    const now = Date.now();
-    const snapshot = hasCart ? Flow.buildCartSnapshot(payload, now) : null;
-    const checklist = snapshot ? Flow.sellerChecklist(snapshot, captures, now) : null;
-    const next = snapshot ? Flow.nextUnloadedSeller(snapshot, captures, now) : null;
-    const summary = hasCart ? Flow.formatTransferSummary(Flow.summarizeTransfer({ payload, captures, now })) : "";
-
-    // Ages are shown in minutes, so re-render at most when something visible changes.
-    const signature = JSON.stringify([checklist, next?.sellerName, summary].map((part) => part ?? null), (key, value) => (
-      key === "ageMs" && Number.isFinite(value) ? Math.round(value / 60000) : value
-    ));
-    if (signature === wantsUi.signature) return;
-    wantsUi.signature = signature;
-    if (wantsUi.summaryEl) wantsUi.summaryEl.textContent = summary;
-    renderWantsStock(checklist, next);
-  }
-
-  // Light cart copy for the wants pages; written only when the cart content changes.
-  function saveCartSnapshot(payload) {
-    if (!Flow) return;
-    const snapshot = Flow.buildCartSnapshot(payload);
-    const signature = JSON.stringify({ ...snapshot, capturedAt: "" });
-    if (signature === wantsUi.snapshotSignature) return;
-    wantsUi.snapshotSignature = signature;
-    try {
-      chrome.storage.local.set({ [Flow.SNAPSHOT_KEY]: snapshot });
-    } catch {
-      // Storage unavailable: wants pages ask the user to open the cart again.
-    }
-  }
-
-  function renderWantsStock(checklist, next) {
-    const section = wantsUi.section;
-    section.replaceChildren();
-
-    const title = document.createElement("p");
-    title.textContent = "Wants stock";
-    css(title, { margin: "0", fontWeight: "700", fontSize: "12.5px", color: "#1C1A17" });
-    section.append(title);
-
-    if (!checklist || !checklist.total) {
-      const empty = document.createElement("p");
-      empty.textContent = "No cart sellers found on this page yet.";
-      css(empty, { margin: "4px 0 0", color: "#6E6257", fontSize: "12px" });
-      section.append(empty);
-      return;
-    }
-
-    const count = document.createElement("p");
-    count.textContent = `Loaded for ${checklist.loadedCount} of ${checklist.total} seller${checklist.total === 1 ? "" : "s"}`;
-    css(count, { margin: "2px 0 6px", color: "#6E6257", fontSize: "12px" });
-    section.append(count);
-
-    const list = document.createElement("ul");
-    css(list, { margin: "0", padding: "0", listStyle: "none", maxHeight: "180px", overflowY: "auto" });
-    checklist.rows.forEach((row) => {
-      // Line 1: seller + link; line 2: status.
-      const item = document.createElement("li");
-      css(item, { padding: "4px 0", borderTop: "1px solid #F1EADF", fontSize: "12px" });
-      const top = document.createElement("div");
-      css(top, { display: "flex", gap: "6px", alignItems: "baseline" });
-      const name = document.createElement("span");
-      name.textContent = row.sellerName;
-      css(name, { flex: "1", minWidth: "0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: "600" });
-      top.append(name);
-      const loaded = row.status === "loaded";
-      if (row.wantsUrl && isCardmarketUrl(row.wantsUrl)) {
-        const link = document.createElement("a");
-        link.href = row.wantsUrl; // same tab
-        link.textContent = row.status === "not-loaded" ? "Open wants page" : "Reload";
-        css(link, { color: "#D84A2B", whiteSpace: "nowrap", textDecoration: "none", fontWeight: "600" });
-        top.append(link);
-      }
-      const status = document.createElement("div");
-      status.textContent = loaded
-        ? `✓ loaded · ${offersText(row.offerCount)} · ${Flow.formatAge(row.ageMs)}`
-        : row.status === "stale" ? "loaded over 24 h ago · reload to use it"
-          : row.status === "other-list" ? "loaded for another wants list · reload to use it"
-            : row.wantsUrl ? "not loaded" : "not loaded · no wants link in the cart";
-      css(status, { color: loaded ? "#4F7A5A" : "#A89D8F" });
-      item.append(top, status);
-      list.append(item);
-    });
-    section.append(list);
-
-    if (next && isCardmarketUrl(next.wantsUrl)) {
-      const nextBtn = document.createElement("button");
-      nextBtn.type = "button";
-      nextBtn.textContent = `Next seller → ${next.sellerName}`;
-      css(nextBtn, {
-        width: "100%", marginTop: "8px", border: "1.5px solid #1C1A17", borderRadius: "999px", background: "#1C1A17",
-        color: "#FFF9EF", padding: "7px 12px", fontFamily: "inherit", fontSize: "12.5px", fontWeight: "600", cursor: "pointer",
-        whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis"
-      });
-      nextBtn.addEventListener("click", () => {
-        location.assign(next.wantsUrl);
-      });
-      section.append(nextBtn);
-    } else if (checklist.loadedCount === checklist.total) {
-      const done = document.createElement("p");
-      done.textContent = "All cart sellers loaded ✓";
-      css(done, { margin: "6px 0 0", color: "#4F7A5A", fontSize: "12px", fontWeight: "700" });
-      section.append(done);
-    }
-
-    if (checklist.extras.length) {
-      const extrasTitle = document.createElement("p");
-      extrasTitle.textContent = "Extra sellers (not in this cart)";
-      css(extrasTitle, { margin: "8px 0 2px", fontWeight: "600", fontSize: "12px", color: "#1C1A17" });
-      const extras = document.createElement("ul");
-      css(extras, { margin: "0", padding: "0", listStyle: "none", maxHeight: "90px", overflowY: "auto" });
-      checklist.extras.forEach((extra) => {
-        const item = document.createElement("li");
-        item.textContent = `${extra.sellerName} · ${offersText(extra.offerCount)} · ${Flow.formatAge(extra.ageMs)}${extra.sameWantsList ? "" : " · other wants list (not sent)"}`;
-        css(item, { fontSize: "12px", color: "#6E6257", padding: "1px 0" });
-        extras.append(item);
-      });
-      section.append(extrasTitle, extras);
-    }
   }
 
   // ── Cart extraction helpers ───────────────────────────────────────────────
