@@ -3,6 +3,10 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.3.0
+
+- Before you buy: on the Plan screen, a short note under a card when another version usually costs less, or a new version is coming out. The same notes are listed once below your shipments, with one button that loads today's prices and asks which cards are announced. It only tells you facts; your plan does not change.
+
 ## 3.2.1
 
 - Cleanup inside: code and styles left over from the old six-step panel are removed. Nothing looks or works differently.

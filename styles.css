@@ -3321,6 +3321,30 @@ body.surface-panel .p-mini-end{display:flex;align-items:center;gap:5px;margin-le
 body.surface-panel .p-skip{flex:0 0 100%;min-height:28px;color:var(--foreground)}
 @media (prefers-reduced-motion:reduce){body.surface-panel *{animation:none!important;transition:none!important}}
 
+/* Before you buy (panel-plan-buy.mjs): one line under a card of the plan, and one block for the plan. */
+body.surface-panel .b-note > summary{display:flex;align-items:flex-start;gap:6px;min-height:24px;padding:2px 14px 4px 43px;list-style:none;cursor:pointer;font-size:var(--text-xs);color:var(--foreground)}
+body.surface-panel .b-note > summary::-webkit-details-marker{display:none}
+body.surface-panel .b-note > summary .icon{flex:none;margin-top:1px}
+body.surface-panel .b-note > summary .icon:last-child{margin-left:auto;color:var(--muted-foreground)}
+body.surface-panel .b-note > summary .svg-icon{width:14px;height:14px}
+body.surface-panel .b-note[open] > summary .icon:last-child{transform:rotate(180deg)}
+body.surface-panel .b-outside > summary{color:var(--muted-foreground)}
+body.surface-panel .b-note > .body{padding:0 0 6px;background:var(--muted)}
+body.surface-panel .b-why{margin:0;padding:4px 14px 0 43px;font-size:var(--text-xs);color:var(--muted-foreground)}
+body.surface-panel .b-version .o-meta{grid-column:1}
+body.surface-panel .b-version .b-open, body.surface-panel .b-version .b-market{justify-self:start;min-height:24px;padding:2px 0;color:var(--foreground)}
+body.surface-panel .b-version .b-open{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--text-sm);text-align:left}
+body.surface-panel .b-version .b-market{display:flex;align-items:center;gap:4px;justify-self:end}
+body.surface-panel .b-version .b-market .svg-icon{width:12px;height:12px}
+body.surface-panel .b-block{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0 -16px;padding:10px 0 2px;border-top:1px solid var(--border)}
+body.surface-panel .b-block > :is(.b-title,.b-line,.alert,.b-action,.b-dates){margin:0 16px}
+body.surface-panel .b-line{font-size:var(--text-sm)}
+body.surface-panel .b-block > .alert{padding:8px 10px}
+body.surface-panel .b-title{font-size:var(--text-sm);font-weight:600}
+body.surface-panel .b-block .p-fold .body > .b-card{padding:6px 0;border-top:1px solid var(--border)}
+body.surface-panel .b-name{margin:0;padding:0 14px 2px 43px;font-size:var(--text-sm);font-weight:600}
+body.surface-panel .b-action{display:grid;gap:4px}
+
 /* Card pictures: a camera in a column of its own, the picture floats above or below the row. */
 body.surface-panel span.cam{display:block;width:28px}
 body.surface-panel button.cam{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:calc(var(--radius) * .8);background:transparent;color:var(--muted-foreground);cursor:pointer}

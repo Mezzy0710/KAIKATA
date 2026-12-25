@@ -1,6 +1,6 @@
 // Tiny shared DOM and template helpers, icons.
 import { escapeAttribute, escapeHtml } from "./utils.mjs";
-import { elements } from "./app-context.mjs?v=20261225z1";
+import { elements } from "./app-context.mjs?v=20261225z2";
 
 export const ICON_LIST = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M7 8h10M7 12h10M7 16h6"></path></svg>`;
 
