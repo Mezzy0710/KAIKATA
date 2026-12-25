@@ -5,12 +5,14 @@ import { editionName, isPlayableVersion } from './edition-names.mjs';
 import { MAX_LOW_TO_TREND, scopeFacts } from './insights.mjs';
 import { cardStatistics } from './market-stats.mjs';
 import { withoutBlips } from './blips.mjs';
+import { RECENT_DAYS, jumpDetails, jumpHeadline, jumpIn } from './price-jumps.mjs';
 import { panelMoney } from './panel-view.mjs?v=20261225z2';
 
 const MAX_RESULTS = 8;
 const HISTORY_WINDOW = 94;   // days in the line of the cheapest of several printings
 const MIN_LINE_DAYS = 30;    // below this there is no line
 export const LINE_DAYS_NEEDED = 90;
+const JUMP_IS_NEWS_DAYS = 30; // this long a jump replaces the sentence about the ups and downs
 
 const lookups = new WeakMap(), nameLists = new WeakMap();
 export function lookupFor(guide) {
@@ -179,6 +181,9 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', finish 
   const line = state === 'ok';
   const stats = line ? cardStatistics(series) : null;
   const lead = line && data.lead;
+  // The line of the other printings says nothing about the printing whose price is shown.
+  const found = line ? jumpIn(history.jumps, metacardId, days, series) : null;
+  const jump = found && lead ? { ...found, visible: false, otherLine: true, at: null } : found;
   const label = stats?.place && stats.level !== 'weak' && !lead ? stats.place.label : '';
   const tips = stats?.place && {
     low: `It cost more on ${stats.place.dearer} of the last 90 days.`,
@@ -192,7 +197,7 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', finish 
       const before = stats.level === 'none' ? series.at(-1 - horizon) : stats.returns[horizon]?.before;
       if (Number.isFinite(before)) rows.push({ label: text, value: panelMoney(before), change: signed(Math.round((data.trend - before) * 100) / 100) });
     }
-    if (stats.level !== 'weak' && stats.level !== 'none' && stats.volatility.typicalEur >= 0.005) {
+    if (!jump?.visible && stats.level !== 'weak' && stats.level !== 'none' && stats.volatility.typicalEur >= 0.005) {
       rows.push({ label: 'Usual move in a week', value: panelMoney(stats.volatility.typicalEur), change: 'or less', note: `volatility ${(stats.volatility.weekly * 100).toFixed(1)}% a week` });
     }
   }
@@ -213,12 +218,17 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', finish 
       : lead ? `Lowest offer today: ${names.get(data.productId)}. It is new here, so the line shows the cheapest of the others.`
         : `Lowest offer today: ${names.get(data.productId)}.`,
     since: state === 'short' ? shortDay(days[series.findIndex(Number.isFinite)]) : '',
-    chart: line ? { days, values: series, own } : null,
-    sentence: stats ? sentence(stats, n) : null,
+    chart: line ? { days, values: series, own, jump: jump?.at ?? null } : null,
+    jump: jump && { text: jumpHeadline(jump), visible: jump.visible, known: jump.reasons.length > 0, details: jumpDetails(jump, history.jumps.rulesSince) },
+    // "Rose more than usual" would only say the jump again.
+    sentence: !stats || (jump?.visible && jump.ago <= JUMP_IS_NEWS_DAYS && !['weak', 'none'].includes(stats.level)) ? null : sentence(stats, n),
     rows, printings, watched: watched?.id || '',
     printingsTitle: picked === 'any' ? 'All printings' : 'Other printings'
   };
 }
+
+// Marked in the lists and on Home: only what the price beside it shows, and only while it is news.
+const isRecent = jump => Boolean(jump?.visible) && jump.ago <= RECENT_DAYS;
 
 // The line of a watch's printing, for the small chart in its row; null below the days a line needs.
 export function watchChart(guide, entry, history) {
@@ -226,7 +236,9 @@ export function watchChart(guide, entry, history) {
   const metacardId = entry.printing.metacardId || lookupFor(guide)?.productFor(productId)?.idMetacard;
   if (!guide || !history || !metacardId) return null;
   const { days, series, lead } = scopeData(guide, metacardId, productId ? String(productId) : 'any', entry.finish, history);
-  return observed(series) >= MIN_LINE_DAYS ? { days, values: series, own: null, lead } : null;
+  if (observed(series) < MIN_LINE_DAYS) return null;
+  const jump = lead ? null : jumpIn(history.jumps, metacardId, days, series);
+  return { days, values: series, own: null, lead, jump: jump?.at ?? null, jumped: isRecent(jump) ? jumpHeadline(jump) : '' };
 }
 
 // One row of the Price Guide: today's price and the change in 30 days.
@@ -235,8 +247,9 @@ function guideRow(guide, { metacardId, name, scope = 'any', finish = 'nonfoil' }
   const before = data.series.at(-31), end = data.series.at(-1);
   // Only when the line ends at the price shown: the cheapest printing may be new.
   const comparable = !data.lead && Number.isFinite(before) && Number.isFinite(end) && data.trend !== null && Math.abs(end - data.trend) < 0.01;
+  const jump = data.lead || observed(data.series) < MIN_LINE_DAYS ? null : jumpIn(history.jumps, metacardId, data.days, data.series);
   return {
-    metacardId: String(metacardId), name, scope, finish, productId: data.productId,
+    metacardId: String(metacardId), name, scope, finish, productId: data.productId, jumped: isRecent(jump) ? jumpHeadline(jump) : '',
     price: panelMoney(data.trend), change: comparable ? signed(Math.round((data.trend - before) * 100) / 100) : ''
   };
 }

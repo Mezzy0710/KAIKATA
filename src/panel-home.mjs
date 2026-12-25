@@ -32,10 +32,12 @@ export function homeTileStatus(state = {}, watchSummary = {}, now = Date.now()) 
     : state.parsed?.sellers?.length ? `Step ${stageNumber(deriveStep(state, state.activePage))} of ${STAGES.length}`
       : suggestedTile(state.activePage) === 'optimizer' ? 'Ready for this page' : 'No cart yet';
   const hits = Math.max(0, Number(watchSummary.hits) || 0), watches = Math.max(0, Number(watchSummary.watches) || 0);
+  const jumped = Math.max(0, Number(watchSummary.jumped) || 0);
   return {
     optimizer, hits,
     watchlist: watchSummary.failed ? 'Could not be read' : hits ? `${hits} price ${hits === 1 ? 'hit' : 'hits'}` : watches ? `${watches} ${watches === 1 ? 'watch' : 'watches'}, no price hit` : 'No watches yet',
-    guide: guideStatus(state.pricesCreatedAt, now)
+    jumped,
+    guide: jumped ? `${jumped} ${jumped === 1 ? 'card' : 'cards'} moved suddenly` : guideStatus(state.pricesCreatedAt, now)
   };
 }
 
@@ -48,6 +50,7 @@ export function renderPanelHome(root, state, watchSummary, onOpen) {
     const tile = el('button', `tile${suggested === id ? ' suggested' : ''}`); tile.type = 'button';
     const status = el('span', 'tile-status', statuses[id]);
     if (id === 'watchlist' && statuses.hits) { status.className += ' p-save'; status.replaceChildren(svgIcon('bell', 'small'), statuses.watchlist); }
+    if (id === 'guide' && statuses.jumped) { status.className += ' warn'; status.replaceChildren(svgIcon('alert', 'small'), statuses.guide); }
     const copy = el('span', '', el('span', 'tile-name', name), status);
     if (suggested === id && statuses[id] !== 'Ready for this page') copy.append(el('span', 'sr-only', 'Fits this page'));
     tile.append(el('span', 'tile-icon', svgIcon(icon, 'large')), copy);

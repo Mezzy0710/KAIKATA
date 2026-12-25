@@ -16,7 +16,7 @@ import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=202612
  */
 export function initPriceGuide({ host, view, toast, prices, pictures, setNames = () => null, cartNames = () => [], openWatch, leave, show }) {
   const data = { guide: null, entries: [], history: null, error: '', loading: false, query: '' };
-  let screen = 'guide', card = null, origin = null, allPrintings = false, guideScroll = 0, historyKey = '', token = 0, visible = false;
+  let screen = 'guide', card = null, origin = null, allPrintings = false, whyOpen = false, guideScroll = 0, historyKey = '', token = 0, visible = false;
 
   const title = el('h2', 'step-title', 'Price Guide');
   const search = el('input', 'p-input');
@@ -46,7 +46,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   // Reads the stored history again when the cards or the stored days changed.
   async function load() {
     const ids = wantedIds(), status = prices.status();
-    const key = JSON.stringify([ids, status.lastDay, status.firstDay, guideDay(data.guide)]);
+    const key = JSON.stringify([ids, status.lastDay, status.firstDay, status.jumps, guideDay(data.guide)]);
     if (key === historyKey) return;
     historyKey = key;
     const mine = ++token;
@@ -69,6 +69,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   function act(action, value) {
     if (action === 'history') { prices.update({ force: true }); return; }
     if (action === 'more') allPrintings = !allPrintings;
+    if (action === 'why') whyOpen = !whyOpen;
     if (action === 'scope') { card.scope = value; win()?.scrollTo(0, 0); }
     if (action === 'foil') card.finish = value;
     draw();
@@ -99,7 +100,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     if (screen === 'guide' && visible) guideScroll = win()?.scrollY || 0;
     const fallback = finish === 'foil' && !hasFoil(data.guide, metacardId) ? 'nonfoil' : finish;
     card = { metacardId: String(metacardId), name, scope, finish: fallback };
-    screen = 'price'; origin = from; allPrintings = false; data.history = null; historyKey = '';
+    screen = 'price'; origin = from; allPrintings = false; whyOpen = false; data.history = null; historyKey = '';
     visible = true;
     show();
     load(); draw();
@@ -114,9 +115,15 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     win()?.scrollTo(0, guideScroll);
   }
 
+  function jumpMark(text) {
+    if (!text) return null;
+    const mark = el('span', 'w-glyph warn pg-mark', icon('alert'), el('span', 'sr-only', `${text}. `));
+    mark.title = text;
+    return mark;
+  }
   function row(one) {
     const press = button('pg-press', '', () => openCard(one), `card-${one.metacardId}`);
-    press.append(el('span', 'pg-name', one.name), el('span', 'pg-value', one.price), el('span', 'pg-change', one.change), icon('right'));
+    press.append(el('span', 'pg-name', one.name), el('span', 'pg-value', jumpMark(one.jumped), one.price), el('span', 'pg-change', one.change), icon('right'));
     return el('div', 'pg-line', cameraButton({ productId: one.productId, name: one.name, key: `guide-${one.metacardId}` }), press);
   }
 
@@ -150,7 +157,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
       const model = priceModelNow();
       const missing = status.lastDay && line.tone === 'warn' ? line : null;
       const width = view.clientWidth - 32;
-      mountView(priceBox, { model, allPrintings, missing, width }, () => buildPriceView(model, { act, width, allPrintings, missing }));
+      mountView(priceBox, { model, allPrintings, whyOpen, missing, width }, () => buildPriceView(model, { act, width, allPrintings, whyOpen, missing }));
       watchButton.replaceChildren(icon(model.watched ? 'bell' : 'plus'), model.watched ? 'Change my price' : 'Watch this card');
       return;
     }

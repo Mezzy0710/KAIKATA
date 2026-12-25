@@ -1,0 +1,99 @@
+// Sudden price jumps of single cards with their likely reason, from the public file jumps.json. Pure.
+//
+//   { version: 1, lastDay, since, rulesSince, jumps: [{ card, day, from, up, moved, versions, reasons }] }
+//
+// card: Cardmarket's card ID (idMetacard). day: when the jump was noticed; from: the day it was compared
+// with. moved: how many of the versions (printing and finish) went the same way. reasons: a ban, unban or
+// new printing shortly before: { kind, format, day }. The timing fits, which is no proof. The texts are
+// made here from fixed words. The amounts come from the price line on screen, never from the file.
+import { PriceFileError } from "./price-files.mjs";
+
+export const RECENT_DAYS = 14;           // marked in the lists and on Home
+const RUN_DAYS = 21;                     // a jump goes on for up to three weeks
+const MOVED = 0.1, MOVED_EUR = 0.2;      // below that the line on screen did not jump
+const NEAR_DAYS = 5;                     // a missing price is taken from up to five days before
+const MAX_JUMPS = 5000;
+
+const FORMATS = { standard: "Standard", pioneer: "Pioneer", modern: "Modern", legacy: "Legacy", vintage: "Vintage", pauper: "Pauper", commander: "Commander" };
+const RULES = { banned: "it was banned in", restricted: "it was restricted to one copy in", unbanned: "it was unbanned in", unrestricted: "it may be played without restriction again in" };
+
+const euro = (value) => `€${value.toFixed(2)}`; // no panel module here: the extension's worker loads this too
+const gap = (a, b) => (Date.parse(b) - Date.parse(a)) / 86400000;
+const isDay = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value));
+const count = (value) => Number.isInteger(value) && value > 0;
+const shortDay = (day) => new Date(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+const longDay = (day) => new Date(day).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+
+/** The checked content of jumps.json. A kind of reason this KAIKATA does not know is left out. */
+export function readJumps(bytes) {
+  let file;
+  try { file = JSON.parse(new TextDecoder().decode(bytes)); } catch { throw new PriceFileError("damaged", "The jumps are not JSON"); }
+  if (file?.version !== 1) throw new PriceFileError("version", `Jumps version ${file?.version}`);
+  const good = (jump) => count(jump?.card) && isDay(jump.day) && isDay(jump.from) && jump.from < jump.day && typeof jump.up === "boolean" && count(jump.moved) && count(jump.versions) && Array.isArray(jump.reasons);
+  if (!Array.isArray(file.jumps) || file.jumps.length > MAX_JUMPS || !file.jumps.every(good)) throw new PriceFileError("damaged", "The jumps have another format");
+  const known = (reason) => isDay(reason?.day) && (reason.kind === "printing" || (Object.hasOwn(RULES, reason.kind) && Object.hasOwn(FORMATS, reason.format)));
+  return {
+    rulesSince: isDay(file.rulesSince) ? file.rulesSince : "",
+    jumps: file.jumps.map(({ card, day, from, up, moved, versions, reasons }) => ({
+      card, day, from, up, moved, versions, reasons: reasons.filter(known).map(({ kind, format = "", day: on }) => ({ kind, format, day: on }))
+    }))
+  };
+}
+
+function priceOn(days, prices, day) {
+  for (let i = days.length - 1; i >= 0; i--) if (days[i] <= day && Number.isFinite(prices[i])) return gap(days[i], day) <= NEAR_DAYS ? prices[i] : null;
+  return null;
+}
+
+// The whole move in this line: from just before the jump to its furthest price within three weeks.
+function moveOf(days, prices, jump) {
+  const before = priceOn(days, prices, jump.from);
+  if (!before) return { before: null, end: null, endDay: "", visible: false };
+  let end = before, endDay = jump.from;
+  days.forEach((day, i) => {
+    if (day > jump.from && gap(jump.from, day) <= RUN_DAYS && Number.isFinite(prices[i]) && (prices[i] - end) * (jump.up ? 1 : -1) > 0) { end = prices[i]; endDay = day; }
+  });
+  return { before, end, endDay, visible: Math.abs(end / before - 1) >= MOVED && Math.abs(end - before) >= MOVED_EUR - 1e-9 };
+}
+
+/**
+ * The newest jump of a card within this price line: one the line itself shows, otherwise one of other versions
+ * (`visible: false`). Null without any. `at`: the place of its mark in the line, `ago`: days before the end.
+ */
+export function jumpIn(stored, metacardId, days, prices) {
+  const found = (stored?.jumps || []).filter((jump) => String(jump.card) === String(metacardId) && jump.from >= days[0] && jump.day <= days.at(-1))
+    .map((jump) => ({ ...jump, ...moveOf(days, prices, jump), ago: gap(jump.day, days.at(-1)) })).sort((a, b) => a.ago - b.ago);
+  const jump = found.find((one) => one.visible) || found[0];
+  if (!jump) return null;
+  let at = days.indexOf(jump.day);
+  while (at < days.length - 1 && !Number.isFinite(prices[at])) at++;
+  return { ...jump, at: jump.visible && Number.isFinite(prices[at]) ? at : null };
+}
+
+export const jumpHeadline = ({ up, visible, before, end, day }) => (visible
+  ? `${up ? "Rose" : "Fell"} suddenly by ${euro(Math.abs(end - before))} around ${shortDay(day)}`
+  : `Other versions of this card ${up ? "rose" : "fell"} suddenly around ${shortDay(day)}`);
+
+/**
+ * What is known about a jump, the reason first. Facts and how sure they are, no advice.
+ * otherLine: the line on screen is not of the printing whose price is shown.
+ */
+export function jumpDetails(jump, rulesSince = "") {
+  const { up, visible, before, end, endDay, moved, versions, reasons, day, otherLine } = jump;
+  const lines = [];
+  for (const reason of reasons) {
+    lines.push(reason.kind === "printing"
+      ? `Possible reason: a new printing came to Cardmarket on ${longDay(reason.day)}, so more copies may be on offer. The timing fits, but that is no proof.`
+      : `Likely reason: ${RULES[reason.kind]} ${FORMATS[reason.format]} on ${longDay(reason.day)}. The timing fits, but that is no proof.`);
+  }
+  if (!reasons.length) {
+    lines.push(`No known reason: ${rulesSince && day < rulesSince ? `our list of bans only starts on ${longDay(rulesSince)}` : up ? "no unban shortly before" : "no ban or new printing shortly before"}. In our test, about 1 in 4 such moves was probably coincidence.`);
+  }
+  lines.push(visible ? `From ${euro(before)} to ${euro(end)}, reached on ${longDay(endDay)}.`
+    : otherLine ? "The line shown here is of the other printings."
+      : before === null ? "This printing has no price from before that move." : "The price shown here hardly moved.");
+  const compared = moved < versions ? `${moved} of the ${versions}` : versions === 2 ? "Both" : `All ${versions}`;
+  lines.push(moved > 1 ? `${compared} versions compared (printings, regular and foil) moved the same way${reasons.length ? ", so one odd sale is unlikely to be behind it" : ""}.`
+    : "Only one version had clearly moved when this was noticed, so one odd sale may be behind it.");
+  return lines;
+}

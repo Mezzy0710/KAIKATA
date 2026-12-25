@@ -2,12 +2,15 @@
 // price-history-worker.mjs, so that no step blocks the panel.
 //
 // Records in the one object store, all written in whole transactions:
-//   about                       { version, firstDay, lastDay, createdAt, publicDay, checkedAt, problem }
+//   about                       { version, firstDay, lastDay, createdAt, publicDay, checkedAt, problem, jumps }
+//                               jumps: checksum of the stored jumps, "none" if there are none, "" if they are still due
+//   jumps                       the sudden price jumps, see price-jumps.mjs
 //   last                        the full newest day, which the next day file builds on
 //   m/<month>/<group>           prices of 2,000 product IDs in one month, compressed
 // Months that no screen can show any more are deleted when a newer day is stored, so the history stays
 // below about 17 MB for good.
-import { FIELDS, PRICE_FILES_URL, PriceFileError, addDays, checkFile, decodeFile, monthOf, planFiles, readIndex, unzip, zip } from "./price-files.mjs";
+import { FIELDS, JUMPS_FILE, PRICE_FILES_URL, PriceFileError, addDays, checkEntry, checkFile, decodeFile, monthOf, planFiles, readIndex, unzip, zip } from "./price-files.mjs";
+import { readJumps } from "./price-jumps.mjs";
 import { withPublicDay } from "./price-guide-loader.mjs";
 
 const LOCK = "kaikata-prices";
@@ -103,17 +106,17 @@ async function readLastDay(database) {
   } catch { return null; }
 }
 
-/** { days, cards: { [id]: { normal: { trend, low }, foil: { trend, low } } } } in euros, null = no price. */
+/** { days, cards: { [id]: { normal: { trend, low }, foil: { trend, low } } }, jumps } in euros, null = no price. */
 export async function readHistory(database, productIds, shown = SHOWN_DAYS) {
   const about = await readAbout(database);
-  if (!about?.lastDay) return { days: [], cards: {} };
+  if (!about?.lastDay) return { days: [], cards: {}, jumps: null };
   const first = [firstShownDay(about.lastDay, shown), about.firstDay].sort().at(-1), days = [];
   for (let day = first; day <= about.lastDay; day = addDays(day, 1)) days.push(day);
   const ids = [...new Set(productIds.map(Number))].filter(Number.isInteger), empty = () => days.map(() => null);
   const cards = Object.fromEntries(ids.map((id) => [id, { normal: { trend: empty(), low: empty() }, foil: { trend: empty(), low: empty() } }]));
   const months = [...new Set(days.map(monthOf))], groups = [...new Set(ids.map((id) => Math.floor(id / GROUP)))];
   const wanted = months.flatMap((month) => groups.map((group) => ({ month, group })));
-  const records = await database.read(wanted.map(({ month, group }) => groupKey(month, group)));
+  const [jumps, ...records] = await database.read(["jumps", ...wanted.map(({ month, group }) => groupKey(month, group))]);
   await Promise.all(wanted.map(async ({ month, group }, i) => {
     if (!records[i]) return;
     const stored = readGroup(await unpacked(records[i])), start = days.findIndex((day) => day.startsWith(month)) - Number(days.find((day) => day.startsWith(month)).slice(8));
@@ -127,7 +130,7 @@ export async function readHistory(database, productIds, shown = SHOWN_DAYS) {
       }));
     }
   }));
-  return { days, cards };
+  return { days, cards, jumps: jumps ?? null };
 }
 
 // ── loading ──
@@ -138,6 +141,26 @@ async function download(fetchImpl, file, cache) {
     if (response.ok) return new Uint8Array(await response.arrayBuffer());
   } catch (error) { throw new PriceFileError("offline", `${file}: ${error.message}`); }
   throw new PriceFileError("offline", `${file}: HTTP ${response.status}`);
+}
+
+// The jumps are an extra: whatever goes wrong here, the prices are loaded and no problem is shown. The old jumps
+// stay. A file that did not arrive whole is asked for again after an hour: GitHub can hand out the new index
+// and the old file for some minutes.
+async function loadJumps(database, about, index, fetchImpl) {
+  if (!index.jumps) {
+    if (about.jumps !== "none") await database.write([], ["jumps"]);
+    about.jumps = "none";
+    return;
+  }
+  const { sha256 } = index.jumps;
+  if (about.jumps && about.jumps === sha256) return;
+  about.jumps = "";
+  checkEntry(index.jumps, JUMPS_FILE);
+  const bytes = await download(fetchImpl, JUMPS_FILE, "no-store");
+  await checkFile(bytes, index.jumps);
+  about.jumps = sha256; // it came as it was published: asking again would not change what it says
+  const jumps = readJumps(bytes);
+  try { await database.write([["jumps", jumps]]); } catch (error) { about.jumps = ""; throw error; }
 }
 
 async function loadNewDays(database, about, { fetchImpl, onShare }) {
@@ -174,13 +197,14 @@ async function loadNewDays(database, about, { fetchImpl, onShare }) {
     if (failure) throw failure;
   }
   if (batches.length) onShare(1);
+  try { await loadJumps(database, about, index, fetchImpl); } catch (error) { console.info("[KAIKATA] Price jumps:", error?.message); }
   return batches.length > 0;
 }
 
-// Today's prices are not there, and the last question was over an hour ago.
+// Today's prices or the jumps are not there, and the last question was over an hour ago.
 export function isDue(about, now) {
   const since = now - (about?.checkedAt || 0);
-  return !(since >= 0 && since < HOUR) && !(about?.lastDay >= utcDay(now));
+  return !(since >= 0 && since < HOUR) && !(about?.lastDay >= utcDay(now) && about.jumps);
 }
 
 /**
