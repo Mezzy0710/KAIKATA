@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const { createShots, editCart, plannedCuts, routePictures, checkCameras } = require('./panel-e2e-tools.cjs');
+const { createShots, editCart, pricedCart, plannedCuts, routePictures, checkCameras } = require('./panel-e2e-tools.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const EXT = path.join(ROOT, 'dist/kaikata-extension');
 const ORIGIN = 'https://www.cardmarket.com';
@@ -370,11 +370,15 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
 
     // The cart now has exactly the new plan.
     await inCart({ ...plannedCuts(confirmed), add: [{ seller: 'Seller01', from: '2226977109', id: '555', price: 70 }] });
+    // Every shipment costs what the plan said, but the one of Seller01.
+    cartHtml = await pricedCart(panel, cartHtml, confirmed, { Seller01: 1.2 });
     await worker.evaluate(async () => { const id = (await chrome.storage.session.get('kaikataCardmarketTabV1')).kaikataCardmarketTabV1; await chrome.tabs.update(id, { url: 'https://www.cardmarket.com/en/Magic/ShoppingCart' }); });
     await again.getByText('Your cart matches the plan').waitFor();
     await primaryIs(panel, 'Check out on Cardmarket');
     assert.equal(await panel.locator('#panelPrimaryNote').innerText(), 'You pay there, not here');
     assert.match(await text(again), /€\d+\.\d\d €\d+\.\d\d saved estimate/);
+    assert.deepEqual((await text(again)).match(/Shipping from \S+ is €[\d.]+ dearer than planned/g), ['Shipping from Seller01 is €1.20 dearer than planned']);
+    assert.equal(await again.getByRole('button', { name: 'Plan again with the real price' }).count(), 1);
     await shots(panel, 'step-3-apply-done-wizard');
     await panel.click('#panelPrimary');
     await follow(panel, /ShoppingCart$/);
