@@ -22,6 +22,7 @@ import {
   PLAN_TTL_MS,
   SUPPORTED_PLAN_SCHEMA_VERSIONS
 } from "./host.mjs?v=20261225z2";
+import { englishUrl } from "./page-type.mjs?v=20261225z2";
 
 export const STORE_META_KEY = "kaikataStoreV1";
 export const PANEL_STATE_KEY = "kaikataPanelStateV1";
@@ -155,6 +156,8 @@ export function createStore({ storage, now = () => Date.now() }) {
     }
     // The cart text is the anchor: without it nothing can be restored.
     if (typeof clean.cartText !== "string" || !clean.cartText.trim()) return null;
+    // A cart read from a page in another language may be wrong: it is read again. A confirmed plan stays.
+    if (englishUrl(clean.cardmarketCartUrl)) return null;
     return { state: clean, savedAt: envelope.savedAt || "" };
   }
 

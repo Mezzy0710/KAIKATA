@@ -303,7 +303,8 @@ assert.equal(validated.rejected, 3);
     fetch: async () => { throw new Error("must not fetch while the sync lock is live"); },
     setTimeout
   };
-  vm.runInNewContext(await readFile(new URL("stock-capture-content.js", extension), "utf8"), content);
+  vm.createContext(content);
+  for (const file of ["cartforge-language.js", "stock-capture-content.js"]) vm.runInContext(await readFile(new URL(file, extension), "utf8"), content);
   const response = await new Promise(resolve => listener({ type: "KAIKATA_CAPTURE_WANTS_STOCK", mode: "full" }, {}, resolve));
   assert.equal(response.code, "busy");
   assert.match(response.error, /Stock check running/);

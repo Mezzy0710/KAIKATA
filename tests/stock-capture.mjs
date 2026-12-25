@@ -88,7 +88,8 @@ const content = {
   fetch: () => { contentFetches += 1; throw new Error("Unexpected request"); },
   chrome: { storage: { local: storage }, runtime: { onMessage: { addListener: (fn) => { listener = fn; } } } }
 };
-vm.runInNewContext(await readFile(new URL("stock-capture-content.js", root), "utf8"), content);
+vm.createContext(content);
+for (const file of ["cartforge-language.js", "stock-capture-content.js"]) vm.runInContext(await readFile(new URL(file, root), "utf8"), content);
 assert.equal(typeof listener, "function");
 assert.equal(contentFetches, 0, "loading the content script never starts a fetch");
 assert.equal(listener({ type: "other" }, {}, () => {}), false);

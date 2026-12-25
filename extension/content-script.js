@@ -21,9 +21,20 @@
   // Set to true in the browser console to log per-seller extraction diagnostics.
   const CARTFORGE_DEBUG = false;
 
+  // Not in English: nothing of this page is read, marked or stored. The side panel is told why.
+  const refused = globalThis.CartforgeLanguage.refusal(location.href, document.documentElement.lang);
+  if (refused) {
+    chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (message?.type === "KAIKATA_READ_CART" || message?.type === "KAIKATA_CHECK_CART") sendResponse(refused);
+      return false;
+    });
+    return;
+  }
+
   if (document.getElementById(PANEL_ID)) {
     return;
   }
+
 
   // Try to load a confirmed plan from extension storage; fall back to the
   // extraction panel if storage is unavailable or empty.

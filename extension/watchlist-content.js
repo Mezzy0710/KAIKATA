@@ -139,6 +139,8 @@
 
   globalThis.KaikataWatchActions = Object.freeze({ findWatchTargets, isSingleProductPage, productIdFromFields });
   if (!globalThis.document || !globalThis.location || globalThis.__kaikataWatchActionsInstalled) return;
+  // A card name in another language would be watched under a name that never matches.
+  if (globalThis.CartforgeLanguage.refusal(location.href, document.documentElement.lang)) return;
   globalThis.__kaikataWatchActionsInstalled = true;
 
   const INTENT_KEY = "kaikataWatchIntentV1";

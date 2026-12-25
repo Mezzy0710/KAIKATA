@@ -1,5 +1,6 @@
 // Controller of the step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
+import { englishUrl } from './page-type.mjs?v=20261225z2';
 import { state, elements } from './app-context.mjs?v=20261225z2';
 import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225z2';
 import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225z2';
@@ -53,6 +54,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
       const read = await whileReading(async () => ({ ok: await views.captures?.readWizard() }));
       if (!read) return;
       if (read.ok) return openReadCart();
+      if (englishUrl(context().activePage.url)) return redraw(); // the banner above the steps says it
       views.notice = { tone: 'danger', text: views.captures?.view.error || read.error || 'Could not read the Wizard result.' };
       redraw();
     },

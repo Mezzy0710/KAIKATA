@@ -52,6 +52,7 @@
         "https://*.cardmarket.com/*/Magic/Checkout*"
       ],
       "js": [
+        "cartforge-language.js",
         "cartforge-wants-parser.js",
         "cartforge-stock-capture.js",
         "cartforge-stock-sync.js",
@@ -74,6 +75,7 @@
         "https://*.cardmarket.com/*/*/ShoppingCart/Checkout*"
       ],
       "js": [
+        "cartforge-language.js",
         "cartforge-matching.js",
         "cartforge-wants-flow.js",
         "cartforge-page-health.js",
@@ -87,6 +89,7 @@
         "https://*.cardmarket.com/*/*/Users/*/Offers/Singles*"
       ],
       "js": [
+        "cartforge-language.js",
         "cartforge-additions.js",
         "wants-page.js"
       ],
@@ -97,6 +100,7 @@
         "https://*.cardmarket.com/*/Wants/*"
       ],
       "js": [
+        "cartforge-language.js",
         "cartforge-wantslist-parser.js",
         "cartforge-wizard-parser.js",
         "page-capture-content.js"
@@ -111,6 +115,7 @@
         "https://*.cardmarket.com/*/*/Products/*"
       ],
       "js": [
+        "cartforge-language.js",
         "watchlist-content.js"
       ],
       "run_at": "document_idle"

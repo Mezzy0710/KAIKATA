@@ -127,6 +127,8 @@
 
   // "Show" in the panel: is this article here, at what price, and how many? Reads and marks, presses nothing.
   function findOffer({ articleId, sellerName, inCart: held, maxPrice }) {
+    const refused = globalThis.CartforgeLanguage.refusal(location.href, document.documentElement.lang);
+    if (refused) return refused;
     const Parser = globalThis.CartforgeWantsParser; // loaded with the stock scripts
     if (!Parser || String(sellerName || "").toLowerCase() !== seller) {
       return { ok: false, code: "wrong-page", error: "Cardmarket opened another page. Check that tab, then press again." };

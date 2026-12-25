@@ -65,6 +65,7 @@ TEST_FILES=(
   "tests/offer-demand-adapter.mjs"
   "tests/page-capture-content.mjs"
   "tests/page-type.mjs"
+  "tests/english-only.mjs"
   "tests/plan-choices.mjs"
   "tests/optimizer-refine.mjs"
   "tests/plan-progress.mjs"

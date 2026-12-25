@@ -2,6 +2,8 @@
 (() => {
   const TYPE = 'KAIKATA_READ_PAGE';
   function capture(kind) {
+    const refused = CartforgeLanguage.refusal(location.href, document.documentElement.lang);
+    if (refused) return refused;
     const url = new URL(location.href);
     const expected = /\/Wants\/\d+(?:\/|$)/i.test(url.pathname) ? 'wants-list'
       : /\/Wants\/ShoppingWizard(?:\/|$)/i.test(url.pathname) ? 'wizard' : null;

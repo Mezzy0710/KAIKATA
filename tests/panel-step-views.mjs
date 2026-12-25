@@ -44,7 +44,7 @@ assert.deepEqual(cart.primary, { label: 'Read cart', action: '', disabled: true,
 assert.equal(cart.hint, true);
 cart = cartStepModel({ activePage: page('cart', CART) });
 assert.deepEqual(cart.options.map(o => o.open), [false, true]);
-assert.equal(cart.options[0].href, 'https://www.cardmarket.com/de/Magic/Wants/ShoppingWizard', "links keep the page's language");
+assert.equal(cart.options[0].href, 'https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard', 'links are the English pages');
 assert.deepEqual([cart.primary.label, cart.primary.action, cart.primary.disabled], ['Read this cart', 'read-cart', false]);
 cart = cartStepModel({ activePage: page('wizard') });
 assert.deepEqual([cart.primary.label, cart.primary.action, cart.options[0].open], ['Read this Wizard result', 'read-wizard', true]);
@@ -92,7 +92,7 @@ assert.equal(list.mode, 'unread');
 assert.deepEqual(list.primary, { label: 'Read wants list', action: 'read-list', disabled: true, note: 'Open the wants list first' });
 const linked = { ...parsed, wantsListIds: ['90000001'] };
 list = lists({ parsed: linked, activePage: page('cart', CART) });
-assert.deepEqual([list.fromCart, list.name, list.href], [true, listData.name, 'https://www.cardmarket.com/de/Magic/Wants/90000001'], "the name comes from the cart's seller link");
+assert.deepEqual([list.fromCart, list.name, list.href], [true, listData.name, 'https://www.cardmarket.com/en/Magic/Wants/90000001'], "the name comes from the cart's seller link");
 assert.equal(lists({ parsed: linked, captures: view({ lists: [], selectedId: '' }) }).name, 'List 90000001', 'an unseen list is named by its number');
 assert.deepEqual(list.stored, { label: `Use ${listData.name}`, age: 'Read 2 h ago' });
 assert.equal(lists({ now: NOW + 86400000 }).stored, null, 'an old copy is not offered');
