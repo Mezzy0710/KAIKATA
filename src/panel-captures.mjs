@@ -1,16 +1,16 @@
 // Reads, stores and applies wants lists and Wizard results for the panel. It has no screen of its
 // own: the step views show its `view` (lists, the list in use, every failure) and call its actions.
-import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261224j';
-import { importCartPayload } from './input-flow.mjs?v=20261224j';
-import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261224j';
-import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261224j';
-import { buildShippingIndex } from './parser.mjs?v=20261224j';
-import { calculateShippingCost } from './shipping.mjs?v=20261224j';
-import { suggestSellers } from './seller-stock-sync.mjs?v=20261224j';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261224j';
-import { baseResult, sameWishes } from './wizard-results.mjs?v=20261224j';
-import { recognizeWantsList } from './wizard-list-match.mjs?v=20261224j';
-import { state, ui } from './app-context.mjs?v=20261224j';
+import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261224k';
+import { importCartPayload } from './input-flow.mjs?v=20261224k';
+import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261224k';
+import { wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261224k';
+import { buildShippingIndex } from './parser.mjs?v=20261224k';
+import { calculateShippingCost } from './shipping.mjs?v=20261224k';
+import { suggestSellers } from './seller-stock-sync.mjs?v=20261224k';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261224k';
+import { baseResult, sameWishes } from './wizard-results.mjs?v=20261224k';
+import { recognizeWantsList } from './wizard-list-match.mjs?v=20261224k';
+import { state, ui } from './app-context.mjs?v=20261224k';
 
 const LOAD_ERROR = 'Your saved wants lists could not be loaded. Try again, so nothing saved is overwritten.';
 

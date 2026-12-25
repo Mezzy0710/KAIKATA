@@ -1,78 +1,41 @@
-// Plan step of the side panel: the recommended total, what changes at which seller and why.
+// Plan screen of the side panel: the total, the seller check, every shipment with its shipping price,
+// and what the total includes. Before the check it shows the cart or Wizard result as it is.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261224j';
-import { sellerCartCuts } from './plan-cuts.mjs?v=20261224j';
-import { countryCode } from './panel-step-cart.mjs?v=20261224j';
-import { flag } from './panel-icons.mjs?v=20261224j';
-import { alertBox, badge, button, count, disclosure, el, icon, mountView, panelMoney } from './panel-view.mjs?v=20261224j';
+import { cartTotalNow } from './seller-cost.mjs?v=20261224k';
+import { drawStockStatus } from './panel-step-stock.mjs?v=20261224k';
+import { currentSellers, goneRows, planSellers, restFold, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261224k';
+import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261224k';
 
 const EPSILON = 0.005;
-export const MAX_UNUSED = 20;
 export const MAX_UNSHOWN = 10;
-const NOTE = 'Confirming puts ADD and REMOVE marks on Cardmarket. Nothing is bought.';
-const REASONS = {
-  unreadable: 'Price or quantity not read', otherCopy: "Not the Wizard's language or condition", rules: 'Fails your wants rule', printing: 'Other printing', compared: 'Does not lower the total'
-};
-const copiesOf = offers => offers.reduce((sum, offer) => sum + Number(offer.requiredQuantity || offer.quantity || 1), 0);
+const NOTE = 'Your cart does not change until the next step';
 const sum = (list, read) => list.reduce((total, item) => total + read(item), 0);
 const joined = parts => parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`;
-
-export function planSentence({ sellers, added, addSellers, removed, dropped, wizard = false }) {
-  const parts = [
-    added && `add ${count(added, 'card')} at ${count(addSellers, 'seller')}`,
-    removed && `remove ${added ? removed : count(removed, 'card')}`,
-    dropped && `drop ${count(dropped, 'seller')}`
-  ].filter(Boolean);
-  const buy = `Buy from ${count(sellers, 'seller')}`;
-  return parts.length ? `${buy}: ${joined(parts)}.` : `${buy}. Your ${wizard ? 'Wizard result' : 'cart'} stays as it is.`;
-}
-
-// Costs that were calculated instead of read from Cardmarket for exactly this shipment.
 const feeEstimated = cost => cost.trusteeSource === 'estimated_rule' && cost.trusteeFeeValue > 0;
-const shippingEstimated = (cost, seller) => cost.shippingEstimated === true
-  || (cost.source === 'recalculated' && !seller?.observedShipping && Math.abs(Number(seller?.shippingValue ?? NaN) - cost.shippingValue) > EPSILON)
-  || (cost.source === 'recalculated' && seller?.shippingValue === null);
 
-// One badge. "Confirmed" needs both: the user confirmed, and every cost was read from Cardmarket.
+// How sure the total is. "Confirmed" needs both: the user confirmed, and every cost was read from Cardmarket.
 function badgeFor(result, costs, confirmed) {
   if (result.partialPlan || result.totalIncomplete || result.shippingIncomplete || result.unresolvedSellers?.length) {
-    return { tone: 'warning', glyph: 'alert', text: 'Needs review', tip: 'Something is missing or unknown, so the saving is not shown.' };
+    return { text: 'Needs review', tip: 'Something is missing or unknown, so the saving is not shown.' };
   }
   const fees = costs.filter(({ cost }) => feeEstimated(cost)).length, shipping = costs.filter(({ cost, seller }) => shippingEstimated(cost, seller)).length;
   if (result.estimated || fees || shipping || result.countryWarnings?.length) {
     const which = [shipping && `shipping at ${count(shipping, 'seller')}`, fees && `the trustee fee at ${count(fees, 'seller')}`].filter(Boolean);
-    return { tone: 'info', glyph: 'info', text: 'Estimate', tip: `Estimated: ${joined(which) || 'some costs'}. The final cost can differ a little.` };
+    return { text: 'Estimate', tip: `Estimated: ${joined(which) || 'some costs'}. The final cost can differ a little.` };
   }
-  return !confirmed ? null : { tone: 'success', glyph: 'check', text: 'Confirmed', tip: 'You confirmed this plan. Every cost was read from Cardmarket.' };
+  return !confirmed ? null : { text: 'Confirmed', tip: 'You confirmed this plan. Every cost was read from Cardmarket.' };
 }
 
-function sellerChange({ seller, sellerIndex }, offers, cost, dropped) {
-  const adds = offers.filter(offer => offer.source === 'candidate'), kept = offers.filter(offer => offer.source !== 'candidate');
-  const { removeRows, reduceRows } = sellerCartCuts(seller, kept);
-  const line = (kind, name, quantity, price, note = '') => ({ kind, name, quantity, price: panelMoney(price), note });
-  const rows = [
-    ...adds.map(offer => line('add', offer.cardName, copiesOf([offer]), offer.unitPrice)),
-    ...removeRows.map(row => line('remove', row.cardName, row.quantity, row.price)),
-    ...reduceRows.map(row => line('remove', row.cardName, row.cartQty - row.keepQty, null, `Keep ${row.keepQty} of ${row.cartQty}`)),
-    ...kept.map(offer => line('keep', offer.cardName, copiesOf([offer]), offer.unitPrice))
-  ];
-  const added = copiesOf(adds), removed = sum(rows.filter(row => row.kind === 'remove'), row => row.quantity);
-  const total = cost ? cost.articleValue + cost.totalCost : 0;
-  return {
-    key: String(sellerIndex), name: seller.sellerName, code: countryCode(seller.sellerCountry), country: seller.sellerCountry || 'Unknown country',
-    dropped, added, removed, value: dropped ? 0 : total,
-    total: dropped ? '' : Number.isFinite(total) ? panelMoney(total) : 'Unknown',
-    tag: [added && `+${added}`, removed && !dropped && `−${removed}`].filter(Boolean).join(' '), rows
-  };
-}
-
-// Copies the seller's newest page does not show (unshownCopies in wizard-results.mjs): one visible warning.
+// Copies the newest reading does not show (unshownCopies in wizard-results.mjs): one visible warning.
 function unshownModel(copies) {
   if (!copies.length) return null;
-  const rows = copies.map(({ cardName, sellerName, quantity, shown }) => `${cardName} at ${sellerName}: ${shown ? `${shown} of ${quantity} copies` : 'not'} on the page`);
+  const pages = copies.every(one => one.where !== 'wizard'), missing = sum(copies, one => one.quantity - one.shown);
+  const rows = copies.map(({ cardName, sellerName, quantity, shown, where }) => `${cardName} at ${sellerName}: ${where === 'wizard' ? `${shown} of ${count(quantity, 'copy', 'copies')} in your newest Wizard result`
+    : `${shown ? `${shown} of ${quantity} copies` : 'not'} on the page`}`);
   return {
-    title: `${count(sum(copies, one => one.quantity - one.shown), 'copy is', 'copies are')} not on the seller's newest page.`,
-    text: 'They may be sold or already in your Cardmarket cart. Check them before you order.',
+    copies: missing,
+    title: `${count(missing, 'copy is', 'copies are')} not ${pages ? "on the seller's newest page" : 'in the newest reading'}.`,
+    text: pages ? 'They may be sold or already in your Cardmarket cart. Check them before you order.' : 'They may be sold. Check them before you order.',
     rows: rows.slice(0, MAX_UNSHOWN), more: Math.max(0, rows.length - MAX_UNSHOWN)
   };
 }
@@ -83,7 +46,6 @@ function howLines(result, costs, wizard) {
   const manual = costs.filter(({ cost }) => cost.source === 'manual_override' && cost.shippingReferenceValue === null && !wizard);
   const unknown = costs.filter(({ cost }) => !Number.isFinite(cost.totalCost));
   return [
-    `Cards ${panelMoney(result.cardTotal)}, shipping ${panelMoney(result.shippingTotal)}, trustee fees ${panelMoney(result.trusteeTotal)}.`,
     `Shipping to Germany: ${wizard ? 'the price the Wizard showed for each seller' : "each seller's own methods, read from your cart"}${guessed.length ? `. Estimated from Cardmarket's price table for ${names(guessed)}` : ''}.`,
     manual.length && `Shipping you entered yourself: ${names(manual)}.`,
     unknown.length && `Shipping is unknown for ${names(unknown)} and not part of the total.`,
@@ -97,98 +59,130 @@ function howLines(result, costs, wizard) {
   ].filter(Boolean);
 }
 
-// outcomes: what became of each loaded offer (mergeCandidateOffers). stock: { checked, total } of the Stock step, null when no stock is used. blocked: why no plan can be made.
-export function planStepModel({ parsed, result, outcomes = [], stock = null, confirmed = false, busy = false, confirming = false, blocked = '', error = '', editable = true } = {}) {
-  const wizard = parsed?.source === 'wizard-capture';
-  const secondary = editable ? { action: 'adjust', label: 'Adjust quantities or printings' } : null;
-  if (!result) {
-    return {
-      mode: 'waiting', error, blocked, busy, secondary: blocked ? secondary : null,
-      primary: blocked ? { label: 'Confirm plan →', action: '', disabled: true, note: blocked }
-        : busy ? { label: 'Preparing your plan…', action: '', disabled: true, note: '' }
-          : { label: 'Prepare plan again', action: 'optimize', disabled: false, note: '' }
-    };
-  }
-  const offers = groupSelectedOffersBySeller(result.selectedOffers), costBy = new Map(result.sellerCosts.map(cost => [cost.sellerIndex, cost]));
-  const costs = result.usedSellers.filter(({ sellerIndex }) => costBy.has(sellerIndex)).map(({ seller, sellerIndex }) => ({ seller, cost: costBy.get(sellerIndex) }));
-  const sellers = [
-    ...result.usedSellers.map(entry => sellerChange(entry, offers.get(entry.sellerIndex) || [], costBy.get(entry.sellerIndex), false)),
-    ...result.droppedSellers.map(entry => sellerChange(entry, [], null, true))
-  ];
-  const changes = sellers.filter(seller => seller.dropped || seller.added || seller.removed);
-  const same = sellers.filter(seller => !changes.includes(seller));
-  const mark = badgeFor(result, costs, confirmed), review = mark?.text === 'Needs review';
-  const saves = !review && Number.isFinite(result.savings);
+// tone: "good" only for a saving nobody has to doubt.
+function savingOf(result, unshown) {
+  if (!Number.isFinite(result.savings)) return { text: '', tone: '' };
+  const amount = panelMoney(Math.abs(result.savings));
+  if (Math.abs(result.savings) < EPSILON) return { text: 'same as now', tone: '' };
+  if (result.savings < 0) return { text: `${amount} more than now`, tone: '' };
+  return unshown ? { text: `${amount} saved, if ${count(unshown.copies, 'copy is', 'copies are')} still there`, tone: 'warn' } : { text: `${amount} saved`, tone: 'good' };
+}
 
-  const picked = new Set(result.selectedOffers.filter(offer => offer.source === 'candidate').map(offer => `${offer.sellerIndex}:${offer.itemIndex}`));
-  const unused = outcomes.filter(one => REASONS[one.reason] && !picked.has(`${one.sellerIndex}:cand:${one.offer.idArticle}`));
-  const missing = sum(result.insufficientGroups, group => group.missingQuantity);
-  const primary = result.partialPlan
-    ? { label: 'Confirm plan →', action: 'confirm', disabled: true, note: `${count(missing, 'copy is', 'copies are')} missing. Adjust your quantities or printings first.` }
-    : confirmed ? { label: 'Open your cart on Cardmarket ↗', action: 'open-cart', disabled: false, note: 'Plan confirmed. The marks are on your cart page.' }
-      : { label: confirming ? 'Confirming…' : 'Confirm plan →', action: 'confirm', disabled: confirming, note: NOTE };
+function shipmentsLabel(planned, now) {
+  const words = planned === 1 ? 'shipment' : 'shipments';
+  return planned < now ? { text: `${words},`, fewer: `${now - planned} fewer` } : { text: planned > now ? `${words}, ${planned - now} more` : `${words}, as now`, fewer: '' };
+}
+
+// The cart or Wizard result as it is: before the check, while the first one runs, and without a plan.
+function currentModel(parsed, check, wizard) {
+  const rows = currentSellers(parsed, check), total = rows.some(row => row.total === 'Unknown') ? null : cartTotalNow(parsed.sellers);
   return {
-    mode: 'plan', error, editable, total: panelMoney(result.selectedTotal), badge: mark,
-    totalNote: result.partialPlan ? 'Only the copies found so far.' : result.shippingIncomplete ? 'Without the unknown shipping.' : '',
-    saving: !saves ? '' : result.savings > EPSILON ? `Save ${panelMoney(result.savings)}` : 'No cheaper split found',
-    versus: saves && result.savings > EPSILON ? `vs ${panelMoney(result.comparisonTotal ?? result.currentTotal)} now` : '',
-    sentence: planSentence({
-      sellers: result.usedSellers.length, added: sum(changes, seller => seller.added), addSellers: changes.filter(seller => seller.added).length,
-      removed: sum(changes, seller => seller.removed), dropped: result.droppedSellers.length, wizard
-    }),
-    missing: result.insufficientGroups.map(group => `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`),
-    unshown: unshownModel(result.unshownCopies || []),
-    unresolved: result.unresolvedSellers?.length || 0,
-    stock: stock && stock.checked > 0 && stock.checked < stock.total ? `${stock.checked} of ${count(stock.total, 'seller')} checked, better offers may be missing` : '',
-    changes, unchanged: same.length ? `${count(same.length, 'seller')} unchanged · ${panelMoney(sum(same, seller => seller.value))}` : '',
-    unused: { total: unused.length, more: Math.max(0, unused.length - MAX_UNUSED), rows: unused.slice(0, MAX_UNUSED).map(one => ({
-      key: `${one.sellerIndex}-${one.offer.idArticle}`, name: String(one.offer.cardName || ''), price: panelMoney(one.offer.price), reason: REASONS[one.reason],
-      meta: [one.sellerName, one.offer.expansion, one.offer.condition, one.offer.language, one.offer.foil && 'Foil'].filter(Boolean).join(' · ')
-    })) },
-    how: howLines(result, costs, wizard), secondary, primary
+    mode: 'now', total: panelMoney(total), shipments: rows.length, shipmentsLabel: { text: rows.length === 1 ? 'shipment' : 'shipments', fewer: '' },
+    label: wizard ? 'your Wizard result' : 'your cart now', saving: { text: '', tone: '' },
+    badge: parsed.sellers.some(seller => seller.trusteeUnknown === true) ? { text: 'Estimate', tip: 'The Wizard does not list trustee fees, so KAIKATA estimates them.' } : null,
+    sellers: { buy: rows, gone: [], rest: [] }, totalNote: '', missing: [], unshown: null, unresolved: 0, costs: [], how: []
   };
 }
 
-const KINDS = { add: ['delta-add', '+', 'Add'], remove: ['delta-rem', '−', 'Remove'], keep: ['delta-keep', '✓', 'Keep'] };
-function cardRow(row) {
-  const [className, glyph, word] = KINDS[row.kind];
-  const mark = el('span', className, glyph);
-  mark.setAttribute('role', 'img'); mark.setAttribute('aria-label', word);
-  return el('div', 'item', mark, el('span', 'p-min', el('span', '', `${row.quantity > 1 ? `${row.quantity}× ` : ''}${row.name}`), row.note && el('span', 'p-hint', row.note)),
-    el('span', 'end', row.price === 'Unknown' ? '' : row.price));
-}
-function sellerNode(seller) {
-  const tags = seller.dropped ? [badge('danger', '', '✕ Dropped')] : [
-    seller.added > 0 && el('span', 'delta-add', `+${seller.added}`), seller.removed > 0 && el('span', 'delta-rem', `−${seller.removed}`)];
-  return disclosure(`plan-seller-${seller.key}`, false, [el('span', 'p-row p-min', flag(seller.country), el('strong', 'p-min', seller.name), ...tags), el('span', 'p-num', seller.total)], seller.rows.map(cardRow));
+// result: the plan on screen (while a check runs, the one from before it). outcomes: what became of each
+// loaded offer (mergeCandidateOffers). check: stockStepModel, null when nobody can check here.
+// busy: the plan is being worked out. blocked: why no plan can be made.
+export function planStepModel({ parsed, result, outcomes = [], check = null, countries, confirmed = false, busy = false, confirming = false, blocked = '', error = '', editable = true } = {}) {
+  const wizard = parsed?.source === 'wizard-capture';
+  const before = check?.phase === 'before' && !check.running && !check.ending, waiting = busy || check?.ending === true;
+  const common = { error, blocked, editable, wizard, check, secondary: editable ? { action: 'adjust', label: 'Adjust quantities or printings' } : null };
+  const later = label => ({ label, action: '', disabled: true, note: check?.running ? 'Keep this Cardmarket tab open. You can use another one' : '' });
+  if (before || !result) {
+    const now = currentModel(parsed, check, wizard);
+    if (check?.running) return { ...common, ...now, primary: later('Use this plan') };
+    if (before && check.start) {
+      const { primary, skip } = check.start;
+      return { ...common, ...now, primary: { ...primary, ...(blocked ? { disabled: true, note: '' } : {}), skip: { ...skip, disabled: Boolean(blocked) } } };
+    }
+    return { ...common, ...now, failed: !blocked && !waiting, primary: blocked ? later('Use this plan') : waiting ? later('Preparing your plan…') : { label: 'Prepare plan again', action: 'optimize', disabled: false, note: '' } };
+  }
+
+  const costBy = new Map(result.sellerCosts.map(cost => [cost.sellerIndex, cost]));
+  const costs = result.usedSellers.filter(({ sellerIndex }) => costBy.has(sellerIndex)).map(({ seller, sellerIndex }) => ({ seller, cost: costBy.get(sellerIndex) }));
+  const badge = badgeFor(result, costs, confirmed), review = badge?.text === 'Needs review';
+  const unshown = unshownModel(result.unshownCopies || []);
+  const missing = sum(result.insufficientGroups, group => group.missingQuantity);
+  const primary = check?.running ? later('Use this plan') : waiting ? later('Preparing your plan…')
+    : result.partialPlan ? { label: 'Use this plan', action: 'confirm', disabled: true, note: `${count(missing, 'copy is', 'copies are')} missing. Adjust your quantities or printings first.` }
+      : confirmed ? { label: 'Open your cart on Cardmarket', action: 'open-cart', disabled: false, note: 'Plan confirmed. The marks are on your cart page.' }
+        : { label: confirming ? 'Confirming…' : 'Use this plan', action: 'confirm', disabled: confirming, note: NOTE };
+  const now = parsed.sellers.filter(seller => seller.items?.length).length;
+  return {
+    ...common, mode: 'plan', total: panelMoney(result.selectedTotal), badge, label: '', saving: review ? { text: '', tone: '' } : savingOf(result, unshown),
+    shipments: result.usedSellers.length, shipmentsLabel: shipmentsLabel(result.usedSellers.length, now),
+    totalNote: result.partialPlan ? 'Only the copies found so far.' : result.shippingIncomplete ? 'Without the unknown shipping.' : '',
+    missing: result.insufficientGroups.map(group => `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`),
+    unshown, unresolved: result.unresolvedSellers?.length || 0,
+    sellers: planSellers({ result, outcomes, check: check?.phase === 'skipped' ? null : check, countries, wizard }),
+    costs: [
+      ['Cards', panelMoney(result.cardTotal)], ['Shipping', panelMoney(result.shippingTotal)],
+      [`Trustee fees${costs.some(({ cost }) => feeEstimated(cost)) ? ', estimated' : ''}`, panelMoney(result.trusteeTotal)], ['Plan', panelMoney(result.selectedTotal)],
+      ...(review ? [] : [[wizard ? 'Your Wizard result' : 'Your cart now', panelMoney(result.comparisonTotal ?? result.currentTotal)]])
+    ],
+    how: howLines(result, costs, wizard), primary
+  };
 }
 
+// ── DOM ───────────────────────────────────────────────────────────────────────────────────
+function badgeNode(badge) {
+  if (!badge) return '';
+  const node = badge.text === 'Estimate' ? el('span', 'p-est', 'estimate', icon('info'))
+    : el('span', badge.text === 'Confirmed' ? 'p-est p-good' : 'p-est mark-warn', badge.text.toLowerCase(), icon(badge.text === 'Confirmed' ? 'check' : 'alert'));
+  node.tabIndex = 0;
+  node.dataset.tip = badge.tip;
+  return node;
+}
+
+const warnings = model => [
+  model.error && alertBox('danger', '', model.error),
+  model.blocked && alertBox('warning', '', model.blocked),
+  model.failed && alertBox('warning', '', 'The plan could not be prepared.'),
+  model.missing.length > 0 && el('div', 'p-stack', alertBox('warning', 'This plan is incomplete.', ''), el('div', 'list', ...model.missing.map(text => el('p', 'p-note-row', text)))),
+  model.unshown && el('div', 'p-stack', alertBox('warning', model.unshown.title, model.unshown.text),
+    el('div', 'list', ...model.unshown.rows.map(text => el('p', 'p-note-row', text)), model.unshown.more > 0 && el('p', 'p-note-row', `and ${model.unshown.more} more`))),
+  model.unresolved > 0 && alertBox('warning', `Shipping is unknown at ${count(model.unresolved, 'seller')}.`, 'Enter the country or the shipping cost below.')
+];
+
+function costFold({ costs, how }) {
+  return costs.length > 0 && fold('plan-costs', { glyph: 'list', label: 'What the total includes' }, [
+    el('div', 'p-costs', ...costs.map(([label, amount]) => el('p', label === 'Plan' ? 'sum' : '', el('span', '', label), el('span', 'p-price', amount)))),
+    ...how.map(text => el('p', 'p-note-row', text))]);
+}
+
+const containers = new WeakMap();
+// Three parts that are redrawn on their own, so a running check leaves the list alone.
 export function drawPlanStep(root, model, run) {
-  mountView(root, model, () => {
-    const error = model.error && alertBox('danger', '', model.error);
-    const secondary = model.secondary && button('btn btn-outline', model.secondary.label, () => run(model.secondary.action), 'plan-adjust');
-    if (model.mode === 'waiting') {
-      return [error, model.blocked ? alertBox('warning', '', model.blocked) : el('p', 'p-text', model.busy ? 'Comparing seller splits…' : 'The plan could not be prepared.'), secondary];
-    }
-    const mark = model.badge && badge(model.badge.tone, model.badge.glyph, model.badge.text);
-    if (mark) { mark.tabIndex = 0; mark.dataset.tip = model.badge.tip; }
-    const { unused } = model;
-    return [error,
-      el('div', 'card p-pad p-hero', el('p', 'p-hint', 'Recommended total, delivered'), el('div', 'p-total', model.total),
-        el('div', 'p-row', model.saving && el('strong', model.versus ? 'p-save' : '', model.saving), model.versus && el('span', 'p-hint', model.versus), mark),
-        model.totalNote && el('p', 'p-hint', model.totalNote), el('p', 'p-text', model.sentence)),
-      model.missing.length > 0 && el('div', 'p-stack', alertBox('warning', 'This plan is incomplete.', ''), el('div', 'list', ...model.missing.map(text => el('p', 'p-note-row', text)))),
-      model.unshown && el('div', 'p-stack', alertBox('warning', model.unshown.title, model.unshown.text),
-        el('div', 'list', ...model.unshown.rows.map(text => el('p', 'p-note-row', text)), model.unshown.more > 0 && el('p', 'p-note-row', `and ${model.unshown.more} more`))),
-      model.unresolved > 0 && alertBox('warning', `Shipping is unknown at ${count(model.unresolved, 'seller')}.`, 'Enter the country or the shipping cost below.'),
-      model.stock && el('div', 'p-stack', alertBox('warning', '', model.stock), model.editable && button('link-btn p-start', 'Back to seller stock', () => run('open-stock'), 'plan-stock')),
-      (model.changes.length > 0 || model.unchanged) && el('h3', 'p-title', 'Changes by seller'),
-      ...model.changes.map(sellerNode),
-      model.unchanged && el('div', 'item p-same', icon('check'), el('span', '', model.unchanged)),
-      unused.total > 0 && disclosure('plan-unused', false, [el('span', '', 'Checked but not used'), el('span', 'p-hint', String(unused.total))], [
-        ...unused.rows.map(row => el('div', 'stock-offer', el('span', 'p-min', el('span', '', row.name), el('span', 'p-hint', row.meta)), el('span', 'stock-price', row.price), el('span', 'p-hint', row.reason))),
-        unused.more > 0 && el('p', 'p-note-row', `and ${unused.more} more`)]),
-      disclosure('plan-how', false, [el('span', '', 'How this was calculated'), ''], model.how.map(text => el('p', 'p-note-row', text))),
-      secondary];
+  if (!containers.has(root)) {
+    const parts = { top: el('div', 'p-stack'), status: el('div', 'p-reading'), body: el('div', 'p-stack') };
+    containers.set(root, parts);
+    root.replaceChildren(parts.top, parts.status, parts.body);
+  }
+  const { top, status, body } = containers.get(root), { check, primary, ...shown } = model;
+  const { total, label, saving, badge, shipments, shipmentsLabel: side, totalNote } = shown;
+  mountView(top, { total, label, saving, badge, shipments, side, totalNote }, () => {
+    const tone = { good: 'p-save', warn: 'p-doubt' }[saving.tone] || 'p-plain', estimate = badgeNode(badge);
+    return [keyNumber({
+      value: total, side: shipments,
+      label: [label && `${label}${estimate ? ',' : ''}`, saving.text && el('strong', tone, saving.tone === 'warn' ? icon('alert') : '', el('span', '', saving.text)), estimate].filter(Boolean),
+      sideLabel: [side.text, side.fewer && el('strong', 'p-save', side.fewer)].filter(Boolean)
+    }), totalNote && el('p', 'p-hint', totalNote)];
+  });
+  status.hidden = !check;
+  // Nothing to say before the check: no gap, but the live region stays in the page.
+  const quiet = check && !check.status && !check.alerts.length && !check.hints.length && !check.actions.length;
+  status.className = `p-reading${quiet ? ' quiet' : ''}`;
+  if (check) drawStockStatus(status, check, run);
+  mountView(body, shown, () => {
+    const folds = [restFold(shown.sellers), costFold(shown)].filter(Boolean);
+    return [
+      ...warnings(shown), shipmentRows(shown.sellers), goneRows(shown.sellers, shown.wizard),
+      folds.length > 0 && el('div', 'p-folds', ...folds),
+      shown.secondary && button('link-btn p-start', shown.secondary.label, () => run(shown.secondary.action), 'plan-adjust')
+    ];
   });
 }

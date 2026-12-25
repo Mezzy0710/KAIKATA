@@ -189,17 +189,29 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
 
     // Seller stock, then the plan with an estimated total.
     await panel.click('#panelPrimary');
-    await primaryIs(panel, 'Check seller stock');
+    await primaryIs(panel, 'Look for better offers');
+    const plan = panel.locator('#panelPlanView');
+    assert.match(await text(plan), /^€337[.]17 10 your Wizard result, estimate shipments Your 10 shipments/);
     await panel.click('#panelPrimary');
-    await panel.waitForFunction(() => document.querySelector('#panelPrimary').textContent === 'Prepare buying plan →', null, { timeout: 90000 });
-    await panel.click('#panelPrimary');
-    await primaryIs(panel, 'Confirm plan →');
-    const plan = panel.locator('#panelPlanView'), planText = await text(plan);
-    assert.match(planText, /Recommended total, delivered €\d+\.\d\d Save €\d+\.\d\d vs €\d+\.\d\d now/);
-    assert.match(planText, /Estimate/);
-    assert.match(planText, /add 1 card at 1 seller/);
-    await shots(panel, 'step-4-plan-wizard');
-    const total = await panel.locator('.p-total').innerText();
+    await panel.waitForFunction(() => { const node = document.querySelector('#panelPrimary'); return node.textContent === 'Use this plan' && !node.disabled; }, null, { timeout: 90000 });
+    const planText = await text(plan);
+    assert.match(planText, /^€\d+\.\d\d \d+ €\d+\.\d\d saved estimate/);
+    assert.match(planText, /All 10 sellers read/);
+    assert.match(planText, /Your \d+ shipments \+1/);
+    await shots(panel, 'step-2-plan-wizard');
+    const sellerRow = plan.locator('.s-row').first();
+    await sellerRow.locator('summary').click();
+    const inside = await text(sellerRow);
+    assert.match(inside, /Seller01.*In your plan 1? ?×? ?Ancient Tomb €70\.00.*New.*Kept/);
+    await shots(panel, 'step-2-plan-seller');
+    // Scrolled down, the numbers stay in sight in one line.
+    await panel.evaluate(() => scrollTo(0, 400));
+    await panel.locator('.p-mini.on').waitFor();
+    assert.match(await text(panel.locator('.p-mini')), /^€\d+\.\d\d €\d+\.\d\d saved \d+ shipments?$/);
+    if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, 'step-2-plan-mini.png') });
+    await panel.evaluate(() => scrollTo(0, 0));
+    await sellerRow.locator('summary').click();
+    const total = (await panel.locator('#panelPlanView .p-key').innerText()).match(/€\d+\.\d\d/)[0];
     await panel.click('#panelPrimary');
     const add = panel.locator('#panelAddView');
     await add.getByText('Seller 1 of 1').waitFor();

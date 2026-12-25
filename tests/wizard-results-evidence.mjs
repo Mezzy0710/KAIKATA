@@ -3,11 +3,11 @@
 // cases of the independent review of PR 115, 24 Dec 2026, and their neighbours).
 import assert from "node:assert/strict";
 import { LIST, round, start, state, suite } from "./helpers/december.mjs";
-import { applyWantsCapture, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261224j";
-import { host } from "../src/host.mjs?v=20261224j";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224j";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224j";
-import { baseResult } from "../src/wizard-results.mjs?v=20261224j";
+import { applyWantsCapture, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261224k";
+import { host } from "../src/host.mjs?v=20261224k";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261224k";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261224k";
+import { baseResult } from "../src/wizard-results.mjs?v=20261224k";
 
 host.surface = "panel";
 console.info = () => {};
@@ -186,6 +186,22 @@ await test("copies the newest page does not show are kept and named", () => {
   assert.deepEqual(named(plan(both, { stocks: [stock("Shop", 25, [], inCart)] })), []);
   assert.deepEqual(named(plan(both, { stocks: [stock("Shop", 5, [], inCart)], stored: { Beta: 1 } })), []);
   assert.deepEqual(named(plan(both)), []);
+});
+
+// The live test of 23 Dec: the newest Wizard result holds the article with fewer copies than the plan buys.
+await test("a newer Wizard result with fewer copies than planned is named", () => {
+  const dear = seller("Dear", 1.5, [9, "Alpha", 20, 3]);
+  const chose = (minutes, copies) => result(minutes, seller("Shop", 1.5, [1, "Alpha", 1, copies]), seller("Rest", 1.5, [8, "Alpha", 20, 3 - copies]));
+  const three = result(40, seller("Shop", 1.5, [1, "Alpha", 1, 3])), base = result(10, dear);
+  const named = (found) => found.unshownCopies.map((one) => [one.cardName, one.sellerName, one.quantity, one.shown, one.where]);
+  assert.deepEqual(named(plan([three, chose(20, 1), base])), [["Alpha", "Shop", 3, 1, "wizard"]], "two results, the newer one took one copy");
+  assert.deepEqual(named(plan([chose(20, 1), base], { stocks: [stock("Shop", 30, [[1, "Alpha", 1, 3]])] })), [["Alpha", "Shop", 3, 1, "wizard"]], "an older page showed three");
+  // The newest reading decides, whatever kind it is.
+  assert.deepEqual(named(plan([three, chose(20, 1), base], { stocks: [stock("Shop", 5, [[1, "Alpha", 1, 3]])] })), [], "a newer page shows them all");
+  assert.deepEqual(named(plan([chose(30, 1), result(20, seller("Shop", 1.5, [1, "Alpha", 1, 3])), base])), [], "the newer result took them all");
+  // A newer result without the article says nothing: a Wizard page shows what it chose, not what is left.
+  assert.deepEqual(named(plan([three, base])), []);
+  assert.deepEqual(named(plan([result(20, seller("Shop", 1.5, [1, "Alpha", 1]))], { stocks: [stock("Shop", 5, [], { cartEmpty: false })] })), [["Alpha", "Shop", 1, 0, "page"]]);
 });
 
 finish("newer readings win");

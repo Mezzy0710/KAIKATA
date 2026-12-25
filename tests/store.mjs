@@ -7,7 +7,7 @@ import {
   PANEL_STATE_KEY,
   STORE_VERSION,
   PANEL_STATE_FIELDS
-} from "../src/store.mjs?v=20261224j";
+} from "../src/store.mjs?v=20261224k";
 import {
   INCOMING_CART_KEY,
   CANDIDATES_KEY,

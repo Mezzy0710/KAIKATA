@@ -1,23 +1,23 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
-import { state, elements, ui } from "./app-context.mjs?v=20261224j";
-import { host, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261224j";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261224j";
-import { createStore } from "./store.mjs?v=20261224j";
-import { detectPageType } from "./page-type.mjs?v=20261224j";
-import { setMessage } from "./view-helpers.mjs?v=20261224j";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261224j";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261224j";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261224j";
-import { mergeStock, setPlanCartOnly, stockCaptures, withOtherResults } from "./candidates-flow.mjs?v=20261224j";
-import { captureNotes } from "./candidate-impact.mjs?v=20261224j";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261224j";
-import { createStockComparer, createStockStep } from "./panel-step-stock.mjs?v=20261224j";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261224j";
+import { state, elements, ui } from "./app-context.mjs?v=20261224k";
+import { host, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261224k";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261224k";
+import { createStore } from "./store.mjs?v=20261224k";
+import { detectPageType } from "./page-type.mjs?v=20261224k";
+import { setMessage } from "./view-helpers.mjs?v=20261224k";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261224k";
+import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261224k";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261224k";
+import { loadCandidatesFromExtension, setPlanCartOnly, stockCaptures } from "./candidates-flow.mjs?v=20261224k";
+import { captureNotes } from "./candidate-impact.mjs?v=20261224k";
+import { createStockStep } from "./panel-step-stock.mjs?v=20261224k";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261224k";
 import {
   STEP_IDS,
   INITIAL_FLOW,
   cartKeyOf,
+  checkPhase,
   describeSteps,
   flowForCart,
   primaryAction,
@@ -30,17 +30,17 @@ import {
   pageTypeOf,
   summarizeConfirmedPlan,
   walkKeyOf
-} from "./panel-steps.mjs?v=20261224j";
-import { planProgress } from "./plan-progress.mjs?v=20261224j";
-import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261224j";
-import { initPanelTheme } from "./panel-theme.mjs?v=20261224j";
-import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261224j";
-import { createStepViews } from "./panel-step-views.mjs?v=20261224j";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261224j";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261224j";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261224j";
+} from "./panel-steps.mjs?v=20261224k";
+import { planProgress } from "./plan-progress.mjs?v=20261224k";
+import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261224k";
+import { initPanelTheme } from "./panel-theme.mjs?v=20261224k";
+import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261224k";
+import { createStepViews } from "./panel-step-views.mjs?v=20261224k";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261224k";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261224k";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261224k";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261224j";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261224k";
 
 let homeVisible = true, watchSummary = {}, guideMeta = null, cartReadAt = null, restoringCart = false;
 function showPanelView(id) {
@@ -65,22 +65,17 @@ let savedWants, watchlist = null;
 const stock = createStockStep({
   host, dispatchFlow: action => dispatchFlow(action), redraw: () => renderPanelSteps(),
   read: () => ({
-    parsed: state.parsed, captures: stockCaptures(), activePage,
+    parsed: state.parsed, phase: checkPhase(flow), captures: stockCaptures(), activePage,
     storageError: stepViews.captures?.view.saveError || "", excludedNote: captureNotes({ excluded: state.candidateExcluded }).excludedLine
   }),
-  comparer: createStockComparer({ read: stockContext, merge: mergeStock, planCaptures: withOtherResults, optimize: optimizeCart, onChange: () => renderPanelSteps() })
+  loadStock: () => loadCandidatesFromExtension()
 });
-// Everything the savings depend on besides the captures. The review edits these objects in place.
+// Everything a plan depends on besides the captures. The review edits these objects in place.
 let demandGroups = null, demandRevision = 0;
-function stockContext() {
+function planInputs() {
   const sellers = state.parsed?.sellers || [];
   if (demandGroups !== state.activeDemandGroups) { demandGroups = state.activeDemandGroups; demandRevision += 1; }
-  return {
-    parsed: state.parsed,
-    key: JSON.stringify([demandRevision, state.desiredQuantityByCard, state.variantPreferences, sellers.map(seller => [seller.sellerCountry, seller.shippingCostOverride])]),
-    offerGroups: () => state.activeDemandGroups || buildOfferGroups(sellers),
-    unresolved: unresolvedOfferRows(sellers).length > 0
-  };
+  return JSON.stringify([demandRevision, state.desiredQuantityByCard, state.variantPreferences, sellers.map(seller => [seller.sellerCountry, seller.shippingCostOverride]), state.candidateSignature, checkPhase(flow)]);
 }
 const stepViews = createStepViews({
   context: () => {
@@ -104,12 +99,13 @@ const stepViews = createStepViews({
     planDone: () => { dispatchFlow({ type: 'plan-done', walkKey: walkKeyOf(confirmedPlan) }); showPanelView('home'); }
   }
 });
-// The Plan step always shows a plan: it is prepared when the user gets there, and again after a
-// reload or a change. One failed run is not repeated for the same inputs.
+// Once the seller check ended or was skipped, Plan always shows a plan: it is prepared when the user
+// gets there, and again after a reload or a change, but not while sellers are being read (every one of
+// them would start it again). One failed run is not repeated for the same inputs.
 let preparing = false, failedInputs = '';
 async function preparePlan(force = false) {
-  const inputs = `${stockContext().key}|${state.candidateSignature}|${isCartOnly(flow)}`;
-  if (preparing || !state.shippingData || (!force && inputs === failedInputs) || unresolvedOfferRows(state.parsed?.sellers || []).length) return;
+  const inputs = planInputs(), check = stock.model();
+  if (check.phase === 'before' || check.running || check.ending || preparing || !state.shippingData || (!force && inputs === failedInputs) || unresolvedOfferRows(state.parsed?.sellers || []).length) return;
   preparing = true;
   try { await runOptimizationPlaceholder(); } catch (error) { console.warn('[KAIKATA] Could not prepare the plan.', error); }
   preparing = false;
@@ -501,10 +497,6 @@ function performPrimary(stepId) {
   const action = primaryAction(stepId, stepView(), activePage).action;
   flow = reduceFlow(flow, { type: "close-reopened" });
   switch (action) {
-    case "skip-sync":
-    case "finish-sync":
-      dispatchFlow({ type: action });
-      return;
     case "walk-done":
       finishWalk();
       return;

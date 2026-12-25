@@ -14,13 +14,13 @@
 // never proves that fewer are left. A stock page does, and a complete one also proves that an article is
 // gone. A Wizard page also shows what shipping costs for exactly those articles: `wizardShipments`,
 // used by seller-cost.mjs.
-import { isReadableOffer } from "./offer-check.mjs?v=20261224j";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261224j";
-import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261224j";
-import { resultKey } from "./page-captures.mjs?v=20261224j";
-import { listFits } from "./wizard-list-match.mjs?v=20261224j";
-import { roundMoney } from "./format.mjs?v=20261224j";
-import { estimateCurrentTotal, observedShippingOf, withEstimatedTrustee } from "./seller-cost.mjs?v=20261224j";
+import { isReadableOffer } from "./offer-check.mjs?v=20261224k";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261224k";
+import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261224k";
+import { resultKey } from "./page-captures.mjs?v=20261224k";
+import { listFits } from "./wizard-list-match.mjs?v=20261224k";
+import { roundMoney } from "./format.mjs?v=20261224k";
+import { estimateCurrentTotal, observedShippingOf, withEstimatedTrustee } from "./seller-cost.mjs?v=20261224k";
 
 const FRESH_MS = 24 * 60 * 60 * 1000;
 
@@ -185,8 +185,9 @@ function replay(results, stock, covers = () => true) {
   return sellers;
 }
 
-// Copies the plan takes from a Wizard result although a newer page of that seller does not show them:
-// [{ cardName, sellerName, quantity, shown }]. Nobody can tell whether they were sold, lie in the user's own
+// Copies the plan takes from a Wizard result although the newest reading of the article shows fewer:
+// [{ cardName, sellerName, quantity, shown, where }]. where: "page" (a newer page of that seller) or "wizard"
+// (a newer result took fewer; it never says how many are left, so this is a warning, no proof). Nobody can tell whether they were sold, lie in the user's own
 // cart or are hidden, so the plan keeps them and the Plan step names them. Copies that were proven sold
 // never get here. covers: see replay; only a list that is known not to hold the card says nothing about it.
 export function unshownCopies(selectedOffers, results, stock, covers = () => true) {
@@ -200,11 +201,18 @@ export function unshownCopies(selectedOffers, results, stock, covers = () => tru
     const ofSeller = (entry) => nameKey(entry.sellerName) === nameKey(offer.sellerName);
     const chosen = results.filter((capture) => capture.data.sellers.some((seller) => ofSeller(seller) && seller.articles.some(isIt)));
     const page = stock.find(ofSeller);
-    if (!offer.articleId || !chosen.length || !page || !(timeOf(page) >= Math.max(...chosen.map(timeOf)))) return [];
+    if (!offer.articleId || !chosen.length) return [];
+    const name = (shown, where) => (shown < quantity ? [{ cardName: offer.cardName, sellerName: offer.sellerName, quantity, shown, where }] : []);
+    const newest = chosen.reduce((last, capture) => (timeOf(capture) > timeOf(last) ? capture : last));
+    if (!page || timeOf(page) < timeOf(newest)) {
+      const took = newest.data.sellers.filter(ofSeller).flatMap((seller) => seller.articles).filter(isIt);
+      return name(took.reduce((sum, article) => sum + (Number(article.quantity) || 1), 0), "wizard");
+    }
+    if (!(timeOf(page) >= timeOf(newest))) return []; // a reading without a time proves nothing
     const listed = (page.offers || []).find(isIt);
     if (!listed && !covers(offer, page)) return [];
     const shown = listed ? (Number.isInteger(listed.available) && listed.stockUnknown !== true ? listed.available : quantity) : 0;
-    return shown < quantity ? [{ cardName: offer.cardName, sellerName: offer.sellerName, quantity, shown }] : [];
+    return name(shown, "page");
   });
 }
 

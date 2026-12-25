@@ -6,7 +6,7 @@
 // The same page opened without the extension (Node tests, local browser checks) gets an inert host.
 //
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
-import { CAPTURES_KEY } from "./page-captures.mjs?v=20261224j";
+import { CAPTURES_KEY } from "./page-captures.mjs?v=20261224k";
 
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
 export const CANDIDATES_KEY = "cartforgeCandidatesV1";

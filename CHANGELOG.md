@@ -18,6 +18,14 @@ Part 2: one Cart screen
 - Cart and wants list are one screen: the total, the number of shipments, only the cards KAIKATA could not read as questions, and two folds (cards, sellers). "Make a plan" goes on.
 - Fixed: for a Shopping Wizard result the Cart screen showed a total without trustee fees, lower than the one the plan compares with.
 
+Part 3: one Plan screen
+
+- The seller check is part of Plan. "Look for better offers" reads the sellers' pages, and the plan appears by itself when the check ends or you stop it. "Skip, take it as it is" plans with your cart only.
+- One row per shipment: flag, seller, cards added or dropped, shipping, total. All rows together are the total on top. Open a seller to see the planned cards, then every other offer that was read there and why it is not used.
+- One count for all sellers whose stock is used, with the age of stock read earlier.
+- Fixed: a newer Wizard result with fewer copies than the plan needs gave no warning.
+- Fixed: a saving that depends on copies which may be gone was shown as certain.
+
 ## 2.9.0
 
 Side panel redesign, part 1: theme, shell, stepper, Home

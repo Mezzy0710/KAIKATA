@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { buildShippingIndex } from "../src/parser.mjs";
 import { __testing } from "../src/app.mjs";
 import { improveSmallCartSelection } from "../src/optimizer-small-cart.mjs";
-import { assertListingCapacity } from "../src/optimizer-search.mjs?v=20261224j";
+import { assertListingCapacity } from "../src/optimizer-search.mjs?v=20261224k";
 
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
 __testing.state.shippingData = shippingData;

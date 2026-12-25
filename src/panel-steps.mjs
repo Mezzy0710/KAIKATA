@@ -1,6 +1,6 @@
 // The side panel's step-by-step flow, as pure functions (side panel flow spec, 19 Dec 2026).
 //
-//   cart → sync → plan → walk → verify
+//   cart → plan → walk → verify
 //
 // The user sees three steps (STAGES): Cart, Plan, Apply. One internal step is open at a time.
 // Nothing here owns data: every answer is derived from the app's existing state, so a
@@ -11,17 +11,15 @@
 //   parsed.sellers            the imported cart (no sellers → "cart")
 //   offerGroups               optional, for the "N cards" summary
 //   desiredQuantityByCard / variantPreferences     the lists choices (summary only)
-//   candidateSellers          usable wants-stock captures (already filtered for age / wants list)
-//   candidateStats            optional, "N offers" in the sync summary
 //   optimizationResult / optimizationStale          the plan on screen
 //   panelFlow                 { listsAccepted, syncSkipped, syncDone, walkDoneFor }: "the user moved past" flags, UI only
-//                             Captures never complete Stock: only "Prepare buying plan" (syncDone) or "Skip" (syncSkipped) do.
+//                             syncDone / syncSkipped: how the seller check of Plan ended (checkPhase). Captures alone never end it.
 //   confirmedPlan             summary of the plan stored for the cart tab (see summarizeConfirmedPlan)
 // Reopening a finished step changes only the open step (reduceFlow), never these.
 
-import { cartTotalNow } from "./seller-cost.mjs?v=20261224j";
+import { cartTotalNow } from "./seller-cost.mjs?v=20261224k";
 
-export const STEP_IDS = ["cart", "sync", "plan", "walk", "verify"];
+export const STEP_IDS = ["cart", "plan", "walk", "verify"];
 
 export const STEP_COPY = {
   "cart": {
@@ -29,15 +27,10 @@ export const STEP_COPY = {
     "title": "Cart",
     "tip": "KAIKATA reads sellers, cards, prices and shipping from your Cardmarket cart or a Shopping Wizard result. Your wants list says which printing, language and condition count. Nothing is changed on Cardmarket."
   },
-  "sync": {
-    "label": "Stock",
-    "title": "Seller stock",
-    "tip": "Optional. KAIKATA opens each seller's “Articles on my wants list” page one at a time (about 3 s each) and finds stock that lowers your total: a better price for a card you need, cards that fit in a shipment you already pay for, or cards that let you drop a seller and its shipping."
-  },
   "plan": {
     "label": "Plan",
-    "title": "Buying plan",
-    "tip": "The optimizer tries every seller split, including shipping by country and weight and the trustee fee, and recommends the lowest total."
+    "title": "Plan",
+    "tip": "KAIKATA can read each seller’s “Articles on my wants list” page, one at a time, and works out the seller split with the lowest total: cards, shipping and trustee fee."
   },
   "walk": {
     "label": "Add",
@@ -57,7 +50,7 @@ export const STEP_LABELS = Object.fromEntries(Object.entries(STEP_COPY).map(([id
 // their ids, because saved panel states and the flow are built on them.
 export const STAGES = [
   { id: "cart", label: "Cart", steps: ["cart"], tip: "What you want: your cart or a Shopping Wizard result, and the wants list that says which copies count." },
-  { id: "plan", label: "Plan", steps: ["sync", "plan"], tip: "What to do: KAIKATA looks for better offers and works out the lowest total. Your cart does not change here." },
+  { id: "plan", label: "Plan", steps: ["plan"], tip: "What to do: KAIKATA looks for better offers and works out the lowest total. Your cart does not change here." },
   { id: "apply", label: "Apply", steps: ["walk", "verify"], tip: "Do it: add what is new, remove what is not needed any more. You pay on Cardmarket, not here." }
 ];
 
@@ -93,10 +86,6 @@ function hasCart(state) {
   return Boolean(state?.parsed?.sellers?.length);
 }
 
-function captureCount(state) {
-  return Array.isArray(state?.candidateSellers) ? state.candidateSellers.length : 0;
-}
-
 export function addRowsOf(state) {
   return Array.isArray(state?.confirmedPlan?.addRows) ? state.confirmedPlan.addRows : [];
 }
@@ -120,8 +109,7 @@ export function deriveStep(state, pageType) {
   const flow = state.panelFlow || {};
   // listsAccepted: "Make a plan" was pressed for this cart.
   if (!flow.listsAccepted) return "cart";
-  if (!flow.syncDone && !flow.syncSkipped) return "sync";
-  if (!isPlanCurrent(state)) return "plan";
+  if (checkPhase(flow) === "before" || !isPlanCurrent(state)) return "plan";
 
   const type = pageTypeOf(pageType);
   const adds = addRowsOf(state);
@@ -156,13 +144,17 @@ export function walkKeyOf(plan) {
 
 // Whether a step has anything to do at all: a plan without add rows skips the walk.
 export function isStepSkipped(stepId, state) {
-  return (stepId === "walk" && !addRowsOf(state).length)
-    || (stepId === "sync" && state?.panelFlow?.syncSkipped === true && !captureCount(state));
+  return stepId === "walk" && !addRowsOf(state).length;
 }
 
-// "Skip, plan with the cart only": saved seller stock stays out of the plan.
+// How far the seller check of Plan is: "before" (or running), "done" (ended or stopped) or "skipped".
+export function checkPhase(flow) {
+  return flow?.syncDone === true ? "done" : flow?.syncSkipped === true ? "skipped" : "before";
+}
+
+// "Skip, take it as it is": saved seller stock stays out of the plan.
 export function isCartOnly(flow) {
-  return flow?.syncSkipped === true && flow.syncDone !== true;
+  return checkPhase(flow) === "skipped";
 }
 
 // open: the user's explicit choice (a finished step they reopened) or null for the current step.
@@ -240,8 +232,8 @@ export function restoreFlow(data = {}) {
   const planned = data.wasOptimized === true;
   const legacyPast = data.listsAccepted === undefined && planned; // from before the step flow
   const syncSkipped = data.syncSkipped === true;
-  // "lists" was a step of its own until 3.0.0; its screen is part of Cart now.
-  const open = data.openStep === "lists" ? "cart" : STEP_IDS.includes(data.openStep) ? data.openStep : null;
+  // "lists" and "sync" were steps of their own until 3.0.0; they are part of Cart and Plan now.
+  const open = data.openStep === "lists" ? "cart" : data.openStep === "sync" ? "plan" : STEP_IDS.includes(data.openStep) ? data.openStep : null;
   return {
     ...INITIAL_FLOW,
     listsAccepted: data.listsAccepted === true || legacyPast,
@@ -267,9 +259,11 @@ export function reduceFlow(flow, action) {
       return { ...base, listsAccepted: true, cartKey: action.cartKey || base.cartKey, open: null, editable: false };
     case "skip-sync":
       return { ...base, syncSkipped: true, syncDone: false, open: null, editable: false };
-    case "finish-sync": // "Prepare buying plan": the plan uses the captured stock
-      return { ...base, syncSkipped: false, syncDone: true, open: null, editable: false };
-    case "restart-sync": // a new stock check: Stock is open until the user continues again
+    case "finish-sync": { // the check ended or was stopped: the plan uses the captured stock
+      const inCart = base.open === "cart"; // it ends by itself, so a user who is back in Cart stays there
+      return { ...base, syncSkipped: false, syncDone: true, open: inCart ? "cart" : null, editable: inCart && base.editable };
+    }
+    case "restart-sync": // a new seller check: no plan until it ends
       return { ...base, syncSkipped: false, syncDone: false, open: null, editable: false };
     case "walk-done":
       return { ...base, walkDoneFor: String(action.walkKey || ""), open: null, editable: false };
@@ -302,13 +296,6 @@ export function stepSummary(stepId, state) {
         : sellers.reduce((sum, seller) => sum + (seller.items?.length || 0), 0);
       const estimated = sellers.some((seller) => seller.trusteeUnknown === true);
       return `Cart · ${plural(cards, "card")} · ${plural(sellers.length, "seller")} · ${euro(cartTotalNow(sellers))}${estimated ? " (estimate)" : ""}`;
-    }
-    case "sync": {
-      const count = captureCount(state);
-      if (!count) return state?.panelFlow?.syncSkipped ? "Seller stock · skipped" : "Seller stock · none loaded";
-      if (isCartOnly(state?.panelFlow)) return "Seller stock · not used";
-      const offers = Number(state?.candidateStats?.received);
-      return `Seller stock · ${plural(count, "seller")}${Number.isFinite(offers) && offers > 0 ? ` · ${plural(offers, "offer")}` : ""}`;
     }
     case "plan": {
       const result = state?.optimizationResult;
@@ -399,17 +386,13 @@ export function primaryAction(stepId, state, pageType) {
       return hasCart(state)
         ? { label: "Make a plan", action: "accept-lists", disabled: false }
         : { label: "Read cart from this page", action: "read-cart", disabled: type !== "cart" };
-    case "sync":
-      return captureCount(state)
-        ? { label: "Prepare buying plan →", action: "finish-sync", disabled: false }
-        : { label: "Skip, plan with the cart only", action: "skip-sync", disabled: false };
     case "plan":
       if (!state?.optimizationResult || state.optimizationStale) {
         return { label: state?.optimizationResult ? "Re-optimize your cart" : "Optimize your cart", action: "optimize", disabled: false };
       }
       return state.confirmedPlan && isPlanCurrent(state)
         ? { label: "Open your cart on Cardmarket ↗", action: "open-cart", disabled: false }
-        : { label: "Confirm plan", action: "confirm", disabled: false };
+        : { label: "Use this plan", action: "confirm", disabled: false };
     case "walk":
       return { label: "Done adding, check my cart", action: "walk-done", disabled: !addRowsOf(state).length };
     case "verify":
