@@ -6,11 +6,13 @@
 // The same page opened without the extension (Node tests, local browser checks) gets an inert host.
 //
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
-import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225s";
+import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225b";
 
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
 export const CANDIDATES_KEY = "cartforgeCandidatesV1";
 export const CONFIRMED_PLAN_KEY = "cartforgeConfirmedPlanV3";
+// Written by seller pages (extension/wants-page.js): copies that reached the cart.
+export const ADD_PROGRESS_KEY = "cartforgeAddProgressV1";
 // Written by the cart page's content script, read by the panel (src/plan-progress.mjs).
 export const CHECK_PROGRESS_KEY = "cartforgeCheckProgressV1";
 // Plans expire after a day; extension/background.js reads these envelopes.
@@ -19,11 +21,34 @@ export const SUPPORTED_PLAN_SCHEMA_VERSIONS = [1, 2];
 
 export const READ_CART_MESSAGE = "KAIKATA_READ_CART";
 export const CHECK_CART_MESSAGE = "KAIKATA_CHECK_CART";
+export const FIND_OFFER_MESSAGE = "KAIKATA_FIND_OFFER";
+export const OWN_TAB_KEY = "kaikataCardmarketTabV1";
 export const CAPTURE_WANTS_STOCK_MESSAGE = "KAIKATA_CAPTURE_WANTS_STOCK";
 export const SYNC_SELLER_STOCK_MESSAGE = "KAIKATA_SYNC_SELLER_STOCK";
 export const CANCEL_SELLER_STOCK_SYNC_MESSAGE = "KAIKATA_CANCEL_SELLER_STOCK_SYNC";
 export const SELLER_STOCK_SYNC_PROGRESS_MESSAGE = "KAIKATA_SELLER_STOCK_SYNC_PROGRESS";
 export const SELLER_STOCK_SYNC_LOCK_KEY = "cartforgeSellerStockSyncLockV1";
+// The pages KAIKATA opens by itself: a seller's offers, the cart, the Wizard. Never a checkout page.
+const OPENS = /^\/[a-z]{2}\/[A-Za-z]+\/(Users\/[^/]+\/Offers\/Singles|ShoppingCart|Wants\/ShoppingWizard(\/(?!.*checkout)[^?#]*)?)\/?$/i;
+const isCardmarket = (url) => url.protocol === "https:" && /(^|\.)cardmarket\.com$/i.test(url.hostname);
+export function mayOpen(address) {
+  try {
+    const url = new URL(address);
+    return isCardmarket(url) && !url.username && !url.port && OPENS.test(url.pathname);
+  } catch {
+    return false;
+  }
+}
+// A tab where the user went on by themselves (another site, checkout, payment, orders) is theirs now.
+function isOwnPage(address) {
+  try {
+    const url = new URL(address);
+    return isCardmarket(url) && !/checkout|payment|\/orders?(\/|$)/i.test(url.pathname);
+  } catch {
+    return false;
+  }
+}
+
 export const SELLER_STOCK_SYNC_LOCK_STALE_MS = 60_000;
 
 export function sellerStockChannelError({ reached = false, savedSellerCount = 0 } = {}) {
@@ -63,7 +88,7 @@ export function validateConfirmedPlan(plan) {
 
 // flow: globalThis.CartforgeWantsFlow (extension/cartforge-wants-flow.js). The packaged
 // index.html loads it as a classic script before app.mjs, so the filter has one implementation.
-export function createExtensionHost({ chrome, flow, now = () => Date.now(), surface = "tab" }) {
+export function createExtensionHost({ chrome, flow, now = () => Date.now(), surface = "tab", pageTimeoutMs = 20_000, answerPauseMs = 300 }) {
   const storage = chrome.storage.local;
 
   async function loadIncomingCart() {
@@ -106,7 +131,9 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     return { ok: true, sellers, excluded: transfer.excluded, fallback: transfer.fallback };
   }
 
-  async function storeConfirmedPlan(plan) {
+  // carried: what the new plan already has in the cart (carryProgress in plan-hold.mjs), written together
+  // with it, so no page ever sees the plan without its progress.
+  async function storeConfirmedPlan(plan, carried = null) {
     const validation = validateConfirmedPlan(plan);
     if (!validation.ok) return validation;
     const time = now();
@@ -115,7 +142,10 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     try {
       // Before the plan is written: the cart page answers the new plan with its own progress.
       await storage.remove(CHECK_PROGRESS_KEY);
-      await storage.set({ [CONFIRMED_PLAN_KEY]: { plan, storedAt, expiresAt } });
+      await storage.set({
+        [CONFIRMED_PLAN_KEY]: { plan, storedAt, expiresAt },
+        ...(carried ? { [ADD_PROGRESS_KEY]: carried.added, [CHECK_PROGRESS_KEY]: carried.check } : {})
+      });
     } catch (error) {
       return { ok: false, error: error?.message || "Could not store confirmed plan." };
     }
@@ -181,6 +211,72 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
         error: "Open your Cardmarket cart in this tab (reload it if it was open before the extension was installed)."
       };
     }
+  }
+
+  // ── KAIKATA's one Cardmarket tab ─────────────────────────────────────────────────────────
+  // Created once, then its address changes. The id outlives the panel but not the browser session.
+  let ownTab = null;
+  const session = chrome.storage.session;
+  async function findOwnTab() {
+    try { ownTab ??= (await session?.get(OWN_TAB_KEY))?.[OWN_TAB_KEY] ?? null; } catch { /* memory only */ }
+    if (ownTab === null) return null;
+    try {
+      const tab = await chrome.tabs.get(ownTab);
+      const here = await chrome.windows?.getCurrent?.();
+      // In another window it would open where the panel is not.
+      if (isOwnPage(tab.pendingUrl || tab.url || "") && (!here || here.id === tab.windowId)) return tab;
+    } catch { /* closed by the user */ }
+    return null;
+  }
+
+  // Resolves once the page has loaded: { ok, tabId } or { ok: false, code, error }.
+  async function openPage(address) {
+    if (!mayOpen(address)) return { ok: false, code: "wrong-page", error: "KAIKATA does not open this page." };
+    let tabId = null, started = false, finish = () => {};
+    const loaded = new Promise((resolve) => { finish = resolve; });
+    // Listening starts before the tab moves, and only a load that began after that counts.
+    const onUpdated = (id, change) => {
+      if (tabId === null || id !== tabId) return;
+      if (change?.status === "loading") started = true;
+      else if (change?.status === "complete" && started) finish(true);
+    };
+    const onRemoved = (id) => { if (id === tabId) finish(false); };
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    chrome.tabs.onRemoved?.addListener(onRemoved);
+    let timer = null;
+    try {
+      const own = await findOwnTab();
+      if (own) {
+        tabId = own.id;
+        await chrome.tabs.update(tabId, { url: address, active: true });
+      } else {
+        started = true; // a new tab has no older page that could still finish loading
+        tabId = (await chrome.tabs.create({ url: address, active: true })).id;
+        ownTab = tabId;
+        try { await session?.set({ [OWN_TAB_KEY]: tabId }); } catch { /* memory only */ }
+        if ((await chrome.tabs.get(tabId)).status === "complete") finish(true);
+      }
+      timer = setTimeout(() => finish(true), pageTimeoutMs); // slow page: ask it anyway
+      return await loaded ? { ok: true, tabId } : { ok: false, code: "closed", error: "The Cardmarket tab was closed. Press again to open it." };
+    } catch {
+      return { ok: false, code: "no-tab", error: "The Cardmarket page could not be opened. Try again." };
+    } finally {
+      clearTimeout(timer);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+      chrome.tabs.onRemoved?.removeListener(onRemoved);
+    }
+  }
+
+  // Is the article on the seller page in that tab? The page marks and shows it; it presses nothing.
+  async function findOffer(tabId, message) {
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      try {
+        const answer = await chrome.tabs.sendMessage(tabId, { type: FIND_OFFER_MESSAGE, ...message });
+        if (answer && typeof answer.ok === "boolean") return answer;
+      } catch { /* The page's script starts a moment after the page. */ }
+      await new Promise((resolve) => setTimeout(resolve, answerPauseMs));
+    }
+    return { ok: false, code: "no-script", error: "The seller's page did not answer. Check that tab, then press again." };
   }
 
   // Read only already-open pages; never creates, reloads or fetches a tab.
@@ -302,6 +398,8 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     getActivePage,
     readActiveCart,
     checkActiveCart,
+    openPage,
+    findOffer,
     readCapturePage,
     getOpenCapturePages,
     captureActiveSellerStock,
@@ -329,6 +427,8 @@ export function createWebHost() {
     getActivePage: async () => ({ tabId: null, url: "" }),
     readActiveCart: async () => unsupported,
     checkActiveCart: async () => unsupported,
+    openPage: async () => unsupported,
+    findOffer: async () => unsupported,
     readCapturePage: async () => unsupported,
     getOpenCapturePages: async () => [],
     captureActiveSellerStock: async () => unsupported,

@@ -175,3 +175,66 @@ console.log("✓ panel-host: surface, active page, read cart, page-change events
   assert.equal((await web.readCapturePage('wizard')).code, 'unsupported');
   assert.deepEqual(await web.getOpenCapturePages(), []);
 }
+
+// ── KAIKATA's one Cardmarket tab (Apply screen) ────────────────────────────────────────────
+{
+  const { mayOpen, OWN_TAB_KEY, FIND_OFFER_MESSAGE } = await import("../src/host.mjs");
+  const at = (path) => `https://www.cardmarket.com/en/Magic/${path}`;
+  for (const path of ["ShoppingCart", "Wants/ShoppingWizard", "Wants/ShoppingWizard/Results/1", "Users/Seller%2002/Offers/Singles?name=Sol%20Ring"]) assert.equal(mayOpen(at(path)), true, path);
+  for (const url of [at("ShoppingCart/Checkout"), at("Checkout"), at("Wants/ShoppingWizard/Checkout"), at("ShoppingCart/../Checkout"), at("Users/Seller02/Offers"), at("Orders/Purchases"), at(""),
+    "http://www.cardmarket.com/en/Magic/ShoppingCart", "https://cardmarket.com.evil.example/en/Magic/ShoppingCart", "https://a@www.cardmarket.com/en/Magic/ShoppingCart", "javascript:alert(1)", ""]) assert.equal(mayOpen(url), false, url);
+
+  const browser = () => {
+    const tabs = new Map(), calls = [], session = {}, listeners = { updated: new Set(), removed: new Set() }, set = (name) => ({ addListener: (fn) => listeners[name].add(fn), removeListener: (fn) => listeners[name].delete(fn) });
+    const load = (id) => setTimeout(() => { for (const status of ["loading", "complete"]) [...listeners.updated].forEach((fn) => fn(id, { status })); });
+    const chrome = {
+      storage: { local: {}, onChanged: { addListener() {}, removeListener() {} }, session: { get: async (key) => ({ [key]: session[key] }), set: async (values) => Object.assign(session, values) } }, runtime: {},
+      windows: { getCurrent: async () => ({ id: 1 }) },
+      tabs: {
+        get: async (id) => tabs.get(id) || Promise.reject(new Error("No tab")),
+        create: async ({ url }) => { const tab = { id: tabs.size + 10, url, windowId: 1, status: "loading" }; tabs.set(tab.id, tab); calls.push(["create", url]); load(tab.id); return tab; },
+        update: async (id, { url }) => { tabs.get(id).url = url; calls.push(["update", url]); load(id); return tabs.get(id); },
+        onUpdated: set("updated"), onRemoved: set("removed"), onActivated: { addListener() {}, removeListener() {} }
+      }
+    };
+    return { chrome, tabs, calls, session, listeners };
+  };
+  const one = browser(), host = createExtensionHost({ chrome: one.chrome, answerPauseMs: 1 });
+  for (let card = 0; card < 10; card += 1) assert.deepEqual(await host.openPage(at(`Users/Seller0${card % 4}/Offers/Singles?name=Card${card}`)), { ok: true, tabId: 10 });
+  assert.deepEqual([one.calls.filter(([kind]) => kind === "create").length, one.calls.length], [1, 10], "ten cards at four sellers: one tab");
+  assert.equal(one.listeners.updated.size + one.listeners.removed.size, 0);
+  assert.equal((await host.openPage(at("Checkout"))).code, "wrong-page");
+  assert.equal(one.calls.length, 10, "a checkout page is never opened");
+  // A panel opened again finds the tab; the user's own pages are left alone.
+  const reopened = createExtensionHost({ chrome: one.chrome });
+  await reopened.openPage(at("ShoppingCart"));
+  assert.deepEqual([one.session[OWN_TAB_KEY], one.calls.at(-1)], [10, ["update", at("ShoppingCart")]]);
+  for (const url of ["https://example.com/", at("ShoppingCart/Checkout"), at("Orders/123")]) {
+    one.tabs.get(one.session[OWN_TAB_KEY]).url = url;
+    await reopened.openPage(at("ShoppingCart"));
+    assert.equal(one.calls.at(-1)[0], "create", `${url} belongs to the user now`);
+  }
+  one.tabs.clear();
+  await reopened.openPage(at("ShoppingCart"));
+  assert.equal(one.calls.at(-1)[0], "create", "closed by the user");
+  // Closed while it loads: an answer, not an endless wait.
+  one.chrome.tabs.update = async (id) => { setTimeout(() => [...one.listeners.removed].forEach((fn) => fn(id))); };
+  assert.equal((await reopened.openPage(at("ShoppingCart"))).code, "closed");
+
+  let tries = 0;
+  one.chrome.tabs.sendMessage = async (id, message) => { tries += 1; if (tries < 3) throw new Error("Receiving end does not exist."); return { ok: true, id, message }; };
+  assert.deepEqual(await host.findOffer(10, { articleId: "1" }), { ok: true, id: 10, message: { type: FIND_OFFER_MESSAGE, articleId: "1" } });
+  assert.equal(tries, 3, "the page's script starts a moment after the page");
+  one.chrome.tabs.sendMessage = async () => { throw new Error("gone"); };
+  assert.equal((await host.findOffer(10, {})).code, "no-script");
+  assert.equal((await createWebHost().openPage(at("ShoppingCart"))).code, "unsupported");
+
+  // A new plan and what it already has in the cart are written in one step.
+  const writes = [];
+  one.chrome.storage.local.set = async (values) => { writes.push(Object.keys(values).sort()); };
+  one.chrome.storage.local.remove = async () => {};
+  const plan = { schemaVersion: 2, confirmedAt: new Date().toISOString(), optimizationSessionId: "s2", cartFingerprint: "f", sellers: [{ sellerIndex: 0 }], rows: [{}] };
+  const sent = await host.storeConfirmedPlan(plan, { added: { sessionId: "s2" }, check: { sessionId: "s2" } });
+  assert.deepEqual([sent.ok, writes], [true, [["cartforgeAddProgressV1", "cartforgeCheckProgressV1", "cartforgeConfirmedPlanV3"]]], JSON.stringify(sent));
+}
+console.log("✓ panel-host: one Cardmarket tab, never a checkout page, carried progress");

@@ -1,31 +1,18 @@
 // Panel shell rendering only. Flow data and navigation are supplied by the controller.
-import { STEP_COPY, describeStages, stepSummary, primaryAction, isPlanCurrent } from './panel-steps.mjs?v=20261225s';
-import { dataAge } from './panel-home.mjs?v=20261225s';
-import { svgIcon } from './panel-icons.mjs?v=20261225s';
+import { STEP_COPY, describeStages, primaryAction, isPlanCurrent } from './panel-steps.mjs?v=20261225b';
+import { svgIcon } from './panel-icons.mjs?v=20261225b';
 const q = selector => document.querySelector(selector);
 function el(tag, className = '', text) {
   const node = document.createElement(tag); node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
 }
-export function panelCartSummary(view) {
-  const copies = (view.parsed?.sellers || []).reduce((sum, seller) =>
-    sum + (seller.items || []).reduce((count, item) => count + (Number(item.quantity) || 0), 0), 0);
-  return stepSummary('cart', view).replace(/( · \d+ cards?)/, `$1 · ${copies} ${copies === 1 ? 'copy' : 'copies'}`);
-}
 export function isEditableReopen(view) {
   return view.panelFlow?.editable === true && !isPlanCurrent(view);
 }
-export function drawStepBar(steps, view, cartReadAt, dispatchFlow, changeAndReplan) {
+export function drawStepBar(steps, view, dispatchFlow, changeAndReplan) {
   const open = steps.find(step => step.open), current = steps.find(step => step.status === 'current');
   drawStages(describeStages(steps), dispatchFlow);
-  // The bar already says "Cart" and "Plan"; the two screens of Apply say which one they are.
-  const named = ['cart', 'plan'].includes(open.id);
-  q('#panelStepHeading').hidden = named;
-  q('#panelStepTitle').textContent = STEP_COPY[open.id].title;
-  q('#panelStepInfo').dataset.tip = STEP_COPY[open.id].tip;
-  q('#panelCartContext').hidden = named || !view.parsed?.sellers?.length;
-  q('#panelCartContext').textContent = `${panelCartSummary(view).replace(/^Cart · /, '')} · ${cartReadAt ? `Read ${dataAge(cartReadAt)}` : 'Read time unknown'}`;
   q('#panelViewing').hidden = open.id === current.id || isEditableReopen(view);
   let change = q('#panelChangePlan');
   if (!change) {

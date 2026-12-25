@@ -1,12 +1,14 @@
 // Confirmed plan building and sending, plan text.
-import { state } from "./app-context.mjs?v=20261225s";
-import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261225s";
-import { host } from "./host.mjs?v=20261225s";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225s";
-import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261225s";
-import { formatMoney } from "./parser.mjs?v=20261225s";
-import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225s";
-import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261225s";
+import { state } from "./app-context.mjs?v=20261225b";
+import { buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261225b";
+import { host } from "./host.mjs?v=20261225b";
+import { carryProgress, planBase } from "./plan-hold.mjs?v=20261225b";
+import { lastInputs, planHold } from "./candidates-flow.mjs?v=20261225b";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225b";
+import { offerSubtotal, roundMoney, formatEstimatedMoney } from "./format.mjs?v=20261225b";
+import { formatMoney } from "./parser.mjs?v=20261225b";
+import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225b";
+import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261225b";
 
 export async function buildCurrentConfirmedPlan() {
   const unresolved = unresolvedOfferRows(state.parsed.sellers || []);
@@ -40,7 +42,10 @@ export async function sendCurrentConfirmedPlanToExtension() {
   if (!result.ok) {
     return result;
   }
-  return host.storeConfirmedPlan(result.plan);
+  // Cards an earlier plan already put into the cart are not asked for again.
+  const bought = planBase(result.plan.optimizationSessionId, state.optimizationResult, lastInputs());
+  const sent = await host.storeConfirmedPlan(result.plan, carryProgress(result.plan, planHold()));
+  return sent.ok ? { ...sent, base: bought } : sent;
 }
 
 export async function handleConfirmPlan() {

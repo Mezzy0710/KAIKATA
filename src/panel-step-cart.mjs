@@ -1,15 +1,15 @@
 // Cart screen of the side panel: what it shows (pure model) and its DOM. It joins the cart or Wizard
 // result with its wants list (panel-step-lists.mjs). Reading and importing stay with the app's own
 // controls; see STEP_ACTIONS in panel-flow.mjs.
-import { parseExtractedCartPayload } from './importer.mjs?v=20261225s';
-import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225s';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225s';
-import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225s';
-import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225s';
-import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225s';
-import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225s';
-import { conditionPill } from './panel-icons.mjs?v=20261225s';
-import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225s';
+import { parseExtractedCartPayload } from './importer.mjs?v=20261225b';
+import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225b';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225b';
+import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225b';
+import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225b';
+import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225b';
+import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225b';
+import { conditionPill } from './panel-icons.mjs?v=20261225b';
+import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225b';
 
 let countryCodes = null;
 export function countryCode(name) {
@@ -31,12 +31,12 @@ const CONDITION_CODES = { mint: 'MT', 'near mint': 'NM', excellent: 'EX', good: 
 export const conditionCode = item => item.conditionCode || CONDITION_CODES[String(item.condition || '').toLowerCase()] || item.condition;
 const known = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
 
-// What re-reading the cart means while a plan is confirmed for it. In Check the cart is compared
+// What re-reading the cart means while a plan is confirmed for it. In Apply the cart is compared
 // with the plan (src/plan-progress.mjs) and never imported: removing the planned rows, or putting
 // a Wizard result in the cart, is what the plan asks for.
 export function classifyCartRead({ payload, current, shippingData, confirmedPlan, progress, step = 'cart' }) {
   if (!confirmedPlan) return 'new';
-  if (step === 'verify') return 'check';
+  if (step === 'verify' || step === 'apply') return 'check';
   const read = parseExtractedCartPayload(JSON.stringify(payload), shippingData);
   if (!read.ok) return 'changed';
   const snapshot = parsed => stableStringify(buildCanonicalCartSnapshot(parsed));

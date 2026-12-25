@@ -1,5 +1,5 @@
 // Shared DOM helpers of the panel views. Text goes in through textContent only.
-import { flag, svgIcon } from './panel-icons.mjs?v=20261225s';
+import { flag, svgIcon } from './panel-icons.mjs?v=20261225b';
 
 export function el(tag, className = '', ...children) {
   const node = document.createElement(tag);
@@ -107,12 +107,12 @@ export function rowMark(kind, amount = 1) {
 // A seller, in the same columns on every screen: flag, name, marks, shipping, total, chevron.
 // Without `body` the row does not open. `quiet` grays an amount that is not a total; `estimated` marks
 // a shipping price that Cardmarket did not show for exactly this shipment.
-export function sellerRow({ key, name, country, marks = [], shipping = '', estimated = false, total = '', quiet = false, open = false, body = null }) {
+export function sellerRow({ key, name, country, sign = flag(country), marks = [], shipping = '', estimated = false, total = '', quiet = false, open = false, body = null }) {
   const title = el('span', 's-name', name);
   title.title = name;
   const ship = el('span', 's-ship', shipping && srText(estimated ? 'estimated shipping ' : 'shipping '), estimated ? el('span', 's-guess', shipping) : shipping);
   if (estimated) ship.title = 'Estimated shipping';
-  const cells = [flag(country), title, el('span', 's-marks', ...marks), ship,
+  const cells = [sign, title, el('span', 's-marks', ...marks), ship,
     el('span', `s-total${quiet ? ' quiet' : ''}`, total)];
   return body ? details('s-row', key, open, el('summary', 's-line', ...cells, el('span', 'more', icon('down'))), body)
     : el('div', 's-row', el('div', 's-line', ...cells));

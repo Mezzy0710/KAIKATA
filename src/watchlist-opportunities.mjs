@@ -2,8 +2,8 @@
 // provide fresh captured offers, the A1 rules, seller metadata and shipping records.
 import { validateWatchEntry } from "./watchlist.mjs";
 import { inspectWatchOffer, matchWatchOffers } from "./watchlist-offers.mjs";
-import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261225s";
-import { estimateSellerCost } from "./seller-cost.mjs?v=20261225s";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261225b";
+import { estimateSellerCost } from "./seller-cost.mjs?v=20261225b";
 
 const DAY = 24 * 60 * 60 * 1000;
 

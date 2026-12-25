@@ -7,6 +7,7 @@ package a version without an entry here.
 
 The side panel in three steps, part 1: new look and frame
 
+- Watchlist rows say how far the lowest price is from yours, in euros and percent, and show the condition label. The card name opens its offers on Cardmarket. Lowest price and trend price are now of the same printing.
 - Three steps on top instead of six: Cart, Plan, Apply. The screens inside them follow each other as before, and a saved cart or confirmed plan opens where you left it. Press a finished step to look at it again.
 - New header: Home, Start over, the Cardmarket page you are on, light or dark. It stays on top while you scroll, and explanations moved behind the info button.
 - Home is shorter: "Step 2 of 3" for a saved cart, price hits for the Watchlist.
@@ -32,6 +33,14 @@ Part 4: your own choices on the Plan screen
 - Every offer you can use has a Swap button (Keep for a card from your cart) with what it does to the total, and "Undo" where you chose. Sellers where one swap saves a shipment have their own group, and sellers that leave your cart show what keeping them costs.
 - Your choices stay after a reload. If the offer is gone or its price was read more than a day ago, KAIKATA drops the choice and tells you.
 - Changing a confirmed plan asks first, because the marks on Cardmarket disappear.
+
+Part 5: one Apply screen
+
+- One list of what is left: from a Wizard result first the unchanged cards, then the new ones by seller; from a cart the new ones, then the cards you no longer need. Removing starts once every new card is in your cart.
+- "Show" opens the seller's page filtered for that card, always in the same tab. You press Cardmarket's own button, and the list follows. KAIKATA presses nothing and never opens a checkout page.
+- A card that was sold, got dearer or has too few copies left: "Plan without this offer" keeps everything that is in your cart and plans only the open cards again.
+- Planned cards are marked on every page of a seller's singles, no longer only on wants list pages.
+- Fixed: a cart page that was opened before the last cards were added could count them as missing.
 
 ## 2.9.0
 

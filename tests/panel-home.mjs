@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261225s';
-import { stageNumber } from '../src/panel-steps.mjs?v=20261225s';
+import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261225c';
+import { stageNumber } from '../src/panel-steps.mjs?v=20261225b';
 const cart = { parsed: { sellers: [{}] }, activePage: 'cart' };
 const pastLists = { ...cart, panelFlow: { listsAccepted: true } };
 const pastStock = { ...cart, candidateSellers: [{}], panelFlow: { listsAccepted: true, syncDone: true } };
 const plan = { ...pastStock, optimizationResult: { selectedTotal: 10 }, confirmedPlan: { selectedTotal: 10, addRows: [{ quantity: 1 }] } };
 const cases = [
-  ['cart', {}], ['cart', cart], ['plan', pastLists], ['plan', pastStock], ['walk', plan],
-  ['verify', { ...plan, confirmedPlan: { selectedTotal: 10, addRows: [] } }]
+  ['cart', {}], ['cart', cart], ['plan', pastLists], ['plan', pastStock], ['apply', plan],
+  ['apply', { ...plan, confirmedPlan: { selectedTotal: 10, addRows: [] } }]
 ];
 assert.equal(homeTileStatus({ ...pastLists, candidateSellers: [{}] }).optimizer, 'Step 2 of 3', 'saved stock alone does not finish the step');
 assert.equal(homeTileStatus().optimizer, 'No cart yet');
@@ -49,7 +49,7 @@ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), cs
 assert.match(html, /<button id="panelGoHome"[^>]*>Home<\/button>/, 'the word; panel-flow.mjs adds the icon');
 assert.match(html, /<button id="panelReset" class="tool-btn"[^>]*>Start over<\/button>/);
 assert.doesNotMatch(html, /Open in a tab|Start new cart/);
-for (const file of ['captures', 'shell', 'flow', 'home', 'step-cart', 'step-lists', 'step-check', 'step-plan', 'step-add', 'step-stock', 'step-views', 'watchlist']) {
+for (const file of ['captures', 'shell', 'flow', 'home', 'step-cart', 'step-lists', 'step-plan', 'step-apply', 'step-stock', 'step-views', 'watchlist']) {
   assert.doesNotMatch(readFileSync(new URL(`../src/panel-${file}.mjs`, import.meta.url), 'utf8'), /Send plan again|EX\+|Open in a tab|Start new cart|STEP 3|Wants lists and Wizard review/, file);
 }
 assert.match(css, /surface-panel \.tiles\{[^}]*grid-auto-rows:1fr/, 'all tiles are as high as the highest');
@@ -72,4 +72,6 @@ const data = { kaikataWatchlistV1: { schemaVersion: 1, entries: [entry, { ...ent
 const storage = { set: async () => {}, get: async keys => Object.fromEntries((Array.isArray(keys) ? keys : [keys]).map(key => [key, data[key]])) };
 assert.deepEqual((await loadHomeData(storage, now)).watchSummary, { watches: 2, hits: 1 });
 assert.equal((await loadHomeData(storage, now + 86400000)).watchSummary.hits, 0);
+data.kaikataWatchAlertsV1 = { crossings: { [JSON.stringify(['a', 'guide', 'trend'])]: { ruleId: 'a', below: true, observedAt: now } } };
+assert.equal((await loadHomeData(storage, now)).watchSummary.hits, 0, 'a trend alone is no price hit');
 console.log('panel-home: flow statuses, completion, counts, ages, page suggestions, live storage passed');

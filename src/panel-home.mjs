@@ -1,9 +1,9 @@
 import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
 import { PRICE_GUIDE_STORAGE_KEY } from './price-guide.mjs';
-import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225s';
-import { svgIcon } from './panel-icons.mjs?v=20261225s';
-import { isCardmarketUrl } from './page-type.mjs?v=20261225s';
+import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225b';
+import { svgIcon } from './panel-icons.mjs?v=20261225b';
+import { isCardmarketUrl } from './page-type.mjs?v=20261225b';
 
 export function suggestedTile(page) {
   const type = typeof page === 'string' ? page : page?.type;
@@ -53,10 +53,13 @@ export function renderPanelHome(root, state, watchSummary, onOpen) {
   root.replaceChildren(el('h1', 'sr-only', 'Home'), tiles, el('p', 'home-note', 'Never buys. Never changes your cart.'));
 }
 
+// The trend is an average of past sales, not a price anyone asks: alone it is no hit here.
+const isTrend = key => { try { const [, kind, metric] = JSON.parse(key); return kind === 'guide' && metric === 'trend'; } catch { return false; } };
+
 // Live price hits: a crossing of an active watch seen in the last 24 hours.
 export function hitRuleIds(entries, alerts, now = Date.now()) {
   const active = new Set(entries.filter(entry => !entry.paused).map(entry => entry.id));
-  return new Set(Object.values(alerts?.crossings || {})
+  return new Set(Object.entries(alerts?.crossings || {}).filter(([key]) => !isTrend(key)).map(([, item]) => item)
     .filter(item => active.has(item.ruleId) && item.below && item.observedAt <= now && now - item.observedAt < 86400000)
     .map(item => item.ruleId));
 }

@@ -7,7 +7,7 @@ import {
   PANEL_STATE_KEY,
   STORE_VERSION,
   PANEL_STATE_FIELDS
-} from "../src/store.mjs?v=20261225s";
+} from "../src/store.mjs?v=20261225b";
 import {
   INCOMING_CART_KEY,
   CANDIDATES_KEY,
@@ -104,6 +104,8 @@ for (const schemaVersion of [1, 2]) {
     cardmarketCartUrl: "https://www.cardmarket.com/en/Magic/ShoppingCart",
     showManualFallback: false,
     wasOptimized: true,
+    planHold: { kept: [], limits: [] },
+    planBase: { sessionId: "s1" },
     openStep: "plan",
     listsAccepted: true,
     syncSkipped: false,

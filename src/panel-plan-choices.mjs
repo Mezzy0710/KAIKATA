@@ -6,9 +6,9 @@
 // seller and article, so a reload or newly read stock keeps them, and one whose offer is gone is
 // dropped and named. The plan on screen always keeps the choices: until a search has ended it is the
 // one from before, a plan of the very same offers, or the result of the swap itself.
-import { listingKey } from './plan-choices.mjs?v=20261225s';
-import { normalizeSellerName } from './candidates.mjs?v=20261225s';
-import { panelMoney } from './panel-view.mjs?v=20261225s';
+import { listingKey } from './plan-choices.mjs?v=20261225b';
+import { normalizeSellerName } from './candidates.mjs?v=20261225b';
+import { panelMoney } from './panel-view.mjs?v=20261225b';
 
 const EPSILON = 0.005;
 export const MAX_ROWS = 4;
@@ -48,7 +48,7 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
 
   function show(result) {
     shown = { result, view: adopt(result), key: keyNow() };
-    listings = result === base ? null : cards().flatMap(card => card.current.map(({ offer }) => offerId(offer)));
+    listings = result === base ? null : choices.cards(result, { held: true }).flatMap(card => card.current.map(({ offer }) => offerId(offer)));
   }
   const send = message => runner.send(message);
 
@@ -60,12 +60,13 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     outcomes = new Map(); asked = askedFigures = ''; pressed = notice = null;
     cardsOf = { result: null, cards: [] };
     const known = new Map(), rows = new Map();
-    for (const card of choices.cards()) {
-      rows.set(card.demand, card);
+    for (const card of choices.cards(undefined, { held: true })) {
+      if (!rows.has(card.demand)) rows.set(card.demand, card);
       for (const { offer } of [...card.current, ...card.others]) known.set(offerId(offer), [...(known.get(offerId(offer)) || []), listingKey(offer)]);
     }
     const lost = [];
     for (const [demand, swap] of [...swaps]) {
+      if (choices.settled.includes(demand)) { swaps.delete(demand); continue; } // in the user's cart: nothing left to choose
       const card = rows.get(demand), id = `${swap.seller}|${swap.article}`;
       const found = card && [...card.current, ...card.others].find(({ offer }) => offerId(offer) === id && offer.quantity >= card.wanted);
       if (found) swap.lock = { card: { demandIndex: card.demandIndex, wanted: card.wanted }, other: { offer: found.offer } };
@@ -159,7 +160,7 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
 
   function swap(id) {
     const offer = offers().find(entry => entry.id === id);
-    if (!offer) return;
+    if (!offer) return toast('This offer cannot be used in your plan.');
     pressed = { id: `${run} ${id}`, card: offer.card, offer: offer.offer, before: snapshot() };
     send({ type: 'swap', id: pressed.id, card: { demandIndex: offer.card.demandIndex, wanted: offer.card.wanted }, other: { offer: offer.offer },
       from: shown.result, locks: locks(), maxParcels: limit() ?? Infinity });
@@ -222,6 +223,8 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     undoAll: () => act(() => { noteChange(); swaps.clear(); }),
     // The sellers that are opened on the screen: their figures come first.
     setOpened(names) { opened = new Set(names.map(normalizeSellerName)); if (choices) sync(); },
+    // A plan with these choices is still being looked for, or the stock is not back yet.
+    pending: () => held || Boolean(choices && shown && !fits()),
     clear() { level = null; swaps = new Map(); listings = null; choices = null; notice = pressed = null; runner?.send({ type: 'stop' }); },
     saved: () => (swaps.size || level !== null || listings
       ? { parcels: level, swaps: [...swaps.values()].map(({ card, seller, article, parcels }) => ({ card, seller, article, parcels: parcels || 0 })), plan: listings } : null),
