@@ -137,13 +137,29 @@
     return ids.size === 1 ? [...ids][0] : "";
   }
 
-  globalThis.KaikataWatchActions = Object.freeze({ findWatchTargets, isSingleProductPage, productIdFromFields });
+  // On the wants list all buttons stand in one vertical line: at the right end of the Card cell, or, without
+  // room for that, on their own line under the name. Set in code, because the cell itself is Cardmarket's.
+  function placeInCell(cell, button, wide) {
+    Object.assign(cell.style, { position: wide ? "relative" : "", minWidth: wide ? "350px" : "" });
+    // Cardmarket's own padding class says !important.
+    if (wide) cell.style.setProperty("padding-right", "174px", "important"); else cell.style.removeProperty("padding-right");
+    Object.assign(button.style, { width: "154px" }, wide
+      ? { position: "absolute", right: "8px", top: "50%", transform: "translateY(-50%)", margin: "0", display: "" }
+      : { position: "", right: "", top: "", transform: "", margin: "6px 0", display: "block" });
+  }
+
+  globalThis.KaikataWatchActions = Object.freeze({ findWatchTargets, isSingleProductPage, productIdFromFields, placeInCell });
   if (!globalThis.document || !globalThis.location || globalThis.__kaikataWatchActionsInstalled) return;
   // A card name in another language would be watched under a name that never matches.
   if (globalThis.CartforgeLanguage.refusal(location.href, document.documentElement.lang)) return;
   globalThis.__kaikataWatchActionsInstalled = true;
 
   const INTENT_KEY = "kaikataWatchIntentV1";
+  // Below this the table has no room to spare (it is replaced by Cardmarket's phone list below 992 px).
+  const wideWindow = globalThis.matchMedia?.("(min-width: 1200px)");
+  wideWindow?.addEventListener?.("change", () => {
+    for (const button of document.querySelectorAll("td > .kaikata-watch-button")) placeInCell(button.parentElement, button, wideWindow.matches);
+  });
   const productIdFromPage = (scope) => globalThis.KaikataWatchActions.productIdFromFields(
     [...(scope?.querySelectorAll?.("input[name='idProduct']") || [])].map((input) => input.value ?? input.getAttribute?.("value"))
   );
@@ -174,6 +190,7 @@
         button.disabled = false; button.textContent = "Watch with KAIKATA";
       }
     });
+    if (host.tagName === "TD") placeInCell(host, button, wideWindow?.matches === true);
     host.append(button);
   }
 

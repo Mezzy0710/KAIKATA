@@ -97,6 +97,28 @@ assert.equal(exact.finish, "foil");
 assert.equal(exact.source, "product");
 for (const broken of [null, {}, { cardName: "No ids", printing: {} }]) assert.equal(watchPrefill(broken), null);
 
+// On the wants list every button stands in one vertical line, however long the card name is: at the right end of
+// the Card cell, vertically centered, or in a narrow window on its own line under the name.
+{
+  const { placeInCell } = contentContext.KaikataWatchActions;
+  const styleOf = () => Object.defineProperties({}, {
+    setProperty: { value(name, value, priority) { this[name] = `${value} ${priority}`; } }, removeProperty: { value(name) { delete this[name]; } }
+  });
+  const cellOf = () => ({ cell: { style: styleOf() }, button: { style: styleOf() } });
+  const { cell, button } = cellOf();
+  placeInCell(cell, button, true);
+  assert.deepEqual([cell.style.position, button.style.position, button.style.top, button.style.transform], ["relative", "absolute", "50%", "translateY(-50%)"]);
+  const px = (value) => Number.parseInt(value, 10);
+  assert.ok(px(cell.style["padding-right"]) >= px(button.style.width) + px(button.style.right) + 8, "a name never runs into the button");
+  assert.match(cell.style["padding-right"], /important/, "Cardmarket's padding class would win otherwise");
+  assert.ok(px(cell.style.minWidth) - px(cell.style["padding-right"]) >= 160, "and keeps room of its own");
+  placeInCell(cell, button, false);
+  const fresh = cellOf();
+  placeInCell(fresh.cell, fresh.button, false);
+  assert.deepEqual([cell.style, button.style], [fresh.cell.style, fresh.button.style], "a window made narrower leaves nothing behind");
+  assert.deepEqual([button.style.display, button.style.position, cell.style["padding-right"]], ["block", "", undefined]);
+}
+
 // Two "Any expansion" wants from the same expansion (image /1/19/...) get different watch keys.
 const sameExpansionGuide = { products: [{ idProduct: 9040, idExpansion: 19, idMetacard: 172 }, { idProduct: 9041, idExpansion: 19, idMetacard: 90410 }] };
 const keyValues = new Map();

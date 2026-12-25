@@ -3,6 +3,10 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.8.3
+
+- Wants list on Cardmarket: the "Watch with KAIKATA" buttons stand in one line at the right end of the Card column, also beside long card names. In a narrow window they stand in one line under the names.
+
 ## 3.8.2
 
 Fixes from the audit of 3.2.2 to 3.8.0, second part.
