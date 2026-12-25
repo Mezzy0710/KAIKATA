@@ -139,6 +139,8 @@
 
   globalThis.KaikataWatchActions = Object.freeze({ findWatchTargets, isSingleProductPage, productIdFromFields });
   if (!globalThis.document || !globalThis.location || globalThis.__kaikataWatchActionsInstalled) return;
+  // A card name in another language would be watched under a name that never matches.
+  if (globalThis.CartforgeLanguage.refusal(location.href, document.documentElement.lang)) return;
   globalThis.__kaikataWatchActionsInstalled = true;
 
   const INTENT_KEY = "kaikataWatchIntentV1";
@@ -166,8 +168,8 @@
           cardName, printing: { ...printing, name: cardName }, finish: "nonfoil", quantity: 1, source,
           ...(lookupProductId ? { lookupProductId } : {})
         } });
-        await chrome.runtime.sendMessage({ type: "KAIKATA_OPEN_WATCHLIST" });
-        button.textContent = "Continue in KAIKATA";
+        const opened = await chrome.runtime.sendMessage({ type: "KAIKATA_OPEN_WATCHLIST" });
+        button.textContent = opened?.ok ? "Continue in KAIKATA" : "Saved. Click the KAIKATA icon";
       } catch {
         button.disabled = false; button.textContent = "Watch with KAIKATA";
       }

@@ -1,16 +1,16 @@
 // Reads, stores and applies wants lists and Wizard results for the panel. It has no screen of its
 // own: the step views show its `view` (lists, the list in use, every failure) and call its actions.
-import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261225z2';
-import { importCartPayload } from './input-flow.mjs?v=20261225z2';
-import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261225z2';
-import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225z2';
-import { buildShippingIndex } from './parser.mjs?v=20261225z2';
-import { calculateShippingCost } from './shipping.mjs?v=20261225z2';
-import { suggestSellers } from './seller-stock-sync.mjs?v=20261225z2';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225z2';
-import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225z2';
-import { recognizeWantsList } from './wizard-list-match.mjs?v=20261225z2';
-import { state, ui } from './app-context.mjs?v=20261225z2';
+import { createCaptureStore, firstReading, validCapture } from './page-captures.mjs?v=20261225z3';
+import { importCartPayload } from './input-flow.mjs?v=20261225z3';
+import { applyWantsCapture, loadCandidatesFromExtension, stockCovers } from './candidates-flow.mjs?v=20261225z3';
+import { chosenCondition, chosenOnly, conditionChoice, wizardCaptureToCartPayload } from './offer-demand-adapter.mjs?v=20261225z3';
+import { buildShippingIndex } from './parser.mjs?v=20261225z3';
+import { calculateShippingCost } from './shipping.mjs?v=20261225z3';
+import { suggestSellers } from './seller-stock-sync.mjs?v=20261225z3';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225z3';
+import { baseResult, sameWishes } from './wizard-results.mjs?v=20261225z3';
+import { recognizeWantsList } from './wizard-list-match.mjs?v=20261225z3';
+import { state, ui } from './app-context.mjs?v=20261225z3';
 
 const LOAD_ERROR = 'Your saved wants lists could not be loaded. Try again, so nothing saved is overwritten.';
 
@@ -112,7 +112,7 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
   // Resolves to the capture that was read. Throws with the reason otherwise; stored captures are kept.
   async function readPage(kind, page) {
     const result = await host.readCapturePage(kind, page || await host.getActivePage());
-    if (!result?.ok) throw new Error(result?.error || 'The page could not be read. Try again.');
+    if (!result?.ok) throw Object.assign(new Error(result?.error || 'The page could not be read. Try again.'), { code: result?.code });
     if (!validCapture(result.capture, kind)) throw new Error('The page could not be read completely. Reload it and try again.');
     await persist(() => store.capture(result.capture));
     return kind === 'wizard' ? firstReading(store.state.wizards, result.capture) : result.capture;
@@ -124,7 +124,7 @@ export async function initPanelCaptures(host, { saved, mayUseList = () => true, 
     busy = true; manualError = '';
     changed();
     try { return await readPage(kind); }
-    catch (error) { manualError = error.message; return null; }
+    catch (error) { manualError = error.code === 'language' ? '' : error.message; return null; } // the panel's banner says it
     finally { busy = false; changed(); }
   }
   // Open wants lists are read by themselves: once per loaded URL, at the start and after navigation.

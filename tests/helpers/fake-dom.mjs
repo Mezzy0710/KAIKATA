@@ -4,6 +4,8 @@ class Node {
   append(...nodes) { for (const node of nodes) { if (node?.parent) node.parent.children = node.parent.children.filter(child => child !== node); if (node instanceof Node) node.parent = this; this.children.push(node); } }
   replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
   setAttribute(name, value) { this.attributes[name] = value; }
+  getAttribute(name) { return this.attributes[name] ?? null; }
+  get parentElement() { return this.parent || null; }
   addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
   async fire(type) { for (const listener of this.listeners[type] || []) await listener({ preventDefault() {}, target: this }); }
   matches(selector) { return selector.split(',').some(one => { const [, tag, data] = one.match(/^([a-z][a-z0-9]*|)(?:\[data-([a-z-]+)\])?$/); return (!tag || this.tagName === tag.toUpperCase()) && (!data || data.replace(/-(.)/g, (_, c) => c.toUpperCase()) in this.dataset); }); }
@@ -15,6 +17,7 @@ class Node {
   requestSubmit() { this.submitted = this.fire('submit'); }
   get text() { return this.children.map(child => child instanceof Node ? child.text : String(child)).join(''); }
   set textContent(value) { this.children = [String(value)]; }
+  get textContent() { return this.text; }
 }
 
 export function fakeDocument() {

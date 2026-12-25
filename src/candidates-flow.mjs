@@ -1,20 +1,19 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261225z2";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225z2";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225z2";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225z2";
-import { preferenceFilter } from "./demand-fill.mjs?v=20261225z2";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261225z2";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261225z2";
-import { isBetterScore } from "./optimizer-search.mjs?v=20261225z2";
-import { host } from "./host.mjs?v=20261225z2";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261225z2";
-import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225z2";
-import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225z2";
-import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225z2";
+import { state, ui } from "./app-context.mjs?v=20261225z3";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225z3";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225z3";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225z3";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261225z3";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261225z3";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261225z3";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261225z3";
+import { host } from "./host.mjs?v=20261225z3";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225z3";
+import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225z3";
+import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225z3";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
-// Always false in the app tab. Returns whether it changed.
+// Returns whether it changed.
 let cartOnly = false;
 export function setPlanCartOnly(value) {
   const changed = cartOnly !== Boolean(value);
@@ -251,7 +250,7 @@ export function applyWantsCapture(capture, overrides = {}) {
   const listId = String((capture?.data || capture)?.id || "");
   const listChanged = appliedListId() !== listId;
   const base = buildOfferGroups(state.parsed.sellers || []);
-  const adapted = adaptSelectedWants({ capture, offerGroups: base, overrides });
+  const adapted = adaptSelectedWants({ capture, offerGroups: base, overrides, missingAsDemand: isWizard() });
   state.activeDemandGroups = adapted.groups;
   state.desiredQuantityByCard = adapted.desiredQuantityByCard;
   state.demandAmbiguities = adapted.ambiguities;
@@ -269,7 +268,7 @@ export function applyWantsCapture(capture, overrides = {}) {
 const isWizard = () => state.parsed?.source === "wizard-capture";
 
 // Asks the extension for wants-page captures: after every cart import, and again when
-// captures change (extension page), the user comes back to this tab (website), or a wants list
+// captures change (extension page), or a wants list
 // is applied. Only stock of the applied list counts. Before one is applied: of the cart's own
 // lists, and for a Wizard result, which names none, of the list selected in the panel.
 export async function loadCandidatesFromExtension({ onReturn = false } = {}) {
@@ -297,7 +296,6 @@ export async function loadCandidatesFromExtension({ onReturn = false } = {}) {
   state.candidateFallback = Boolean(response.ok && !listId && !isWizard() && (response.fallback ?? !(state.parsed.wantsListIds || []).length));
   if (onReturn && state.optimizationResult && !cartOnly) {
     state.optimizationStale = true;
-    updateWorkflowStatus("Needs review", "warning", "Captured offers changed. Re-optimize to use them.");
   }
   if (!sellers.length) {
     state.candidateSellers = [];

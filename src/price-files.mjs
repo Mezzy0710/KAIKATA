@@ -4,6 +4,7 @@
 //   index.json               which files exist, with size and SHA-256
 //   months/YYYY-MM.bin.gz    all days of a finished month, complete in itself
 //   days/YYYY-MM-DD.bin.gz   the change to the day before (`after` in the index)
+//   jumps.json               sudden price jumps, replaced every day (price-jumps.mjs)
 //
 // Months that were finished when the files were first published have no day files. A .bin.gz file is
 // gzip over, little endian: uint32 length of the header; the header as JSON { version, days, after,
@@ -14,6 +15,7 @@
 // The only address the price files are loaded from.
 export const PRICE_FILES_URL = "https://raw.githubusercontent.com/Mezzy0710/kaikata-prices/main/";
 export const FIELDS = Object.freeze(["trend", "trend-foil", "low", "low-foil"]);
+export const JUMPS_FILE = "jumps.json";
 export const HISTORY_DAYS = 90; // this far back from the newest day
 
 const VERSION = 1;
@@ -35,7 +37,7 @@ const isDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Da
 // Cardmarket writes +0100, which not every engine reads.
 export const createdAtMs = (value) => Date.parse(String(value ?? "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
 
-function checkEntry(entry, file) {
+export function checkEntry(entry, file) {
   if (entry?.file !== file || !Number.isInteger(entry.bytes) || entry.bytes < 1 || entry.bytes > MAX_BYTES || !/^[0-9a-f]{64}$/.test(entry.sha256)) throw damaged(`Bad entry for ${file}`);
 }
 
@@ -59,7 +61,8 @@ export function readIndex(bytes) {
     previous = entry.day;
   }
   if (lastDay !== [months.at(-1)?.to, days.at(-1)?.day].filter(Boolean).sort().at(-1)) throw damaged("The last day has no file");
-  return { firstDay, lastDay, months, days };
+  // Not checked here: a mistake in the entry of the jumps must not cost the prices.
+  return { firstDay, lastDay, months, days, ...(index.jumps ? { jumps: index.jumps } : {}) };
 }
 
 /**

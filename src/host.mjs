@@ -6,9 +6,12 @@
 // The same page opened without the extension (Node tests, local browser checks) gets an inert host.
 //
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
-import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225z2";
+import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225z3";
+
+import { englishUrl } from "./page-type.mjs?v=20261225z3";
 
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
+export const WATCH_INTENT_KEY = "kaikataWatchIntentV1";
 export const CANDIDATES_KEY = "cartforgeCandidatesV1";
 export const CONFIRMED_PLAN_KEY = "cartforgeConfirmedPlanV3";
 // Written by seller pages (extension/wants-page.js): copies that reached the cart.
@@ -99,6 +102,15 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     return entry.payload && typeof entry.payload === "object" ? entry.payload : null;
   }
 
+  // "Watch with KAIKATA" on a product or wants page: read once, then removed.
+  async function loadWatchIntent() {
+    const stored = await storage.get(WATCH_INTENT_KEY);
+    const intent = stored?.[WATCH_INTENT_KEY];
+    if (!intent) return null;
+    await storage.remove(WATCH_INTENT_KEY);
+    return intent;
+  }
+
   // Captured wants-page offers that pass the 24 h / wants-list rule.
   async function getCandidates({ wantsListIds } = {}) {
     if (!flow?.filterCapturesForTransfer) {
@@ -170,10 +182,16 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     });
   }
 
-  // "Transfer to KAIKATA" while this tab is already open. Our own remove() also fires a
+  // "Transfer to KAIKATA" while the panel is already open. Our own remove() also fires a
   // change (without newValue); that one is ignored.
   function onIncomingCart(callback) {
     return onStorageKey(INCOMING_CART_KEY, (change) => {
+      if (change.newValue) callback();
+    });
+  }
+
+  function onWatchIntent(callback) {
+    return onStorageKey(WATCH_INTENT_KEY, (change) => {
       if (change.newValue) callback();
     });
   }
@@ -267,6 +285,15 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     }
   }
 
+  // The language banner's button, on the user's press: the active tab's page in English.
+  async function openInEnglish() {
+    const { tabId, url } = await getActivePage();
+    const english = englishUrl(url);
+    if (tabId === null || tabId === undefined || !english) return { ok: false, code: "wrong-page", error: "This tab has no page to open in English." };
+    try { await chrome.tabs.update(tabId, { url: english }); return { ok: true }; }
+    catch { return { ok: false, code: "no-tab", error: "The page could not be opened. Change /de/ to /en/ in the address." }; }
+  }
+
   // Is the article on the seller page in that tab? The page marks and shows it; it presses nothing.
   async function findOffer(tabId, message) {
     for (let attempt = 0; attempt < 6; attempt += 1) {
@@ -283,7 +310,8 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
   async function getOpenCapturePages() {
     const tabs = await chrome.tabs.query({ url: ["https://*.cardmarket.com/*"] });
     // Chrome puts long unused tabs to sleep: nobody answers there. They are read once they are loaded again.
-    return tabs.filter(tab => !tab.discarded && /\/Wants\/\d+(?:[/?#]|$)/i.test(tab.url || ""))
+    // A page in another language is not read either; the panel says so when its tab is the active one.
+    return tabs.filter(tab => !tab.discarded && !englishUrl(tab.url || "") && /\/Wants\/\d+(?:[/?#]|$)/i.test(tab.url || ""))
       .map(tab => ({ tabId: tab.id, url: tab.url }));
   }
 
@@ -379,27 +407,22 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     };
   }
 
-  async function openInTab() {
-    try {
-      return (await chrome.runtime.sendMessage({ type: "CARTFORGE_V3_OPEN_APP" })) || { ok: false, error: "no answer" };
-    } catch (error) {
-      return { ok: false, error: error?.message || "extension unavailable" };
-    }
-  }
-
   return {
     kind: "extension",
     surface,
     storage,
     loadIncomingCart,
+    loadWatchIntent,
     getCandidates,
     storeConfirmedPlan,
     onCandidatesChanged,
     onIncomingCart,
+    onWatchIntent,
     getActivePage,
     readActiveCart,
     checkActiveCart,
     openPage,
+    openInEnglish,
     findOffer,
     readCapturePage,
     getOpenCapturePages,
@@ -408,8 +431,7 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     getSellerStockSyncLock,
     onSellerStockSyncLockChanged: (callback) => onStorageKey(SELLER_STOCK_SYNC_LOCK_KEY, callback),
     cancelSellerStockSync,
-    onActivePageChanged,
-    openInTab
+    onActivePageChanged
   };
 }
 
@@ -421,14 +443,17 @@ export function createWebHost() {
     surface: "web",
     storage: null,
     loadIncomingCart: async () => null,
+    loadWatchIntent: async () => null,
     getCandidates: async () => unsupported,
     storeConfirmedPlan: async () => unsupported,
     onCandidatesChanged: () => () => {},
     onIncomingCart: () => () => {},
+    onWatchIntent: () => () => {},
     getActivePage: async () => ({ tabId: null, url: "" }),
     readActiveCart: async () => unsupported,
     checkActiveCart: async () => unsupported,
     openPage: async () => unsupported,
+    openInEnglish: async () => unsupported,
     findOffer: async () => unsupported,
     readCapturePage: async () => unsupported,
     getOpenCapturePages: async () => [],
@@ -437,8 +462,7 @@ export function createWebHost() {
     getSellerStockSyncLock: async () => null,
     onSellerStockSyncLockChanged: () => () => {},
     cancelSellerStockSync: async () => unsupported,
-    onActivePageChanged: () => () => {},
-    openInTab: async () => unsupported
+    onActivePageChanged: () => () => {}
   };
 }
 

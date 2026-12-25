@@ -1,3 +1,5 @@
+import { englishUrl } from './page-type.mjs?v=20261225z3';
+
 // Separate from cart/plan persistence: capture review must never alter a live seller walk.
 export const CAPTURES_KEY = 'kaikataPageCapturesV1';
 export const CAPTURE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -5,6 +7,7 @@ export const emptyCaptures = () => ({ schemaVersion: 1, selectedListId: '', list
 
 export function validCapture(capture, kind = capture?.kind) {
   if (capture?.schemaVersion !== 1 || capture.kind !== kind || !Number.isFinite(Date.parse(capture.capturedAt))) return false;
+  if (englishUrl(capture.sourceUrl)) return false; // read before KAIKATA refused other languages
   const data = capture.data;
   if (!data || !Array.isArray(data.warnings)) return false;
   return kind === 'wants-list'
@@ -63,11 +66,6 @@ export function captureAge(capture, now = Date.now()) {
   if (!capture) return { text: 'Not read yet', stale: false };
   const age = Math.max(0, now - Date.parse(capture.capturedAt));
   return { text: age < 60000 ? 'Read just now' : age < 3600000 ? `Read ${Math.floor(age / 60000)} min ago` : `Read ${Math.floor(age / 3600000)} h ago`, stale: age >= CAPTURE_TTL_MS };
-}
-
-export function listLabel(entry) {
-  const count = entry.capture?.data.cardCount;
-  return `${entry.name} · ${Number.isInteger(count) ? `${count} cards` : 'count unknown'}${entry.capture ? '' : ' · not read yet'}`;
 }
 
 // Serialize writes so fast selection changes / simultaneous open tabs cannot overwrite one another.

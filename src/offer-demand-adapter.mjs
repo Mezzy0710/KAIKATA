@@ -1,7 +1,7 @@
 // Explicit boundary between 6B page captures and the existing cart offer groups.
 // Every unresolved field remains a blocking ambiguity until the user records an override.
-import { conditionRank } from './offer-check.mjs?v=20261225z2';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261225z2';
+import { conditionRank } from './offer-check.mjs?v=20261225z3';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261225z3';
 
 const norm = value => String(value ?? '').trim().toLocaleLowerCase();
 const has = value => value !== null && value !== undefined && value !== '';
@@ -89,7 +89,11 @@ const onList = (group, wants) => wants.some(want => group.offers.some(offer => n
 
 // Cart cards the list does not name are kept as they are (notOnList), with the cart's quantity:
 // leaving them out would count their price as a saving.
-export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }) {
+// missingAsDemand (Wizard results): a listed card the result lacks completely becomes a demand without
+// offers, so the plan names it and stays incomplete until a seller's page shows a copy or the user
+// leaves the row out (its reason among the row's overrides).
+export const NOT_IN_RESULT = 'no required card with this name exists in the cart or Wizard result';
+export function adaptSelectedWants({ capture, offerGroups = [], overrides = {}, missingAsDemand = false }) {
   const data = capture?.data || capture;
   if (!Array.isArray(data?.wants)) return { groups: [], desiredQuantityByCard: {}, ambiguities: ['Selected wants list is missing or malformed.'], warnings: [] };
   const groups = [];
@@ -106,7 +110,12 @@ export function adaptSelectedWants({ capture, offerGroups = [], overrides = {} }
     let sourceGroups = offerGroups.filter(group => group.offers.some(offer => normalizeOfferKey(offer.cardName) === normalizeOfferKey(want.cardName)));
     const named = sourceGroups;
     if (!sourceGroups.length) {
-      ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: ['no required card with this name exists in the cart or Wizard result'] });
+      ambiguities.push({ key, row: want.row, cardName: want.cardName, reasons: [NOT_IN_RESULT] });
+      if (missingAsDemand && Number.isInteger(want.quantity) && want.quantity > 0 && !(overrides[key] || []).includes(NOT_IN_RESULT)) {
+        const demandKey = `want:${key}:${want.cardName}`;
+        groups.push({ cardName: demandKey, displayCardName: want.cardName, cardKey: normalizeOfferKey(want.cardName), printingRule: null, offers: [], requiredQuantity: want.quantity, variantCount: 1, wantRow: want.row, wantId: key, exactPrinting: want.productPath === 'product', selectedWant: { ...want }, allowedUnknownWantReasons: (overrides[key] || []).filter(reason => reason !== NOT_IN_RESULT), missingFromResult: true });
+        desiredQuantityByCard[demandKey] = want.quantity;
+      }
       continue;
     }
     if (want.productPath === 'product') {
@@ -190,8 +199,4 @@ export function wizardCaptureToCartPayload(capture) {
   });
   // When it was read: only newer seller stock may change its prices.
   return { source: 'wizard-capture', url: capture?.sourceUrl || '', ...(capture?.capturedAt ? { extractedAt: capture.capturedAt } : {}), sellers, warnings };
-}
-
-export function wantAmbiguityOverrides(want, offers) {
-  return [...new Set(offers.flatMap(offer => checkWantOffer(want, offer).reasons))];
 }

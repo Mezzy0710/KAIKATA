@@ -2,12 +2,13 @@
 // plan schema v1 and v2 still load, panel state round trip, unknown schemas ignored.
 import assert from "node:assert/strict";
 import {
+  createSaver,
   createStore,
   STORE_META_KEY,
   PANEL_STATE_KEY,
   STORE_VERSION,
   PANEL_STATE_FIELDS
-} from "../src/store.mjs?v=20261225z2";
+} from "../src/store.mjs?v=20261225z3";
 import {
   INCOMING_CART_KEY,
   CANDIDATES_KEY,
@@ -157,3 +158,21 @@ for (const schemaVersion of [1, 2]) {
 }
 
 console.log("✓ store: migration once, plan v1/v2 kept, panel state round trip, untrusted state ignored");
+
+// Redraws that keep coming (a calculation reports its rows) must not put the save off again and again.
+{
+  let saves = 0, ran = 0;
+  const pending = new Map(), timers = { set: (run) => { pending.set(++ran, run); return ran; }, clear: (id) => pending.delete(id) };
+  const saver = createSaver(() => { saves += 1; }, 400, timers);
+  for (let redraw = 0; redraw < 5; redraw += 1) saver.soon();
+  assert.equal(ran, 1, "one timer, started by the first redraw");
+  [...pending.values()][0](); pending.clear();
+  assert.equal(saves, 1);
+  saver.soon();
+  assert.equal(ran, 2, "a change after the save is saved, too");
+  saver.cancel();
+  assert.equal(pending.size, 0);
+  saver.soon();
+  assert.equal(pending.size, 1, "usable after a cancel");
+}
+console.log("✓ store: steady redraws do not put the save off");

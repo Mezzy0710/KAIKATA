@@ -1,22 +1,7 @@
 // Per-seller shipping + trustee estimate for a set of offers, including the trustee-observed rule (S4.0).
-import { roundMoney, offerSubtotal } from "./format.mjs?v=20261225z2";
-import { applyShippingOverride } from "./shipping-override.mjs?v=20261225z2";
-import { calculateShippingCost, calculateTrusteeFee, normalizeCountryForLookup, recordIsTracked, recordPaysFullTrusteeRate } from "./shipping.mjs?v=20261225z2";
-
-export function sellerFixedCost(seller) {
-  const explicitFixed = Number(seller.shippingValue || 0) + Number(seller.trusteeValue || 0);
-  if (explicitFixed > 0) {
-    return explicitFixed;
-  }
-
-  const total = Number(seller.total);
-  const article = Number(seller.articleValue);
-  if (Number.isFinite(total) && Number.isFinite(article) && total >= article) {
-    return total - article;
-  }
-
-  return 0;
-}
+import { roundMoney, offerSubtotal } from "./format.mjs?v=20261225z3";
+import { applyShippingOverride } from "./shipping-override.mjs?v=20261225z3";
+import { calculateShippingCost, calculateTrusteeFee, normalizeCountryForLookup, recordIsTracked, recordPaysFullTrusteeRate } from "./shipping.mjs?v=20261225z3";
 
 export function estimateSellerCost(seller, sellerIndex, offers, shippingRecords) {
   const articleValue = roundMoney(offerSubtotal(offers));
@@ -282,7 +267,7 @@ export function isEquivalentObservedShipment(seller, offers) {
 
 // "same": exactly the observed articles and copies, at any price. "removed": only fewer of them.
 // "changed": anything else (added, swapped, or not provably the same articles).
-function observedShipmentChange(seller, offers) {
+export function observedShipmentChange(seller, offers) {
   const items = Array.isArray(seller?.items) ? seller.items : [];
   if (!items.length || !Array.isArray(offers) || !offers.length) return "changed";
   const byIndex = new Map();

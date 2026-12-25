@@ -1,7 +1,7 @@
 // The card picture behind a camera: one button per row and one controller for the whole panel.
 // Pictures come from Scryfall as plain images, only for a camera the user rests on, clicks or
 // reaches with the keyboard. Nothing is loaded ahead and nothing is stored.
-import { el, icon } from './panel-view.mjs?v=20261225z2';
+import { el, icon } from './panel-view.mjs?v=20261225z3';
 
 export const CARD_PICTURES_KEY = 'kaikataCardPicturesV1';
 const WAIT_MS = 120;
@@ -35,7 +35,7 @@ export function cameraButton({ productId, name, set = '', key = '' }) {
   node.type = 'button';
   Object.assign(node.dataset, { pic: String(productId), name, set: set || '' });
   if (key) node.dataset.key = `pic-${key}`;
-  node.setAttribute('aria-label', `Show ${name}`);
+  node.setAttribute('aria-label', `Show picture of ${name}`);
   return node;
 }
 

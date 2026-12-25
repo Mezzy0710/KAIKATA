@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 const dir = new URL('../extension/', import.meta.url);
-const scripts = await Promise.all(['cartforge-wants-parser.js', 'cartforge-wantslist-parser.js', 'cartforge-wizard-parser.js', 'page-capture-content.js'].map(name => readFile(new URL(name, dir), 'utf8')));
+const scripts = await Promise.all(['cartforge-language.js', 'cartforge-wants-parser.js', 'cartforge-wantslist-parser.js', 'cartforge-wizard-parser.js', 'page-capture-content.js'].map(name => readFile(new URL(name, dir), 'utf8')));
 const wants = await readFile(new URL('fixtures/pages-2026-12/wants-list.html', import.meta.url), 'utf8');
 const wizard = await readFile(new URL('fixtures/pages-2026-12/wizard-results.html', import.meta.url), 'utf8');
 function page(html, path) {
@@ -37,6 +37,6 @@ assert.equal(broken.ok, false);
 assert.ok(broken.capture.data.warnings.length, 'failed parse keeps diagnostics for review');
 const manifest = JSON.parse(await readFile(new URL('manifest.json', dir), 'utf8'));
 const entry = manifest.content_scripts.find(e => e.js.includes('page-capture-content.js'));
-assert.deepEqual(entry.js, ['cartforge-wantslist-parser.js', 'cartforge-wizard-parser.js', 'page-capture-content.js']);
+assert.deepEqual(entry.js, ['cartforge-language.js', 'cartforge-wantslist-parser.js', 'cartforge-wizard-parser.js', 'page-capture-content.js']);
 assert.equal(entry.run_at, 'document_idle');
 console.log('✓ page-capture-content: real fixtures, malformed/missing anchors, wrong pages, diagnostics, no requests, manifest order');

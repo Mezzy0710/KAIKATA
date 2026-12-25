@@ -1,13 +1,13 @@
 // Seller stock in a confirmed plan, after the cart changed: extra copies of a cart article share
 // its row, Cardmarket may give them a new article ID, and a saving compares at today's prices.
 import assert from "node:assert/strict";
-import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225z2";
-import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261225z2";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z2";
-import { homeTileStatus } from "../src/panel-home.mjs?v=20261225z2";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261225z2";
-import { stepSummary, summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261225z2";
-import { planProgress } from "../src/plan-progress.mjs?v=20261225z2";
+import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225z3";
+import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261225z3";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z3";
+import { homeTileStatus } from "../src/panel-home.mjs?v=20261225z3";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261225z3";
+import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261225z3";
+import { planProgress } from "../src/plan-progress.mjs?v=20261225z3";
 import { SOURCES, cartResult, capture, extension, findItem, fullStock, groupsNow, itemsOf, merge, optimizeCart, plain, round, state, stockRow, suite } from "./helpers/december.mjs";
 
 const { test, finish } = suite("stock-after-merge");
@@ -139,7 +139,6 @@ await test("every place that shows the plan's saving shows the same one", async 
   assert.equal(model.saving.text, `${euro} saved`);
   assert.deepEqual(model.costs.at(-1), ["Your cart now", `€${result.comparisonTotal.toFixed(2)}`]);
   assert.ok(homeTileStatus({ planDone: true, parsed: state.parsed, optimizationResult: result }).optimizer.includes(euro));
-  assert.ok(stepSummary("plan", { parsed: state.parsed, optimizationResult: result }).includes(euro), stepSummary("plan", { parsed: state.parsed, optimizationResult: result }));
   const { totals } = await buildConfirmedPlan(state.parsed, result);
   assert.equal(round(totals.originalTotal - totals.selectedTotal), round(totals.savings));
   assert.equal(round(totals.savings), round(result.savings));

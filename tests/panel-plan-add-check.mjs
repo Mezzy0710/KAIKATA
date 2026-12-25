@@ -2,16 +2,15 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { __testing } from "../src/app.mjs?v=20261225z2";
-import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225z2";
-import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261225z2";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z2";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z2";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z2";
-import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z2";
-import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261225z2";
-import { cartTotalNow } from "../src/seller-cost.mjs?v=20261225z2";
-import { stepSummary } from "../src/panel-steps.mjs?v=20261225z2";
+import { __testing } from "../src/app.mjs?v=20261225z3";
+import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225z3";
+import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261225z3";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z3";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z3";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z3";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z3";
+import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261225z3";
+import { cartTotalNow } from "../src/seller-cost.mjs?v=20261225z3";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const { state, buildOfferGroups, optimizeCart, makeVariantKey, normalizeOfferKey } = __testing;
@@ -110,10 +109,9 @@ const kinds = (seller) => [...seller.planned, ...seller.others].map((one) => [on
   const done = planOf(cart, result, { confirmed: true });
   assert.equal(done.badge.text, "Estimate");
   assert.equal(done.primary.action, "open-cart");
-  // stepSummary and the confirmed plan carry the number on screen
+  // the confirmed plan carries the number on screen
   const confirmed = await buildConfirmedPlan(cart, result);
   assert.equal(`€${confirmed.totals.selectedTotal.toFixed(2)}`, model.total);
-  assert.ok(stepSummary("plan", { optimizationResult: result }).includes(model.total));
 }
 {
   // Fewer copies than the cart holds: kept and leaving copies of the same row add up.
@@ -210,7 +208,6 @@ for (const captures of [[], [cheap]]) {
   assert.equal(rowSum(model), cents(model.total), "the rows add up to the key number");
   const confirmed = await buildConfirmedPlan(wizard, result);
   assert.equal(`€${confirmed.totals.selectedTotal.toFixed(2)}`, model.total);
-  assert.ok(stepSummary("plan", { optimizationResult: result }).includes(model.total));
 }
 
 // ── copies the seller's newest page does not show ──────────────────────────────────────────
@@ -244,7 +241,7 @@ assert.match(drawn(drawPlanStep, planOf(wizard, { ...plan(wizard), unshownCopies
   const result = plan(cart, { captures: [cheap] });
   const check = checkOf(cart, { captures: [read("Seller02")], planNames: new Set(["seller02"]) });
   const root = drawn(drawPlanStep, planOf(cart, result, { check }));
-  assert.match(root.text, /^€\d+\.\d\d9€\d+\.\d\d savedestimateshipments,1 fewer.*1 of 10 sellers fully read.*Read the other 9.*Your 9 shipments\+1.*−1.*shippingtotal.*shipping €\d+\.\d\d€\d+\.\d\dIn your plan.*New.*Other offers.*Does not lower the total.*Leaving your cart.*Not in your plan.*What the total includesCards.*Adjust quantities/);
+  assert.match(root.text, /^€\d+\.\d\d€\d+\.\d\d savedestimate9shipments,1 fewer.*1 of 10 sellers fully read.*Read the other 9.*Your 9 shipments\+1.*−1.*shippingtotal.*shipping €\d+\.\d\d€\d+\.\d\dIn your plan.*New.*Other offers.*Does not lower the total.*Leaving your cart.*Not in your plan.*What the total includesCards.*Adjust quantities/);
   assert.ok(root.querySelectorAll("details").every((node) => node.open === false), "every seller and fold is closed at first");
   assert.doesNotMatch(root.text, /null|undefined|NaN|Seller\d+[+−]0/);
   await click(root, "Adjust quantities"); assert.equal(calls.pop()[0], "adjust");

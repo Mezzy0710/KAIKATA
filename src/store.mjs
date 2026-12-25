@@ -21,7 +21,8 @@ import {
   CHECK_PROGRESS_KEY,
   PLAN_TTL_MS,
   SUPPORTED_PLAN_SCHEMA_VERSIONS
-} from "./host.mjs?v=20261225z2";
+} from "./host.mjs?v=20261225z3";
+import { englishUrl } from "./page-type.mjs?v=20261225z3";
 
 export const STORE_META_KEY = "kaikataStoreV1";
 export const PANEL_STATE_KEY = "kaikataPanelStateV1";
@@ -155,6 +156,8 @@ export function createStore({ storage, now = () => Date.now() }) {
     }
     // The cart text is the anchor: without it nothing can be restored.
     if (typeof clean.cartText !== "string" || !clean.cartText.trim()) return null;
+    // A cart read from a page in another language may be wrong: it is read again. A confirmed plan stays.
+    if (englishUrl(clean.cardmarketCartUrl)) return null;
     return { state: clean, savedAt: envelope.savedAt || "" };
   }
 
@@ -180,4 +183,14 @@ export function createStore({ storage, now = () => Date.now() }) {
     await storage.set({ [THEME_KEY]: { schemaVersion: 1, mode } });
   }
   return { init, loadPanelState, savePanelState, clearPanelState, loadTheme, saveTheme };
+}
+
+// Saves `delay` ms after the first change, with everything that came until then. Later changes do not start
+// the wait again: while a calculation keeps redrawing the panel, a closed panel would lose what was done.
+export function createSaver(save, delay, { set = setTimeout, clear = clearTimeout } = {}) {
+  let timer = null;
+  return {
+    soon() { timer ??= set(() => { timer = null; save(); }, delay); },
+    cancel() { if (timer !== null) clear(timer); timer = null; }
+  };
 }

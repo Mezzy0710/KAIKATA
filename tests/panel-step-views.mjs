@@ -3,20 +3,19 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225z2';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225z2';
-import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225z2';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225z3';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225z3';
+import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225z3';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
-import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225z2';
-import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225z2';
-import { cartStepModel, classifyCartRead, countryCode, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225z2';
-import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225z2';
-import { stepSummary } from '../src/panel-steps.mjs?v=20261225z2';
+import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225z3';
+import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225z3';
+import { cartStepModel, classifyCartRead, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225z3';
+import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225z3';
 import { __testing } from '../src/app.mjs';
-import { state, ui } from '../src/app-context.mjs?v=20261225z2';
+import { state, ui } from '../src/app-context.mjs?v=20261225z3';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225z2';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225z3';
 
 const { optimizeCart } = __testing;
 ui.render = () => {};
@@ -29,11 +28,10 @@ const NOW = Date.parse('2026-12-22T12:00:00Z');
 // Drawn views read the clock themselves (a price hit lasts 24 hours), so the clock stands still here.
 Date.now = () => NOW;
 
-// ── money, country ─────────────────────────────────────────────────────────────────────────
+// ── money ─────────────────────────────────────────────────────────────────────────
 assert.equal(panelMoney(324.13), '€324.13');
 assert.equal(panelMoney(0), '€0.00');
 assert.equal(panelMoney(null), 'Unknown');
-assert.deepEqual(['Germany', 'Netherlands', 'Czech Republic', 'Unknown'].map(countryCode), ['DE', 'NL', 'CZ', '?']);
 
 // ── cart ───────────────────────────────────────────────────────────────────────────────────
 let cart = cartStepModel({ activePage: page('other') });
@@ -44,7 +42,7 @@ assert.deepEqual(cart.primary, { label: 'Read cart', action: '', disabled: true,
 assert.equal(cart.hint, true);
 cart = cartStepModel({ activePage: page('cart', CART) });
 assert.deepEqual(cart.options.map(o => o.open), [false, true]);
-assert.equal(cart.options[0].href, 'https://www.cardmarket.com/de/Magic/Wants/ShoppingWizard', "links keep the page's language");
+assert.equal(cart.options[0].href, 'https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard', 'links are the English pages');
 assert.deepEqual([cart.primary.label, cart.primary.action, cart.primary.disabled], ['Read this cart', 'read-cart', false]);
 cart = cartStepModel({ activePage: page('wizard') });
 assert.deepEqual([cart.primary.label, cart.primary.action, cart.options[0].open], ['Read this Wizard result', 'read-wizard', true]);
@@ -92,7 +90,7 @@ assert.equal(list.mode, 'unread');
 assert.deepEqual(list.primary, { label: 'Read wants list', action: 'read-list', disabled: true, note: 'Open the wants list first' });
 const linked = { ...parsed, wantsListIds: ['90000001'] };
 list = lists({ parsed: linked, activePage: page('cart', CART) });
-assert.deepEqual([list.fromCart, list.name, list.href], [true, listData.name, 'https://www.cardmarket.com/de/Magic/Wants/90000001'], "the name comes from the cart's seller link");
+assert.deepEqual([list.fromCart, list.name, list.href], [true, listData.name, 'https://www.cardmarket.com/en/Magic/Wants/90000001'], "the name comes from the cart's seller link");
 assert.equal(lists({ parsed: linked, captures: view({ lists: [], selectedId: '' }) }).name, 'List 90000001', 'an unseen list is named by its number');
 assert.deepEqual(list.stored, { label: `Use ${listData.name}`, age: 'Read 2 h ago' });
 assert.equal(lists({ now: NOW + 86400000 }).stored, null, 'an old copy is not offered');
@@ -196,7 +194,6 @@ const wizard = parseExtractedCartPayload(JSON.stringify(wizardCaptureToCartPaylo
 // The Wizard's own total: its shipping prices include the trustee fee.
 const wizardRead = cartStepModel({ parsed: wizard });
 assert.deepEqual([wizardRead.total, wizardRead.label, wizardRead.shipments], ['€336.28', 'your Wizard result', 10]);
-assert.equal(stepSummary('cart', { parsed: wizard }), 'Cart · 12 cards · 10 sellers · €336.28');
 assert.equal(wizardRead.total, panelMoney(wizardRead.sellers.reduce((sum, seller) => sum + Number(seller.total.slice(1)), 0)), 'the seller rows add up to it');
 {
   state.shippingData = shipping;
@@ -277,7 +274,7 @@ assert.throws(() => watchFromForm(WATCH_FORM_DEFAULTS), /Choose a card/);
 assert.throws(() => watchFromForm({ ...filled, price: '0' }), /above €0/);
 assert.throws(() => watchFromForm({ ...filled, printing: 'one' }), /Choose a printing/);
 assert.match(formHint(guide, filled), /^Trend now €31\.20 · lowest €29\.50 \(cheapest printing\)\. /);
-assert.match(formHint(guide, filled), /need one printing/, 'no promise the matching rules cannot keep');
+assert.match(formHint(guide, filled), /Price hits show here/, 'any printing has price hits too');
 assert.match(formHint(guide, { ...filled, printing: 'one', productId: '1' }, { enabled: true }), /Chrome notification\.$/);
 
 const memory = {};
@@ -289,21 +286,24 @@ const one = (await store.add(watchFromForm({ ...filled, printing: 'one', product
 const paused = (await store.add(watchFromForm({ ...filled, printing: 'one', productId: '2' }))).entry;
 await store.setPaused(paused.id, true);
 const saved = await store.load();
-const alerts = { enabled: false, crossings: { [JSON.stringify([one.id, 'offer', 'a1'])]: { ruleId: one.id, unitCents: 2950, below: true, observedAt: NOW - 1000 } }, history: [{ ruleId: one.id, kind: 'offer', seller: 'Seller06', unitCents: 2950, observedAt: NOW - 1000 }] };
+const alerts = { enabled: false, crossings: { [JSON.stringify([one.id, 'offer', 'a1'])]: { ruleId: one.id, unitCents: 2950, below: true, observedAt: NOW - 1000 } }, history: [{ ruleId: one.id, kind: 'offer', seller: 'Seller06', unitCents: 2950, targetCents: 3000, observedAt: NOW - 1000 }] };
 const watch = watchlistModel({ guide, entries: saved, alerts, now: NOW });
 assert.deepEqual(watch.watches.map(item => item.state), ['hit', 'watching', 'paused']);
-assert.deepEqual([watch.watches[0].low, watch.watches[0].trend, watch.watches[0].reached], ['€29.50', '€31.20', true]);
+assert.deepEqual([watch.watches[0].low, watch.watches[0].trend, watch.watches[0].seen], ['€29.50', '€31.20', true]);
 assert.match(watch.watches[0].hit, /Seller06.*€29\.50/);
 assert.deepEqual([watch.watches[1].condition, watch.watches[1].sub], ['EX', 'Below €28.00 · English · Any printing']);
 assert.deepEqual([watch.guide.text, watch.guide.stale, watch.primary.label, watch.title], ['Prices from yesterday', false, 'New watch', 'Watchlist']);
 assert.deepEqual(watch.watches.map(item => [item.status, item.limit, item.bar, item.tone]), [
   ['Offer seen: €0.50 (2%) below', 'your price €30.00', 65, 'good'], ['€1.50 (5%) above', 'your price €28.00', 70, ''], ['Paused · €12.00 (43%) above', 'your price €28.00', 94, '']]);
-// The guide alone never confirms: it knows neither condition nor language.
+// The lowest offer of the guide is a price hit too. The row says what the guide does not know.
 const unseen = watchlistModel({ guide, entries: [{ ...saved[0], targetCents: 3300 }], now: NOW }).watches[0];
-assert.deepEqual([unseen.state, unseen.status, unseen.tone, unseen.shown], ['possible', 'Possibly €3.50 (11%) below', 'warn', '€29.50']);
-const fromGuide = { crossings: { [JSON.stringify([one.id, 'guide', 'low'])]: { ruleId: one.id, below: true, observedAt: NOW - 1000 } } };
-assert.equal(watchlistModel({ guide, entries: [saved[1]], alerts: fromGuide, now: NOW }).watches[0].state, 'possible');
-assert.equal(watchlistModel({ guide, entries: [saved[1]], alerts, now: NOW + 86400000 }).watches[0].state, 'possible', 'an offer seen a day ago no longer confirms');
+assert.deepEqual([unseen.state, unseen.status, unseen.tone, unseen.shown], ['hit', '€3.50 (11%) below, any condition', 'good', '€29.50']);
+assert.deepEqual([unseen.seen, unseen.hit], [false, '']);
+// An offer that was read counts for 24 hours, a guide day for 36.
+const later = hours => { const row = watchlistModel({ guide, entries: [saved[1]], alerts, now: NOW + hours * 3600000 }).watches[0]; return [row.state, row.status]; };
+assert.deepEqual(later(0), ['hit', 'Offer seen: €0.50 (2%) below']);
+assert.deepEqual(later(48), ['watching', 'Was €0.50 (2%) below'], 'old prices are no price hit');
+assert.equal(watchlistModel({ guide, entries: [{ ...saved[1], targetCents: 2900 }], alerts, now: NOW }).watches[0].state, 'watching', 'your price was lowered since the offer was compared');
 assert.equal(trendNote(28.5, 34.15), '', '17% apart is normal');
 assert.match(trendNote(45.99, 15.34), /200% over the trend price.*out of date/);
 assert.match(trendNote(10, 20), /50% under the trend price.*condition or another language/);
@@ -471,7 +471,7 @@ assert.deepEqual([seller.children[0].children[1].title, seller.text], [longName,
 const plain = sellerRow({ name: 'Shop', country: '' });
 assert.deepEqual([plain.tagName, plain.children[0].children.length, plain.text], ['DIV', 5, 'Shop'], 'empty cells keep their place; no body, no chevron');
 assert.deepEqual(['new', 'out', 'partial', 'saved'].map(kind => rowMark(kind, 1).title), ['1 new', '1 out', 'Partly read', '1 shipment fewer']);
-assert.equal(keyNumber({ value: '€213.63', label: '€2.79 saved', side: 8, sideLabel: ['shipments, ', el('b', '', '1 fewer')] }).text, '€213.638€2.79 savedshipments, 1 fewer');
+assert.equal(keyNumber({ value: '€213.63', label: '€2.79 saved', side: 8, sideLabel: ['shipments, ', el('b', '', '1 fewer')] }).text, '€213.63€2.79 saved8shipments, 1 fewer');
 assert.equal(keyNumber({ value: '3', label: 'changes left' }).children.length, 2, 'without a second figure');
 const folded = fold('list', { glyph: 'list', label: 'Mono Black', note: '9 of 11 cards ready' }, [el('p', '', 'Rows')]);
 assert.deepEqual([folded.open, folded.dataset.key, folded.text], [false, 'list', 'Mono Black9 of 11 cards readyRows']);
@@ -508,6 +508,13 @@ for (const [mode, tokens] of [['light', light], ['dark', dark]]) {
     assert.ok(ratio >= 4.5, `${mode}: ${text} on ${back} is ${ratio.toFixed(2)}:1`);
   }
 }
+// What shows that something is a field, how far a run is, or what is chosen needs 3:1 (WCAG 1.4.11).
+const shapes = [[v('field'), v('card')], [v('field'), v('background')], [v('primary'), v('card')], [v('primary'), v('border')], [v('success'), v('border')], [v('ring'), v('card')], [v('ring'), v('background')], [v('ring'), v('muted')]];
+for (const [mode, tokens] of [['light', light], ['dark', dark]]) for (const [shape, back] of shapes) {
+  const ratio = contrast(shape, back, tokens);
+  assert.ok(ratio >= 3, `${mode}: ${shape} on ${back} is ${ratio.toFixed(2)}:1`);
+}
+assert.match(css, /surface-panel \.p-input\{[^}]*border:1px solid var\(--field\)/);
 // The tokens are the approved prototype's.
 const prototype = read('../prototypes/three-step-panel.html');
 const theirs = pattern => Object.fromEntries([...prototype.match(pattern)[1].matchAll(/--([\w-]+):(?:var\(--setpri,)?(#\w+)/g)].map(([, name, value]) => [name, value.toUpperCase().replace(/^#(\w)(\w)(\w)$/, '#$1$1$2$2$3$3')]));
@@ -517,9 +524,4 @@ for (const [mode, tokens, pattern] of [['light', light, /\n\.panel,\.doc\{(--bg:
     assert.equal(tokens[`--${own}`].toUpperCase(), approved[name], `${mode} --${own}`);
   }
 }
-// The plan step's wants-stock card sits on the panel's own surface in both modes.
-const impactRule = selector => css.match(new RegExp(`\\nbody\\.surface-panel ${selector}\\{([^}]*)\\}`))?.[1] || '';
-assert.match(impactRule('\\.candidate-impact'), /background:var\(--card\);color:var\(--foreground\)/);
-assert.match(impactRule('\\.candidate-impact--improved \\.candidate-impact-headline strong'), /color:color-mix\(in srgb,var\(--success\) 85%,var\(--foreground\)\)/);
-assert.match(impactRule('\\.candidate-impact :is\\(p,span\\):not\\(\\.candidate-impact-headline\\)'), /color:var\(--muted-foreground\)/);
 console.log(`✓ panel-step-views: cart, lists, watchlist models and DOM; ${pairs.length} colour pairs ≥ 4.5:1 in both modes`);

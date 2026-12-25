@@ -1,31 +1,16 @@
 // Cart screen of the side panel: what it shows (pure model) and its DOM. It joins the cart or Wizard
 // result with its wants list (panel-step-lists.mjs). Reading and importing stay with the app's own
 // controls; see STEP_ACTIONS in panel-flow.mjs.
-import { parseExtractedCartPayload } from './importer.mjs?v=20261225z2';
-import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225z2';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225z2';
-import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225z2';
-import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225z2';
-import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225z2';
-import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225z2';
-import { conditionPill } from './panel-icons.mjs?v=20261225z2';
-import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z2';
-
-let countryCodes = null;
-export function countryCode(name) {
-  if (!countryCodes) {
-    countryCodes = new Map([['czech republic', 'CZ']]);
-    const names = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
-    for (let a = 65; a <= 90; a += 1) {
-      for (let b = 65; b <= 90; b += 1) {
-        const code = String.fromCharCode(a, b), label = names.of(code)?.toLowerCase();
-        // Skips retired codes: DD and UK resolve to DE and GB.
-        if (label && !countryCodes.has(label) && new Intl.Locale(`und-${code}`).region === code) countryCodes.set(label, code);
-      }
-    }
-  }
-  return countryCodes.get(String(name || '').trim().toLowerCase()) || '?';
-}
+import { parseExtractedCartPayload } from './importer.mjs?v=20261225z3';
+import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225z3';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225z3';
+import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225z3';
+import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225z3';
+import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225z3';
+import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225z3';
+import { conditionPill } from './panel-icons.mjs?v=20261225z3';
+import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z3';
+import { announceSummary } from './panel-a11y.mjs';
 
 const CONDITION_CODES = { mint: 'MT', 'near mint': 'NM', excellent: 'EX', good: 'GD', 'light played': 'LP', played: 'PL', poor: 'PO' };
 export const conditionCode = item => item.conditionCode || CONDITION_CODES[String(item.condition || '').toLowerCase()] || item.condition;
@@ -111,7 +96,7 @@ function emptyScreen(model, notice) {
     ...model.options.map(option => {
       const node = el('div', `p-option${option.open ? ' active' : ''}`,
         el('span', '', el('h3', 'p-title', option.title), el('span', 'p-hint', option.text)),
-        option.open ? badge('success', 'check', 'Open') : pageLink('btn btn-sm btn-outline', 'Open ↗', option.href));
+        option.open ? badge('success', 'check', 'Open') : pageLink('btn btn-sm btn-outline', 'Open ↗', option.href, option.title));
       node.dataset.source = option.id;
       return node;
     }),
@@ -124,6 +109,7 @@ function sellerNode(seller) {
 }
 
 export function drawCartStep(root, model, run) {
+  announceSummary(root, model.mode === 'read' ? `${model.results.text}: ${model.total}, ${count(model.shipments, 'shipment')}` : '');
   mountView(root, model, () => {
     const notice = el('div', 'p-stack',
       model.storageError && alertBox('danger', '', model.storageError),
@@ -136,7 +122,7 @@ export function drawCartStep(root, model, run) {
     return [notice,
       keyNumber({ value: model.total, label: model.label, side: model.shipments, sideLabel: model.shipments === 1 ? 'shipment' : 'shipments' }),
       el('div', 'p-status', icon(model.wizard ? 'wand' : 'cart'), el('span', 'p-min', results.text, results.age && el('span', 'p-hint', results.age)),
-        reread || (results.add && pageLink('link-btn p-end', 'Add another ↗', results.add))),
+        reread || (results.add && pageLink('link-btn p-end', 'Add another ↗', results.add, 'Wizard result'))),
       results.dropped && el('p', 'p-hint', results.dropped),
       ...listAlerts(lists, run),
       ...listQuestions(lists, run),

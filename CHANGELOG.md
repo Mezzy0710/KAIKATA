@@ -3,6 +3,33 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.3.0
+
+One build for everything finished on 25 Dec 2026.
+
+New:
+
+- The cheapest plan, checked: after the search has shown your plan, an exact calculation looks for a cheaper one with the offers you loaded. If there is one, it takes over; if not, Plan says "Checked: no cheaper plan with these offers". A confirmed plan is never replaced. The extension grows from about 0.5 MB to 2 MB for it.
+- Before you buy: on the Plan screen, a short note under a card when another version usually costs less, or a new version is coming out. The same notes are listed once below your shipments, with one button that loads today's prices and asks which cards are announced. It only tells you facts; your plan does not change.
+- Sudden price jumps: when a card rose or fell suddenly, its price view says by how much and around which day, and marks the day in the line. "Why?" names the likely reason if there is one: a ban, an unban or a new printing shortly before. The timing is no proof, and without a known reason it says how often such moves were coincidence in our test. The Price Guide and Home mark your cards that moved suddenly in the last two weeks.
+- "Transfer to KAIKATA" on the cart page and "Watch with KAIKATA" on product and wants pages now open the side panel. A watch opens filled in, with the card and printing.
+- Keyboard and screen readers: the focus stays where you were, progress and results are read out once, buttons and links have clearer names, and the borders of input fields are easier to see.
+
+Changed:
+
+- Shopping Wizard: a card on your wants list that the result left out completely is named, and the plan is incomplete until a seller's page shows a copy or you press "Leave it out" in Cart.
+- KAIKATA reads Cardmarket in English only, and says so. On a page in another language nothing is read, because parts would be read wrong without a sign. The panel offers "Open in English".
+- Watchlist: "price hit" means the same in the notification, on Home and in the row: the lowest offer is at or below your price. Watches on any printing now have price hits too. A watched collector edition shows its own price everywhere. After an edit only a changed price or condition can alert again the same day. Unmuting a watch alerts you if its price is still a hit.
+
+Gone:
+
+- The older Import, Review, Optimize page in a browser tab. A confirmed plan stays; open the panel and read your cart.
+- The Scryfall price check of that page, so reading a cart no longer asks Scryfall anything.
+
+Fixed:
+
+- Closing the panel during a long calculation could lose a finished seller check.
+
 ## 3.2.2
 
 Fixes from the first live order with 3.2.1, and storage that looks after itself.

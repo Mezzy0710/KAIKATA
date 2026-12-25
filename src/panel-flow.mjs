@@ -1,18 +1,17 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
-import { state, elements, ui } from "./app-context.mjs?v=20261225z2";
-import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225z2";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261225z2";
-import { createStore } from "./store.mjs?v=20261225z2";
-import { detectPageType } from "./page-type.mjs?v=20261225z2";
-import { setMessage } from "./view-helpers.mjs?v=20261225z2";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225z2";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261225z2";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225z2";
-import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225z2";
-import { captureNotes } from "./candidate-impact.mjs?v=20261225z2";
-import { createStockStep } from "./panel-step-stock.mjs?v=20261225z2";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225z2";
+import { state, elements, ui } from "./app-context.mjs?v=20261225z3";
+import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225z3";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261225z3";
+import { createSaver, createStore } from "./store.mjs?v=20261225z3";
+import { detectPageType, englishUrl } from "./page-type.mjs?v=20261225z3";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225z3";
+import { runPlan } from "./optimize-run.mjs?v=20261225z3";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225z3";
+import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225z3";
+import { captureNotes } from "./candidate-impact.mjs?v=20261225z3";
+import { createStockStep } from "./panel-step-stock.mjs?v=20261225z3";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225z3";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -20,7 +19,6 @@ import {
   checkPhase,
   describeSteps,
   flowForCart,
-  primaryAction,
   isCartOnly,
   isPlanCurrent,
   isPlanDone,
@@ -30,33 +28,39 @@ import {
   sellerFromOffersUrl,
   summarizeConfirmedPlan,
   walkKeyOf
-} from "./panel-steps.mjs?v=20261225z2";
-import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225z2";
-import { buildHold, planBase } from "./plan-hold.mjs?v=20261225z2";
-import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261225z2";
-import { initPanelTheme } from "./panel-theme.mjs?v=20261225z2";
-import { initCardPictures } from "./panel-card-picture.mjs?v=20261225z2";
-import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225z2";
-import { createStepViews } from "./panel-step-views.mjs?v=20261225z2";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z2";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225z2";
-import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225z2";
-import { lookupFor } from "./panel-price-model.mjs?v=20261225z2";
+} from "./panel-steps.mjs?v=20261225z3";
+import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225z3";
+import { buildHold, planBase } from "./plan-hold.mjs?v=20261225z3";
+import { alertBox, button, cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261225z3";
+import { initPanelTheme } from "./panel-theme.mjs?v=20261225z3";
+import { initCardPictures } from "./panel-card-picture.mjs?v=20261225z3";
+import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225z3";
+import { announce, focusHeading, initAnnouncer, leaveHidden } from "./panel-a11y.mjs";
+import { createStepViews } from "./panel-step-views.mjs?v=20261225z3";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z3";
+import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261225z3";
+import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225z3";
+import { lookupFor } from "./panel-price-model.mjs?v=20261225z3";
 import { GUIDE_CHANGED_KEY, createGuideStore } from "./guide-store.mjs";
 import { createPriceHistory } from "./price-history.mjs";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225z2";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225z3";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225z2";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225z3";
 
 let stockLoaded = false; // the stock and the wants list are back after the start
 let homeVisible = true, watchSummary = {}, guideMeta, cartReadAt = null, restoringCart = false;
+function openFromHome(id) { showPanelView(id); focusHeading(); }
 function showPanelView(id) {
   if (id !== 'watchlist') watchlist?.dropForm();
   if (id === 'guide') { priceGuide?.openStart(); return; }
   homeVisible = id === 'home';
   q('#panelHome').classList.toggle('hidden', !homeVisible);
   if (homeVisible) { q('#optimizerView').classList.add('hidden'); q('#watchlistView').classList.add('hidden'); hideGuide(); }
-  else q(id === 'watchlist' ? '#openWatchlistView' : '#openOptimizerView').click();
+  else {
+    q('#watchlistView').classList.toggle('hidden', id !== 'watchlist');
+    q('#optimizerView').classList.toggle('hidden', id === 'watchlist');
+    hideGuide();
+  }
   renderPanelSteps();
 }
 // The Price Guide is a view of its own; the other views hide while it is up.
@@ -82,7 +86,20 @@ function openWatchForm(prefill, done) {
 let watchScroll = 0;
 function openPricesFromWatch(entry) {
   watchScroll = window.scrollY;
-  return priceGuide?.openScope(entry, () => { showWatchlistView(); window.scrollTo(0, watchScroll); }) ?? false;
+  return priceGuide?.openScope(entry, () => { showWatchlistView(); window.scrollTo(0, watchScroll); q(`[data-key="prices-${CSS.escape(entry.id)}"]`)?.focus({ preventScroll: true }); }) ?? false;
+}
+// A version named under a card of the plan: its prices, and Back returns to the plan.
+function openVersion({ idProduct, foil, cardName }) {
+  const metacardId = guideMeta && lookupFor(guideMeta)?.productFor(idProduct)?.idMetacard;
+  if (!metacardId) return toast('No daily prices for this version.');
+  const scroll = window.scrollY;
+  priceGuide?.openCard({ metacardId, name: cardName, scope: String(idProduct), finish: foil ? 'foil' : 'nonfoil' }, () => {
+    hideGuide();
+    q('#optimizerView').classList.remove('hidden');
+    renderPanelSteps();
+    focusHeading();
+    window.scrollTo(0, scroll);
+  });
 }
 const seenSetNames = () => {
   const lookup = guideMeta && lookupFor(guideMeta), names = new Map();
@@ -105,7 +122,7 @@ function readGuide() {
 async function refreshHomeData() {
   await (guideRead || readGuide());
   try {
-    const data = await loadHomeData(host.storage);
+    const data = await loadHomeData(host.storage, guideMeta);
     ({ watchSummary } = data);
     watchlist?.update({ guide: guideMeta, entries: data.entries, alerts: data.alerts });
     priceGuide?.update({ guide: guideMeta, entries: data.entries });
@@ -139,7 +156,7 @@ const stepViews = createStepViews({
   context: () => {
     const view = stepView(), missing = unresolvedOfferRows(state.parsed?.sellers || []);
     return {
-      activePage, cartReadAt, offerGroups: lastOfferGroups, accepted: flow.listsAccepted, confirmedPlan, storedPlan, progress: view.progress, planCurrent: isPlanCurrent(view),
+      guide: guideMeta, activePage, cartReadAt, offerGroups: lastOfferGroups, accepted: flow.listsAccepted, confirmedPlan, storedPlan, progress: view.progress, planCurrent: isPlanCurrent(view),
       finished: isPlanDone(view), declared: isWalkDone(view), checked: checkRecord?.status === "ok" && checkRecord.carried !== true, planBusy: preparing, stockLoaded,
       planBlocked: missing.length ? `The ${missing.map(row => `${row.field} of ${row.context}`).join(', ')} could not be read. Read your cart again.` : ''
     };
@@ -152,7 +169,10 @@ const stepViews = createStepViews({
       if (!state.optimizationResult || state.optimizationStale) await preparePlan(true);
       return true;
     },
+    openVersion: version => openVersion(version),
     makePlan: () => dispatchFlow({ type: 'accept-lists', cartKey: lastCartKey }),
+    // Reading needs the cart page in front; on any other page the press does nothing.
+    readCart: () => (activePage.type === 'cart' ? readCartFromActivePage() : null),
     cartUrl: () => cartUrl(), checkCart: () => checkCart(), planOpenCart: () => planOpenCart(), planWithout: (row, why) => planWithout(row, why), preparePlan: force => preparePlan(force),
     edit: async (step, options) => {
       if (!isPlanCurrent(stepView())) openPanelStepForEditing(step);
@@ -174,7 +194,7 @@ async function prepareNow(force = false) {
   if (check.phase === 'before' || check.running || check.ending || !state.shippingData || (!force && inputs === failedInputs) || unresolvedOfferRows(state.parsed?.sellers || []).length) return;
   preparing = true;
   try {
-    await runOptimizationPlaceholder();
+    await runPlan();
   } catch (error) { console.warn('[KAIKATA] Could not prepare the plan.', error); }
   preparing = false;
   failedInputs = state.optimizationResult && !state.optimizationStale ? '' : inputs;
@@ -260,7 +280,7 @@ const PLAN_KEYS = [CONFIRMED_PLAN_KEY, ADD_PROGRESS_KEY, CHECK_PROGRESS_KEY];
 
 let store = null;
 let persistEnabled = false;
-let persistTimer = null;
+const saver = createSaver(() => persistPanelState(), PERSIST_DELAY_MS);
 let lastSavedSignature = "";
 
 // Step flow (UI only; see src/panel-steps.mjs).
@@ -295,21 +315,14 @@ export async function initPanel() {
 
   elements.panelBar?.classList.remove("hidden");
   document.body.classList.add("surface-panel");
-  elements.panelReadCartButton?.addEventListener("click", readCartFromActivePage);
   host.onActivePageChanged(refreshActivePage);
-  // Quantity and variant edits change state without a full render.
-  for (const type of ["change", "click"]) {
-    elements.desiredCardsReview?.addEventListener(type, () => {
-      schedulePanelPersist();
-      renderPanelSteps();
-    });
-  }
   buildStepFlow();
   q('#panelHeader').classList.remove('hidden');
   await initPanelTheme({ store, button: q('#panelThemeButton'), onError: toast, drawIcon: name => q('#panelThemeButton').replaceChildren(icon(name)) });
   initPanelTooltip();
+  initAnnouncer();
   for (const [id, name] of [['#panelGoHome', 'home'], ['#panelReset', 'restart'], ['#panelBack', 'left']]) q(id).prepend(icon(name));
-  q('#panelGoHome').addEventListener('click', () => showPanelView('home'));
+  q('#panelGoHome').addEventListener('click', () => { showPanelView('home'); announce('Home'); });
   q('#panelReset').addEventListener('click', () => clearPanelPlan());
   q('#panelReturn').addEventListener('click', () => dispatchFlow({ type: 'close-reopened' }));
   q('#panelBack').addEventListener('click', () => {
@@ -319,12 +332,8 @@ export async function initPanel() {
   q('#panelPrimary').addEventListener('click', () => {
     if (flow.open && !isEditableReopen(stepView()) && flow.open !== describeSteps(stepView(), activePage).find(step => step.status === 'current').id) dispatchFlow({ type: 'close-reopened' });
     else if (stepViews.primary) stepViews.run(stepViews.primary.action, stepViews.primary);
-    else q(`[data-step-primary="${lastRendered}"]`)?.click();
   });
-  for (const id of ['#openWatchlistView', '#openOptimizerView']) q(id).addEventListener('click', () => {
-    homeVisible = false; q('#panelHome').classList.add('hidden'); hideGuide();
-  });
-  // Watch intents open the existing view directly rather than clicking navigation.
+  // The price view reaches the Watchlist without showPanelView.
   new MutationObserver(() => {
     if (!q('#watchlistView').classList.contains('hidden')) { homeVisible = false; q('#panelHome').classList.add('hidden'); hideGuide(); pricesOpened(); }
     drawHeader();
@@ -351,15 +360,36 @@ export async function initPanel() {
   refreshConfirmedPlan();
   prices = createPriceHistory({ storage: host.storage });
   const pictures = initCardPictures({ storage: host.storage });
-  watchlist = initPanelWatchlist({ host, prices, view: q('#watchlistView'), toast, pictures, captures: () => stepViews.captures?.view, refresh: refreshHomeData, openPrices: openPricesFromWatch });
+  watchlist = initPanelWatchlist({ host, prices, view: q('#watchlistView'), toast, pictures, captures: () => stepViews.captures?.view, refresh: refreshHomeData, openPrices: openPricesFromWatch, onHistory: () => { if (homeVisible) renderPanelSteps(); } });
   priceGuide = initPriceGuide({ host, prices, view: q('#guideView'), toast, pictures, setNames: seenSetNames, cartNames: cartCardNames, openWatch: openWatchForm, leave: back => back(), show: showGuideView });
   await initPanelCaptures(host, { saved: savedWants, mayUseList: () => !flow.listsAccepted, onChange: api => { stepViews.captures = api; watchlist?.redraw(); renderPanelSteps(); schedulePanelPersist(); } });
   await refreshHomeData();
   await stock.refresh();
   stockLoaded = true;
   renderPanelSteps();
+  // The two buttons on Cardmarket: what they handed over before the panel was open, and from now on.
+  host.onIncomingCart(takeCart);
+  host.onWatchIntent(takeWatch);
+  await takeCart();
+  await takeWatch();
   q("#panelHeader").setAttribute("aria-busy", "false");
   return true;
+}
+
+// "Transfer to KAIKATA": the cart counts like one read with "Read my cart".
+async function takeCart() {
+  const payload = await host.loadIncomingCart();
+  if (!payload) return;
+  await refreshConfirmedPlan();
+  showPanelView('optimizer');
+  await useCart(payload);
+}
+
+async function takeWatch() {
+  const prefill = watchPrefill(await host.loadWatchIntent());
+  if (!prefill) return;
+  showPanelView('watchlist');
+  watchlist.openForm(prefill);
 }
 
 export async function refreshActivePage() {
@@ -376,9 +406,6 @@ export async function refreshActivePage() {
     elements.panelPageType.textContent = info.type === 'wizard' ? 'Wizard' : info.label;
     elements.panelPageType.closest('.page-chip')?.classList.toggle('off', info.type === 'other');
   }
-  if (elements.panelReadCartButton) {
-    elements.panelReadCartButton.disabled = info.type !== "cart";
-  }
   renderPanelSteps();
   return info;
 }
@@ -388,7 +415,7 @@ async function checkCart() {
   const result = await stepViews.whileReading(() => host.checkActiveCart(storedPlan));
   if (!result) return null;
   if (result.ok) checkRecord = result.progress;
-  else stepViews.notice = { tone: "danger", text: result.code === "no-script" || !result.error ? "The cart page did not answer. Reload it on Cardmarket and read it again." : result.error };
+  else if (result.code !== "language") stepViews.notice = { tone: "danger", text: result.code === "no-script" || !result.error ? "The cart page did not answer. Reload it on Cardmarket and read it again." : result.error };
   renderPanelSteps();
   return result;
 }
@@ -397,7 +424,7 @@ async function checkCart() {
 async function planOpenCart() {
   const result = await stepViews.whileReading(() => host.readActiveCart());
   if (result?.ok) await clearPanelPlan(null, result.payload);
-  else if (result) stepViews.notice = { tone: "danger", text: result.error || "Could not read the cart." };
+  else if (result && result.code !== "language") stepViews.notice = { tone: "danger", text: result.error || "Could not read the cart." };
   renderPanelSteps();
 }
 
@@ -406,26 +433,32 @@ export async function readCartFromActivePage() {
   const result = await stepViews.whileReading(() => host.readActiveCart());
   if (!result) return null; // a read is already running
   if (!result.ok) {
+    if (result.code === "language") return result; // the banner above the steps says it
     // "Cardmarket page changed" must be loud: nothing was imported.
     stepViews.notice = { tone: "danger", text: result.error || "Could not read the cart." };
-    if (result.code === "page-changed") setMessage(result.error);
     renderPanelSteps();
     return result;
   }
-  const progress = addProgress, outcome = classifyCartRead({ payload: result.payload, current: state.parsed, shippingData: state.shippingData, confirmedPlan, progress });
+  useCart(result.payload);
+  return result;
+}
+
+// A cart from the cart page. With a confirmed plan it is compared first; in Apply it is never imported.
+function useCart(payload) {
+  if (classifyCartRead({ confirmedPlan, step: lastRendered }) === "check") return checkCart();
+  const progress = addProgress, outcome = classifyCartRead({ payload, current: state.parsed, shippingData: state.shippingData, confirmedPlan, progress });
   cartChangeWarning = outcome === "changed";
   setPanelMessage(cartChangeWarning ? "Your cart has changes beyond the confirmed additions. Review and optimize it again." : "");
   if (outcome === "same" || outcome === "additions") {
     stepViews.notice = { tone: "info", text: outcome === "same" ? "This cart matches your confirmed plan's original cart."
       : "Cart additions match your confirmed plan. The original plan is preserved." };
     renderPanelSteps();
-    return result;
+    return;
   }
   if (cartChangeWarning) stepViews.notice = { tone: "warning", text: elements.panelMessage?.textContent || "" };
   flow = reduceFlow(flow, { type: "close-reopened" });
-  importCartPayload(result.payload);
+  importCartPayload(payload);
   stepViews.openReadCart();
-  return result;
 }
 
 function setPanelMessage(text) {
@@ -436,36 +469,15 @@ function setPanelMessage(text) {
 
 const q = (selector, root = document) => root.querySelector(selector);
 
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-// Moves the app's sections into the step cards (once). Listeners and ids travel with them.
+// Builds the step screens in their cards (once) and moves the shipping form into the Plan card.
 function buildStepFlow() {
   const root = q("#stepFlow");
   if (!root) return false;
   const body = (id) => q(`[data-step-body="${id}"]`, root);
-  const move = (selector, id) => {
-    const node = q(selector);
-    if (node && body(id)) body(id).appendChild(node);
-  };
-  move(".forge-intro-panel", "cart");
-  move("#desiredCardsSection", "cart");
   stepViews.mount(body);
-  for (const selector of [".forge-intro-panel", "#desiredCardsSection"]) if (q(selector)) q(selector).hidden = true;
-  for (const selector of ["#summarySection", "#notesPanel", "#recommendationSection", "#advancedSection"]) move(selector, "plan");
+  const form = q("#recommendationSection");
+  if (form) { body("plan").appendChild(form); form.hidden = true; }
 
-  // The website's result views stay in the page (they own the plan and the shipping form) but
-  // the panel shows its own Plan screen; see panel-step-views.mjs for the form.
-  for (const selector of ["#summarySection", "#notesPanel", "#recommendationSection", "#advancedSection"]) if (q(selector)) q(selector).hidden = true;
-
-  root.addEventListener("click", (event) => {
-    const primary = event.target.closest("[data-step-primary]");
-    if (primary && !primary.disabled) performPrimary(primary.dataset.stepPrimary);
-  });
   root.classList.remove("hidden");
   return true;
 }
@@ -483,7 +495,7 @@ function syncCartOnly() {
 
 const applyProgress = () => (storedPlan ? planProgress(storedPlan, cartRecord(storedPlan, addProgress, checkRecord)) : null);
 
-// What deriveStep and stepSummary read: the app's state plus the panel's own UI flags.
+// What deriveStep reads: the app's state plus the panel's own UI flags.
 function stepView() {
   return {
     parsed: state.parsed,
@@ -582,13 +594,15 @@ export function renderPanelSteps() {
   lastRendered = open;
   if (STEP_IDS.indexOf(open) >= STEP_IDS.indexOf("plan") && (!state.optimizationResult || state.optimizationStale)) void preparePlan();
 
-  renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view), pricesCreatedAt: guideMeta?.priceGuideCreatedAt }, watchSummary, showPanelView);
+  renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view), pricesCreatedAt: guideMeta?.priceGuideCreatedAt }, { ...watchSummary, jumped: watchlist?.jumped() }, openFromHome);
   if (!stepViews.choices.pending()) for (const resolve of waitingForChoices.splice(0)) resolve();
   drawHeader();
+  drawLanguage();
   drawStepBar(steps, view, dispatchFlow, () => clearPanelPlan(lastRendered));
-  drawActions(steps, view, activePage);
+  drawActions(steps, view);
   for (const step of steps) drawCard(step, view);
   stepViews.draw(open, open !== steps.find((step) => step.status === "current").id && !isEditableReopen(view));
+  leaveHidden(q('#optimizerView'));
   if (elements.panelMessage) elements.panelMessage.hidden = open === "cart" || !cartChangeWarning;
 }
 
@@ -599,6 +613,24 @@ function drawHeader() {
   q('#panelReset').hidden = !optimizing || !(state.parsed?.sellers?.length || planStored);
 }
 
+// The active tab shows a page KAIKATA cannot read: say so once, above the steps, with the way out.
+function drawLanguage() {
+  const box = q('#panelLanguage');
+  const url = activePage.type !== 'other' && englishUrl(activePage.url) ? activePage.url : '';
+  if (!box || box.dataset.url === url) return;
+  box.dataset.url = url;
+  box.hidden = !url;
+  if (!url) return box.replaceChildren();
+  const wizard = activePage.type === 'wizard' ? ' If the result is gone then, run the Shopping Wizard again.' : '';
+  box.replaceChildren(
+    alertBox('warning', 'This page is not in English.', `KAIKATA can only read Cardmarket in English.${wizard}`),
+    button('btn btn-outline btn-sm', 'Open in English', async () => {
+      const opened = await host.openInEnglish();
+      if (!opened.ok) setPanelMessage(opened.error);
+    }, 'open-english'));
+  announce('This page is not in English. KAIKATA can only read Cardmarket in English.');
+}
+
 function drawCard(step, view) {
   const card = q(`.step-card[data-step="${step.id}"]`);
   if (!card) return;
@@ -607,29 +639,9 @@ function drawCard(step, view) {
   card.classList.toggle("is-done", step.status === "done" && !step.open);
   const body = q('.step-body', card);
   if (body) { body.hidden = !step.open; body.disabled = step.open && step.status === 'done' && !isEditableReopen(view) && step.id !== 'plan'; } // Swap asks by itself
-  const primary = q("[data-step-primary]", card);
-  if (primary && step.open) {
-    const action = primaryAction(step.id, view, activePage);
-    primary.textContent = action.label;
-    primary.disabled = action.disabled;
-  }
 }
 
 const cartUrl = () => cardmarketUrl("ShoppingCart", activePage.url, state.cardmarketCartUrl);
-
-// The primary buttons drive the app's own controls; nothing is re-implemented here.
-function performPrimary(stepId) {
-  const action = primaryAction(stepId, stepView(), activePage).action;
-  flow = reduceFlow(flow, { type: "close-reopened" });
-  switch (action) {
-    case "open-cart":
-      ui.render();
-      stepViews.run("open-cart");
-      return;
-    default:
-      ui.render();
-  }
-}
 
 // ── persistence ──────────────────────────────────────────────────────────────────────────
 
@@ -669,7 +681,7 @@ export function buildPanelSnapshot() {
 
 // Now, and an error is the caller's: for what must be stored before the next step.
 async function savePanelState() {
-  clearTimeout(persistTimer);
+  saver.cancel();
   const snapshot = buildPanelSnapshot();
   await store.savePanelState(snapshot);
   lastSavedSignature = JSON.stringify(snapshot);
@@ -677,8 +689,7 @@ async function savePanelState() {
 
 export function schedulePanelPersist() {
   if (!store || !persistEnabled) return;
-  clearTimeout(persistTimer);
-  persistTimer = setTimeout(persistPanelState, PERSIST_DELAY_MS);
+  saver.soon();
 }
 
 async function persistPanelState() {
@@ -728,9 +739,4 @@ async function restorePanelState() {
   // The Plan step prepares the plan again once the wants list and the seller stock are back.
   state.optimizationStale = true;
   return true;
-}
-
-// Test hook: the step the panel last drew as open.
-export function openStepForTests() {
-  return lastRendered;
 }

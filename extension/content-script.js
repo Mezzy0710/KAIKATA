@@ -21,9 +21,20 @@
   // Set to true in the browser console to log per-seller extraction diagnostics.
   const CARTFORGE_DEBUG = false;
 
+  // Not in English: nothing of this page is read, marked or stored. The side panel is told why.
+  const refused = globalThis.CartforgeLanguage.refusal(location.href, document.documentElement.lang);
+  if (refused) {
+    chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+      if (message?.type === "KAIKATA_READ_CART" || message?.type === "KAIKATA_CHECK_CART") sendResponse(refused);
+      return false;
+    });
+    return;
+  }
+
   if (document.getElementById(PANEL_ID)) {
     return;
   }
+
 
   // Try to load a confirmed plan from extension storage; fall back to the
   // extraction panel if storage is unavailable or empty.
@@ -101,7 +112,7 @@
       return false;
     });
   } catch {
-    // Messaging unavailable: the page panel and the app tab keep working.
+    // Messaging unavailable: the page panel and the side panel keep working.
   }
 
   // ── Shared UI helpers ─────────────────────────────────────────────────────
@@ -1015,7 +1026,7 @@
         const opened = await openInApp(payload);
         setStatus(statusEl, opened.ok
           ? `Transferred: ${payload.sellers.length} seller(s), ${itemCount} item row(s).`
-          : `Could not open KAIKATA (${opened.error}). Reload this page and try again.`);
+          : "Could not open the side panel. Click the KAIKATA icon in the toolbar.");
       }
 
       if (action === "copy") {
@@ -1033,7 +1044,7 @@
     statusEl.textContent = message;
   }
 
-  // KAIKATA runs as an extension page: the cart goes through storage, not a URL hash.
+  // The cart goes to the side panel through storage, then the worker opens the panel.
   async function openInApp(payload) {
     try {
       await chrome.storage.local.set({ [INCOMING_CART_KEY]: { payload, storedAt: new Date().toISOString() } });

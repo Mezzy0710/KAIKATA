@@ -349,7 +349,7 @@ const shots = createShots(check);
       check("row marks appear on the open cart tab", await cart.locator("[data-cartforge-mark]").count() > 0);
       const applyText = async () => (await applyView.innerText()).replace(/\s+/g, ' ');
       await applyView.getByText('Not needed any more').waitFor();
-      check('nothing to add: the removals are next, and the cart page is open', /^\d+ 0 changes? left done Not needed any more in your cart/.test(await applyText()) && await panel.locator('#panelPrimary').innerText() === 'Read cart again', await applyText());
+      check('nothing to add: the removals are next, and the cart page is open', /^\d+ changes? left 0 done Not needed any more in your cart/.test(await applyText()) && await panel.locator('#panelPrimary').innerText() === 'Read cart again', await applyText());
 
       // A stored plan that adds a card at Seller06 (added to the real plan, same cart fingerprint).
       await worker.evaluate(async () => {
@@ -456,6 +456,8 @@ const shots = createShots(check);
         const plan = (await chrome.storage.local.get('cartforgeConfirmedPlanV3')).cartforgeConfirmedPlanV3.plan;
         await chrome.storage.local.set({ cartforgeAddProgressV1: { sessionId: plan.optimizationSessionId, quantities: { '1': 1 }, updatedAt: '2026-12-24T00:00:00.000Z' } });
       });
+      // The cart page was read later than this invented addition, so the panel corrects it to 0 first.
+      await panel.waitForFunction(async () => (await chrome.storage.local.get('cartforgeAddProgressV1')).cartforgeAddProgressV1.quantities['1'] === 0);
       const beforeChange = await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys);
       const cartBeforeChange = await panel.inputValue('#cartInput');
       await panel.click('#panelBack'); await waitOpen('plan');

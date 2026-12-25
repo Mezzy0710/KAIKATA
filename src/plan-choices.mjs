@@ -190,6 +190,15 @@ function keepCheapest(found, result) {
   if (!found.has(parcels) || result.selectedTotal < found.get(parcels).selectedTotal - EPSILON) found.set(parcels, result);
 }
 
+// The same rows with the plans that the exact calculation found (exact-plan.mjs): the cheaper ones count.
+// outcome null: the search has not ended yet.
+export function withExactPlans(outcome, results) {
+  if (outcome?.state === "unavailable" || !results.length) return outcome;
+  const found = new Map((outcome?.plans || []).map(({ parcels, result }) => [parcels, result]));
+  results.forEach((result) => keepCheapest(found, result));
+  return { ...(outcome || { state: "ready", reason: null }), plans: parcelRows(found) };
+}
+
 // A chosen offer may be one that the optimizer did not compare.
 function withLockedOffers(offerGroups, locks) {
   const groups = [...offerGroups];

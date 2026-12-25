@@ -15,19 +15,12 @@
 // row keeps `cartQuantity` and, after a price change, `cartUnitPrice`; copies above cartQuantity
 // become an "add" of their own after the optimization (splitCartAdditions). A cart article that is
 // missing from the stock is left alone: a page does not prove that it was sold.
-import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261225z2";
+import { conditionRank, isReadableOffer } from "./offer-check.mjs?v=20261225z3";
 
 const PRICE_EPSILON = 0.005;
 export const MAX_CANDIDATES_PER_CARD_SELLER = 3;
-export const CANDIDATE_STALE_MS = 24 * 60 * 60 * 1000;
-
 export function normalizeSellerName(name) {
   return String(name || "").trim().toLowerCase();
-}
-
-export function isCandidateStale(capturedAt, now = Date.now()) {
-  const time = Date.parse(capturedAt || "");
-  return !Number.isFinite(time) || now - time > CANDIDATE_STALE_MS;
 }
 
 // cartSellers / offerGroups: the cart-only data (buildOfferGroups output).
@@ -432,16 +425,6 @@ function newCandidateSeller(capture) {
       stale: Boolean(capture.stale)
     }
   };
-}
-
-// Result helper: chosen candidate offers, grouped per seller (for "Add to cart").
-export function addOffersBySeller(selectedOffers = []) {
-  const bySeller = new Map();
-  selectedOffers.filter((offer) => offer.source === "candidate").forEach((offer) => {
-    if (!bySeller.has(offer.sellerIndex)) bySeller.set(offer.sellerIndex, []);
-    bySeller.get(offer.sellerIndex).push(offer);
-  });
-  return bySeller;
 }
 
 // "https://www.cardmarket.com/en/Magic/Users/<seller>/Offers/Singles?idWantslist=<id>"

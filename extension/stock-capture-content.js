@@ -16,6 +16,8 @@
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message?.type !== "KAIKATA_CAPTURE_WANTS_STOCK") return false;
+    const refused = globalThis.CartforgeLanguage.refusal(location.href, document.documentElement.lang);
+    if (refused) { sendResponse(refused); return false; }
     (async () => {
       if (await hasLiveStockSyncLock()) return { ok: false, code: "busy", error: "Stock check running in another Cardmarket tab." };
       if (!Capture.tryBegin()) return { ok: false, code: "busy", error: "Stock capture is already running." };

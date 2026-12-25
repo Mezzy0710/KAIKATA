@@ -1,5 +1,5 @@
 // Demand model: cart sellers -> offer groups, variant keys, default quantities, review data.
-import { state } from "./app-context.mjs?v=20261225z2";
+import { state } from "./app-context.mjs?v=20261225z3";
 
 // The card name without a trailing "(...)" (a version "(V.n)" or an embedded set name).
 export function getComparableDisplayName(cardName) {
@@ -44,48 +44,6 @@ export function findSplitCardKeys(sellers) {
     });
   });
   return split;
-}
-
-export function toReviewData() {
-  const offerGroups = buildOfferGroups(state.parsed.sellers);
-  return {
-    rawText: state.parsed.rawText,
-    optimizationModel: {
-      requiredCards: offerGroups.map((group) => ({
-        cardName: group.cardName,
-        reviewQuantity: group.requiredQuantity,
-        offers: group.offers
-      })),
-      sellerFixedCosts: state.parsed.sellers.map((seller) => ({
-        sellerName: seller.sellerName,
-        sellerCountry: seller.sellerCountry,
-        shippingMethod: seller.shippingMethod,
-        tracked: seller.trackingStatus,
-        shippingValue: seller.shippingValue,
-        trusteeValue: seller.trusteeValue
-      }))
-    },
-    sellers: state.parsed.sellers.map((seller) => ({
-      sellerName: seller.sellerName,
-      shippingMethod: seller.shippingMethod,
-      trackingStatus: seller.trackingStatus,
-      sellerCountry: seller.sellerCountry,
-      articleValue: seller.articleValue,
-      shippingValue: seller.shippingValue,
-      trusteeValue: seller.trusteeValue,
-      total: seller.total,
-      items: seller.items.map((item) => ({
-        cardName: item.cardName,
-        setName: item.setName || "",
-        rarity: item.rarity || "",
-        condition: item.condition,
-        quantity: item.quantity,
-        price: item.price,
-        rawLine: item.rawLine
-      })),
-      rawText: seller.rawText
-    }))
-  };
 }
 
 export function buildOfferGroups(sellers) {
@@ -221,11 +179,6 @@ export function unresolvedOfferRows(sellers) {
 
 export function makeVariantKey(item) {
   return [item.setName || "", item.collectorNumber || "", item.language || "", item.condition || ""].join("|");
-}
-
-export function hasAnyPreference(cardName) {
-  const prefs = state.variantPreferences[cardName] || {};
-  return Object.values(prefs).some((p) => p !== "any");
 }
 
 // Default to one copy per card; users raise it manually when they want duplicates.

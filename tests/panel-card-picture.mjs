@@ -1,7 +1,7 @@
 // Card pictures on hover: the address, where the picture goes, and when it opens and closes.
 import assert from 'node:assert/strict';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { CARD_PICTURES_KEY, cameraButton, createCardPictures, pictureAddress, placePicture } from '../src/panel-card-picture.mjs?v=20261225z2';
+import { CARD_PICTURES_KEY, cameraButton, createCardPictures, pictureAddress, placePicture } from '../src/panel-card-picture.mjs?v=20261225z3';
 
 assert.equal(pictureAddress('12345'), 'https://api.scryfall.com/cards/cardmarket/12345?format=image&version=normal');
 assert.equal(pictureAddress(77), 'https://api.scryfall.com/cards/cardmarket/77?format=image&version=normal');
@@ -10,7 +10,7 @@ for (const none of ['', null, undefined, 0, '12a', '../1', -4]) assert.equal(pic
 fakeDocument();
 const cam = cameraButton({ productId: 12, name: 'Sol Ring', set: 'Commander', key: 'a' });
 assert.equal(cam.tagName, 'BUTTON');
-assert.equal(cam.attributes['aria-label'], 'Show Sol Ring');
+assert.equal(cam.attributes['aria-label'], 'Show picture of Sol Ring');
 assert.deepEqual([cam.dataset.pic, cam.dataset.name, cam.dataset.set, cam.dataset.key], ['12', 'Sol Ring', 'Commander', 'pic-a']);
 const none = cameraButton({ productId: '', name: 'Sol Ring' });
 assert.equal(none.tagName, 'SPAN', 'without a product ID the column stays empty');

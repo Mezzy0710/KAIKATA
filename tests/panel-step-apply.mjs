@@ -1,9 +1,9 @@
 // The Apply screen: the pure model (order, states, next press), the two progress records behind it, the
 // search for an offer on the seller's page, and the DOM on a tiny fake document.
 import assert from "node:assert/strict";
-import { applyStepModel, drawApplyStep, wizardAddress } from "../src/panel-step-apply.mjs?v=20261225z2";
-import { cartRecord, correctedAdditions, planProgress } from "../src/plan-progress.mjs?v=20261225z2";
-import { createOfferSearch, judgeOffer } from "../src/offer-search.mjs?v=20261225z2";
+import { applyStepModel, drawApplyStep, wizardAddress } from "../src/panel-step-apply.mjs?v=20261225z3";
+import { cartRecord, correctedAdditions, planProgress } from "../src/plan-progress.mjs?v=20261225z3";
+import { createOfferSearch, judgeOffer } from "../src/offer-search.mjs?v=20261225z3";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const sellers = [{ sellerIndex: 0, sellerDisplayName: "Seller01", decision: "keep" }, { sellerIndex: 1, sellerDisplayName: "Seller02", decision: "keep" },
@@ -209,7 +209,7 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
 {
   const countries = new Map([[1, "Germany"]]);
   let root = drawn(model(cartPlan, added({ 11: 2 }), null, { countries, ...page("other") }));
-  assert.match(root.text, /^41changes leftdoneNew in your planfrom the seller.*Seller02.*1 of 2.*2× Arcane Signet.*In cart.*1× Command Tower.*Show.*Not needed any more/s);
+  assert.match(root.text, /^4changes left1doneNew in your planfrom the seller.*Seller02.*1 of 2.*2× Arcane Signet.*In cart.*1× Command Tower.*Show.*Not needed any more/s);
   assert.doesNotMatch(root.text, /null|undefined|NaN|\bAdd\b/);
   const show = root.querySelectorAll("button").filter((node) => node.text === "Show");
   assert.deepEqual(show.map((node) => node.disabled), [false, false, true, true]);
@@ -220,7 +220,7 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
   root = drawn(model(wizardPlan, null, null, page("other")));
   assert.match(root.text, /cards to add.*Untick 1 card in the Wizard result first.*Forest.*Unchanged.*Wizard result.*New in your plan/s);
   root = drawn(model(cartPlan, null, seen([[0, 1], [1, 1], [3, 2], [4, 1], [5, 1]], 9), page("cart")));
-  assert.match(root.text, /Your cart matches the plan.*€324\.13.*8.*€12\.40 saved.*estimate.*2 fewer/s);
+  assert.match(root.text, /Your cart matches the plan.*€324\.13.*€12\.40 saved.*estimate.*8shipments.*2 fewer/s);
   root = drawn(model(cartPlan, null, seen([[0, 1], [null, 1, { cardName: "<img src=x>" }]], 9), page("cart")));
   assert.match(root.text, /Not in this plan.*<img src=x>/s);
   assert.equal(root.querySelectorAll("img").length, 0);
@@ -234,7 +234,7 @@ const drawn = (one) => { const root = new Node("div"); drawApplyStep(root, one, 
 // /Users/undefined/Offers/Singles and the seller's page answered "wrong page".
 {
   const { SOURCES, state, plain, optimizeCart, buildOfferGroups } = await import("./helpers/december.mjs");
-  const { buildConfirmedPlan } = await import("../src/confirmed-plan.mjs?v=20261225z2");
+  const { buildConfirmedPlan } = await import("../src/confirmed-plan.mjs?v=20261225z3");
   for (const [source, load] of SOURCES) {
     load();
     const plan = plain(await buildConfirmedPlan(state.parsed, optimizeCart(state.parsed.sellers, buildOfferGroups(state.parsed.sellers)), { confirmedAt: "2026-12-25T00:00:00Z" }));

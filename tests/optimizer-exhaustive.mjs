@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { buildShippingIndex } from "../src/parser.mjs";
 import { __testing } from "../src/app.mjs";
-import { improveSmallCartSelection } from "../src/optimizer-small-cart.mjs";
-import { assertListingCapacity } from "../src/optimizer-search.mjs?v=20261225z2";
+import { improveSmallCartSelection, SMALL_CART_MAX_GROUPS } from "../src/optimizer-small-cart.mjs";
+import { assertListingCapacity } from "../src/optimizer-search.mjs?v=20261225z3";
 
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
 __testing.state.shippingData = shippingData;
@@ -269,6 +269,32 @@ assert.equal(incompleteCostActual.selectedOffers[0].sellerName, "Known cost");
 assert.equal(incompleteCostActual.selectedTotal, incompleteCostOracle.score.total);
 assert.ok(Number.isFinite(incompleteCostActual.selectedTotal));
 
+// The second oracle shares nothing with production, not even the scorer: it prices every set of sellers from the
+// seller rows alone (cheapest price per card among them, plus each used seller's shipping once). That is the whole
+// price only for the large carts below: each card is wanted once, and no seller can reach the €25 where a
+// trustee fee starts.
+function independentOptimum(sellers) {
+  const cards = [...new Set(sellers.flatMap((source) => source.items.map((item) => item.cardName)))];
+  let best = Infinity;
+  for (let set = 1; set < 2 ** sellers.length; set += 1) {
+    let total = 0;
+    const used = new Set();
+    for (const card of cards) {
+      let price = Infinity, from = -1;
+      sellers.forEach((source, index) => {
+        if (!(set & (1 << index))) return;
+        const item = source.items.find((one) => one.cardName === card);
+        if (item && item.price < price) { price = item.price; from = index; }
+      });
+      total += price;
+      used.add(from);
+    }
+    for (const index of used) total += index < 0 ? 0 : sellers[index].shippingCostOverride;
+    best = Math.min(best, total);
+  }
+  return best;
+}
+
 let seed = 20261220;
 const random = () => {
   seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -323,5 +349,41 @@ assert.equal(exactCases + missedCases, completedCases, "seeded benchmark complet
 assert.equal(firstMiss, null, "every seeded small cart within the bound matches exhaustive scoring");
 assert.equal(exactCases, completedCases, "all complete seeded carts within the bound match exhaustive scoring");
 assert.ok(benchmarkMs < 10000, `small-cart exhaustive oracle took ${benchmarkMs.toFixed(0)} ms`);
+
+// Up to eight cards optimizeCart ends with its own exhaustive pass, so the carts above say nothing about the
+// search itself. These are too big for that pass: only the local search and the second pass find the plan.
+const largeCart = () => {
+  const sellers = [];
+  const cardNames = Array.from({ length: SMALL_CART_MAX_GROUPS + 2 + randomInt(5) }, (_, index) => `Card ${index}`);
+  const sellerCount = 5 + randomInt(4);
+  const offers = Array.from({ length: sellerCount }, () => []);
+  for (const cardName of cardNames) {
+    const from = new Set([randomInt(sellerCount), randomInt(sellerCount)]);
+    offers.forEach((list, index) => { if (from.has(index) || random() < 0.3) list.push({ cardName, price: (20 + randomInt(151)) / 100 }); });
+  }
+  offers.forEach((list) => { if (list.length) sellers.push(seller(`L${sellers.length}`, list, [1.15, 1.6, 2.1, 3.7][randomInt(4)])); });
+  return { sellers, cards: cardNames.length };
+};
+
+seed = 20261225;
+const LARGE_CARTS = 300;
+const misses = [];
+for (let trial = 0; trial < LARGE_CARTS; trial += 1) {
+  const { sellers, cards } = largeCart();
+  const best = independentOptimum(sellers);
+  const actual = optimize(sellers);
+  assertFeasible(actual.selectedOffers);
+  assert.equal(actual.selectedOffers.length, cards, `large cart ${trial}: every card is planned`);
+  assert.ok(cards > SMALL_CART_MAX_GROUPS, "too large for the exhaustive pass");
+  assert.ok(actual.selectedTotal >= best - EPSILON, `large cart ${trial}: €${actual.selectedTotal} is below the cheapest possible €${best.toFixed(2)}`);
+  if (actual.selectedTotal - best >= EPSILON) misses.push({ trial, cards, sellers: sellers.length, plan: actual.selectedTotal, cheapest: Math.round(best * 100) / 100 });
+}
+console.log(`Large carts (LCG seed 20261225): ${LARGE_CARTS - misses.length}/${LARGE_CARTS} cheapest; misses ${JSON.stringify(misses)}`);
+// The search is a heuristic (audit 25 Dec 2026, "cheapest plan"): these two carts are known to be missed, by at
+// most this much. A new miss or a dearer one fails; a better search passes.
+const KNOWN_MISSES = new Map([[88, 0.36], [125, 0.15]]);
+for (const { trial, plan, cheapest } of misses) {
+  assert.ok(plan - cheapest <= (KNOWN_MISSES.get(trial) ?? 0) + EPSILON, `large cart ${trial}: €${plan.toFixed(2)} instead of €${cheapest.toFixed(2)}`);
+}
 
 console.log("optimizer-exhaustive: all assertions passed");
