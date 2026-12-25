@@ -9,6 +9,20 @@ Gone:
 
 - The round KAIKATA logo on the cart page and the box behind it ("Transfer to KAIKATA", "Copy to Clipboard", the wants stock list, "Only removals"). The side panel reads the cart by itself. The Keep and Remove marks of your plan stay on the page; "Start over" in the panel clears them.
 
+## 3.4.0
+
+More sellers from your wants list.
+
+New:
+
+- More sellers: on the Plan screen, one button also checks the sellers from "Sellers with the Most Cards" of your wants list. It says how many sellers and pages that is and how long it takes before you press it, and the plan updates by itself afterwards. Cardmarket shows that table only after you press "Load sellers with most cards" at the bottom of your wants list page; the panel tells you so and reads it there with one more press.
+- A second Shopping Wizard run: after the first result, the Cart screen reminds you that the plan can combine two results, with a link to your earlier runs.
+
+Changed:
+
+- One check reads up to 100 pages instead of 40. The pauses of 2 to 4 seconds stay, every check still starts with your press, and it still stops at once on a login page, a robot check or when Cardmarket asks to slow down.
+- Pages are shared better: every seller gets the same share first, then the pages others did not need finish the sellers that were cut short. When the limit is reached, KAIKATA says how many sellers and pages are left, and the next press reads only those.
+
 ## 3.3.1
 
 Fixes for the open findings of the audit.

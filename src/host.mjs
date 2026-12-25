@@ -6,9 +6,9 @@
 // The same page opened without the extension (Node tests, local browser checks) gets an inert host.
 //
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
-import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225z4";
+import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225z5";
 
-import { englishUrl } from "./page-type.mjs?v=20261225z4";
+import { englishUrl } from "./page-type.mjs?v=20261225z5";
 
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
 export const WATCH_INTENT_KEY = "kaikataWatchIntentV1";
@@ -350,7 +350,7 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
 
   // The panel sends a bounded plan to an already-open Cardmarket tab. That tab's content
   // script performs the credentialed GET requests and reports progress back to the panel.
-  async function runSellerStockSync({ page = null, runId, targets = [], maxPages = 40 } = {}) {
+  async function runSellerStockSync({ page = null, runId, targets = [], maxPages = 100 } = {}) {
     const { tabId, url } = page || await getActivePage();
     if (tabId === null || tabId === undefined) return { ok: false, code: "no-tab", error: "No active tab." };
     try {

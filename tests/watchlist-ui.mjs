@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 import { WATCHLIST_KEY, createWatchlistStore } from "../src/watchlist.mjs";
-import { cardFor, watchFromForm, watchPrefill, WATCH_FORM_DEFAULTS } from "../src/panel-watchlist.mjs?v=20261225z4";
+import { cardFor, watchFromForm, watchPrefill, WATCH_FORM_DEFAULTS } from "../src/panel-watchlist.mjs?v=20261225z5";
 import { matchWatchOffers } from "../src/watchlist-offers.mjs";
 
 const root = new URL("../", import.meta.url);

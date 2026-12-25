@@ -39,14 +39,14 @@ assert.equal(plan.cachedCount, 1);
 assert.equal(plan.cachedOffers, 1);
 assert.equal(plan.targets.length, 1);
 assert.equal(plan.canRun, true);
-assert.equal(plan.pageBudget, 40);
+assert.equal(plan.pageBudget, 100);
 const url = new URL(plan.targets[0].url);
 assert.equal(url.pathname, "/en/Magic/Users/Seller02/Offers/Singles");
 assert.equal(url.searchParams.get("idWantslist"), "90000001");
 assert.equal(url.searchParams.get("sortBy"), "name_asc");
 assert.equal(plan.minPages, 1);
-assert.equal(plan.maxPages, 40);
-assert.match(plan.estimatedDuration, /0 sec–3 min/);
+assert.equal(plan.maxPages, 3);
+assert.match(plan.estimatedDuration, /0–8 seconds/);
 
 const partial = { sellerName: "Seller01", wantsListId: "90000001", capturedAt: new Date(now - 1000).toISOString(), hits: 60, complete: false, offers: [{ idArticle: "1" }] };
 assert.equal(reusableCapture(partial, "90000001", now), false, "nonempty partial captures must be fetched again");

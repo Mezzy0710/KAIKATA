@@ -1,7 +1,7 @@
 // Card pictures on hover: the address, where the picture goes, and when it opens and closes.
 import assert from 'node:assert/strict';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { CARD_PICTURES_KEY, cameraButton, createCardPictures, pictureAddress, placePicture } from '../src/panel-card-picture.mjs?v=20261225z4';
+import { CARD_PICTURES_KEY, cameraButton, createCardPictures, pictureAddress, placePicture } from '../src/panel-card-picture.mjs?v=20261225z5';
 
 assert.equal(pictureAddress('12345'), 'https://api.scryfall.com/cards/cardmarket/12345?format=image&version=normal');
 assert.equal(pictureAddress(77), 'https://api.scryfall.com/cards/cardmarket/77?format=image&version=normal');

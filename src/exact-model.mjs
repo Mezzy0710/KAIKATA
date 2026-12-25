@@ -9,8 +9,8 @@
 //
 //   x  copies of a listing for a demand        u  the seller is used       y  the one cell that applies
 //   q, v  copies and value of the parcel in that cell       t  trustee fee, rounded up to the cent
-import { calculateTrusteeFee } from "./shipping.mjs?v=20261225z4";
-import { estimateSellerCost, observedShipmentChange, observedShippingOf, splitWizardCharge } from "./seller-cost.mjs?v=20261225z4";
+import { calculateTrusteeFee } from "./shipping.mjs?v=20261225z5";
+import { estimateSellerCost, observedShipmentChange, observedShippingOf, splitWizardCharge } from "./seller-cost.mjs?v=20261225z5";
 
 const VALUE_LIMITS = ["max_value_eur", "maxValueEur", "max_value", "maxValue", "max_order_value", "maxOrderValue"];
 const TRUSTEE_FROM = 2500;

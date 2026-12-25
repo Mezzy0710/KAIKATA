@@ -3,12 +3,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z4";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z4";
-import { buildShippingIndex } from "../src/parser.mjs?v=20261225z4";
-import { cartTotalNow, estimateSellerCost, splitWizardCharge } from "../src/seller-cost.mjs?v=20261225z4";
-import { buildSellerShippingRecords, parseObservedShipping } from "../src/shipping-calibration.mjs?v=20261225z4";
-import { calculateShippingCost, calculateTrusteeFee } from "../src/shipping.mjs?v=20261225z4";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z5";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z5";
+import { buildShippingIndex } from "../src/parser.mjs?v=20261225z5";
+import { cartTotalNow, estimateSellerCost, splitWizardCharge } from "../src/seller-cost.mjs?v=20261225z5";
+import { buildSellerShippingRecords, parseObservedShipping } from "../src/shipping-calibration.mjs?v=20261225z5";
+import { calculateShippingCost, calculateTrusteeFee } from "../src/shipping.mjs?v=20261225z5";
 
 const file = (path) => readFile(new URL(path, import.meta.url), "utf8");
 const table = buildShippingIndex(JSON.parse(await file("../shipping_data.json")));
