@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
-const { createShots, editCart, plannedCuts } = require('./panel-e2e-tools.cjs');
+const { createShots, editCart, plannedCuts, routePictures, checkCameras } = require('./panel-e2e-tools.cjs');
 const ROOT = path.resolve(__dirname, '..');
 const EXT = path.join(ROOT, 'dist/kaikata-extension');
 const ORIGIN = 'https://www.cardmarket.com';
@@ -29,8 +29,9 @@ const emptyCart = '<html><body><h1>Shopping Cart</h1><p>Your shopping cart is em
 const parsers = vm.createContext({ URL });
 for (const name of ['wants-parser', 'wantslist-parser', 'wizard-parser']) vm.runInContext(fs.readFileSync(path.join(ROOT, `extension/cartforge-${name}.js`), 'utf8'), parsers);
 const chosen = seller => parsers.CartforgeWizardParser.parseWizardResults(wizardHtml).sellers.find(entry => entry.sellerName === seller)?.articles || [];
-const stockRow = ({ id, set, card, price, count }) => `
+const stockRow = ({ id, set, card, price, count, product = id }) => `
   <div id="stockRow${id}" class="row g-0 article-row"><div class="col-sellerProductInfo col"><div class="row g-0">
+    <div class="col-thumbnail col-auto"><span data-bs-title='<img src="https://product-images.s3.cardmarket.com/1/1/${product}/x.jpg">'></span></div>
     <div class="col-icon small"><span class="icon" data-bs-original-title="${set}"></span></div>
     <div class="col-seller"><a href="/en/Magic/Products/Singles/Set/Card">${card}</a></div>
     <div class="product-attributes col"><a class="article-condition condition-ex" data-bs-original-title="Excellent"><span class="badge">EX</span></a><span class="icon" data-bs-original-title="English"></span></div>
@@ -48,7 +49,7 @@ const press = `document.addEventListener('submit', event => {
 // The second dearest card is offered for less, too, until somebody else buys it.
 const second = { id: 556, card: 'Force of Will', sold: false };
 const stockPage = (seller, { copies = 0, only = '' } = {}) => {
-  const rows = chosen(seller).map(article => ({ id: article.idArticle, set: article.expansion, card: article.cardName, price: article.unitPrice, count: article.quantity }));
+  const rows = chosen(seller).map(article => ({ id: article.idArticle, set: article.expansion, card: article.cardName, price: article.unitPrice, count: article.quantity, product: article.idProduct }));
   if (seller === 'Seller01') rows.push({ id: 555, set: 'Ultimate Masters', card: 'Ancient Tomb', price: 70, count: 2 }, ...(second.sold ? [] : [{ id: second.id, set: second.set, card: second.card, price: second.price, count: 1 }]));
   if (seller === second.dearerAt) rows.push({ id: 557, set: second.set, card: second.card, price: second.dearer, count: 1 }); // never in the plan by itself
   if (only) rows.splice(0, rows.length, ...rows.filter(row => only.toLowerCase() === row.card.replace(/ \(V\.\d+\)$/, '').toLowerCase()));
@@ -82,6 +83,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
       if (seller && request.isNavigationRequest()) opened.push(url.href);
       return seller ? html(stockPage(decodeURIComponent(seller), { copies: copiesInCart, only: url.searchParams.get('name') || '' })) : route.abort();
     });
+    const pictures = await routePictures(context);
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
     const extId = new URL(worker.url()).host;
     const stored = key => worker.evaluate(async name => (await chrome.storage.local.get(name))[name], key);
@@ -158,6 +160,10 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     assert.equal(await lists.locator('[data-accept-want]').count(), 0);
     await primaryIs(panel, 'Make a plan');
     await shots(panel, 'step-1-cart-wizard');
+    assert.deepEqual(pictures, [], 'no picture is asked for before a camera is used');
+    const inList = await checkCameras(panel, '#panelCartView');
+    assert(inList >= 12, `cameras in the card list: ${inList}`);
+    console.log(`✓ ${inList} card pictures from the Cart list fit at 360 px`);
     await lists.getByRole('button', { name: 'Change list' }).click();
     await lists.getByRole('button', { name: `Keep ${listName}` }).click();
     // The fold is new again, so it is closed again.
@@ -228,6 +234,9 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     const planText = await text(plan);
     assert.match(planText, /^€\d+\.\d\d \d+ €\d+\.\d\d saved estimate/);
     assert.match(planText, /All 10 sellers read/);
+    const inPlan = await checkCameras(panel, '#panelPlanView');
+    assert(inPlan >= 14, `cameras in Plan: ${inPlan}`); // every offer, also the ones read from seller pages
+    console.log(`✓ ${inPlan} card pictures from the Plan offers fit at 360 px`);
     assert.match(planText, /Your \d+ shipments \+2/);
     await shots(panel, 'step-2-plan-wizard');
     const sellerRow = plan.locator('.s-row').first();

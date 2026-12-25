@@ -3,6 +3,10 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.1.0
+
+- Card pictures: a camera on every Watchlist row, card of your wants list and offer in Plan. Point at it (or press it, or reach it with the keyboard) to see the card. The picture comes from Scryfall only then; "Card pictures" in the Watchlist turns it off.
+
 ## 3.0.0
 
 The side panel in three steps, part 1: new look and frame

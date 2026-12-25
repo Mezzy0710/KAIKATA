@@ -24,6 +24,8 @@ The panel is for the extension page only, always opens on Home, and Home reads "
 **2.9.0 panel redesign, part C1 (Cart, Lists, Watchlist):** each view is a pure model plus a DOM builder (`src/panel-step-cart.mjs`, `panel-step-lists.mjs`, `panel-watchlist.mjs`, shared helpers in `panel-view.mjs`: `textContent` only, redraw only when the model changed). `panel-step-views.mjs` feeds them and sends every action to an existing control; the old sections (`.forge-intro-panel`, `#desiredCardsSection`, `#panelCaptures` on these two steps, `.watchlist-panel`) stay in the DOM as hidden action targets. A read cart stays open until "Use this cart". `initPanelCaptures` reports its state and actions through `onChange(api)`; `wantsApplied` (`{ listId, overrides }`, or null without a list) in the panel state is additive. The price guide cache has an additive `names` map (idMetacard → card name) for the card search, so a guide saved before 2.9.0 must be refreshed once. Panel money is `€324.13` (`panelMoney`). `tests/panel-step-views.mjs` checks 4.5:1 text contrast from the tokens in both modes.
 Known limits: any-printing watches show prices but never raise a price hit (signals and offers match by product ID); the product list has no set names, so printings read "Set no. N" unless a read page names the set; `offer-demand-adapter.mjs` compares the wants list's condition codes ("EX") with full names, so it flags "condition cannot be compared" on most rows. Plan, Add and Check are still to come (part C2b).
 
+**Card pictures (3.1.0, `src/panel-card-picture.mjs`):** `cameraButton({ productId, name, set, key })` in a row, one controller for the whole panel (`initCardPictures`, delegated listeners). A plain `<img>` from `api.scryfall.com/cards/cardmarket/<idProduct>`, `no-referrer`, only on hover (120 ms), click or keyboard focus; never preloaded or stored; always the whole card (Scryfall's rule). The row is the closest `.o-row`, `.item` or `summary`. Switch in the Watchlist (`kaikataCardPicturesV1`, on by default; off hides the buttons through `body.pics-off`). Tests: `panel-card-picture.mjs`, `scripts/card-pictures-e2e.cjs`.
+
 **Seller check (Stock step of 2.9.0, part of Plan since 3.0.0):** the end of a check (finished, stopped, lost tab) loads its stock and dispatches `finish-sync` by itself; `skip-sync` keeps saved stock out of the plan (`isCartOnly(flow)` → `setPlanCartOnly`). `syncDone` / `syncSkipped` are facts, no step; an old `openStep: "sync"` opens Plan. `src/panel-step-stock.mjs`: `reduceStockRun` (run events of the content script), `stockStepModel` (one count for every seller of the cart/Wizard result and every other seller whose stock the plan uses), `drawStockStatus`, `createStockStep` (start, stop, follow a run by its lock). `extension/` and the Step 8 limits are unchanged.
 Known limits (Stock): Wants-list cards outside the cart are listed, not optimized.
 
@@ -373,6 +375,8 @@ node tests/host.mjs
 node tests/package-extension.mjs
 node tests/offer-demand-adapter.mjs
 node tests/price-guide.mjs
+node tests/panel-card-picture.mjs
+# node scripts/package-extension.mjs --no-zip && node scripts/card-pictures-e2e.cjs
 node tests/watchlist.mjs
 node tests/watchlist-offers.mjs
 node tests/watchlist-signals.mjs

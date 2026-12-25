@@ -1,9 +1,9 @@
 // The Apply screen: the pure model (order, states, next press), the two progress records behind it, the
 // search for an offer on the seller's page, and the DOM on a tiny fake document.
 import assert from "node:assert/strict";
-import { applyStepModel, drawApplyStep, wizardAddress } from "../src/panel-step-apply.mjs?v=20261225b";
-import { cartRecord, correctedAdditions, planProgress } from "../src/plan-progress.mjs?v=20261225b";
-import { createOfferSearch, judgeOffer } from "../src/offer-search.mjs?v=20261225b";
+import { applyStepModel, drawApplyStep, wizardAddress } from "../src/panel-step-apply.mjs?v=20261225p";
+import { cartRecord, correctedAdditions, planProgress } from "../src/plan-progress.mjs?v=20261225p";
+import { createOfferSearch, judgeOffer } from "../src/offer-search.mjs?v=20261225p";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const sellers = [{ sellerIndex: 0, sellerDisplayName: "Seller01", decision: "keep" }, { sellerIndex: 1, sellerDisplayName: "Seller02", decision: "keep" },
