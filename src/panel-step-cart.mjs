@@ -1,15 +1,15 @@
 // Cart screen of the side panel: what it shows (pure model) and its DOM. It joins the cart or Wizard
 // result with its wants list (panel-step-lists.mjs). Reading and importing stay with the app's own
 // controls; see STEP_ACTIONS in panel-flow.mjs.
-import { parseExtractedCartPayload } from './importer.mjs?v=20261225z5';
-import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225z5';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225z5';
-import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225z5';
-import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225z5';
-import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225z5';
-import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225z5';
-import { conditionPill } from './panel-icons.mjs?v=20261225z5';
-import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z5';
+import { parseExtractedCartPayload } from './importer.mjs?v=20261225z6';
+import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225z6';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225z6';
+import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225z6';
+import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225z6';
+import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225z6';
+import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225z6';
+import { conditionPill } from './panel-icons.mjs?v=20261225z6';
+import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z6';
 import { announceSummary } from './panel-a11y.mjs';
 
 const CONDITION_CODES = { mint: 'MT', 'near mint': 'NM', excellent: 'EX', good: 'GD', 'light played': 'LP', played: 'PL', poor: 'PO' };
@@ -83,6 +83,8 @@ export function cartStepModel({ parsed, activePage = {}, busy = false, notice = 
     results: {
       text: wizard ? `${count(others + 1, 'Wizard result')} read` : 'Cart read', age,
       add: wizard && editable && !reread ? link('Wants/ShoppingWizard') : '',
+      // One result is one strategy; what a second one finds joins the plan.
+      tip: wizard && editable && !others && !newResult ? { text: 'The plan can combine two results. Run the Wizard again with its other strategy, or open an earlier run of today, and read it here.', href: link('Wants/ShoppingWizard/Results') } : null,
       dropped: dropped ? `${count(dropped, 'result is', 'results are')} over 24 hours old and no longer used.` : ''
     },
     notes: parsed.warnings || [],
@@ -124,6 +126,7 @@ export function drawCartStep(root, model, run) {
       el('div', 'p-status', icon(model.wizard ? 'wand' : 'cart'), el('span', 'p-min', results.text, results.age && el('span', 'p-hint', results.age)),
         reread || (results.add && pageLink('link-btn p-end', 'Add another ↗', results.add, 'Wizard result'))),
       results.dropped && el('p', 'p-hint', results.dropped),
+      results.tip && el('p', 'p-hint', `${results.tip.text} `, pageLink('link-btn', 'Earlier runs ↗', results.tip.href)),
       ...listAlerts(lists, run),
       ...listQuestions(lists, run),
       ...(lists.mode === 'unread' ? listChoices(lists, run) : []),

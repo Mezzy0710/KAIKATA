@@ -1,12 +1,13 @@
 // The seller check of the Plan screen: which sellers were read, for this cart or Wizard result, and
 // the run itself. Pure model + its status line + run control. What the stock does to the plan is
 // panel-step-plan.mjs. Requests stay in the content script (extension/stock-sync-content.js).
-import { normalizeSellerName } from './candidates.mjs?v=20261225z5';
-import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261225z5';
-import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261225z5';
-import { CAPTURES_KEY, captureAge } from './page-captures.mjs?v=20261225z5';
-import { svgIcon } from './panel-icons.mjs?v=20261225z5';
-import { alertBox, button, count, el, icon, mountView } from './panel-view.mjs?v=20261225z5';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z6';
+import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261225z6';
+import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261225z6';
+import { CAPTURES_KEY, captureAge } from './page-captures.mjs?v=20261225z6';
+import { svgIcon } from './panel-icons.mjs?v=20261225z6';
+import { announce } from './panel-a11y.mjs';
+import { alertBox, button, cardmarketUrl, count, el, icon, mountView, pageLink } from './panel-view.mjs?v=20261225z6';
 
 const nameKey = normalizeSellerName;
 const LOCK_POLL_MS = 10_000;
@@ -46,7 +47,8 @@ export function reduceStockRun(run, event) {
     next.last = nameKey(progress.sellerName);
     // An adopted run may have saved sellers before the panel started to listen.
     const saved = savedCount > run.savedCount;
-    next.outcomes = { ...run.outcomes, [next.last]: { saved, reason: progress.stoppedReason || '' } };
+    // A seller that is read on later in the same run stays saved.
+    next.outcomes = { ...run.outcomes, [next.last]: { saved: saved || run.outcomes[next.last]?.saved === true, reason: progress.stoppedReason || '' } };
     next.savedCount = Math.max(run.savedCount, savedCount);
     next.current = null;
   }
@@ -78,7 +80,7 @@ const agoText = (capturedAt, now) => captureAge({ capturedAt }, now).text;
 // seller whose stock is used, so the check and the plan never name two different numbers.
 export function stockStepModel({
   parsed = null, phase = 'before', wantsListId = '', captures = [], planNames = null, run = null, ending = false, activePage = {}, excludedNote = '',
-  storageError = '', notice = '', manual = null, editable = true, now = Date.now()
+  storageError = '', notice = '', manual = null, topSellers = null, reading = false, editable = true, now = Date.now()
 } = {}) {
   const sellers = parsed?.sellers || [];
   const source = deriveSellerStockSource({ parsedSellers: sellers, parsedSource: parsed?.source });
@@ -127,6 +129,14 @@ export function stockStepModel({
       detail: complete ? '' : capture.stoppedReason || 'Some of its pages were not read.', age: agoText(capture.capturedAt, now) });
   }
 
+  // Sellers of this run beside the order, until their stock is saved.
+  for (const name of running ? shownRun.targets : []) {
+    const key = nameKey(name), row = rows.find(one => one.key === key), now = nameKey(shownRun.current?.name) === key;
+    if (readable.has(key)) continue;
+    if (row) { if (now) row.status = 'reading'; }
+    else rows.push({ key, name, country: '', outside: true, status: now ? 'reading' : 'waiting', detail: '', age: '' });
+  }
+
   const total = rows.length, checked = rows.filter(row => row.status === 'checked').length, remaining = plan.targets.length;
   const pageOk = isCardmarketUrl(activePage.url);
   const blocked = !listId ? 'Read your wants list on the Cart screen first' : !readable.size ? 'No seller names to check'
@@ -154,6 +164,8 @@ export function stockStepModel({
     },
     skip: { label: 'Skip, take it as it is', action: 'skip-sync', disabled: false }
   };
+  const more = editable && !running && !ending && phase !== 'skipped' && listId && readable.size
+    ? moreSellers({ topSellers, source, listId, captures, phase, remaining, activePage, pageOk, reading, now }) : null;
   const actions = [];
   if (editable && !running) {
     if (phase === 'before' && blocked && planNames?.size) actions.push({ action: 'finish-sync', label: 'Use the stock already read', disabled: false });
@@ -176,8 +188,33 @@ export function stockStepModel({
   if (excludedNote) hints.push(excludedNote);
   const current = running && shownRun.current?.name;
   return {
-    phase, running, ending, checked, total, remaining, sellers: rows, status, start, alerts, hints, actions, editable, targets: plan.targets, plan,
+    phase, running, ending, checked, total, remaining, sellers: rows, status, start, more, alerts, hints, actions, editable, targets: plan.targets, plan,
     live: running ? `${current ? `Reading ${current}. ` : ''}${status.text}.` : ended ? `Check ended. ${checked} of ${count(total, 'seller')} fully read.` : ''
+  };
+}
+
+// The block "More sellers": the ones with the most cards of the list, read with whatever is still open of
+// the order. The table has no prices, so it never promises a saving.
+function moreSellers({ topSellers, source, listId, captures, phase, remaining, activePage, pageOk, reading, now }) {
+  const title = 'More sellers', plan = buildSellerStockPlan({ sellers: [...source.sellers, ...(topSellers?.sellers || [])], source: source.source, wantsListId: listId, captures, now });
+  const extra = plan.targets.length - remaining;
+  if (extra > 0) {
+    const own = remaining ? ` and ${remaining === 1 ? 'the open one' : `the ${remaining} open ones`} of your order` : '';
+    return {
+      title, plan, link: null,
+      text: `${count(extra, 'seller')} with the most cards of your list${own}: up to ${plan.pageBudget} pages, ${minutes(plan)}. Prices are known only after reading.`,
+      action: { action: 'check-more', label: phase === 'before' ? `Check ${extra} more too` : `Check ${extra} more`, disabled: !pageOk, title: pageOk ? '' : 'Open any Cardmarket tab first' }
+    };
+  }
+  if (topSellers?.state === 'loaded') {
+    return phase === 'done' && topSellers.found ? { title, plan, link: null, action: null, text: 'Every seller with the most cards of your list was read. Another Shopping Wizard run can name others.' } : null;
+  }
+  const here = activePage.type === 'wants-list' && new RegExp(`/Wants/${listId}(?:[/?#]|$)`, 'i').test(activePage.url || '');
+  return {
+    title, plan,
+    text: `${topSellers?.state === 'old' ? 'The sellers with the most cards were read over 24 hours ago. ' : ''}On your wants list page, press “Load sellers with most cards” at the bottom. Then read ${here ? 'it' : 'the sellers'} here.`,
+    link: here ? null : { label: 'Open list ↗', href: cardmarketUrl(`Wants/${listId}`, activePage.url) },
+    action: here ? { action: 'read-sellers', label: reading ? 'Reading…' : 'Read sellers', disabled: reading, title: '' } : null
   };
 }
 
@@ -207,8 +244,8 @@ export function drawStockStatus(root, model, run) {
   parts.bar.setAttribute('aria-valuemax', String(model.total));
   parts.fill.style.width = `${status?.percent || 0}%`;
   if (parts.live.textContent !== model.live) parts.live.textContent = model.live;
-  const { alerts, hints, actions } = model;
-  mountView(parts.shown, { status, alerts, hints, actions }, () => {
+  const { alerts, hints, actions } = model, more = model.more && { title: model.more.title, text: model.more.text, link: model.more.link, action: model.more.action };
+  mountView(parts.shown, { status, alerts, hints, actions, more }, () => {
     const act = ({ action, label, disabled, title = '' }, className = 'link-btn') => Object.assign(button(className, label, () => run(action), `stock-${action}`), { disabled, title });
     const [glyph, tone] = GLYPHS[status?.kind] || [];
     const spinner = el('span', 'icon spin', svgIcon('loader'));
@@ -225,6 +262,8 @@ export function drawStockStatus(root, model, run) {
         return node;
       }),
       ...hints.map(text => el('p', 'p-hint', text)),
+      more && el('div', 'p-option', el('span', '', el('h3', 'p-title', more.title), el('span', 'p-hint', more.text)),
+        more.action ? act(more.action, 'btn btn-sm btn-outline') : more.link && pageLink('btn btn-sm btn-outline', more.link.label, more.link.href)),
       actions.length > 0 && el('div', 'p-row', ...actions.map(action => act(action, 'btn btn-sm btn-outline')))
     ];
   });
@@ -234,10 +273,10 @@ export function drawStockStatus(root, model, run) {
 // read() → { parsed, phase, captures (what the plan uses), activePage, … }; the rest of the model's
 // input lives here. When a run ends, `loadStock` brings its captures to the plan and the check is done.
 export function createStockStep({
-  host, read, dispatchFlow, redraw, loadStock = async () => {},
+  host, read, dispatchFlow, redraw, loadStock = async () => {}, topSellers = () => null, readTopSellers = async () => '',
   onProgress = listener => globalThis.chrome?.runtime?.onMessage?.addListener?.(listener)
 }) {
-  let run = null, runParsed = null, wantsListId = '', listCaptures = [], notice = '', manual = null, starting = false, sequence = 0, poll = null, refreshing = null, again = false, ending = false;
+  let run = null, runParsed = null, wantsListId = '', listCaptures = [], notice = '', manual = null, starting = false, reading = false, sequence = 0, poll = null, refreshing = null, again = false, ending = false;
   // A run this panel only follows is about the saved cart, which may load after it.
   const ofCart = parsed => run?.adopted === true || runParsed === parsed;
 
@@ -299,31 +338,33 @@ export function createStockStep({
     const known = new Set(captures.map(capture => nameKey(capture.sellerName)));
     // A finished run belongs to the cart it was started for.
     const shown = run && (run.active || ofCart(input.parsed)) ? run : null;
+    const all = [...captures, ...listCaptures.filter(capture => !known.has(nameKey(capture.sellerName)) && !capture.stale)];
     return stockStepModel({
-      ...input, ending, wantsListId, run: shown, notice, manual, editable, planNames: known,
-      captures: [...captures, ...listCaptures.filter(capture => !known.has(nameKey(capture.sellerName)) && !capture.stale)]
+      ...input, topSellers: topSellers(wantsListId, all), reading, ending, wantsListId, run: shown, notice, manual, editable, planNames: known,
+      captures: all
     });
   }
 
-  async function check() {
+  // more: also the sellers with the most cards of the list (moreSellers).
+  async function check(more = false) {
     if (starting || run?.active) return;
     starting = true; notice = ''; manual = null;
     try {
       await refresh();
       const page = await host.getActivePage();
-      const { plan, targets } = model(), before = read().phase;
+      const now = model(), before = read().phase, plan = more && now.more ? now.more.plan : now.plan, { targets } = plan;
       if (plan.wantsListId && plan.sellerCount && !targets.length) { if (before !== 'done') dispatchFlow({ type: 'finish-sync' }); return; }
       if (!isCardmarketUrl(page?.url)) { notice = 'Open any Cardmarket tab, then look for better offers.'; return; }
       if (!plan.canRun) { notice = plan.wantsListId ? 'No seller names to check.' : 'Read your wants list on the Cart screen first.'; return; }
       const runId = `stock-${Date.now()}-${++sequence}`;
       runParsed = read().parsed;
-      apply({ type: 'start', runId, tabId: page.tabId, wantsListId: plan.wantsListId, targets: plan.targets });
+      apply({ type: 'start', runId, tabId: page.tabId, wantsListId: plan.wantsListId, targets });
       dispatchFlow({ type: 'restart-sync' });
       redraw();
       const lost = () => ({ ok: false, error: sellerStockChannelError({ reached: run.reached, savedSellerCount: run.savedCount }) });
       let result;
       try {
-        result = await host.runSellerStockSync({ page, runId, targets: plan.targets, maxPages: plan.pageBudget });
+        result = await host.runSellerStockSync({ page, runId, targets, maxPages: plan.pageBudget });
         if (!result || result.code === 'no-script') result = lost();
       } catch { result = lost(); }
       if (run?.runId === runId) {
@@ -362,8 +403,18 @@ export function createStockStep({
     await refresh();
   }
 
+  async function readSellers() {
+    if (reading || run?.active) return;
+    reading = true; notice = ''; manual = null; redraw();
+    try {
+      notice = await readTopSellers(wantsListId);
+      if (!notice) announce(model().more?.text || 'Sellers read');
+    } catch (error) { notice = error.message; }
+    finally { reading = false; redraw(); }
+  }
+
   const actions = {
-    'check-stock': check, 'cancel-stock': cancel,
+    'check-stock': () => check(), 'check-more': () => check(true), 'read-sellers': readSellers, 'cancel-stock': cancel,
     'capture-full': () => capture('full'), 'capture-page': () => capture('page'),
     'finish-sync': () => dispatchFlow({ type: 'finish-sync' }), 'skip-sync': () => dispatchFlow({ type: 'skip-sync' })
   };

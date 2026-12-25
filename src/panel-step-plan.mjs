@@ -1,11 +1,11 @@
 // Plan screen of the side panel: the total, the seller check, every shipment with its shipping price,
 // and what the total includes. Before the check it shows the cart or Wizard result as it is.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { cartTotalNow } from './seller-cost.mjs?v=20261225z5';
-import { buyBlock } from './panel-plan-buy.mjs?v=20261225z5';
-import { drawStockStatus } from './panel-step-stock.mjs?v=20261225z5';
-import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225z5';
-import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225z5';
+import { cartTotalNow } from './seller-cost.mjs?v=20261225z6';
+import { buyBlock } from './panel-plan-buy.mjs?v=20261225z6';
+import { drawStockStatus } from './panel-step-stock.mjs?v=20261225z6';
+import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225z6';
+import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225z6';
 import { announceSummary } from './panel-a11y.mjs';
 
 const EPSILON = 0.005;
@@ -206,7 +206,7 @@ export function drawPlanStep(root, model, run) {
   mountView(dial, { rows, own }, () => [dialNode(rows, run), !rows.searching && proofNode(rows.proof), ownNode(own, run)]);
   status.hidden = !check;
   // Nothing to say before the check: no gap, but the live region stays in the page.
-  const quiet = check && !check.status && !check.alerts.length && !check.hints.length && !check.actions.length;
+  const quiet = check && !check.status && !check.alerts.length && !check.hints.length && !check.actions.length && !check.more;
   status.className = `p-reading${quiet ? ' quiet' : ''}`;
   if (check) drawStockStatus(status, check, run);
   mountView(body, shown, () => {

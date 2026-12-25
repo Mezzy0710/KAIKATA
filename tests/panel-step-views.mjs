@@ -3,19 +3,19 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225z5';
-import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225z5';
-import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225z5';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261225z6';
+import { buildDefaultDesiredQuantities, buildOfferGroups } from '../src/offer-groups.mjs?v=20261225z6';
+import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionChoice } from '../src/offer-demand-adapter.mjs?v=20261225z6';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
-import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225z5';
-import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225z5';
-import { cartStepModel, classifyCartRead, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225z5';
-import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225z5';
+import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225z6';
+import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225z6';
+import { cartStepModel, classifyCartRead, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225z6';
+import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225z6';
 import { __testing } from '../src/app.mjs';
-import { state, ui } from '../src/app-context.mjs?v=20261225z5';
+import { state, ui } from '../src/app-context.mjs?v=20261225z6';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225z5';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225z6';
 
 const { optimizeCart } = __testing;
 ui.render = () => {};
@@ -53,7 +53,7 @@ assert.deepEqual([cart.notice, cart.hint], [changed, false], 'a changed page is 
 
 const cartRead = cartStepModel({ parsed, activePage: page('other') });
 assert.deepEqual([cartRead.total, cartRead.label, cartRead.shipments], ['€336.53', 'your cart now', 10]);
-assert.deepEqual(cartRead.results, { text: 'Cart read', age: '', add: '', dropped: '' });
+assert.deepEqual(cartRead.results, { text: 'Cart read', age: '', add: '', tip: null, dropped: '' });
 assert.equal(cartRead.sellers.length, 10);
 assert.deepEqual([cartRead.sellers[4].name, cartRead.sellers[4].country, cartRead.sellers[4].total], ['Seller06', 'Italy', '€17.88']);
 assert.ok(cartRead.sellers.every(seller => seller.items.every(item => item.condition.length === 2)), 'conditions are the short codes of the pills');
@@ -230,6 +230,7 @@ assert.equal(wizardRead.total, panelMoney(wizardRead.sellers.reduce((sum, seller
   assert.equal(two.results.add, 'https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard');
   assert.equal(two.results.dropped, '');
   const stale = withList(listData, { wizardResults: [result(25, 'Other')] });
+  assert.deepEqual([two.results.tip, /other strategy/.test(stale.results.tip.text), stale.results.tip.href], [null, true, 'https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard/Results']);
   assert.deepEqual([stale.results.text, stale.results.dropped], ['1 Wizard result read', '1 result is over 24 hours old and no longer used.']);
   assert.equal(cartStepModel({ parsed, now: NOW, wizardResults: [result(1, 'Other')] }).results.add, '', 'a real cart takes no Wizard results');
 }

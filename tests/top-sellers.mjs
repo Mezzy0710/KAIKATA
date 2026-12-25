@@ -2,8 +2,8 @@
 // The table is a real one (24 Dec 2026, 20 sellers, a list of 29 cards), put into the December page.
 import assert from "node:assert/strict";
 import { capture, extension, LIST, listData, plain, read, suite } from "./helpers/december.mjs";
-import { emptyCaptures, mergeCapture, restoreCaptures } from "../src/page-captures.mjs?v=20261225z5";
-import { buildSellerStockPlan, suggestSellers } from "../src/seller-stock-sync.mjs?v=20261225z5";
+import { emptyCaptures, mergeCapture, restoreCaptures } from "../src/page-captures.mjs?v=20261225z6";
+import { buildSellerStockPlan, suggestSellers } from "../src/seller-stock-sync.mjs?v=20261225z6";
 
 const { test, finish } = suite("top-sellers");
 const page = await read("fixtures/pages-2026-12/wants-list.html");
@@ -63,8 +63,8 @@ await test("suggestions: most copies, then the cheapest parcel, without sellers 
 
 await test("they fit the existing check: one filtered stock page per seller, same page limit", () => {
   const plan = buildSellerStockPlan({ sellers: suggestSellers({ topSellers: { ...loaded, readAt: at(1) }, now }), wantsListId: LIST, now });
-  assert.equal(plan.targets.length, 5);
-  assert.equal(plan.pageBudget, 40);
+  assert.equal(plan.targets.length, 20);
+  assert.equal(plan.pageBudget, 100);
   assert.ok(plan.targets.every(({ url: target }) => target.includes(`idWantslist=${LIST}`)));
 });
 
