@@ -1,8 +1,8 @@
 // Scryfall reference price lookups and formatting.
-import { state } from "./app-context.mjs?v=20261225y4";
-import { getComparableDisplayName } from "./offer-groups.mjs?v=20261225y4";
-import { formatMoney } from "./parser.mjs?v=20261225y4";
-import { enrichCardWithReference } from "./price-verdict.mjs?v=20261225y4";
+import { state } from "./app-context.mjs?v=20261225z1";
+import { getComparableDisplayName } from "./offer-groups.mjs?v=20261225z1";
+import { formatMoney } from "./parser.mjs?v=20261225z1";
+import { enrichCardWithReference } from "./price-verdict.mjs?v=20261225z1";
 
 export function getReferenceData(cardName) {
   return state.priceReferences[normalizeReferenceKey(cardName)] || null;
@@ -22,29 +22,6 @@ export function formatReferenceMoney(price, currency = "EUR") {
   return currency === "EUR"
     ? formatMoney(price)
     : `${currency} ${Number(price).toFixed(2)}`;
-}
-
-export function referenceSourceIcon(referenceData) {
-  if (!referenceData || referenceData.error) {
-    return "";
-  }
-
-  return "";
-}
-
-export function referenceErrorLabel(reason) {
-  switch (reason) {
-    case "no_price_available":
-      return "Scryfall found the card but returned no market price.";
-    case "not_found":
-      return "Scryfall could not find this card name.";
-    case "timeout":
-      return "Scryfall lookup timed out.";
-    case "network_error":
-      return "Scryfall lookup failed because the network request did not complete.";
-    default:
-      return "Scryfall reference price is unavailable.";
-  }
 }
 
 export function enrichOfferWithReference(offer) {

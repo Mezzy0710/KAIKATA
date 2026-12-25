@@ -1,5 +1,7 @@
 # KAIKATA side panel: best-practice design spec
 
+> Replaced on 24 Dec 2026 by the three-step design in `three-step-panel/` (`spec.md` and its prototype). Kept for the reasoning behind tokens and tone.
+
 21 Dec 2026 · for Kevin, then Codex (C4/C9) · prototype: `ux/kaikata-side-panel-prototype.html` (open in a browser; the dark bar on top switches panel width and the simulated Cardmarket tab)
 
 ## 1. The decisions in one screen

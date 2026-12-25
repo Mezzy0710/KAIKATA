@@ -1,17 +1,17 @@
 // Review area: render, click/change handlers, and the seller breakdown it renders.
-import { elements, state, ui } from "./app-context.mjs?v=20261225y4";
-import { escapeHtml, escapeAttribute } from "./utils.mjs";
+import { elements, state, ui } from "./app-context.mjs?v=20261225z1";
+import { escapeHtml } from "./utils.mjs";
 import {
   candidateStatusTemplate,
   referenceStatusTemplate,
   desiredCardsTableTemplate,
   cardVariantHint,
   variantBodyTemplate
-} from "./view-review.mjs?v=20261225y4";
-import { runOptimizationPlaceholder, updateOptimizationPreview } from "./optimize-run.mjs?v=20261225y4";
-import { moneyInputValue, coerceItemField, coerceSellerField } from "./format.mjs?v=20261225y4";
-import { buildOfferGroups } from "./offer-groups.mjs?v=20261225y4";
-import { offerContext } from "./candidates-flow.mjs?v=20261225y4";
+} from "./view-review.mjs?v=20261225z1";
+import { runOptimizationPlaceholder, updateOptimizationPreview } from "./optimize-run.mjs?v=20261225z1";
+import { coerceItemField, coerceSellerField } from "./format.mjs?v=20261225z1";
+import { buildOfferGroups } from "./offer-groups.mjs?v=20261225z1";
+import { offerContext } from "./candidates-flow.mjs?v=20261225z1";
 
 export function renderDesiredCards(offerGroups) {
   elements.desiredCardsReview.innerHTML = "";
@@ -64,168 +64,6 @@ export function renderDesiredCards(offerGroups) {
       }
     });
   }
-}
-
-export function sellerSummaryTableTemplate(sellers) {
-  return `
-    <section class="panel review-table-panel">
-      <div class="panel-heading">
-        <h2>Seller Review Table</h2>
-        <span class="status-pill muted">Editable</span>
-      </div>
-      <div class="seller-summary-wrap">
-        <table class="seller-summary-table">
-          <thead>
-            <tr>
-              <th>Seller name</th>
-              <th>Inferred country</th>
-              <th>Shipping method</th>
-              <th>Tracked</th>
-              <th>Article value</th>
-              <th>Shipping cost</th>
-              <th>Trustee cost</th>
-              <th>Total</th>
-              <th>Ambiguity warning</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${sellers.map((seller, sellerIndex) => sellerSummaryRowTemplate(seller, sellerIndex)).join("")}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  `;
-}
-
-export function sellerSummaryRowTemplate(seller, sellerIndex) {
-  const inference = seller.countryInference || {};
-  const inferenceLabel = seller.countrySource === "explicit"
-    ? "Explicit country"
-    : inference.ambiguous
-      ? "Ambiguous shipping"
-      : inference.country
-        ? "Inferred country"
-        : "Country review";
-  const inferenceClass = inference.ambiguous || !seller.sellerCountry || seller.sellerCountry === "Unknown" ? "warning" : "good";
-  const warning = inference.ambiguous
-    ? "Multiple country matches"
-    : !seller.sellerCountry || seller.sellerCountry === "Unknown"
-      ? "Country unknown"
-      : "";
-
-  return `
-    <tr data-seller-index="${sellerIndex}">
-      <td>
-        <input data-field="sellerName" value="${escapeAttribute(seller.sellerName)}" aria-label="Seller name">
-        ${seller.sellerType ? `<span class="item-meta-badge">${escapeHtml(seller.sellerType)}</span>` : ""}
-      </td>
-      <td><span class="seller-field-label">${escapeHtml(seller.sellerCountry || "Unknown")}</span></td>
-      <td><span class="seller-field-label">${escapeHtml(seller.shippingMethod || "—")}</span></td>
-      <td><span class="seller-field-label">${escapeHtml(seller.trackingStatus || "unknown")}</span></td>
-      <td><input data-field="articleValue" value="${escapeAttribute(moneyInputValue(seller.articleValue))}" aria-label="Article value"></td>
-      <td><input data-field="shippingValue" value="${escapeAttribute(moneyInputValue(seller.shippingValue))}" aria-label="Shipping cost"></td>
-      <td><input data-field="trusteeValue" value="${escapeAttribute(moneyInputValue(seller.trusteeValue))}" aria-label="Trustee cost"></td>
-      <td><input data-field="total" value="${escapeAttribute(moneyInputValue(seller.total))}" aria-label="Total"></td>
-      <td><span class="status-pill ${inferenceClass}">${escapeHtml(warning || inferenceLabel)}</span></td>
-    </tr>
-  `;
-}
-
-export function sellerItemBreakdownTemplate(seller, sellerIndex) {
-  const inference = seller.countryInference || {};
-  const inferenceLabel = seller.countrySource === "explicit"
-    ? "Explicit country"
-    : inference.ambiguous
-      ? "Ambiguous shipping"
-      : inference.country
-        ? "Inferred country"
-        : "Country review";
-  const inferenceClass = inference.ambiguous || !seller.sellerCountry || seller.sellerCountry === "Unknown" ? "warning" : "good";
-
-  return `
-    <div class="seller-header">
-      <div class="seller-title">
-        <span class="eyebrow">Seller ${sellerIndex + 1}</span>
-        <h3>${escapeHtml(seller.sellerName)}</h3>
-      </div>
-      <div class="seller-chips">
-        <span class="status-pill ${inferenceClass}">${escapeHtml(inferenceLabel)}</span>
-        <span class="status-pill info">${escapeHtml(seller.trackingStatus || "unknown")}</span>
-        ${seller.sellerType ? `<span class="status-pill muted">${escapeHtml(seller.sellerType)}</span>` : ""}
-        <span class="status-pill muted">${seller.items.length} item(s)</span>
-      </div>
-    </div>
-    ${matchPanelTemplate(seller)}
-    <div class="table-toolbar">
-      <h3>Item Rows</h3>
-      <button class="ghost-button" type="button" data-action="add-item">Add Row</button>
-    </div>
-    <div class="item-table-wrap">
-      <table class="item-table">
-        <thead>
-          <tr>
-            <th>Card</th>
-            <th>Set</th>
-            <th>Rarity</th>
-            <th class="condition-cell">Condition</th>
-            <th class="qty-cell">Qty</th>
-            <th class="price-cell">Price</th>
-            <th>Seller</th>
-            <th>Raw</th>
-            <th class="actions-cell"></th>
-          </tr>
-        </thead>
-        <tbody>
-          ${seller.items.map((item, itemIndex) => itemRowTemplate(item, itemIndex, seller.sellerName)).join("")}
-        </tbody>
-      </table>
-    </div>
-    <pre class="raw-block ${state.showDebug ? "" : "hidden"}">${escapeHtml(seller.rawText)}</pre>
-  `;
-}
-
-export function matchPanelTemplate(seller) {
-  const matches = seller.countryInference?.matches || [];
-  if (!matches.length) {
-    return "";
-  }
-
-  return `
-    <div class="match-panel">
-      <h3>Shipping Matches</h3>
-      <div class="match-list">
-        ${matches.map((match) => `
-          <button class="match-button" type="button" data-action="apply-match" data-country="${escapeAttribute(match.country)}" data-method="${escapeAttribute(match.method)}">
-            ${escapeHtml(match.country)} / ${escapeHtml(match.method || "Method")} (${Math.round(match.score * 100)}%)
-          </button>
-        `).join("")}
-      </div>
-    </div>
-  `;
-}
-
-export function itemRowTemplate(item, itemIndex, sellerName) {
-  return `
-    <tr data-item-index="${itemIndex}">
-      <td>
-        <input data-item-field="cardName" value="${escapeAttribute(item.cardName)}" aria-label="Card name">
-        ${item.language ? `<span class="item-meta-badge lang-badge">${escapeHtml(item.language)}</span>` : ""}
-      </td>
-      <td>
-        <input data-item-field="setName" value="${escapeAttribute(item.setName || "")}" aria-label="Set">
-        ${item.collectorNumber ? `<span class="item-meta-badge coll-badge">${escapeHtml(item.collectorNumber)}</span>` : ""}
-      </td>
-      <td><input data-item-field="rarity" value="${escapeAttribute(item.rarity || "")}" aria-label="Rarity"></td>
-      <td class="condition-cell">
-        <span class="condition-label">${escapeHtml(item.condition || "Unknown")}</span>
-      </td>
-      <td class="qty-cell"><input data-item-field="quantity" type="number" min="1" step="1" value="${escapeAttribute(item.quantity)}" aria-label="Quantity"></td>
-      <td class="price-cell"><input data-item-field="price" value="${escapeAttribute(moneyInputValue(item.price))}" aria-label="Price"></td>
-      <td><input value="${escapeAttribute(sellerName || "")}" aria-label="Seller" disabled></td>
-      <td><input data-item-field="rawLine" value="${escapeAttribute(item.rawLine || "")}" aria-label="Raw row"></td>
-      <td class="actions-cell"><button class="icon-button" type="button" data-action="delete-item" title="Delete Row" aria-label="Delete Row">x</button></td>
-    </tr>
-  `;
 }
 
 export function handleReviewChange(event) {

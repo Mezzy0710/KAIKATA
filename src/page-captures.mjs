@@ -65,11 +65,6 @@ export function captureAge(capture, now = Date.now()) {
   return { text: age < 60000 ? 'Read just now' : age < 3600000 ? `Read ${Math.floor(age / 60000)} min ago` : `Read ${Math.floor(age / 3600000)} h ago`, stale: age >= CAPTURE_TTL_MS };
 }
 
-export function listLabel(entry) {
-  const count = entry.capture?.data.cardCount;
-  return `${entry.name} · ${Number.isInteger(count) ? `${count} cards` : 'count unknown'}${entry.capture ? '' : ' · not read yet'}`;
-}
-
 // Serialize writes so fast selection changes / simultaneous open tabs cannot overwrite one another.
 export function createCaptureStore(storage) {
   let state = emptyCaptures();

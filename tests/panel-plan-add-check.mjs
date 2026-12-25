@@ -2,16 +2,15 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { __testing } from "../src/app.mjs?v=20261225y4";
-import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225y4";
-import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261225y4";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225y4";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225y4";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225y4";
-import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225y4";
-import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261225y4";
-import { cartTotalNow } from "../src/seller-cost.mjs?v=20261225y4";
-import { stepSummary } from "../src/panel-steps.mjs?v=20261225y4";
+import { __testing } from "../src/app.mjs?v=20261225z1";
+import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261225z1";
+import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261225z1";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z1";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z1";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z1";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z1";
+import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261225z1";
+import { cartTotalNow } from "../src/seller-cost.mjs?v=20261225z1";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const { state, buildOfferGroups, optimizeCart, makeVariantKey, normalizeOfferKey } = __testing;
@@ -110,10 +109,9 @@ const kinds = (seller) => [...seller.planned, ...seller.others].map((one) => [on
   const done = planOf(cart, result, { confirmed: true });
   assert.equal(done.badge.text, "Estimate");
   assert.equal(done.primary.action, "open-cart");
-  // stepSummary and the confirmed plan carry the number on screen
+  // the confirmed plan carries the number on screen
   const confirmed = await buildConfirmedPlan(cart, result);
   assert.equal(`€${confirmed.totals.selectedTotal.toFixed(2)}`, model.total);
-  assert.ok(stepSummary("plan", { optimizationResult: result }).includes(model.total));
 }
 {
   // Fewer copies than the cart holds: kept and leaving copies of the same row add up.
@@ -210,7 +208,6 @@ for (const captures of [[], [cheap]]) {
   assert.equal(rowSum(model), cents(model.total), "the rows add up to the key number");
   const confirmed = await buildConfirmedPlan(wizard, result);
   assert.equal(`€${confirmed.totals.selectedTotal.toFixed(2)}`, model.total);
-  assert.ok(stepSummary("plan", { optimizationResult: result }).includes(model.total));
 }
 
 // ── copies the seller's newest page does not show ──────────────────────────────────────────

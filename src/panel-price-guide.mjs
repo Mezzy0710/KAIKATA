@@ -3,11 +3,11 @@
 import { createWatchlistStore } from './watchlist.mjs';
 import { hasCardNames } from './price-guide.mjs';
 import { createRawStorageAdapter, downloadPriceGuide } from './price-guide-loader.mjs';
-import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261225y4';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225y4';
-import { guideCards, guideDay, guideModel, lookupFor, printingIds, priceViewModel, hasFoil, watchFor } from './panel-price-model.mjs?v=20261225y4';
-import { buildPriceView } from './panel-price-view.mjs?v=20261225y4';
-import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261225y4';
+import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261225z1';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225z1';
+import { guideCards, guideDay, guideModel, lookupFor, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261225z1';
+import { buildPriceView } from './panel-price-view.mjs?v=20261225z1';
+import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261225z1';
 
 /**
  * openWatch(prefill, done): shows the watch form filled in; done() comes back here.

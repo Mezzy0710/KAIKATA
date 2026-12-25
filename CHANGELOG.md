@@ -3,6 +3,10 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.2.1
+
+- Cleanup inside: code and styles left over from the old six-step panel are removed. Nothing looks or works differently.
+
 ## 3.2.0
 
 - Price Guide: the third tile on Home opens it. Search any card, or pick one you watch or had in your last cart. A card shows its usual price, the lowest offer, whether that is low, normal or high for the last 90 days, the price line, what it cost a week, a month and three months ago, and all printings.

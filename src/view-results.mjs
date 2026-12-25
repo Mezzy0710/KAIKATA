@@ -1,24 +1,20 @@
 // Result templates: summary, recommendations, warnings, assignment, assumptions, dropped sellers, advanced details.
 import { escapeHtml, escapeAttribute } from "./utils.mjs";
-import { formatMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20261225y4";
-import { formatEstimatedMoney, offerSubtotal, countryFlag, countryOptions } from "./format.mjs?v=20261225y4";
-import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225y4";
-import { addOffersBySeller } from "./candidates.mjs?v=20261225y4";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225y4";
-import { enrichOfferWithReference } from "./reference-prices.mjs?v=20261225y4";
-import { hasHighPricedCards, generateHighPriceNote } from "./price-verdict.mjs?v=20261225y4";
-import { sellerPlanTemplate } from "./view-seller-plan.mjs?v=20261225y4";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225y4";
+import { formatMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20261225z1";
+import { formatEstimatedMoney, offerSubtotal, countryFlag } from "./format.mjs?v=20261225z1";
+import { SHIPPING_DATA_INCLUDES_CARDMARKET_FEE } from "./shipping.mjs?v=20261225z1";
+import { addOffersBySeller } from "./candidates.mjs?v=20261225z1";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225z1";
+import { enrichOfferWithReference } from "./reference-prices.mjs?v=20261225z1";
+import { hasHighPricedCards, generateHighPriceNote } from "./price-verdict.mjs?v=20261225z1";
+import { sellerPlanTemplate } from "./view-seller-plan.mjs?v=20261225z1";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225z1";
 import {
   emptyStateBlockTemplate,
-  ICON_CHART,
-  ICON_CART,
-  ICON_LIST,
-  ICON_INFO,
-  selectFieldTemplate
-} from "./view-helpers.mjs?v=20261225y4";
-import { cartRow } from "./plan-cuts.mjs?v=20261225y4";
-import { state } from "./app-context.mjs?v=20261225y4";
+  ICON_LIST
+} from "./view-helpers.mjs?v=20261225z1";
+import { cartRow } from "./plan-cuts.mjs?v=20261225z1";
+import { state } from "./app-context.mjs?v=20261225z1";
 
 export function offerMatrixTemplate(offerGroups) {
   return `
@@ -357,10 +353,6 @@ export function buildResultWarnings(result) {
   return entries;
 }
 
-export function sellerNameForCost(result, sellerCost) {
-  return result.usedSellers.find((entry) => entry.sellerIndex === sellerCost.sellerIndex)?.seller?.sellerName || `Seller ${sellerCost.sellerIndex + 1}`;
-}
-
 export function assignmentTableTemplate(result) {
   if (!result.selectedOffers.length) {
     return assignmentEmptyState();
@@ -438,35 +430,11 @@ export function assumptionsCardTemplate(result, sellerCost) {
   `;
 }
 
-export function summaryEmptyState() {
-  return emptyStateBlockTemplate({
-    icon: ICON_CHART,
-    title: "No buying plan yet",
-    body: "Paste your Cardmarket cart and build a buying plan to see the cleanest seller split."
-  });
-}
-
-export function recommendationsEmptyState() {
-  return emptyStateBlockTemplate({
-    icon: ICON_CART,
-    title: "No buying plan yet",
-    body: "Buy-from-these-sellers instructions will appear here after optimization."
-  });
-}
-
 export function assignmentEmptyState() {
   return emptyStateBlockTemplate({
     icon: ICON_LIST,
     title: "No assignments yet",
     body: "The chosen seller for each card will be listed here after optimization."
-  });
-}
-
-export function assumptionsEmptyState() {
-  return emptyStateBlockTemplate({
-    icon: ICON_INFO,
-    title: "No advanced details yet",
-    body: "Validation, shipping traces, and calculation notes will appear here after optimization."
   });
 }
 
@@ -553,38 +521,5 @@ export function shippingCorrectionsTemplate(corrections, ignored) {
       <summary>${applied.length} shipping price${applied.length === 1 ? "" : "s"} adjusted from your cart</summary>
       <ul class="section-description">${[...correctionItems, ...ignoredItems].join("")}</ul>
     </details>
-  `;
-}
-
-export function countryReviewTemplate(countryWarnings) {
-  return `
-    <div class="country-review-list">
-      ${countryWarnings.map(({ seller, sellerIndex }) => countryReviewRowTemplate(seller, sellerIndex)).join("")}
-    </div>
-  `;
-}
-
-export function countryReviewRowTemplate(seller, sellerIndex) {
-  const reason = seller.countryInference?.ambiguous ? "Ambiguous match" : "No confident match";
-
-  return `
-    <div class="country-review-row" data-seller-index="${sellerIndex}">
-      <div>
-        <strong>${escapeHtml(seller.sellerName)}</strong>
-        <span>${escapeHtml(reason)}</span>
-      </div>
-      <label>
-        <span>Country</span>
-        ${selectFieldTemplate("", "sellerCountry", seller.sellerCountry || "Unknown", countryOptions())}
-      </label>
-      <label>
-        <span>Shipping method</span>
-        <input data-field="shippingMethod" value="${escapeAttribute(seller.shippingMethod || "")}" aria-label="Shipping method for ${escapeAttribute(seller.sellerName)}">
-      </label>
-      <label>
-        <span>Tracked</span>
-        ${selectFieldTemplate("", "trackingStatus", seller.trackingStatus || "unknown", ["unknown", "tracked", "untracked"])}
-      </label>
-    </div>
   `;
 }

@@ -1,6 +1,6 @@
 // Panel shell rendering only. Flow data and navigation are supplied by the controller.
-import { STEP_COPY, describeStages, primaryAction, isPlanCurrent } from './panel-steps.mjs?v=20261225y4';
-import { svgIcon } from './panel-icons.mjs?v=20261225y4';
+import { STEP_COPY, describeStages, isPlanCurrent } from './panel-steps.mjs?v=20261225z1';
+import { svgIcon } from './panel-icons.mjs?v=20261225z1';
 const q = selector => document.querySelector(selector);
 function el(tag, className = '', text) {
   const node = document.createElement(tag); node.className = className;
@@ -59,14 +59,15 @@ function drawStages(stages, dispatchFlow) {
   });
 }
 
-export function drawActions(steps, view, activePage) {
+// Only Back and the way out of a finished step; the step views fill the button (panel-step-views.mjs).
+export function drawActions(steps, view) {
   const open = steps.find(step => step.open), current = steps.find(step => step.status === 'current');
   const reviewing = open.id !== current.id && !isEditableReopen(view);
-  const action = primaryAction(open.id, view, activePage);
   q('#panelActions').classList.remove('hidden');
   q('#panelBack').hidden = open.id === 'cart';
-  q('#panelPrimary').textContent = reviewing ? `Back to ${STEP_COPY[current.id].title}` : action.label;
-  q('#panelPrimary').disabled = !reviewing && action.disabled;
+  if (!reviewing) return;
+  q('#panelPrimary').textContent = `Back to ${STEP_COPY[current.id].title}`;
+  q('#panelPrimary').disabled = false;
 }
 
 let pendingClear = false;

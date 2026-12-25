@@ -1,5 +1,5 @@
 // Money, country and field formatting and coercion. Pure: no DOM, no state.
-import { formatMoney, parseMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20261225y4";
+import { formatMoney, parseMoney } from "./parser.mjs?v=20261225z1";
 
 export function formatExtractedAtClock(iso) {
   if (!iso || typeof iso !== "string") {
@@ -36,17 +36,6 @@ export function countryFlag(countryName) {
   return FLAGS[String(countryName || "").toLowerCase().trim()] ?? "";
 }
 
-export function formatSavings(value) {
-  const amount = Number(value || 0);
-  if (!Number.isFinite(amount)) {
-    return "Needs review";
-  }
-  if (Math.abs(amount) < 0.005) {
-    return "EUR 0.00";
-  }
-  return amount > 0 ? formatMoney(amount) : `+${formatMoney(Math.abs(amount))}`;
-}
-
 export function formatEstimatedMoney(value) {
   if (value === null || value === undefined || value === "") return "Needs review";
   return Number.isFinite(Number(value)) ? formatMoney(value) : "Needs review";
@@ -73,12 +62,4 @@ export function coerceItemField(field, value) {
     return /^\d+(?:\.\d+)?$/.test(normalized) ? Number(normalized) : null;
   }
   return value;
-}
-
-export function moneyInputValue(value) {
-  return value === null || value === undefined || Number.isNaN(Number(value)) ? "" : Number(value).toFixed(2);
-}
-
-export function countryOptions() {
-  return COUNTRY_OPTIONS;
 }

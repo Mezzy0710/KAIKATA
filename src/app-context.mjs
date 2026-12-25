@@ -1,5 +1,5 @@
 // Shared UI state: the one `state` object, the DOM `elements` map and the `ui` bus (ui.render is set by app.mjs, so modules never import the render function and the import graph stays acyclic).
-import { parseCart } from "./parser.mjs?v=20261225y4";
+import { parseCart } from "./parser.mjs?v=20261225z1";
 
 export const state = {
   shippingData: null,
@@ -49,7 +49,6 @@ export const elements = hasDom ? {
   panelBar: document.querySelector("#panelBar"),
   panelPageType: document.querySelector("#panelPageType"),
   panelMessage: document.querySelector("#panelMessage"),
-  panelReadCartButton: document.querySelector("#panelReadCartButton"),
   cartInput: document.querySelector("#cartInput"),
   parseButton: document.querySelector("#parseButton"),
   loadSampleButton: document.querySelector("#loadSampleButton"),

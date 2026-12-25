@@ -1,5 +1,5 @@
 // Demand model: cart sellers -> offer groups, variant keys, default quantities, review data.
-import { state } from "./app-context.mjs?v=20261225y4";
+import { state } from "./app-context.mjs?v=20261225z1";
 
 // The card name without a trailing "(...)" (a version "(V.n)" or an embedded set name).
 export function getComparableDisplayName(cardName) {
@@ -44,48 +44,6 @@ export function findSplitCardKeys(sellers) {
     });
   });
   return split;
-}
-
-export function toReviewData() {
-  const offerGroups = buildOfferGroups(state.parsed.sellers);
-  return {
-    rawText: state.parsed.rawText,
-    optimizationModel: {
-      requiredCards: offerGroups.map((group) => ({
-        cardName: group.cardName,
-        reviewQuantity: group.requiredQuantity,
-        offers: group.offers
-      })),
-      sellerFixedCosts: state.parsed.sellers.map((seller) => ({
-        sellerName: seller.sellerName,
-        sellerCountry: seller.sellerCountry,
-        shippingMethod: seller.shippingMethod,
-        tracked: seller.trackingStatus,
-        shippingValue: seller.shippingValue,
-        trusteeValue: seller.trusteeValue
-      }))
-    },
-    sellers: state.parsed.sellers.map((seller) => ({
-      sellerName: seller.sellerName,
-      shippingMethod: seller.shippingMethod,
-      trackingStatus: seller.trackingStatus,
-      sellerCountry: seller.sellerCountry,
-      articleValue: seller.articleValue,
-      shippingValue: seller.shippingValue,
-      trusteeValue: seller.trusteeValue,
-      total: seller.total,
-      items: seller.items.map((item) => ({
-        cardName: item.cardName,
-        setName: item.setName || "",
-        rarity: item.rarity || "",
-        condition: item.condition,
-        quantity: item.quantity,
-        price: item.price,
-        rawLine: item.rawLine
-      })),
-      rawText: seller.rawText
-    }))
-  };
 }
 
 export function buildOfferGroups(sellers) {

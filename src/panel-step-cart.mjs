@@ -1,31 +1,15 @@
 // Cart screen of the side panel: what it shows (pure model) and its DOM. It joins the cart or Wizard
 // result with its wants list (panel-step-lists.mjs). Reading and importing stay with the app's own
 // controls; see STEP_ACTIONS in panel-flow.mjs.
-import { parseExtractedCartPayload } from './importer.mjs?v=20261225y4';
-import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225y4';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225y4';
-import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225y4';
-import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225y4';
-import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225y4';
-import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225y4';
-import { conditionPill } from './panel-icons.mjs?v=20261225y4';
-import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225y4';
-
-let countryCodes = null;
-export function countryCode(name) {
-  if (!countryCodes) {
-    countryCodes = new Map([['czech republic', 'CZ']]);
-    const names = new Intl.DisplayNames(['en'], { type: 'region', fallback: 'none' });
-    for (let a = 65; a <= 90; a += 1) {
-      for (let b = 65; b <= 90; b += 1) {
-        const code = String.fromCharCode(a, b), label = names.of(code)?.toLowerCase();
-        // Skips retired codes: DD and UK resolve to DE and GB.
-        if (label && !countryCodes.has(label) && new Intl.Locale(`und-${code}`).region === code) countryCodes.set(label, code);
-      }
-    }
-  }
-  return countryCodes.get(String(name || '').trim().toLowerCase()) || '?';
-}
+import { parseExtractedCartPayload } from './importer.mjs?v=20261225z1';
+import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225z1';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225z1';
+import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225z1';
+import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225z1';
+import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225z1';
+import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225z1';
+import { conditionPill } from './panel-icons.mjs?v=20261225z1';
+import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z1';
 
 const CONDITION_CODES = { mint: 'MT', 'near mint': 'NM', excellent: 'EX', good: 'GD', 'light played': 'LP', played: 'PL', poor: 'PO' };
 export const conditionCode = item => item.conditionCode || CONDITION_CODES[String(item.condition || '').toLowerCase()] || item.condition;
