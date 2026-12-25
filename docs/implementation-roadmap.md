@@ -64,7 +64,7 @@ Checked against `main` at 3.2.0 (commit 804fe85) during the audit of roadmap ste
 10. A wants row without a usable quantity or printing took its card out of the plan and showed its price as a saving.
 
 **Open after the audit, each needs a decision before more is built on it:**
-- Cheapest plan: with several copies per card the search still misses plans (worst case found 16.75 € on 182.80 €), and the order of the sellers can change the total. An exact solver is the undecided alternative.
+- Cheapest plan: with several copies per card the search still misses plans (worst case found 16.75 € on 182.80 €), and the order of the sellers can change the total. An exact calculation now runs after the search and takes over when it finds a cheaper plan (`src/exact-plan.mjs`, version number open).
 - Shipping: when two sellers of one country show different prices for one method, the higher price is used for both, so a plan can come out dearer than the cart (0.61 € in the failing cart).
 - Trustee fee of an unchanged Wizard parcel is always estimated at 0.5 %, also for a tracked letter (1 %).
 - A stock offer without a product ID joins the last cart version of its card whatever its name (Swamp V.1 offer counted as V.3). Documented as intended; the audit shows the wrong plan it gives.

@@ -18,7 +18,7 @@ A client-side browser extension that optimizes Cardmarket shopping carts for the
 - Plan choices (`panel-plan-choices.mjs`): a saved shipment count that no plan reaches after a new reading is given up with a message; a message's Undo does nothing once the offers were read again (`run` in the snapshot).
 - Apply: cart rows of a confirmed plan carry `sellerDisplayName`; the next press is never a card to remove.
 - Fixtures `tests/fixtures/pages-2026-12-23/` (Wizard result and five seller pages, anonymized) with `tests/capture-2026-12-23.mjs`.
-Known and open: the cheapest plan is still missed on some orders with several copies per card (worst found 16.75 €); the full list is in the roadmap. Not tried on live Cardmarket: the whole three-step flow since 3.0.0.
+Known and open: the search alone still misses the cheapest plan on some orders with several copies per card (worst found 16.75 €; on about 2,400 invented orders of that kind the exact calculation below found the plans the search missed, about 1 %; this very order was not at hand); the full list is in the roadmap. Not tried on live Cardmarket: the whole three-step flow since 3.0.0.
 
 **3.0.0 three-step panel (being built, `docs/ux/three-step-panel/`: `README.md` has the order, `spec.md` the rules, one prompt per step):** steps 01 (frame), 02 (Cart), 03 (Plan with the seller check), 04 (choices) and 05 (Apply, pressed by hand) are done. Cart: `panel-step-cart.mjs` joins cart and wants list (`panel-step-lists.mjs` is its list part), `lists` is no longer a step, and `cartTotalNow` (`seller-cost.mjs`) is the one "now" (Wizard: estimated trustee fee). A want without a minimum condition can be given one (MT to PO); it is kept in `wantsApplied.overrides` as `choice:minCondition:EX` (`offer-demand-adapter.mjs`) and never replaces a condition read from the list. The user sees three steps (Cart, Plan, Apply). The steps are `cart`, `plan`, `apply` (`panel-steps.mjs`); old saves with `walk` or `verify` open Apply.
 Plan (step 03): `planStepModel` shows the cart as it is until the check is done or skipped (`checkPhase(flow)`: before / done / skipped), then the plan. `panel-plan-sellers.mjs` builds the seller rows (`{ buy, gone, rest }`; row totals add up to the key number, shipping is that of the planned cards). A saving that depends on `result.unshownCopies` is never green.
@@ -29,6 +29,11 @@ Choices (step 04): `panel-plan-choices.mjs` holds how many shipments and which o
 Known limits (Apply): when the last copy of an offer goes into the cart, its row leaves the seller's page and proves nothing, so the user presses "Check my cart" or goes on; not tried on live Cardmarket.
 Parts for the next steps: `src/panel-icons.mjs` (Lucide icons, condition pills, seller flags from `extension/app-assets/flags/`), and in `panel-view.mjs` `fold`, `keyNumber`, `rowMark`, `sellerRow`, `showToast(text, undo)`. Never use text symbols as icons. The Watchlist and New watch screens of step 07 are built (`panel-watchlist.mjs`); the rest of 07 (old sections, unused code, this file) is still open. The Home footer says "Never changes your cart"; change that with step 06, when KAIKATA first does.
 The panel is for the extension page only, always opens on Home, and Home reads "done" only from the Check screen (`planDone`), never from a confirmation. "Start over" appears once there is a cart or a stored plan and asks before it clears a confirmed plan.
+
+**Exact calculation (25 Dec 2026, version number open):** after the search, a solver looks for the cheapest plan and proves it. `vendor/highs/` is HiGHS as WebAssembly (npm `highs`, MIT, `README.md` there has the update steps); the manifest needs `'wasm-unsafe-eval'` in `extension_pages`, no permission. Pure `src/exact-model.mjs` turns an order into the solver's rows and reads every parcel cost out of `estimateSellerCost`, so there is no second price rule: a change of shipping or fees needs nothing here. `exact-plan.mjs` solves up to four shipment counts (20 s each, 60 s in all), and `optimizeCart(..., { picks })` prices the found picks as a full plan. If the app prices a parcel differently, the model is corrected up to three times, and such a plan is never called proven. `exact-runner.mjs` starts one `exact-worker.mjs` per calculation and ends it when its answer is no longer wanted. `panel-plan-choices.mjs` (`prove`, `outcomeOf`, `proof`) joins its plans with those of the search: a cheaper one takes over with the choices kept, a dearer or late one never does, and a confirmed plan is never replaced. The line under the shipment counts says "Checked: no cheaper plan with these offers" only for a proven plan.
+Limits: plans with missing copies or unknown shipping are not calculated; contradicting Wizard readings can cost the proof; "proven" means with the loaded offers and KAIKATA's own estimates of shipping and fees, to the cent; swap figures still come from the search. `plan-choices.mjs` results stay `proven: false`.
+Saving the panel state: `createSaver` (`store.mjs`) saves 400 ms after the first change. It must not wait for redraws to end, because a calculation keeps them coming.
+Tests: `exact-plan.mjs` (against every possible plan), `exact-plan-wizard.mjs` (`ORDER_RUNS`, `ORDER_SEED`), `panel-plan-exact.mjs`, shared setup in `tests/helpers/exact.mjs`.
 
 **Price history (3.1.0, 25 Dec 2026):** public price files (`PRICE_FILES_URL`, format in `src/price-files.mjs`) → `price-history-worker.mjs` runs `runPriceUpdate` (`price-history-store.mjs`) → IndexedDB `kaikata-prices`. Screens use only `src/price-history.mjs`: `historyFor(ids)` (last 120 days, euros, null = no price), `status()`, `update({ force })`, `open({ view, guide })`, `onChange`. It is the one thing that loads without a press: the first time when the Watchlist is open and card names are stored, then at most once an hour while today's file is not there; switch in `kaikataPriceFilesV1`. A whole month or day batch is one transaction.
 One price everywhere: if the newest public day is newer than the stored guide, `extension/worker.mjs` writes its prices into `kaikataPriceGuideV1` (`withPublicDay`), and the alerts check as after a refresh. Never read the guide again where it is in memory: it has 6 MB.
@@ -257,6 +262,9 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── plan-choices.mjs            # Cheapest plan per lower parcel count, and what switching one card costs (pure, optimizer injected)
 │   ├── plan-choice-engine.mjs      # The same calculation in small steps; starts the worker, or runs in the page
 │   ├── plan-choice-worker.mjs      # Worker entry of the engine
+│   ├── exact-model.mjs             # An order as a linear model for the solver, parcel costs from the app's own rule (pure)
+│   ├── exact-plan.mjs              # Solves the model per shipment count and prices the plans again (solver injected)
+│   ├── exact-worker.mjs, exact-runner.mjs  # One worker per exact calculation, ended when no longer wanted
 │   ├── panel-plan-choices.mjs      # Shipments, Swap, Keep and Undo of the Plan screen (state, no DOM)
 │   ├── card-check.mjs              # "Before you buy": cheaper allowed versions and announced new ones per plan card (pure)
 │   ├── upcoming-printings.mjs      # User-clicked Scryfall list of cards not out yet (storage/fetch injected)
@@ -326,6 +334,7 @@ The side-panel overhaul is planned in `docs/overhaul-backlog.md` (epics, phases,
 │   ├── scryfall.mjs                # Reference price lookups (external API)
 │   └── price-verdict.mjs           # Price comparison logic
 │
+├── vendor/highs/                   # The solver (WebAssembly, MIT), copied to app/vendor/ by the packaging
 ├── extension/                      # Browser extension (extracts from Cardmarket, marks cart rows)
 │   ├── cartforge-matching.js       # Pure row ↔ plan matching, loaded before content-script.js
 │   ├── cartforge-wants-parser.js   # Pure wants-page parser + sequential page walker
@@ -413,6 +422,9 @@ node tests/page-health.mjs
 node tests/panel-host.mjs
 node tests/panel-steps.mjs
 node tests/plan-choices.mjs
+node tests/exact-plan.mjs
+node tests/exact-plan-wizard.mjs
+node tests/panel-plan-exact.mjs
 node tests/panel-plan-choices.mjs
 node tests/panel-plan-swaps.mjs
 node tests/panel-plan-reload.mjs

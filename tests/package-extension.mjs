@@ -58,7 +58,8 @@ try {
     "app/sample-cart-mobile.txt",
     "app/src/app.mjs",
     "app/src/host.mjs",
-    "app/src/watchlist-ui.mjs"
+    "app/src/watchlist-ui.mjs",
+    "app/src/exact-worker.mjs", "app/vendor/highs/highs.mjs", "app/vendor/highs/highs.wasm", "app/vendor/highs/LICENSE"
   ]) {
     assert.ok(files.has(required), `${required} is packaged`);
   }

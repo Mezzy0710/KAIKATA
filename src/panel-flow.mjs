@@ -3,7 +3,7 @@
 import { state, elements, ui } from "./app-context.mjs?v=20261225z1";
 import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225z1";
 import { initPanelCaptures } from "./panel-captures.mjs?v=20261225z1";
-import { createStore } from "./store.mjs?v=20261225z1";
+import { createSaver, createStore } from "./store.mjs?v=20261225z1";
 import { detectPageType } from "./page-type.mjs?v=20261225z1";
 import { setMessage } from "./view-helpers.mjs?v=20261225z1";
 import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225z1";
@@ -251,7 +251,7 @@ const PLAN_KEYS = [CONFIRMED_PLAN_KEY, ADD_PROGRESS_KEY, CHECK_PROGRESS_KEY];
 
 let store = null;
 let persistEnabled = false;
-let persistTimer = null;
+const saver = createSaver(() => persistPanelState(), PERSIST_DELAY_MS);
 let lastSavedSignature = "";
 
 // Step flow (UI only; see src/panel-steps.mjs).
@@ -660,7 +660,7 @@ export function buildPanelSnapshot() {
 
 // Now, and an error is the caller's: for what must be stored before the next step.
 async function savePanelState() {
-  clearTimeout(persistTimer);
+  saver.cancel();
   const snapshot = buildPanelSnapshot();
   await store.savePanelState(snapshot);
   lastSavedSignature = JSON.stringify(snapshot);
@@ -668,8 +668,7 @@ async function savePanelState() {
 
 export function schedulePanelPersist() {
   if (!store || !persistEnabled) return;
-  clearTimeout(persistTimer);
-  persistTimer = setTimeout(persistPanelState, PERSIST_DELAY_MS);
+  saver.soon();
 }
 
 async function persistPanelState() {

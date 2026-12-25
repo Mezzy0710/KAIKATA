@@ -96,6 +96,11 @@ export async function packageExtension({ root = DEFAULT_ROOT, outDir = path.join
     await mkdir(path.dirname(path.join(appDir, "src", file)), { recursive: true });
     await cp(path.join(root, "src", file), path.join(appDir, "src", file));
   }
+  // The solver of src/exact-worker.mjs, unchanged from npm (vendor/highs/README.md).
+  for (const file of await listFiles(path.join(root, "vendor"))) {
+    await mkdir(path.dirname(path.join(appDir, "vendor", file)), { recursive: true });
+    await cp(path.join(root, "vendor", file), path.join(appDir, "vendor", file));
+  }
   const indexPath = path.join(appDir, "index.html");
   const packagedIndex = transformIndexHtml(await readFile(indexPath, "utf8"));
   await writeFile(indexPath, packagedIndex);

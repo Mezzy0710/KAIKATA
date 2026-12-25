@@ -181,3 +181,13 @@ export function createStore({ storage, now = () => Date.now() }) {
   }
   return { init, loadPanelState, savePanelState, clearPanelState, loadTheme, saveTheme };
 }
+
+// Saves `delay` ms after the first change, with everything that came until then. Later changes do not start
+// the wait again: while a calculation keeps redrawing the panel, a closed panel would lose what was done.
+export function createSaver(save, delay, { set = setTimeout, clear = clearTimeout } = {}) {
+  let timer = null;
+  return {
+    soon() { timer ??= set(() => { timer = null; save(); }, delay); },
+    cancel() { if (timer !== null) clear(timer); timer = null; }
+  };
+}

@@ -119,7 +119,7 @@ export function planStepModel({ parsed, result, outcomes = [], check = null, cou
     missing: result.insufficientGroups.map(group => `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`),
     unshown, unresolved: result.unresolvedSellers?.length || 0,
     sellers: planSellers({ result, outcomes, check: check?.phase === 'skipped' ? null : check, countries, wizard, choices }),
-    dial: { rows: choices?.rows || [], searching: Boolean(choices?.searching && !choices.waiting && !result.partialPlan) }, own: choices?.own || null,
+    dial: { rows: choices?.rows || [], searching: Boolean(choices?.searching && !choices.waiting && !result.partialPlan), proof: result.partialPlan || choices?.waiting || !choices?.proof ? '' : proofText(choices) }, own: choices?.own || null,
     costs: [
       ['Cards', panelMoney(result.cardTotal)], ['Shipping', panelMoney(result.shippingTotal)],
       [`Trustee fees${costs.some(({ cost }) => feeEstimated(cost)) ? ', estimated' : ''}`, panelMoney(result.trusteeTotal)], ['Plan', panelMoney(result.selectedTotal)],
@@ -170,6 +170,10 @@ function dialNode({ rows, searching }, run) {
   return node;
 }
 
+// What the exact calculation (exact-plan.mjs) says about the plan on screen.
+const proofText = ({ proof, limit }) => (proof === 'checking' ? 'Checking whether a cheaper plan exists…' : `Checked: no cheaper plan with ${limit === null ? 'these offers' : count(limit, 'shipment')}`);
+const proofNode = text => text && el('p', 'p-hint p-proof', icon(text.startsWith('Checking') ? 'loader' : 'check'), text);
+
 const ownNode = (own, run) => own && el('div', 'p-own', icon('hand'), el('span', '', `${count(own.count, 'choice')} of yours${own.above ? `, ${own.above}` : ''}`),
   button('link-btn', own.count > 1 ? 'Undo all' : 'Undo it', () => run('undo-swaps'), 'undo-swaps'));
 
@@ -181,7 +185,7 @@ export function drawPlanStep(root, model, run) {
     containers.set(root, parts);
     root.replaceChildren(parts.top, parts.dial, parts.status, parts.body);
   }
-  const { top, dial, status, body } = containers.get(root), { check, primary, dial: rows = { rows: [], searching: false }, own = null, ...shown } = model;
+  const { top, dial, status, body } = containers.get(root), { check, primary, dial: rows = { rows: [], searching: false, proof: '' }, own = null, ...shown } = model;
   const { total, label, saving, badge, shipments, shipmentsLabel: side, totalNote } = shown;
   mountView(top, { total, label, saving, badge, shipments, side, totalNote }, () => {
     const tone = { good: 'p-save', warn: 'p-doubt' }[saving.tone] || 'p-plain', estimate = badgeNode(badge);
@@ -191,8 +195,8 @@ export function drawPlanStep(root, model, run) {
       sideLabel: [side.text, side.fewer && el('strong', 'p-save', side.fewer)].filter(Boolean)
     }), totalNote && el('p', 'p-hint', totalNote)];
   });
-  dial.hidden = !rows.rows.length && !rows.searching && !own;
-  mountView(dial, { rows, own }, () => [dialNode(rows, run), ownNode(own, run)]);
+  dial.hidden = !rows.rows.length && !rows.searching && !rows.proof && !own;
+  mountView(dial, { rows, own }, () => [dialNode(rows, run), !rows.searching && proofNode(rows.proof), ownNode(own, run)]);
   status.hidden = !check;
   // Nothing to say before the check: no gap, but the live region stays in the page.
   const quiet = check && !check.status && !check.alerts.length && !check.hints.length && !check.actions.length;
