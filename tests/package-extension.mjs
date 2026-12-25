@@ -56,7 +56,8 @@ try {
     "app/shipping_data.json",
     "app/src/app.mjs",
     "app/src/host.mjs",
-    "app/src/panel-flow.mjs"
+    "app/src/panel-flow.mjs",
+    "app/src/exact-worker.mjs", "app/vendor/highs/highs.mjs", "app/vendor/highs/highs.wasm", "app/vendor/highs/LICENSE"
   ]) {
     assert.ok(files.has(required), `${required} is packaged`);
   }

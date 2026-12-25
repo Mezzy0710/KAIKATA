@@ -11,6 +11,7 @@ import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=202612
 import { normalizeSellerName } from './candidates.mjs?v=20261225z2';
 import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225z2';
 import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225z2';
+import { createExactRunner } from './exact-runner.mjs?v=20261225z2';
 import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225z2';
 import { svgIcon } from './panel-icons.mjs?v=20261225z2';
 import { button, el } from './panel-view.mjs?v=20261225z2';
@@ -33,7 +34,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
       fixed: confirming || context().planCurrent, ready: context().stockLoaded, open: planOpen
     }),
     adopt: result => { state.optimizationResult = finishPlan(result); return state.optimizationResult; },
-    release: () => controls.release(), createRunner: createChoiceRunner, input: planChoicesInput, changed: quietRedraw, toast
+    release: () => controls.release(), createRunner: createChoiceRunner, input: planChoicesInput, changed: quietRedraw, toast, exact: createExactRunner()
   });
   const buy = createBuyCheck({ host, redraw: quietRedraw, guide: () => context().guide });
   let buyShown = null;

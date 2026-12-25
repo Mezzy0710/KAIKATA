@@ -1098,6 +1098,7 @@ body.surface-panel .p-dial button:not([aria-pressed="true"]):hover{background:va
 body.surface-panel .p-dial button:focus-visible{outline-offset:-3px}
 body.surface-panel .p-dial [aria-pressed="true"]{background:color-mix(in srgb,var(--primary) 10%,var(--card));box-shadow:inset 0 0 0 2px var(--primary);color:var(--foreground)}
 body.surface-panel .p-dial b{display:flex;align-items:center;gap:4px;font-size:var(--text-lg);font-weight:600;line-height:1.3;color:var(--foreground)}
+body.surface-panel .p-proof{display:flex;align-items:center;justify-content:center;gap:6px;margin:0}
 body.surface-panel .p-dial-wait{display:flex;align-items:center;justify-content:center;gap:8px;min-height:56px;margin:0;border:1px dashed var(--input);border-radius:var(--radius);font-size:var(--text-sm);color:var(--muted-foreground)}
 body.surface-panel .p-own{display:flex;align-items:center;gap:8px;min-height:24px;font-size:var(--text-sm)}
 body.surface-panel #stepFlow .p-own .link-btn{flex:none;margin-left:auto;color:var(--foreground)}

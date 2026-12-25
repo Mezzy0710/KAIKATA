@@ -1,6 +1,6 @@
 // The user's choices on the Plan screen without a panel: the September and December carts, the state
 // of panel-plan-choices.mjs and its engine, whose messages wait until a test lets them run.
-import { currentPlanChoices, currentRunPlan, finishPlan, runPlanOptimization } from "../../src/candidates-flow.mjs?v=20261225z2";
+import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, runPlanOptimization } from "../../src/candidates-flow.mjs?v=20261225z2";
 import { host } from "../../src/host.mjs?v=20261225z2";
 import { parseExtractedCartPayload } from "../../src/importer.mjs?v=20261225z2";
 import { createPlanChoicesPanel } from "../../src/panel-plan-choices.mjs?v=20261225z2";
@@ -12,7 +12,7 @@ host.surface = "panel";
 
 // The panel around the choices: what panel-step-views.mjs does, without a screen. Messages of the
 // engine wait in `queue`, so a test decides how far a calculation gets.
-export function panel({ fixed = false, saved = null, ready = true } = {}) {
+export function panel({ fixed = false, saved = null, ready = true, exact = null } = {}) {
   const queue = [], self = { toasts: [], undo: null, fixed, ready, open: true, asked: 0, allow: true, sent: [] };
   state.optimizationResult = runPlanOptimization();
   state.optimizationStale = false;
@@ -24,7 +24,7 @@ export function panel({ fixed = false, saved = null, ready = true } = {}) {
       const engine = createChoiceEngine({ createChoices: (input) => input.choices, post: onMessage, schedule: (step) => queue.push(step), slice: 0 });
       return { local: true, send: (message) => { self.sent.push(message.type); engine.receive(message); } };
     },
-    changed: () => choices.sync(), toast: (text, undo) => { self.toasts.push(text); self.undo = undo; }
+    changed: () => choices.sync(), toast: (text, undo) => { self.toasts.push(text); self.undo = undo; }, exact, input: planChoicesInput
   });
   if (saved) choices.restore(JSON.parse(JSON.stringify(saved)));
   choices.sync();

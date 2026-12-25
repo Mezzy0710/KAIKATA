@@ -267,7 +267,7 @@ export function isEquivalentObservedShipment(seller, offers) {
 
 // "same": exactly the observed articles and copies, at any price. "removed": only fewer of them.
 // "changed": anything else (added, swapped, or not provably the same articles).
-function observedShipmentChange(seller, offers) {
+export function observedShipmentChange(seller, offers) {
   const items = Array.isArray(seller?.items) ? seller.items : [];
   if (!items.length || !Array.isArray(offers) || !offers.length) return "changed";
   const byIndex = new Map();

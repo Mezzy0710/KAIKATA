@@ -6,7 +6,7 @@
 // seller and article, so a reload or newly read stock keeps them, and one whose offer is gone is
 // dropped and named. The plan on screen always keeps the choices: until a search has ended it is the
 // one from before, a plan of the very same offers, or the result of the swap itself.
-import { listingKey } from './plan-choices.mjs?v=20261225z2';
+import { listingKey, withExactPlans } from './plan-choices.mjs?v=20261225z2';
 import { normalizeSellerName } from './candidates.mjs?v=20261225z2';
 import { panelMoney } from './panel-view.mjs?v=20261225z2';
 
@@ -28,17 +28,28 @@ export function changeText(before, after) {
 // screen, whether it is confirmed (then nothing replaces it by itself), whether the stock is loaded, whether Plan is on screen.
 // adopt(result): shows a plan and returns it. release(): asks before a confirmed plan is changed.
 // createRunner(onMessage, onError): { send, local }; input(): what a worker needs for a run.
-export function createPlanChoicesPanel({ read, adopt, release = async () => true, createRunner, input, changed, toast }) {
+// exact: createExactRunner() of exact-runner.mjs, which looks for cheaper plans than the search found and proves the cheapest.
+export function createPlanChoicesPanel({ read, adopt, release = async () => true, createRunner, input, changed, toast, exact = null }) {
   let level = null; // at most this many shipments, null = the cheapest plan
   let swaps = new Map(); // demand → { card, seller, article, parcels, lock }. parcels: shipments the swap needs above `level`
   let listings = null; // the offers of a plan that is not the optimizer's own, to show it again after a new run
   let choices = null, run = 0, runner = null, base = null, shown = null;
   let outcomes = new Map(), figures = new Map(), asked = '', askedFigures = '', pressed = null, notice = null, opened = new Set();
+  let solved = new Map(); // choices → { rows: [{ result, proven, atMost }], tried: Set of limits } of the exact calculation
+  let solving = null; // the choices and limit it works on now
   let cardsOf = { result: null, cards: [] }, held = false;
 
   const locks = () => [...swaps.values()].map(swap => swap.lock);
   const keyNow = () => [...swaps.values()].map(({ card, seller, article }) => JSON.stringify([card, seller, article])).sort().join();
   const limit = () => level === null ? null : Math.max(level, ...[...swaps.values()].map(swap => swap.parcels || 0));
+  // A plan of the exact calculation counts for a limit between its own number of shipments and the one it was looked for with.
+  const covers = ({ result, atMost }, most) => Boolean(result) && parcelsOf(result) <= (most ?? Infinity) && (most ?? Infinity) <= (atMost ?? Infinity);
+  // What the search found, with the plans of the exact calculation. Before the search has ended only a proven plan counts.
+  function outcomeOf(key) {
+    const rows = solved.get(key)?.rows || [], outcome = outcomes.get(key);
+    if (!outcome && !rows.some(row => row.proven && covers(row, limit()))) return undefined;
+    return withExactPlans(outcome, rows.flatMap(({ result }) => result || []));
+  }
   const fits = () => shown.key === keyNow() && (limit() === null || parcelsOf(shown.result) <= limit());
   const cards = () => {
     if (cardsOf.result !== shown.result) cardsOf = { result: shown.result, cards: choices.cards(shown.result) };
@@ -57,6 +68,7 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     ({ choices, base } = now);
     runner ??= createRunner(receive, () => { runner = null; choices = null; changed(); });
     run += 1;
+    stopExact(); solved = new Map();
     outcomes = new Map(); asked = askedFigures = ''; pressed = notice = null;
     cardsOf = { result: null, cards: [] };
     const known = new Map(), rows = new Map();
@@ -86,13 +98,13 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     const now = read();
     held = false;
     if (!now.choices || !now.base) {
-      if (choices) { choices = null; runner?.send({ type: 'stop' }); }
+      if (choices) { choices = null; stopExact(); runner?.send({ type: 'stop' }); }
       return;
     }
     held = !now.ready && Boolean(swaps.size || level !== null || listings);
     if (held) return;
     if (now.choices !== choices || now.result !== shown.view) begin(now);
-    const outcome = outcomes.get(keyNow());
+    const outcome = outcomeOf(keyNow());
     if (outcome?.state === 'unavailable' && swaps.size && !fits()) { // choices that exclude each other
       const [demand] = [...swaps].at(-1);
       swaps.delete(demand);
@@ -128,6 +140,7 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
       // The plan on screen keeps these choices or more of them: a bound for the search.
       send({ type: 'search', searches: searches.map(id => ({ id, locks: id ? locks() : [], known: [shown.result] })) });
     }
+    prove();
     if (!open || !fits()) return;
     const about = `${key} ${limit()} ${shown.result.selectedTotal} ${listings}`;
     if (figures.about !== about) { figures = new Map(); figures.about = about; askedFigures = ''; }
@@ -140,6 +153,29 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     const rest = list.filter(({ seller }) => !opened.has(seller)).sort((a, b) => used.has(a.offer.sellerIndex) - used.has(b.offer.sellerIndex));
     send({ type: 'figures', id: about, from: shown.result, locks: locks(), maxParcels: limit() ?? Infinity, urgent: first.length,
       list: [...first, ...rest].map(({ id, card, offer }) => ({ key: id, card: { demandIndex: card.demandIndex, wanted: card.wanted }, other: { offer } })) });
+  }
+
+  // The exact calculation, one at a time: for the choices on screen, then for the plan without them, which they are compared with.
+  function prove() {
+    if (!exact?.available() || base.partialPlan || base.totalIncomplete) return;
+    const most = limit(), open = key => !solved.get(key)?.tried.has(most);
+    const key = [keyNow(), ''].find(open);
+    if (key === undefined || (solving && solving.key === key && solving.most === most)) return;
+    const job = solving = { key, most }, own = key === keyNow();
+    if (!solved.has(key)) solved.set(key, { rows: [], tried: new Set() });
+    const entry = solved.get(key);
+    exact.start({
+      input: input(), job: { locks: key ? locks() : [], start: own && fits() ? shown.result.allocations : null, atMost: most, rows: MAX_ROWS },
+      onRow: row => { if (solving !== job) return; entry.rows.push(row); changed(); },
+      onEnd: () => { if (solving !== job) return; solving = null; entry.tried.add(most); changed(); }
+    });
+  }
+  function stopExact() { solving = null; exact?.stop(); }
+  // 'proven': no plan with these offers, choices and at most this many shipments is cheaper. 'checking': being looked at.
+  function proof() {
+    const own = solved.get(keyNow());
+    if (own?.rows.some(row => row.proven && covers(row, limit()) && shown.result.selectedTotal <= row.result.selectedTotal + EPSILON)) return 'proven';
+    return solving?.key === keyNow() ? 'checking' : null;
   }
 
   const offers = () => cards().flatMap(card => card.others.map(({ offer }) => ({ id: `${card.demandIndex}|${listingKey(offer)}`, card, offer, seller: normalizeSellerName(offer.sellerName) })));
@@ -186,7 +222,7 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
       lock: { card: { demandIndex: card.demandIndex, wanted: card.wanted }, other: { offer } } });
     show(effect.result);
     // An earlier search with the same choices counts only if it found something as cheap.
-    const plans = outcomes.get(keyNow())?.plans;
+    const plans = outcomeOf(keyNow())?.plans;
     if (plans && !(plans.length && pick(plans).total <= effect.total + EPSILON)) outcomes.delete(keyNow());
   }
   function restore(before) {
@@ -200,7 +236,7 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
   function view() {
     if (held) return { waiting: true, searching: false, rows: [], own: null, offers: [], chosen: [] };
     if (!choices || !shown) return null;
-    const outcome = outcomes.get(keyNow()), plain = outcomes.get('');
+    const outcome = outcomeOf(keyNow()), plain = outcomeOf('');
     const at = plans => pick(plans), found = fits() && outcome?.plans.length ? outcome.plans : [];
     const mine = found.findIndex(plan => plan.parcels === parcelsOf(shown.result) && same(plan.total, shown.result.selectedTotal));
     const lowest = Math.min(base.selectedTotal, ...(plain?.plans.slice(0, 1) || []).map(plan => plan.total), ...found.slice(0, 1).map(plan => plan.total));
@@ -209,7 +245,7 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     const compared = level === null ? lowest : plain?.plans.length ? at(plain.plans).total : null;
     const above = compared === null ? 0 : shown.result.selectedTotal - compared;
     return {
-      waiting: !fits(), searching: !outcome && parcelsOf(shown.result) > 1,
+      waiting: !fits(), searching: !outcome && parcelsOf(shown.result) > 1, proof: fits() ? proof() : null, limit: limit(),
       rows: rows.length > 1 ? rows.map(({ parcels, extra, selected }) => ({ parcels, selected, text: extra ? signedMoney(extra) : 'cheapest' })) : [],
       own: swaps.size ? { count: swaps.size, above: above > EPSILON ? `${panelMoney(above)} above the cheapest${level === null ? '' : ` with ${shipments(parcelsOf(shown.result))}`}` : '' } : null,
       // Offers beside the plan, and the chosen ones in it.
@@ -223,7 +259,7 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     sync, view,
     swap: id => act(() => swap(id)),
     choose: parcels => act(() => {
-      const plans = outcomes.get(keyNow())?.plans || [];
+      const plans = outcomeOf(keyNow())?.plans || [];
       if (!plans.some(plan => plan.parcels === parcels)) return;
       noteChange();
       level = plans[0].parcels === parcels ? null : parcels;
@@ -236,7 +272,7 @@ export function createPlanChoicesPanel({ read, adopt, release = async () => true
     setOpened(names) { opened = new Set(names.map(normalizeSellerName)); if (choices) sync(); },
     // A plan with these choices is still being looked for, or the stock is not back yet.
     pending: () => held || Boolean(choices && shown && !fits()),
-    clear() { level = null; swaps = new Map(); listings = null; choices = null; notice = pressed = null; runner?.send({ type: 'stop' }); },
+    clear() { level = null; swaps = new Map(); listings = null; choices = null; notice = pressed = null; stopExact(); runner?.send({ type: 'stop' }); },
     saved: () => (swaps.size || level !== null || listings
       ? { parcels: level, swaps: [...swaps.values()].map(({ card, seller, article, parcels }) => ({ card, seller, article, parcels: parcels || 0 })), plan: listings } : null),
     restore(data) {

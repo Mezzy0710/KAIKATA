@@ -10,6 +10,9 @@ assert.ok(
 
 assert.ok(manifest.permissions.includes("unlimitedStorage"), "Chrome never clears the price history or today's prices to win space.");
 
+assert.equal(manifest.content_security_policy.extension_pages, "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+  "Chrome's default rules plus WebAssembly for the solver, nothing else: no eval and no remote code.");
+
 const cartScript = manifest.content_scripts.find((entry) =>
   Array.isArray(entry.js) && entry.js.includes("content-script.js")
 );
