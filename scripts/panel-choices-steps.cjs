@@ -32,7 +32,7 @@ module.exports = async function choiceSteps({ panel, openPanel, waitOpen, check,
   };
   // By its key: the exact calculation still puts in figures, and each of them draws the rows again.
   const pressSwap = ({ key }) => view.locator(`[data-key="${key}"]`).click();
-  const proven = () => view.getByText('Checked: no cheaper plan with these offers').waitFor({ timeout: 30000 });
+  const proven = () => view.getByText(/^Checked: no cheaper plan/).waitFor({ timeout: 30000 });
   // After the plan the solver works out the swap figures, for at most a minute; then its worker is gone.
   const oneWorker = async () => { for (let left = 150; left && panel.workers().length !== 1; left -= 1) await panel.waitForTimeout(500); return panel.workers().length; };
 
@@ -42,6 +42,7 @@ module.exports = async function choiceSteps({ panel, openPanel, waitOpen, check,
   await waitOpen('plan');
   await panel.click('#panelSkip');
   await view.locator('.p-dial').waitFor({ timeout: 30000 });
+  await view.locator('.p-dial button').nth(2).waitFor({ timeout: 30000 }); // the rows come one by one
   check('price against shipments: the three plans of the September cart', JSON.stringify(await dial()) === '["13 cheapest *","12 +€3.00","11 +€24.24"]', JSON.stringify(await dial()));
   check('the search runs beside the panel', panel.workers().length >= 1, String(panel.workers().length));
   check('the figures are read out in words, never as "the best"', await view.locator('.p-dial button').nth(1).getAttribute('aria-label') === '12 shipments, €3.00 more than the cheapest found' && !/\bbest\b/i.test(await view.innerText()));
