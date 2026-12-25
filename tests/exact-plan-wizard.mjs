@@ -2,12 +2,12 @@
 // read at different times, new prices, seller stock. Every answer is compared with every possible plan.
 // ORDER_RUNS=1000 ORDER_SEED=2 for a longer run.
 import assert from "node:assert/strict";
-import { planChoicesInput, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225z7";
-import { planProblem } from "../src/cart-optimizer.mjs?v=20261225z7";
-import { exactRows } from "../src/exact-plan.mjs?v=20261225z7";
-import { host } from "../src/host.mjs?v=20261225z7";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z7";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z7";
+import { planChoicesInput, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225m5";
+import { planProblem } from "../src/cart-optimizer.mjs?v=20261225m5";
+import { exactRows } from "../src/exact-plan.mjs?v=20261225m5";
+import { host } from "../src/host.mjs?v=20261225m5";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225m5";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225m5";
 import { LIST, round, start, state } from "./helpers/december.mjs";
 import { everyPlan, highs, lowestOf, random } from "./helpers/exact.mjs";
 

@@ -7,13 +7,13 @@
 // ORDER_RUNS=2000 for a longer run, ORDER_SEED for another one.
 import assert from "node:assert/strict";
 import { LIST, round, start, state, optimizeCart } from "./helpers/december.mjs";
-import { offerContext, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225z7";
-import { host } from "../src/host.mjs?v=20261225z7";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z7";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225z7";
-import { rememberResult } from "../src/page-captures.mjs?v=20261225z7";
-import { withEstimatedTrustee } from "../src/seller-cost.mjs?v=20261225z7";
-import { baseResult } from "../src/wizard-results.mjs?v=20261225z7";
+import { offerContext, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225m5";
+import { host } from "../src/host.mjs?v=20261225m5";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225m5";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261225m5";
+import { rememberResult } from "../src/page-captures.mjs?v=20261225m5";
+import { withEstimatedTrustee } from "../src/seller-cost.mjs?v=20261225m5";
+import { baseResult } from "../src/wizard-results.mjs?v=20261225m5";
 
 host.surface = "panel"; // totals with estimated trustee fees
 console.info = () => {};

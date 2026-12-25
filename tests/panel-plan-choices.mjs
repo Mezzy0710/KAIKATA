@@ -1,10 +1,10 @@
 // The user's choices on the Plan screen (src/panel-plan-choices.mjs) with their engine: price against
 // shipments, a new run, a confirmed plan, the worker, and what the screen shows of it.
 import assert from "node:assert/strict";
-import { currentPlanChoices, currentRunPlan, stockOutcomes } from "../src/candidates-flow.mjs?v=20261225z7";
-import { MAX_ROWS, changeText, createPlanChoicesPanel, signedMoney } from "../src/panel-plan-choices.mjs?v=20261225z7";
-import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225z7";
-import { createChoiceEngine, createChoiceRunner } from "../src/plan-choice-engine.mjs?v=20261225z7";
+import { currentPlanChoices, currentRunPlan, stockOutcomes } from "../src/candidates-flow.mjs?v=20261225m5";
+import { MAX_ROWS, changeText, createPlanChoicesPanel, signedMoney } from "../src/panel-plan-choices.mjs?v=20261225m5";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261225m5";
+import { createChoiceEngine, createChoiceRunner } from "../src/plan-choice-engine.mjs?v=20261225m5";
 import { round, state, suite, wizardResult, capture, stockRow } from "./helpers/december.mjs";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { decemberCart, copies, panel, ready, rowsOf, september, stocked, total } from "./helpers/plan-choices.mjs";

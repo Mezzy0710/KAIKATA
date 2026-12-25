@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { createExtensionHost, FIND_OFFER_MESSAGE } from "../src/host.mjs?v=20261225z7";
+import { createExtensionHost, FIND_OFFER_MESSAGE } from "../src/host.mjs?v=20261225m5";
 import { fakeDom } from "./helpers/page-dom.mjs";
-import { createOfferSearch } from "../src/offer-search.mjs?v=20261225z7";
+import { createOfferSearch } from "../src/offer-search.mjs?v=20261225m5";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const manifest = JSON.parse(await read("extension/manifest.json"));
