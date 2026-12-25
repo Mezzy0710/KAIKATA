@@ -234,11 +234,11 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await panel.click('#panelPrimary');
     await primaryIs(panel, 'Look for better offers');
     const plan = panel.locator('#panelPlanView');
-    assert.match(await text(plan), /^€336[.]28 10 your Wizard result shipments Your 10 shipments/);
+    assert.match(await text(plan), /^€336[.]28 your Wizard result 10 shipments Your 10 shipments/);
     await panel.click('#panelPrimary');
     await panel.waitForFunction(() => { const node = document.querySelector('#panelPrimary'); return node.textContent === 'Use this plan' && !node.disabled; }, null, { timeout: 90000 });
     const planText = await text(plan);
-    assert.match(planText, /^€\d+\.\d\d \d+ €\d+\.\d\d saved estimate/);
+    assert.match(planText, /^€\d+\.\d\d €\d+\.\d\d saved estimate \d+ shipments/);
     assert.match(planText, /All 10 sellers read/);
     const inPlan = await checkCameras(panel, '#panelPlanView');
     assert(inPlan >= 14, `cameras in Plan: ${inPlan}`); // every offer, also the ones read from seller pages
@@ -271,7 +271,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await primaryIs(panel, 'Check my cart'); // the Wizard result is in front
     await activate(panel, LIST);
     await primaryIs(panel, 'Open the Wizard result');
-    assert.match(await text(apply), /^\d+ 0 cards to add in your cart Untick 2 cards in the Wizard result first\..*Unchanged from your Wizard result.*New in your plan from the seller.*Seller01 0 of 2/);
+    assert.match(await text(apply), /^\d+ cards to add 0 in your cart Untick 2 cards in the Wizard result first\..*Unchanged from your Wizard result.*New in your plan from the seller.*Seller01 0 of 2/);
     await shots(panel, 'step-3-apply-wizard');
     const market = () => context.pages().filter(one => one.url().startsWith(ORIGIN)).length, tabsBefore = market();
     const [own] = await Promise.all([context.waitForEvent('page'), panel.click('#panelPrimary')]);
@@ -286,7 +286,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await panel.click('#panelPrimary');
     await follow(panel, /ShoppingCart$/);
     await apply.locator('.s-row', { hasText: 'Wizard result' }).locator('.delta-add').waitFor();
-    assert.match(await text(apply), /^2 \d+ cards to add in your cart/);
+    assert.match(await text(apply), /^2 cards to add \d+ in your cart/);
     console.log('✓ the Wizard result reached the cart, two new cards are left');
 
     // The first new card: the filtered page, Cardmarket's own button, and the list follows.
@@ -327,7 +327,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     assert.notEqual(confirmed.optimizationSessionId, first);
     assert.equal(addsOf(confirmed), '555');
     assert.equal((await stored('cartforgeAddProgressV1')).quantities['555'], 1, 'the new plan knows what was added');
-    assert.match(await text(again), /^1 \d+ card to add in your cart/, 'only the card that was unticked before');
+    assert.match(await text(again), /^1 card to add \d+ in your cart/, 'only the card that was unticked before');
     await shots(panel, 'step-3-apply-new-plan');
     console.log('✓ a sold card: everything in the cart stays, the open card is planned again, also after a reload');
 
@@ -375,7 +375,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await again.getByText('Your cart matches the plan').waitFor();
     await primaryIs(panel, 'Check out on Cardmarket');
     assert.equal(await panel.locator('#panelPrimaryNote').innerText(), 'You pay there, not here');
-    assert.match(await text(again), /€\d+\.\d\d \d+ €\d+\.\d\d saved estimate/);
+    assert.match(await text(again), /€\d+\.\d\d €\d+\.\d\d saved estimate/);
     await shots(panel, 'step-3-apply-done-wizard');
     await panel.click('#panelPrimary');
     await follow(panel, /ShoppingCart$/);
