@@ -1,6 +1,6 @@
 // Random seller stock on the December cart and Wizard result: rules that hold for every plan.
 import assert from "node:assert/strict";
-import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261225z5";
+import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261225z6";
 import { capture, copiesOf, itemsOf, listData, plain, round, SOURCES, state, stockRow, suite, withStock } from "./helpers/december.mjs";
 
 const { test, finish } = suite("stock-property");

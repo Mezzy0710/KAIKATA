@@ -1,10 +1,10 @@
 // The one form the Plan step shows from here: a seller whose country or shipping price is missing.
-import { state, elements, ui } from "./app-context.mjs?v=20261225z5";
+import { state, elements, ui } from "./app-context.mjs?v=20261225z6";
 import { escapeHtml, escapeAttribute } from "./utils.mjs";
-import { formatMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20261225z5";
-import { offerSubtotal } from "./format.mjs?v=20261225z5";
-import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225z5";
-import { runPlanOptimization, candidateCaptureForSeller } from "./candidates-flow.mjs?v=20261225z5";
+import { formatMoney, COUNTRY_OPTIONS } from "./parser.mjs?v=20261225z6";
+import { offerSubtotal } from "./format.mjs?v=20261225z6";
+import { groupSelectedOffersBySeller } from "./optimizer-search.mjs?v=20261225z6";
+import { runPlanOptimization, candidateCaptureForSeller } from "./candidates-flow.mjs?v=20261225z6";
 
 export function drawUnresolved() {
   const box = elements.optimizationOutput;

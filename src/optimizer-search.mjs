@@ -16,10 +16,11 @@
 //
 // `improveSelection` itself stays cost-model free. Below it, the scoring and assignment glue
 // (moved out of app.mjs, S1.2) wires it to `seller-cost.mjs`.
-import { createSellerCostCache } from "./optimizer-score-cache.mjs?v=20261225z5";
-import { estimateSellerCost } from "./seller-cost.mjs?v=20261225z5";
-import { refineSelection } from "./optimizer-refine.mjs?v=20261225z5";
-import { improveSmallCartSelection } from "./optimizer-small-cart.mjs?v=20261225z5";
+import { createSellerCostCache } from "./optimizer-score-cache.mjs?v=20261225z6";
+import { estimateSellerCost } from "./seller-cost.mjs?v=20261225z6";
+import { refineSelection } from "./optimizer-refine.mjs?v=20261225z6";
+import { limitExcess } from "./product-limit.mjs?v=20261225z6";
+import { improveSmallCartSelection } from "./optimizer-small-cart.mjs?v=20261225z6";
 
 const IMPROVEMENT_EPSILON = 0.005;
 
@@ -527,7 +528,8 @@ export function scoreSelection(selection, sellers, shippingRecords, estimateCost
   const fixedTotal = sellerCosts.reduce((sum, cost) => sum + cost.totalCost, 0);
   const shippingTotal = sellerCosts.reduce((sum, cost) => sum + (Number.isFinite(cost.shippingValue) ? cost.shippingValue : 0), 0);
   const trusteeTotal = sellerCosts.reduce((sum, cost) => sum + (Number.isFinite(cost.trusteeFeeValue) ? cost.trusteeFeeValue : 0), 0);
-  const unresolvedCount = sellerCosts.filter((cost) => !Number.isFinite(cost.totalCost)).length;
+  // Copies above Cardmarket's limit for one product weigh like sellers with unknown shipping: first of all they have to go.
+  const unresolvedCount = sellerCosts.filter((cost) => !Number.isFinite(cost.totalCost)).length + limitExcess(validSelection);
   const resolvedFixedTotal = sellerCosts.reduce((sum, cost) => sum + (Number.isFinite(cost.totalCost) ? cost.totalCost : 0), 0);
 
   return {

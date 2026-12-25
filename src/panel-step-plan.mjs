@@ -1,11 +1,11 @@
 // Plan screen of the side panel: the total, the seller check, every shipment with its shipping price,
 // and what the total includes. Before the check it shows the cart or Wizard result as it is.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { cartTotalNow } from './seller-cost.mjs?v=20261225z5';
-import { buyBlock } from './panel-plan-buy.mjs?v=20261225z5';
-import { drawStockStatus } from './panel-step-stock.mjs?v=20261225z5';
-import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225z5';
-import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225z5';
+import { cartTotalNow } from './seller-cost.mjs?v=20261225z6';
+import { buyBlock } from './panel-plan-buy.mjs?v=20261225z6';
+import { drawStockStatus } from './panel-step-stock.mjs?v=20261225z6';
+import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225z6';
+import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225z6';
 import { announceSummary } from './panel-a11y.mjs';
 
 const EPSILON = 0.005;
@@ -117,7 +117,8 @@ export function planStepModel({ parsed, result, outcomes = [], check = null, cou
     ...common, mode: 'plan', total: panelMoney(result.selectedTotal), badge, label: '', saving: review ? { text: '', tone: '' } : savingOf(result, unshown),
     shipments: result.usedSellers.length, shipmentsLabel: shipmentsLabel(result.usedSellers.length, now),
     totalNote: result.partialPlan ? 'Only the copies found so far.' : result.shippingIncomplete ? 'Without the unknown shipping.' : '',
-    missing: result.insufficientGroups.map(group => group.missingFromResult && !group.allocatedQuantity ? `${group.displayCardName}: not in your Wizard result (${count(group.desiredQuantity, 'copy', 'copies')} wanted)` : `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`),
+    missing: result.insufficientGroups.map(group => group.missingFromResult && !group.allocatedQuantity ? `${group.displayCardName}: not in your Wizard result (${count(group.desiredQuantity, 'copy', 'copies')} wanted)` : `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`)
+      .concat(result.overLimit ? ['Cardmarket takes at most 8 copies of one printing from different sellers. More of it has to come from one seller.'] : []),
     unshown, unresolved: result.unresolvedSellers?.length || 0,
     sellers: planSellers({ result, outcomes, check: check?.phase === 'skipped' ? null : check, countries, wizard, choices, notes: buy?.notes }),
     buy,

@@ -9,8 +9,9 @@
 //
 //   x  copies of a listing for a demand        u  the seller is used       y  the one cell that applies
 //   q, v  copies and value of the parcel in that cell       t  trustee fee, rounded up to the cent
-import { calculateTrusteeFee } from "./shipping.mjs?v=20261225z5";
-import { estimateSellerCost, observedShipmentChange, observedShippingOf, splitWizardCharge } from "./seller-cost.mjs?v=20261225z5";
+import { COPIES_FROM_SEVERAL_SELLERS } from "./product-limit.mjs?v=20261225z6";
+import { calculateTrusteeFee } from "./shipping.mjs?v=20261225z6";
+import { estimateSellerCost, observedShipmentChange, observedShippingOf, splitWizardCharge } from "./seller-cost.mjs?v=20261225z6";
 
 const VALUE_LIMITS = ["max_value_eur", "maxValueEur", "max_value", "maxValue", "max_order_value", "maxOrderValue"];
 const TRUSTEE_FROM = 2500;
@@ -49,6 +50,7 @@ export function buildExactModel({ sellers, demands, eligibleByDemand, recordsByS
   for (const [sellerIndex, own] of Map.groupBy(listings.values(), (listing) => listing.sellerIndex)) {
     parcels.push(addSeller(model, { seller: sellers[sellerIndex], sellerIndex, own, records: recordsBySellerIndex, copies }));
   }
+  const limits = [...Map.groupBy([...listings.values()].filter(({ offer }) => offer.limitedProduct), ({ offer }) => offer.limitedProduct).values()].map((own) => addProductLimit(model, own, copies));
   const limitRow = model.row(-Infinity, Infinity, parcels.map(({ used }) => [used, 1]));
   return {
     data: model.data(), limitRow,
@@ -72,7 +74,29 @@ export function buildExactModel({ sellers, demands, eligibleByDemand, recordsByS
         if (column === undefined) return null;
         values[column] += quantity;
       }
-      return parcels.every((parcel) => parcel.fill(values)) ? values : null;
+      return parcels.every((parcel) => parcel.fill(values)) && limits.every((limit) => limit.fill(values)) ? values : null;
+    }
+  };
+}
+
+// At most 8 copies of a product, or all of them from one seller: `only` = this seller is that one.
+function addProductLimit(model, listings, copies) {
+  const sellers = [...Map.groupBy(listings, (listing) => listing.sellerIndex).values()].map((own) => {
+    const columns = own.flatMap((listing) => listing.columns.map(({ column }) => column));
+    return { columns, most: Math.min(copies, sum(own, (listing) => listing.capacity)), only: model.column({ upper: 1, whole: true }) };
+  });
+  model.row(-Infinity, 1, sellers.map(({ only }) => [only, 1]));
+  model.row(-Infinity, COPIES_FROM_SEVERAL_SELLERS, sellers.flatMap(({ columns, only, most }) => [...columns.map((column) => [column, 1]), [only, -Math.max(0, most - COPIES_FROM_SEVERAL_SELLERS)]]));
+  for (const seller of sellers) {
+    model.row(-Infinity, seller.most, [...seller.columns.map((column) => [column, 1]), ...sellers.filter((other) => other !== seller).map(({ only }) => [only, seller.most])]);
+  }
+  return {
+    fill(values) {
+      const taken = sellers.map(({ columns }) => sum(columns, (column) => values[column]));
+      if (sum(taken, (quantity) => quantity) <= COPIES_FROM_SEVERAL_SELLERS) return true;
+      const used = sellers.filter((_, index) => taken[index]);
+      if (used.length === 1) values[used[0].only] = 1;
+      return used.length === 1;
     }
   };
 }
