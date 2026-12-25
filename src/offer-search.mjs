@@ -1,8 +1,8 @@
 // "Show" on a card of the Apply screen: opens the seller's page filtered for that card in KAIKATA's one tab,
 // asks the page for the article, and opens the page once more with the name alone before an offer counts as
 // gone. It adds nothing itself: `found` names the tab, for the user's press or KAIKATA's (cart-press.mjs).
-import { conditionRank } from './offer-check.mjs?v=20261225m8';
-import { sellerPageAddresses } from './seller-page-address.mjs?v=20261225m8';
+import { conditionRank } from './offer-check.mjs?v=20261225n1';
+import { sellerPageAddresses } from './seller-page-address.mjs?v=20261225n1';
 
 const EPSILON = 0.005;
 

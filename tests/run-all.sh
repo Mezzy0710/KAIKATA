@@ -30,6 +30,7 @@ done
 # Test files to run
 TEST_FILES=(
   "tests/app-split.mjs"
+  "tests/panel-price-facts.mjs"
   "tests/candidate-impact.mjs"
   "tests/cost-baselines.mjs"
   "tests/demand-model.mjs"

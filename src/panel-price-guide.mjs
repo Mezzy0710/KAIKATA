@@ -4,20 +4,28 @@ import { createWatchlistStore } from './watchlist.mjs';
 import { hasCardNames } from './price-guide.mjs';
 import { createGuideStore } from './guide-store.mjs';
 import { downloadPriceGuide } from './price-guide-loader.mjs';
-import { heading3, alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261225m8';
+import { heading3, alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261225n1';
 import { announce, announceTyped, focusHeading } from './panel-a11y.mjs';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225m8';
-import { guideCards, guideDay, guideModel, lookupFor, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261225m8';
-import { buildPriceView } from './panel-price-view.mjs?v=20261225m8';
-import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261225m8';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225n1';
+import { guideCards, guideDay, guideModel, lookupFor, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261225n1';
+import { priceFacts } from './panel-price-facts.mjs?v=20261225n1';
+import { downloadUpcomingPrintings, UPCOMING_STORAGE_KEY } from './upcoming-printings.mjs';
+import { buildPriceView } from './panel-price-view.mjs?v=20261225n1';
+import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261225n1';
 
 /**
  * openWatch(prefill, done): shows the watch form filled in; done() comes back here.
  * leave(): the price view was opened elsewhere, give that screen back.
+ * shippingRecords(): the shipping table, for what a copy costs delivered.
  */
-export function initPriceGuide({ host, view, toast, prices, pictures, setNames = () => null, cartNames = () => [], openWatch, leave, show }) {
+export function initPriceGuide({ host, view, toast, prices, pictures, setNames = () => null, cartNames = () => [], shippingRecords = () => null, openWatch, leave, show }) {
   const data = { guide: null, entries: [], history: null, error: '', loading: false, query: '' };
   let found = null; // cards of the current search, null without one
+  const news = { upcoming: null, loading: false, error: '' }; // announced cards, shared with the Plan screen
+  const newsStorage = {
+    get: async key => (await host.storage.get(key))?.[key] ?? null,
+    set: (key, value) => host.storage.set({ [key]: value })
+  };
   let screen = 'guide', card = null, origin = null, allPrintings = false, whyOpen = false, guideScroll = 0, historyKey = '', token = 0, visible = false;
 
   const title = el('h2', 'step-title', 'Price Guide');
@@ -69,7 +77,22 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     await load(); draw();
   }
 
+  async function readNews() {
+    try { news.upcoming = await newsStorage.get(UPCOMING_STORAGE_KEY); } catch { return; }
+    draw();
+  }
+  // Only from its button: one general question, no card is named.
+  async function checkNews() {
+    if (news.loading) return;
+    news.loading = true; news.error = ''; draw(); announce('Checking for new versions');
+    const result = await downloadUpcomingPrintings({ storage: newsStorage });
+    news.loading = false;
+    if (result.ok) { news.upcoming = result.upcoming; announce('New versions checked'); } else news.error = result.error;
+    draw();
+  }
+
   function act(action, value) {
+    if (action === 'news') { checkNews(); return; }
     if (action === 'history') { prices.update({ force: true }); return; }
     if (action === 'more') allPrintings = !allPrintings;
     if (action === 'why') whyOpen = !whyOpen;
@@ -93,10 +116,15 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   }
 
   function priceModelNow() {
-    return priceViewModel({
+    const model = priceViewModel({
       guide: data.guide, metacardId: card.metacardId, name: card.name, scope: card.scope, opened: card.opened, finish: card.finish,
       history: data.history, status: prices.status(), entries: data.entries, setNames: setNames()
     });
+    model.facts = priceFacts({
+      guide: data.guide, model, setNames: setNames(), shippingRecords: shippingRecords(),
+      upcoming: news.upcoming, loading: news.loading, error: news.error
+    });
+    return model;
   }
 
   // A card from the lists, the search or a watch; `from` is where Back returns to.
@@ -107,7 +135,8 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     screen = 'price'; origin = from; allPrintings = false; whyOpen = false; data.history = null; historyKey = '';
     visible = true;
     show();
-    load(); draw();
+    news.error = '';
+    load(); draw(); readNews();
     win()?.scrollTo(0, 0);
     focusHeading(title);
     prices.open({ view: true, guide: data.guide });
