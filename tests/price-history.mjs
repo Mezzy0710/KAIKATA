@@ -270,6 +270,6 @@ function chromeStorage(memory = {}) {
   assert.deepEqual([closed.status().state, closed.status().problem], ["failed", "storage"]);
   await closed.open({ view: true, guide });
   await closed.update({ force: true });
-  assert.deepEqual(await closed.historyFor([7]), { days: [], cards: {} }, "everything else keeps working");
+  assert.deepEqual(await closed.historyFor([7]), { days: [], cards: {}, jumps: null }, "everything else keeps working");
 }
 console.log("✓ price history: load, update, breaks, stored guide, alerts, when it loads");
