@@ -3,11 +3,11 @@
 import assert from "node:assert/strict";
 import { SOURCES, plain, round, state, suite } from "./helpers/december.mjs";
 import { copies, panel, ready, stocked, total } from "./helpers/plan-choices.mjs";
-import { currentPlanChoices, lastInputs, planChoicesInput, planHold, setPlanHold } from "../src/candidates-flow.mjs?v=20261225p";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225p";
-import { offerId } from "../src/panel-plan-choices.mjs?v=20261225p";
-import { buildHold, carryProgress, planBase } from "../src/plan-hold.mjs?v=20261225p";
-import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261225p";
+import { currentPlanChoices, lastInputs, planChoicesInput, planHold, setPlanHold } from "../src/candidates-flow.mjs?v=20261225x";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225x";
+import { offerId } from "../src/panel-plan-choices.mjs?v=20261225x";
+import { buildHold, carryProgress, planBase } from "../src/plan-hold.mjs?v=20261225x";
+import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261225x";
 
 const { test, finish } = suite("plan-hold-choices");
 const RUNS = Number(process.env.CHOICE_RUNS) || 14;

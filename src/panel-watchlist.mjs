@@ -2,16 +2,16 @@
 // watchlist, alert and price-guide modules; this file only shows them.
 import { createWatchlistStore } from './watchlist.mjs';
 import { alertText } from './watchlist-alerts.mjs';
-import { parseCents } from './watchlist-ui.mjs?v=20261225p';
+import { parseCents } from './watchlist-ui.mjs?v=20261225x';
 import { createPriceGuideLookup } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
-import { dataAge } from './panel-home.mjs?v=20261225p';
-import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225p';
+import { dataAge } from './panel-home.mjs?v=20261225x';
+import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225x';
 import { initShockEmails } from './panel-shock-emails.mjs';
-import { conditionPill } from './panel-icons.mjs?v=20261225p';
-import { productPageAddress } from './seller-page-address.mjs?v=20261225p';
+import { conditionPill } from './panel-icons.mjs?v=20261225x';
+import { productPageAddress } from './seller-page-address.mjs?v=20261225x';
 import { editionName, isPlayableVersion } from './edition-names.mjs';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225p';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225x';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.
 const CONDITIONS = ['M', 'NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, `${code === 'M' ? 'MT' : code} · ${conditionText(code)}`]).concat([['PO', 'PO · Poor or better']]);

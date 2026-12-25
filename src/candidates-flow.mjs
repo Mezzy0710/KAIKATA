@@ -1,17 +1,17 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261225p";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225p";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225p";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225p";
-import { preferenceFilter } from "./demand-fill.mjs?v=20261225p";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261225p";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261225p";
-import { isBetterScore } from "./optimizer-search.mjs?v=20261225p";
-import { host } from "./host.mjs?v=20261225p";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261225p";
-import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225p";
-import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225p";
-import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225p";
+import { state, ui } from "./app-context.mjs?v=20261225x";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225x";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225x";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225x";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261225x";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261225x";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261225x";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261225x";
+import { host } from "./host.mjs?v=20261225x";
+import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261225x";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225x";
+import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261225x";
+import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225x";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Always false in the app tab. Returns whether it changed.
