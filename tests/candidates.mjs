@@ -179,18 +179,6 @@ const inCart = matchingSandbox.CartforgeMatching.matchRowsToPlan(
 assert.equal(inCart[0].status, "keep");
 assert.equal(inCart[0].planRow.decision, "add");
 
-// --- Result templates.
-const summaryHtml = __testing.resultSummaryTemplate(scenarioC.result);
-assert.ok(summaryHtml.includes("5 articles to add from 1 seller"));
-assert.ok(!__testing.resultSummaryTemplate(baseline.result).includes("to add from"));
-const freshEntry = scenarioC.result.usedSellers.find(({ seller }) => seller.sellerName === "FreshSeller");
-const freshOffers = scenarioC.result.selectedOffers.filter((offer) => offer.sellerIndex === freshEntry.sellerIndex);
-const cardHtml = __testing.sellerPlanTemplate(freshEntry.seller, freshEntry.sellerIndex, 1, freshOffers, freshCost);
-assert.ok(cardHtml.includes("Add to cart"));
-assert.ok(cardHtml.includes("https://www.cardmarket.com/en/Magic/Users/FreshSeller/Offers/Singles?idWantslist=25431729"));
-assert.ok(cardHtml.includes("1× Food Chain · Commander Masters · Near Mint · EUR 9.00"));
-assert.ok(!cardHtml.includes("Remove from this seller"), "A seller not in the cart has nothing to cut.");
-
 // --- 4. Performance: real cart + 3 synthetic sellers × 220 captured offers.
 const cartCardNames = [...new Set(freshCart().sellers.flatMap((seller) => seller.items.map((item) => item.cardName)))];
 function syntheticSeller(name, country, seed) {

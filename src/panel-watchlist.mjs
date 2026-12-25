@@ -5,15 +5,15 @@ import { alertText } from './watchlist-alerts.mjs';
 import { hasCardNames } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { createdAtMs } from './price-files.mjs';
-import { dataAge } from './panel-home.mjs?v=20261225z1';
-import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225z1';
+import { dataAge } from './panel-home.mjs?v=20261225z2';
+import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225z2';
 import { initShockEmails } from './panel-shock-emails.mjs';
-import { conditionPill } from './panel-icons.mjs?v=20261225z1';
-import { productPageAddress } from './seller-page-address.mjs?v=20261225z1';
+import { conditionPill } from './panel-icons.mjs?v=20261225z2';
+import { productPageAddress } from './seller-page-address.mjs?v=20261225z2';
 import { editionName } from './edition-names.mjs';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225z1';
-import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261225z1';
-import { chartNode } from './panel-price-view.mjs?v=20261225z1';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225z2';
+import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261225z2';
+import { chartNode } from './panel-price-view.mjs?v=20261225z2';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.
 const CONDITIONS = ['M', 'NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, `${code === 'M' ? 'MT' : code} · ${conditionText(code)}`]).concat([['PO', 'PO · Poor or better']]);

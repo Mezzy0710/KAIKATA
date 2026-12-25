@@ -3,6 +3,12 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.3.0
+
+- "Transfer to KAIKATA" on the cart page and "Watch with KAIKATA" on product and wants pages now open the side panel. A watch opens filled in, with the card and printing.
+- The older Import, Review, Optimize page in a browser tab is gone. A confirmed plan stays; open the panel and read your cart.
+- The Scryfall price check of that page is gone too, so reading a cart no longer asks Scryfall anything.
+
 ## 3.2.1
 
 - Cleanup inside: code and styles left over from the old six-step panel are removed. Nothing looks or works differently.

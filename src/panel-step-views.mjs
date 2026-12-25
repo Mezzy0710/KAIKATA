@@ -1,31 +1,22 @@
 // Controller of the step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { state, elements } from './app-context.mjs?v=20261225z1';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225z1';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225z1';
-import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225z1';
-import { createOfferSearch } from './offer-search.mjs?v=20261225z1';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225z1';
-import { normalizeSellerName } from './candidates.mjs?v=20261225z1';
-import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225z1';
-import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225z1';
-import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225z1';
-import { svgIcon } from './panel-icons.mjs?v=20261225z1';
-import { button, el } from './panel-view.mjs?v=20261225z1';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225z2';
+import { state, elements } from './app-context.mjs?v=20261225z2';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261225z2';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261225z2';
+import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261225z2';
+import { createOfferSearch } from './offer-search.mjs?v=20261225z2';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261225z2';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z2';
+import { currentPlanChoices, currentRunPlan, finishPlan, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261225z2';
+import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225z2';
+import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225z2';
+import { svgIcon } from './panel-icons.mjs?v=20261225z2';
+import { button, el } from './panel-view.mjs?v=20261225z2';
 
 const q = selector => document.querySelector(selector);
 
 // Changes a quantity or preference through the app's own (hidden) review controls.
-function changeReview(cardName, selector, value) {
-  // Expanding a card redraws the review, so the row is looked up again.
-  const row = () => [...elements.desiredCardsReview.querySelectorAll('.card-accordion')].find(node => node.dataset.cardName === cardName);
-  if (row() && !row().querySelector(selector)) row().querySelector('[data-action="toggle-card"]')?.click();
-  const input = row()?.querySelector(selector);
-  if (!input) return;
-  input.value = value;
-  input.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
 // controls: what only the flow can do (open the cart, edit a step, clear the plan …).
 export function createStepViews({ context, dispatchFlow, redraw, toast, stock, host, controls }) {
   let busy = false, confirming = false, planError = { result: null, text: '' };
@@ -70,7 +61,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     accept: ({ key }) => views.captures?.accept(key),
     condition: ({ key, code }) => views.captures?.chooseCondition(key, code),
     retry: () => views.captures?.retry(),
-    quantity: ({ cardName, value }) => changeReview(cardName, '[data-card-qty]', value),
+    quantity: ({ cardName, value }) => changeWanted(() => { state.desiredQuantityByCard[cardName] = Math.max(0, Number.parseInt(value, 10) || 0); }),
     confirm: async () => {
       if (confirming) return;
       const result = state.optimizationResult;
@@ -98,8 +89,23 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     'check-out': () => { controls.planDone(); return open(controls.cartUrl()); },
     'check-cart': () => controls.checkCart(),
     'new-plan': () => controls.planOpenCart(),
-    preference: ({ cardName, variantKey, value }) => changeReview(cardName, `[data-variant-pref][data-variant-key="${CSS.escape(variantKey)}"]`, value)
+    preference: ({ cardName, variantKey, value }) => changeWanted(() => {
+      const rules = state.variantPreferences[cardName] ||= {};
+      if (value === 'any') delete rules[variantKey];
+      else rules[variantKey] = value;
+    })
   };
+  // A copy count or a printing rule changed in the Cart step: the plan is made again.
+  function changeWanted(change) {
+    change();
+    state.optimizationStale = true;
+    state.optimizationResult = null;
+    // A Wizard result says itself how many copies are wanted.
+    if (state.parsed.source === 'wizard-capture' && !state.activeDemandGroups) {
+      state.desiredQuantityByCard = Object.fromEntries(buildOfferGroups(state.parsed.sellers).map(group => [group.cardName, group.requiredQuantity]));
+    }
+    redraw();
+  }
   function run(action, detail = {}) { return actions[action] ? actions[action](detail) : stock.run(action); }
 
   // Opens a page in KAIKATA's one Cardmarket tab.

@@ -1,5 +1,5 @@
 // Demand model: cart sellers -> offer groups, variant keys, default quantities, review data.
-import { state } from "./app-context.mjs?v=20261225z1";
+import { state } from "./app-context.mjs?v=20261225z2";
 
 // The card name without a trailing "(...)" (a version "(V.n)" or an embedded set name).
 export function getComparableDisplayName(cardName) {
@@ -179,11 +179,6 @@ export function unresolvedOfferRows(sellers) {
 
 export function makeVariantKey(item) {
   return [item.setName || "", item.collectorNumber || "", item.language || "", item.condition || ""].join("|");
-}
-
-export function hasAnyPreference(cardName) {
-  const prefs = state.variantPreferences[cardName] || {};
-  return Object.values(prefs).some((p) => p !== "any");
 }
 
 // Default to one copy per card; users raise it manually when they want duplicates.

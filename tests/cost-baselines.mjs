@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import { __testing } from "../src/app.mjs";
 import { buildConfirmedPlan } from "../src/confirmed-plan.mjs";
-import { buildBuyingPlanText } from "../src/plan-confirm.mjs";
-import { resultSummaryTemplate, optimizationSummaryTemplate } from "../src/view-results.mjs";
 import { estimateSellerCost, isEquivalentObservedShipment } from "../src/seller-cost.mjs";
 import { scoreSelection, isBetterScore } from "../src/optimizer-search.mjs";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
@@ -209,11 +207,6 @@ function optimize(sellers, desired = {}) {
   assert.equal(wizardCost.shippingReferenceValue, 2);
   assert.equal(result.selectedTotal, result.cardTotal + result.sellerCosts.reduce((sum, cost) => sum + (Number.isFinite(cost.shippingValue) ? cost.shippingValue : 0), 0));
   assert.equal(result.selectedTotal, 22, "the €2 Wizard reference charge is excluded from the €22 known-cost subtotal");
-  assert.match(resultSummaryTemplate(result), /Known-cost subtotal/);
-  assert.match(optimizationSummaryTemplate(result), /shipping is unknown/);
-  const text = buildBuyingPlanText(result);
-  assert.match(text, /Shipping: Unknown \(Wizard reference EUR 2\.00\)/);
-  assert.match(text, /Trustee: Unknown/);
   const plan = await buildConfirmedPlan(parsed, result, { confirmedAt: "2026-12-21T07:00:00.000Z" });
   assert.equal(plan.totals.savings, null);
   assert.equal(plan.totals.originalTotal, 24);

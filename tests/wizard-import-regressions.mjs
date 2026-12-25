@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { wizardCaptureToCartPayload, adaptSelectedWants } from "../src/offer-demand-adapter.mjs?v=20261225z1";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z1";
-import { buildOfferGroups, unresolvedOfferRows } from "../src/offer-groups.mjs?v=20261225z1";
-import { coerceItemField } from "../src/format.mjs?v=20261225z1";
-import { state } from "../src/app-context.mjs?v=20261225z1";
-import { buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20261225z1";
-import { __testing } from "../src/app.mjs?v=20261225z1";
-import { desiredCardTemplate, variantBodyTemplate } from "../src/view-review.mjs?v=20261225z1";
+import { wizardCaptureToCartPayload, adaptSelectedWants } from "../src/offer-demand-adapter.mjs?v=20261225z2";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261225z2";
+import { buildOfferGroups, unresolvedOfferRows } from "../src/offer-groups.mjs?v=20261225z2";
+import { state } from "../src/app-context.mjs?v=20261225z2";
+import { buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20261225z2";
+import { __testing } from "../src/app.mjs?v=20261225z2";
 
 await import("../extension/cartforge-wants-parser.js");
 await import("../extension/cartforge-wizard-parser.js");
@@ -76,29 +74,18 @@ assert.equal(missingQuantity.sellers[0].items[0].quantity, null);
 assert.equal(missingQuantity.sellers[0].items[0].price, 4);
 assert.equal(buildOfferGroups(missingQuantity.sellers)[0].offers[0].quantity, 0);
 assert.deepEqual(unresolvedOfferRows(missingQuantity.sellers).map(row => row.field), ["quantity"]);
-const missingQuantityGroup = buildOfferGroups(missingQuantity.sellers)[0];
-state.desiredQuantityByCard = { [missingQuantityGroup.cardName]: missingQuantityGroup.requiredQuantity };
-assert.match(desiredCardTemplate(missingQuantityGroup), /Quantity needed/);
 
 const missingPricePayload = wizardCaptureToCartPayload(wizardWithArticle({ quantity: 1, unitPrice: null }, [], ["Missing or unparsed unitPrice."]));
 const missingPrice = parseExtractedCartPayload(JSON.stringify(missingPricePayload)).parsed;
 assert.equal(missingPrice.sellers[0].items[0].price, null);
 assert.equal(buildOfferGroups(missingPrice.sellers)[0].offers[0].unitPrice, null);
 assert.deepEqual(unresolvedOfferRows(missingPrice.sellers).map(row => row.field), ["price"]);
-const missingPriceGroup = buildOfferGroups(missingPrice.sellers)[0];
-state.desiredQuantityByCard = { [missingPriceGroup.cardName]: missingPriceGroup.requiredQuantity };
-assert.match(desiredCardTemplate(missingPriceGroup), /Price unknown/);
-assert.match(variantBodyTemplate(missingPriceGroup), /Unknown/);
 
 // Explicit zero remains a real price and manual correction removes the import blocker.
 const explicitZero = parseExtractedCartPayload(JSON.stringify(wizardCaptureToCartPayload(wizardWithArticle({ quantity: 1, unitPrice: 0 })))).parsed;
 assert.equal(explicitZero.sellers[0].items[0].price, 0);
 assert.deepEqual(unresolvedOfferRows(explicitZero.sellers), []);
-assert.equal(coerceItemField("quantity", ""), null);
-assert.equal(coerceItemField("quantity", "2"), 2);
-assert.equal(coerceItemField("price", ""), null);
-assert.equal(coerceItemField("price", "0"), 0);
-missingQuantity.sellers[0].items[0].quantity = coerceItemField("quantity", "2");
+missingQuantity.sellers[0].items[0].quantity = 2;
 assert.deepEqual(unresolvedOfferRows(missingQuantity.sellers), []);
 
 // Confirmation rejects any unresolved imported row even if a stale result object exists.

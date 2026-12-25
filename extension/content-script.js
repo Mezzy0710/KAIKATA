@@ -101,7 +101,7 @@
       return false;
     });
   } catch {
-    // Messaging unavailable: the page panel and the app tab keep working.
+    // Messaging unavailable: the page panel and the side panel keep working.
   }
 
   // ── Shared UI helpers ─────────────────────────────────────────────────────

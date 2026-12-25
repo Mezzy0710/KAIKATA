@@ -1,15 +1,15 @@
 // Cart screen of the side panel: what it shows (pure model) and its DOM. It joins the cart or Wizard
 // result with its wants list (panel-step-lists.mjs). Reading and importing stay with the app's own
 // controls; see STEP_ACTIONS in panel-flow.mjs.
-import { parseExtractedCartPayload } from './importer.mjs?v=20261225z1';
-import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225z1';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225z1';
-import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225z1';
-import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225z1';
-import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225z1';
-import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225z1';
-import { conditionPill } from './panel-icons.mjs?v=20261225z1';
-import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z1';
+import { parseExtractedCartPayload } from './importer.mjs?v=20261225z2';
+import { onlyExpectedAdditions } from './cart-change.mjs?v=20261225z2';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261225z2';
+import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261225z2';
+import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225z2';
+import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225z2';
+import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225z2';
+import { conditionPill } from './panel-icons.mjs?v=20261225z2';
+import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z2';
 
 const CONDITION_CODES = { mint: 'MT', 'near mint': 'NM', excellent: 'EX', good: 'GD', 'light played': 'LP', played: 'PL', poor: 'PO' };
 export const conditionCode = item => item.conditionCode || CONDITION_CODES[String(item.condition || '').toLowerCase()] || item.condition;

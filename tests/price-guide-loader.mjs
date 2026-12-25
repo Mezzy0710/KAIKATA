@@ -5,7 +5,7 @@ import { PRICE_GUIDE_STORAGE_KEY, createPriceGuideLookup } from "../src/price-gu
 import {
   compactPriceGuide, describePriceGuide, downloadPriceGuide, createRawStorageAdapter
 } from "../src/price-guide-loader.mjs";
-import { cardFor, watchPrefill } from "../src/panel-watchlist.mjs?v=20261225z1";
+import { cardFor, watchPrefill } from "../src/panel-watchlist.mjs?v=20261225z2";
 import { evaluateWatchlistSignals } from "../src/watchlist-signals.mjs";
 import { updateAlerts } from "../src/watchlist-alerts.mjs";
 

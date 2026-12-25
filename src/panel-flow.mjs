@@ -1,18 +1,17 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
-import { state, elements, ui } from "./app-context.mjs?v=20261225z1";
-import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225z1";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261225z1";
-import { createStore } from "./store.mjs?v=20261225z1";
-import { detectPageType } from "./page-type.mjs?v=20261225z1";
-import { setMessage } from "./view-helpers.mjs?v=20261225z1";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225z1";
-import { runOptimizationPlaceholder } from "./optimize-run.mjs?v=20261225z1";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225z1";
-import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225z1";
-import { captureNotes } from "./candidate-impact.mjs?v=20261225z1";
-import { createStockStep } from "./panel-step-stock.mjs?v=20261225z1";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225z1";
+import { state, elements, ui } from "./app-context.mjs?v=20261225z2";
+import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225z2";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261225z2";
+import { createStore } from "./store.mjs?v=20261225z2";
+import { detectPageType } from "./page-type.mjs?v=20261225z2";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225z2";
+import { runPlan } from "./optimize-run.mjs?v=20261225z2";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225z2";
+import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225z2";
+import { captureNotes } from "./candidate-impact.mjs?v=20261225z2";
+import { createStockStep } from "./panel-step-stock.mjs?v=20261225z2";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225z2";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -29,23 +28,23 @@ import {
   sellerFromOffersUrl,
   summarizeConfirmedPlan,
   walkKeyOf
-} from "./panel-steps.mjs?v=20261225z1";
-import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225z1";
-import { buildHold, planBase } from "./plan-hold.mjs?v=20261225z1";
-import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261225z1";
-import { initPanelTheme } from "./panel-theme.mjs?v=20261225z1";
-import { initCardPictures } from "./panel-card-picture.mjs?v=20261225z1";
-import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225z1";
-import { createStepViews } from "./panel-step-views.mjs?v=20261225z1";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z1";
-import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261225z1";
-import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225z1";
-import { lookupFor } from "./panel-price-model.mjs?v=20261225z1";
+} from "./panel-steps.mjs?v=20261225z2";
+import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225z2";
+import { buildHold, planBase } from "./plan-hold.mjs?v=20261225z2";
+import { cardmarketUrl, icon, showToast as toast } from "./panel-view.mjs?v=20261225z2";
+import { initPanelTheme } from "./panel-theme.mjs?v=20261225z2";
+import { initCardPictures } from "./panel-card-picture.mjs?v=20261225z2";
+import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225z2";
+import { createStepViews } from "./panel-step-views.mjs?v=20261225z2";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z2";
+import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261225z2";
+import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225z2";
+import { lookupFor } from "./panel-price-model.mjs?v=20261225z2";
 import { PRICE_GUIDE_STORAGE_KEY } from "./price-guide.mjs";
 import { createPriceHistory } from "./price-history.mjs";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225z1";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225z2";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225z1";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225z2";
 
 let stockLoaded = false; // the stock and the wants list are back after the start
 let homeVisible = true, watchSummary = {}, guideMeta, cartReadAt = null, restoringCart = false;
@@ -170,7 +169,7 @@ async function prepareNow(force = false) {
   if (check.phase === 'before' || check.running || check.ending || !state.shippingData || (!force && inputs === failedInputs) || unresolvedOfferRows(state.parsed?.sellers || []).length) return;
   preparing = true;
   try {
-    await runOptimizationPlaceholder();
+    await runPlan();
   } catch (error) { console.warn('[KAIKATA] Could not prepare the plan.', error); }
   preparing = false;
   failedInputs = state.optimizationResult && !state.optimizationStale ? '' : inputs;
@@ -292,13 +291,6 @@ export async function initPanel() {
   elements.panelBar?.classList.remove("hidden");
   document.body.classList.add("surface-panel");
   host.onActivePageChanged(refreshActivePage);
-  // Quantity and variant edits change state without a full render.
-  for (const type of ["change", "click"]) {
-    elements.desiredCardsReview?.addEventListener(type, () => {
-      schedulePanelPersist();
-      renderPanelSteps();
-    });
-  }
   buildStepFlow();
   q('#panelHeader').classList.remove('hidden');
   await initPanelTheme({ store, button: q('#panelThemeButton'), onError: toast, drawIcon: name => q('#panelThemeButton').replaceChildren(icon(name)) });
@@ -417,7 +409,6 @@ export async function readCartFromActivePage() {
   if (!result.ok) {
     // "Cardmarket page changed" must be loud: nothing was imported.
     stepViews.notice = { tone: "danger", text: result.error || "Could not read the cart." };
-    if (result.code === "page-changed") setMessage(result.error);
     renderPanelSteps();
     return result;
   }
@@ -451,24 +442,14 @@ function setPanelMessage(text) {
 
 const q = (selector, root = document) => root.querySelector(selector);
 
-// Moves the app's sections into the step cards (once). Listeners and ids travel with them.
+// Builds the step screens in their cards (once) and moves the shipping form into the Plan card.
 function buildStepFlow() {
   const root = q("#stepFlow");
   if (!root) return false;
   const body = (id) => q(`[data-step-body="${id}"]`, root);
-  const move = (selector, id) => {
-    const node = q(selector);
-    if (node && body(id)) body(id).appendChild(node);
-  };
-  move(".forge-intro-panel", "cart");
-  move("#desiredCardsSection", "cart");
   stepViews.mount(body);
-  for (const selector of [".forge-intro-panel", "#desiredCardsSection"]) if (q(selector)) q(selector).hidden = true;
-  for (const selector of ["#summarySection", "#notesPanel", "#recommendationSection", "#advancedSection"]) move(selector, "plan");
-
-  // The website's result views stay in the page (they own the plan and the shipping form) but
-  // the panel shows its own Plan screen; see panel-step-views.mjs for the form.
-  for (const selector of ["#summarySection", "#notesPanel", "#recommendationSection", "#advancedSection"]) if (q(selector)) q(selector).hidden = true;
+  const form = q("#recommendationSection");
+  if (form) { body("plan").appendChild(form); form.hidden = true; }
 
   root.classList.remove("hidden");
   return true;
