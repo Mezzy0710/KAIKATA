@@ -128,7 +128,9 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
   const data = applied.capture.data, age = captureAge(applied.capture, now), rule = usualRule(data.wants);
   const place = wizard ? 'your Wizard result' : 'this cart';
   const all = data.wants.map((want, index) => {
-    const group = (demandGroups || []).find(item => item.wantRow === want.row);
+    // A card the Wizard result lacks is a demand without offers: the plan waits for it (see the adapter).
+    const demand = (demandGroups || []).find(item => item.wantRow === want.row);
+    const waiting = Boolean(demand?.missingFromResult), group = waiting ? null : demand;
     const ambiguity = applied.entries.find(item => item.row === want.row);
     const allowed = captures.overrides?.[ambiguity?.key] || [];
     const reasons = (ambiguity?.reasons || []).filter(reason => !allowed.includes(reason));
@@ -146,7 +148,8 @@ export function listsStepModel({ parsed, offerGroups = [], demandGroups = null, 
       conditions: choosable ? CONDITION_CHOICES : [],
       // Without a matching copy, or without a quantity, the row is left out rather than widened.
       ...(review ? { question: choosable ? questionText(reasons).replace('Which condition?', 'Lowest condition?') : questionText(reasons), answer: group && !reasons.some(reason => /quantity/.test(reason)) ? 'Any is fine' : 'Leave it out' } : {}),
-      why: absent ? ambiguity.reasons.includes(ABSENT[1]) ? 'Only another printing is there.' : '' : why,
+      why: absent ? waiting ? 'The plan stays incomplete until a seller has it.' : ambiguity.reasons.includes(ABSENT[1]) ? 'Only another printing is there.' : wizard && ambiguity.reasons.includes(ABSENT[0]) ? 'Left out of the plan.' : '' : why,
+      waiting,
       ...(group ? quantity(group, want) : { picture: pictureOf(null, want), qtyKey: '', qty: want.quantity ?? '?', editQty: false, inCart: 0, variants: [] })
     };
   });
@@ -209,6 +212,12 @@ function rowNode(row, model, run) {
     details.dataset.key = `versions-${row.key}`;
     node.append(details);
   }
+  return node;
+}
+
+function leaveOut(row, run) {
+  const node = button('btn btn-sm btn-outline', 'Leave it out', () => run('accept', { key: row.key }), `accept-${row.key}`);
+  node.setAttribute('aria-label', `Leave it out: ${row.name}`);
   return node;
 }
 
@@ -290,9 +299,10 @@ export function listFold(model, run) {
       model.rule && el('p', 'p-hint', 'Your usual rule: ', el('strong', '', model.rule), '. Other rules are shown on the card.'),
       model.canChange && button('btn btn-sm btn-outline p-start', 'Change list', () => run('change-list'), 'lists-change')),
     rows(model.rows.filter(row => !row.review)),
-    model.absent.length > 0 && disclosure('lists-absent', false, [el('span', 'p-min', model.absentTitle), ''], [
-      el('p', 'p-note-row', 'They are not part of the plan.'),
-      ...model.absent.map(row => el('div', 'item has-cam', camera(row), el('span', 'qty', `${row.qty}×`), el('span', 'p-min', el('span', 'title', row.name), detailLine(row.details), row.why && el('span', 'meta p-block', row.why)), ''))]),
+    model.absent.length > 0 && disclosure('lists-absent', model.absent.some(row => row.waiting), [el('span', 'p-min', model.absentTitle), ''], [
+      el('p', 'p-note-row', model.absent.some(row => row.waiting) ? 'The plan needs them. Check a seller for one, or leave it out.' : 'They are not part of the plan.'),
+      ...model.absent.map(row => el('div', 'item has-cam', camera(row), el('span', 'qty', `${row.qty}×`), el('span', 'p-min', el('span', 'title', row.name), detailLine(row.details), row.why && el('span', 'meta p-block', row.why)),
+        row.waiting && model.editable ? el('span', 'end', leaveOut(row, run)) : ''))]),
     model.kept.length > 0 && disclosure('lists-kept', true, [el('span', '', 'Not on this list, kept'), el('span', 'p-hint', String(model.kept.length))],
       [el('p', 'p-hint', 'These cards are in your cart, so the plan keeps them. Set 0 to leave one out.'), ...model.kept.map(row => rowNode(row, model, run))]),
     reread && el('p', 'p-note-row', reread)]);

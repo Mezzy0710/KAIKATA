@@ -108,7 +108,7 @@ export function planStepModel({ parsed, result, outcomes = [], check = null, cou
   const unshown = unshownModel(result.unshownCopies || []);
   const missing = sum(result.insufficientGroups, group => group.missingQuantity);
   const primary = check?.running ? later('Use this plan') : waiting ? later('Preparing your plan…')
-    : result.partialPlan ? { label: 'Use this plan', action: 'confirm', disabled: true, note: `${count(missing, 'copy is', 'copies are')} missing. Adjust your quantities or printings first.` }
+    : result.partialPlan ? { label: 'Use this plan', action: 'confirm', disabled: true, note: `${count(missing, 'copy is', 'copies are')} missing. ${result.insufficientGroups.some(group => group.missingFromResult) ? 'Check a seller for the card, or leave it out in Cart.' : 'Adjust your quantities or printings first.'}` }
       : confirmed ? { label: 'Open your cart on Cardmarket', action: 'open-cart', disabled: false, note: 'Plan confirmed. The marks are on your cart page.' }
         : { label: confirming ? 'Confirming…' : 'Use this plan', action: 'confirm', disabled: confirming, note: NOTE };
   const now = parsed.sellers.filter(seller => seller.items?.length).length;
@@ -116,7 +116,7 @@ export function planStepModel({ parsed, result, outcomes = [], check = null, cou
     ...common, mode: 'plan', total: panelMoney(result.selectedTotal), badge, label: '', saving: review ? { text: '', tone: '' } : savingOf(result, unshown),
     shipments: result.usedSellers.length, shipmentsLabel: shipmentsLabel(result.usedSellers.length, now),
     totalNote: result.partialPlan ? 'Only the copies found so far.' : result.shippingIncomplete ? 'Without the unknown shipping.' : '',
-    missing: result.insufficientGroups.map(group => `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`),
+    missing: result.insufficientGroups.map(group => group.missingFromResult && !group.allocatedQuantity ? `${group.displayCardName}: not in your Wizard result (${count(group.desiredQuantity, 'copy', 'copies')} wanted)` : `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`),
     unshown, unresolved: result.unresolvedSellers?.length || 0,
     sellers: planSellers({ result, outcomes, check: check?.phase === 'skipped' ? null : check, countries, wizard, choices }),
     dial: { rows: choices?.rows || [], searching: Boolean(choices?.searching && !choices.waiting && !result.partialPlan) }, own: choices?.own || null,

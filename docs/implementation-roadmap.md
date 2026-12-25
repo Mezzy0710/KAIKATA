@@ -68,7 +68,7 @@ Checked against `main` at 3.2.0 (commit 804fe85) during the audit of roadmap ste
 - Shipping: when two sellers of one country show different prices for one method, the higher price is used for both, so a plan can come out dearer than the cart (0.61 € in the failing cart).
 - Trustee fee of an unchanged Wizard parcel is always estimated at 0.5 %, also for a tracked letter (1 %).
 - A stock offer without a product ID joins the last cart version of its card whatever its name (Swamp V.1 offer counted as V.3). Documented as intended; the audit shows the wrong plan it gives.
-- A listed card that the Wizard result lacks completely is not counted as missing, so the plan can be confirmed.
+- (Done after the audit, Kevin's decision of 25 Dec 2026.) A listed card that the Wizard result lacks completely was not counted as missing. It is now named, and the plan stays incomplete until a seller's page shows a copy or the row is left out in Cart.
 - The limit of three versions per card and seller can drop the listing that covers the wanted copies.
 - For a row whose minimum condition the user chose, a proven sale is neither applied nor named.
 - The figure beside a swap is often not what the press does (never too low, up to 22 € too high).

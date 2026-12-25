@@ -251,7 +251,7 @@ export function applyWantsCapture(capture, overrides = {}) {
   const listId = String((capture?.data || capture)?.id || "");
   const listChanged = appliedListId() !== listId;
   const base = buildOfferGroups(state.parsed.sellers || []);
-  const adapted = adaptSelectedWants({ capture, offerGroups: base, overrides });
+  const adapted = adaptSelectedWants({ capture, offerGroups: base, overrides, missingAsDemand: isWizard() });
   state.activeDemandGroups = adapted.groups;
   state.desiredQuantityByCard = adapted.desiredQuantityByCard;
   state.demandAmbiguities = adapted.ambiguities;
