@@ -43,6 +43,7 @@ TEST_FILES=(
   "tests/extension-manifest.mjs"
   "tests/extension-row-matching.mjs"
   "tests/extension-seller-location.mjs"
+  "tests/find-offer.mjs"
   "tests/host.mjs"
   "tests/import-versions.mjs"
   "tests/importer.mjs"

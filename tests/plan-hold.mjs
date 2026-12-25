@@ -1,7 +1,7 @@
 // "Plan without this offer" and planning again (src/plan-hold.mjs, src/candidates-flow.mjs) on the December
 // cart and Wizard result: what is in the user's cart stays in the plan and is never asked for twice.
 import assert from "node:assert/strict";
-import { SOURCES, buildOfferGroups, capture, itemsOf, plain, state, stockRow, suite, withStock } from "./helpers/december.mjs";
+import { SOURCES, buildOfferGroups, capture, extension, itemsOf, plain, state, stockRow, suite, withStock } from "./helpers/december.mjs";
 import { lastInputs, planHold, setPlanHold } from "../src/candidates-flow.mjs?v=20261225z2";
 import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225z2";
 import { buildHold, carryProgress, planBase } from "../src/plan-hold.mjs?v=20261225z2";
@@ -41,6 +41,23 @@ function inCart(plan, progress) {
   return map;
 }
 const cartWith = (plan, copies) => ({ schemaVersion: 1, sessionId: plan.optimizationSessionId, status: "ok", message: "", loadedAt: AT, updatedAt: AT, rows: Object.entries(copies).map(([row, quantity]) => ({ row: Number(row), quantity })) });
+// The cart once the user has done all the plan says: the listings the optimizer bought, as the cart page shows
+// them. Built from the run's result, not from the plan's own counts, and read by the cart page's own matching.
+function boughtCart(result) {
+  const sellers = new Map();
+  for (const offer of result.selectedOffers) {
+    const seller = lastInputs().sellers[offer.sellerIndex], own = Number.isInteger(offer.itemIndex) ? seller.items[offer.itemIndex] : null;
+    const name = offer.sellerName || seller.sellerName, row = own || offer;
+    if (!sellers.has(name)) sellers.set(name, []);
+    sellers.get(name).push({
+      articleId: String(offer.articleId || offer.stockArticleId || own?.articleId || ""), productId: String(row.productId || ""), cardName: row.cardName,
+      collectorNumber: row.collectorNumber || "", setName: row.setName || "", condition: row.condition, language: row.language || "", foil: row.foil,
+      signed: row.signed, altered: row.altered, price: offer.unitPrice, quantity: offer.requiredQuantity
+    });
+  }
+  return [...sellers].map(([name, items]) => ({ name, items }));
+}
+const stateOfCart = (plan, sellers) => planProgress(plan, cartRecord(plan, null, { ...plain(extension.CartforgeMatching.buildCheckProgress(plan, { sellers: plain(sellers) })), loadedAt: AT, updatedAt: AT })).state;
 const copiesWanted = () => buildOfferGroups(state.parsed.sellers).reduce((sum, group) => sum + (state.desiredQuantityByCard[group.cardName] ?? 1), 0);
 
 for (const [source, load] of SOURCES) {
@@ -65,7 +82,7 @@ for (const [source, load] of SOURCES) {
   });
 
   await test(`${source}: random progress, one offer after the other sold`, async () => {
-    let ends = 0;
+    let ends = 0, finished = 0;
     for (let round = 0; round < 40; round += 1) {
       load();
       let { plan, base } = await planNow(stock()), previous = null, carried = null;
@@ -98,13 +115,18 @@ for (const [source, load] of SOURCES) {
         for (const [listing, held] of before) assert.ok((after.get(listing) || 0) >= held, `${label}: ${listing} keeps ${held}, has ${after.get(listing) || 0}`);
         for (const row of next.plan.rows) if (gone.has(row.articleId) && row.decision === "add") assert.fail(`${label}: ${row.cardName} is offered again`);
         assert.equal(next.result.selectedOffers.reduce((sum, offer) => sum + offer.requiredQuantity, 0), copiesWanted(), label);
-        // Adding and removing what is left leads to a finished cart.
-        const full = Object.fromEntries(next.plan.rows.flatMap((_, index) => (next.progress.rows[index].keep ? [[index, next.progress.rows[index].keep]] : [])));
-        assert.equal(planProgress(next.plan, cartRecord(next.plan, null, cartWith(next.plan, full))).state, "done", label);
+        // Adding and removing what is left leads to a finished cart; with one copy less or one card more it is not.
+        const cart = boughtCart(next.result), [first, ...others] = cart;
+        assert.equal(stateOfCart(next.plan, cart), "done", `${label}: the cart with everything the run bought`);
+        const [one, ...rest] = first.items, fewer = one.quantity > 1 ? [{ ...one, quantity: one.quantity - 1 }, ...rest] : rest;
+        assert.equal(stateOfCart(next.plan, [{ ...first, items: fewer }, ...others]), "open", `${label}: one copy short`);
+        assert.equal(stateOfCart(next.plan, [...cart, { name: first.name, items: [{ ...one, articleId: "1", cardName: "Black Lotus", quantity: 1 }] }]), "open", `${label}: a card the plan does not know`);
+        finished += 1;
         previous = planHold(); ({ plan, base, carried } = next);
       }
     }
     assert.ok(ends < 30, "most rounds find another seller");
+    assert.ok(finished >= 40, `the finished cart was checked ${finished} times`);
   });
 }
 
