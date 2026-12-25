@@ -1,16 +1,16 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261224k";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261224k";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261224k";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261224k";
-import { preferenceFilter } from "./demand-fill.mjs?v=20261224k";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261224k";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261224k";
-import { isBetterScore } from "./optimizer-search.mjs?v=20261224k";
-import { host } from "./host.mjs?v=20261224k";
-import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261224k";
-import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261224k";
-import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261224k";
+import { state, ui } from "./app-context.mjs?v=20261225s";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261225s";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225s";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225s";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261225s";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261225s";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261225s";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261225s";
+import { host } from "./host.mjs?v=20261225s";
+import { updateWorkflowStatus } from "./view-helpers.mjs?v=20261225s";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261225s";
+import { adaptSelectedWants, candidateOfferEligible, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261225s";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Always false in the app tab. Returns whether it changed.
@@ -116,6 +116,24 @@ function compareWithResults(result) {
   }
 }
 
+// What only the app knows about a plan: the saving against the best Wizard result, copies the newest
+// reading does not show, wants rows that need review. For the plan of a run and for one the user chose
+// instead (plan-choices.mjs), once each.
+const finishedPlans = new WeakSet();
+export function finishPlan(result) {
+  if (finishedPlans.has(result)) return result;
+  finishedPlans.add(result);
+  if (isWizard()) {
+    compareWithResults(result);
+    result.unshownCopies = unshownCopies(result.selectedOffers, [importedResult(state.parsed), ...wizardOffers()], cartOnly ? [] : stockCaptures(),
+      (offer, capture) => !wantsOf(capture) || stockCovers(offer, capture));
+  }
+  if (state.demandAmbiguities.length) {
+    result.warnings.push(`${state.demandAmbiguities.length} want row(s) need review; unresolved restrictions were not relaxed.`);
+  }
+  return result;
+}
+
 // What became of every loaded offer in the last run, for "Checked but not used" in the panel.
 let outcomes = [];
 export const stockOutcomes = () => outcomes;
@@ -139,17 +157,10 @@ export function runPlanOptimization() {
     // The side panel always shows a total: a Wizard result's trustee fees are estimated there.
     estimateTrustee: host.surface === "panel"
   });
-  if (isWizard()) {
-    compareWithResults(result);
-    result.unshownCopies = unshownCopies(result.selectedOffers, [importedResult(state.parsed), ...wizardOffers()], cartOnly ? [] : stockCaptures(),
-      (offer, capture) => !wantsOf(capture) || stockCovers(offer, capture));
-  }
+  finishPlan(result);
   state.candidateImpact = impact;
   outcomes = merged?.outcomes || [];
   lastRun = { result, inputs, cart, captures, basis: planBasis() };
-  if (state.demandAmbiguities.length) {
-    result.warnings.push(`${state.demandAmbiguities.length} want row(s) need review; unresolved restrictions were not relaxed.`);
-  }
   if (impact.timings?.candidateMs !== null) {
     console.info("[KAIKATA] cart-only vs cart + wants stock", impact.state, impact.timings);
   }
@@ -160,18 +171,33 @@ export function runPlanOptimization() {
 // the cart. Null once the cart, the wants, the preferences or the stock are no longer those of the run.
 let lastRun = null;
 const planBasis = () => [state.parsed, state.activeDemandGroups, state.shippingData, JSON.stringify([state.desiredQuantityByCard, state.variantPreferences, cartOnly]), ...stockCaptures(), ...wizardOffers()];
-export function currentPlanChoices() {
+function currentRun() {
   const basis = planBasis();
-  if (!lastRun || basis.length !== lastRun.basis.length || basis.some((value, index) => value !== lastRun.basis[index])) return null;
-  const { result, inputs, cart, captures } = lastRun;
+  return lastRun && basis.length === lastRun.basis.length && basis.every((value, index) => value === lastRun.basis[index]) ? lastRun : null;
+}
+const everyOfferOf = ({ inputs, cart, captures }) => (captures.length ? mergeStock(cart.sellers, cart.offerGroups, captures, { everyOffer: true }).offerGroups : inputs.offerGroups);
+// The same object until the next run.
+export function currentPlanChoices() {
+  const run = currentRun();
+  if (!run) return null;
+  const { result, inputs } = run;
   const filters = inputs.offerGroups.map((group) => preferenceFilter(state.variantPreferences[group.cardName], makeVariantKey));
-  return createPlanChoices({
+  return run.choices ??= createPlanChoices({
     ...inputs,
-    everyOffer: () => (captures.length ? mergeStock(cart.sellers, cart.offerGroups, captures, { everyOffer: true }).offerGroups : inputs.offerGroups),
+    everyOffer: () => everyOfferOf(run),
     plan: result,
     optimize: optimizeCart,
     accepts: (offer, demandIndex) => filters[demandIndex](offer)
   });
+}
+// The plan of that run, and all that plan-choice-worker.mjs needs to build the same choices.
+export const currentRunPlan = () => currentRun()?.result || null;
+export function planChoicesInput() {
+  const run = currentRun();
+  return run && {
+    ...run.inputs, every: everyOfferOf(run), plan: run.result,
+    context: { shippingData: state.shippingData, desiredQuantityByCard: state.desiredQuantityByCard, variantPreferences: state.variantPreferences }
+  };
 }
 
 export function applyWantsCapture(capture, overrides = {}) {
