@@ -60,6 +60,7 @@ TEST_FILES=(
   "tests/price-statistics.mjs"
   "tests/panel-price-model.mjs"
   "tests/panel-price-guide.mjs"
+  "tests/price-jumps.mjs"
   "tests/page-health.mjs"
   "tests/page-captures.mjs"
   "tests/offer-demand-adapter.mjs"

@@ -2944,6 +2944,7 @@ body.surface-panel .tile-icon{width:44px;height:44px;display:grid;place-items:ce
 body.surface-panel .tile.suggested .tile-icon{background:var(--primary);color:var(--primary-foreground)}
 body.surface-panel .tile-name{display:block;font-size:16px;font-weight:600}
 body.surface-panel .tile-status{display:flex;align-items:center;gap:5px;font-size:var(--text-sm);color:var(--muted-foreground)}
+body.surface-panel .tile-status.warn{color:color-mix(in srgb,var(--warning) 85%,var(--foreground));font-weight:600}
 body.surface-panel .home-note{margin:auto 0 0;padding:12px 16px;border-top:1px solid var(--border);background:var(--card);text-align:center;font-size:var(--text-xs);color:var(--muted-foreground)}
 body.surface-panel .list{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden}
 body.surface-panel .item{display:grid;grid-template-columns:auto 1fr auto;gap:var(--s2) var(--s3);align-items:center;padding:10px var(--s3);border-top:1px solid var(--border);font-size:var(--text-sm)}
@@ -3373,6 +3374,11 @@ body.surface-panel .pg-get p{margin:0;font-size:var(--text-sm);color:var(--muted
 body.surface-panel .pg-get .progress{width:100%}
 body.surface-panel .pg-status{color:var(--foreground)}
 body.surface-panel .pg-status .btn{margin-left:auto;flex:none}
+body.surface-panel .pg-status .pg-why{margin-left:auto;flex:none;min-height:24px;color:var(--foreground)}
+body.surface-panel .pg-reason{display:grid;gap:6px;padding:0 16px 10px 40px;font-size:var(--text-sm);color:var(--muted-foreground)}
+body.surface-panel .pg-reason p{margin:0}
+body.surface-panel .pg-mark{margin-right:6px;vertical-align:-2px}
+body.surface-panel .pg-press .pg-mark .icon{color:inherit}
 body.surface-panel .pg-row{display:grid;grid-template-columns:minmax(0,1fr) auto 70px;gap:8px;align-items:center;min-height:40px;padding:6px 16px;border-bottom:1px solid var(--border);font-size:var(--text-base)}
 body.surface-panel .pg-row small{display:block;font-size:var(--text-xs);color:var(--muted-foreground)}
 body.surface-panel .pg-setting{padding:10px 16px}
@@ -3385,6 +3391,7 @@ body.surface-panel .chart .lt{font-size:12px;font-weight:500;fill:var(--primary-
 body.surface-panel .chart .ln1{fill:none;stroke:var(--foreground);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 body.surface-panel .chart .lim{stroke:var(--primary);stroke-width:1.5;stroke-dasharray:4 4}
 body.surface-panel .chart .nw{fill:var(--foreground);stroke:var(--card);stroke-width:2}
+body.surface-panel .chart .jp{fill:color-mix(in srgb,var(--warning) 85%,var(--foreground));stroke:var(--card);stroke-width:2}
 body.surface-panel .chart .cur line{stroke:var(--muted-foreground);stroke-width:1}
 body.surface-panel .chart .cur circle{fill:var(--foreground);stroke:var(--card);stroke-width:2}
 body.surface-panel .ctip{position:absolute;top:0;z-index:5;padding:3px 8px;border-radius:6px;background:var(--popover);color:var(--popover-foreground);font-size:var(--text-xs);white-space:nowrap;pointer-events:none}

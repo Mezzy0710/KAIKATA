@@ -38,12 +38,12 @@ import { initCardPictures } from "./panel-card-picture.mjs?v=20261225z1";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225z1";
 import { createStepViews } from "./panel-step-views.mjs?v=20261225z1";
 import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225z1";
-import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225z1";
-import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225z1";
-import { lookupFor } from "./panel-price-model.mjs?v=20261225z1";
+import { initPanelWatchlist } from "./panel-watchlist.mjs?v=20261225j1";
+import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225j1";
+import { lookupFor } from "./panel-price-model.mjs?v=20261225j1";
 import { PRICE_GUIDE_STORAGE_KEY } from "./price-guide.mjs";
 import { createPriceHistory } from "./price-history.mjs";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225z1";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225j1";
 
 import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225z1";
 
@@ -341,7 +341,7 @@ export async function initPanel() {
   refreshConfirmedPlan();
   prices = createPriceHistory({ storage: host.storage });
   const pictures = initCardPictures({ storage: host.storage });
-  watchlist = initPanelWatchlist({ host, prices, view: q('#watchlistView'), toast, pictures, captures: () => stepViews.captures?.view, refresh: refreshHomeData, openPrices: openPricesFromWatch });
+  watchlist = initPanelWatchlist({ host, prices, view: q('#watchlistView'), toast, pictures, captures: () => stepViews.captures?.view, refresh: refreshHomeData, openPrices: openPricesFromWatch, onHistory: () => { if (homeVisible) renderPanelSteps(); } });
   priceGuide = initPriceGuide({ host, prices, view: q('#guideView'), toast, pictures, setNames: seenSetNames, cartNames: cartCardNames, openWatch: openWatchForm, leave: back => back(), show: showGuideView });
   await initPanelCaptures(host, { saved: savedWants, mayUseList: () => !flow.listsAccepted, onChange: api => { stepViews.captures = api; watchlist?.redraw(); renderPanelSteps(); schedulePanelPersist(); } });
   await refreshHomeData();
@@ -558,7 +558,7 @@ export function renderPanelSteps() {
   lastRendered = open;
   if (STEP_IDS.indexOf(open) >= STEP_IDS.indexOf("plan") && (!state.optimizationResult || state.optimizationStale)) void preparePlan();
 
-  renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view), pricesCreatedAt: guideMeta?.priceGuideCreatedAt }, watchSummary, showPanelView);
+  renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view), pricesCreatedAt: guideMeta?.priceGuideCreatedAt }, { ...watchSummary, jumped: watchlist?.jumped() }, showPanelView);
   if (!stepViews.choices.pending()) for (const resolve of waitingForChoices.splice(0)) resolve();
   drawHeader();
   drawStepBar(steps, view, dispatchFlow, () => clearPanelPlan(lastRendered));

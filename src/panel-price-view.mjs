@@ -1,7 +1,7 @@
 // The price of a card and the small price line: DOM only, the model comes from panel-price-model.mjs.
 import { button, el, icon, panelMoney, select } from './panel-view.mjs?v=20261225z1';
 import { cameraButton } from './panel-card-picture.mjs?v=20261225z1';
-import { shortDay } from './panel-price-model.mjs?v=20261225z1';
+import { shortDay } from './panel-price-model.mjs?v=20261225j1';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HEIGHT = 148, RIGHT = 44, TOP = 12, BOTTOM = 22;
@@ -38,7 +38,7 @@ export function chartGeometry(values, own, width) {
 }
 
 /** The line of the price. Mouse, finger and arrow keys read single days. */
-export function chartNode({ days, values, own }, width, key = '') {
+export function chartNode({ days, values, own, jump = null }, width, key = '') {
   const w = Math.max(280, Math.round(width) || 328);
   const g = chartGeometry(values, own, w);
   const last = values.length - 1;
@@ -53,6 +53,7 @@ export function chartNode({ days, values, own }, width, key = '') {
     ...(g.showOwn ? [svg('line', { class: 'lim', x1: 0, x2: w - RIGHT, y1: g.y(own), y2: g.y(own) }),
       svgText('your price', { class: 'lt', x: 0, y: g.y(own) + (g.y(own) > HEIGHT - BOTTOM - 16 || values.slice(0, 26).some(v => Number.isFinite(v) && g.y(v) > g.y(own) && g.y(v) < g.y(own) + 22) ? -5 : 14) })] : []),
     svg('path', { class: 'ln1', d: g.path }),
+    ...(jump === null ? [] : [svg('circle', { class: 'jp', cx: g.x(jump), cy: g.y(values[jump]), r: 5 })]),
     svg('circle', { class: 'nw', cx: g.x(known.at(-1)), cy: g.y(values[known.at(-1)]), r: 4 }),
     svgText(shortDay(days[0]), { class: 'tk', x: 0, y: HEIGHT - 4 }),
     svgText(shortDay(days[Math.round(last / 2)]), { class: 'tk', x: (w - RIGHT) / 2, y: HEIGHT - 4, 'text-anchor': 'middle' }),
@@ -66,7 +67,7 @@ export function chartNode({ days, values, own }, width, key = '') {
   node.tabIndex = 0;
   if (key) node.dataset.key = key;
   node.setAttribute('role', 'group');
-  node.setAttribute('aria-label', `Price from ${shortDay(days[known[0]])} to ${shortDay(days[known.at(-1)])}: lowest ${panelMoney(Math.min(...range))}, highest ${panelMoney(Math.max(...range))}, today ${panelMoney(values[known.at(-1)])}. Arrow keys read single days.`);
+  node.setAttribute('aria-label', `Price from ${shortDay(days[known[0]])} to ${shortDay(days[known.at(-1)])}: lowest ${panelMoney(Math.min(...range))}, highest ${panelMoney(Math.max(...range))}, today ${panelMoney(values[known.at(-1)])}.${jump === null ? '' : ` Sudden move around ${shortDay(days[jump])}.`} Arrow keys read single days.`);
   let at = null;
   const read = index => {
     at = index;
@@ -126,7 +127,8 @@ function historyBox(model, act) {
 }
 
 // missing: the history line of the Watchlist when days could not be loaded, or null.
-export function buildPriceView(model, { act, width, allPrintings, missing }) {
+// whyOpen: the details of the sudden move are shown.
+export function buildPriceView(model, { act, width, allPrintings, missing, whyOpen = false }) {
   const pick = select(model.options, model.scope, value => act('scope', value), { key: 'printing', label: 'Printing' });
   const foil = el('input');
   foil.type = 'checkbox'; foil.checked = model.finish === 'foil'; foil.dataset.key = 'foil';
@@ -150,6 +152,8 @@ export function buildPriceView(model, { act, width, allPrintings, missing }) {
     press.append(el('span', 'pg-name', el('span', 'pg-set', row.set), row.version && el('small', '', row.version)), el('span', 'pg-value', row.value), el('span', 'pg-change', row.change), icon('right'));
     return el('div', 'pg-line', cameraButton({ productId: row.id, name: model.name, set: [row.set, row.version].filter(Boolean).join(', '), key: `printing-${row.id}` }), press);
   };
+  const why = model.jump && button('link-btn pg-why', model.jump.known ? 'Why?' : 'Details', () => act('why'), 'jump-why');
+  if (why) { why.setAttribute('aria-expanded', String(whyOpen)); why.setAttribute('aria-label', 'What is known about this sudden move'); }
   const rest = model.printings.length - FIRST_PRINTINGS;
   const more = rest > 0 && button('pg-more', allPrintings ? 'Show fewer' : `${rest} more ${rest === 1 ? 'printing' : 'printings'}`, () => act('more'), 'more-printings');
   if (more) more.setAttribute('aria-expanded', String(allPrintings));
@@ -158,6 +162,8 @@ export function buildPriceView(model, { act, width, allPrintings, missing }) {
     model.note && el('p', 'pg-note', model.note),
     model.chart && el('div', 'pg-pad', chartNode(model.chart, width, 'chart')),
     missing && statusRow('alert', 'warn', missing.text, retry(missing.action, () => act('history'), 'history-missing')),
+    model.jump && statusRow('alert', 'warn', model.jump.text, why),
+    model.jump && whyOpen && el('div', 'pg-reason', ...model.jump.details.map(line => el('p', '', line))),
     model.sentence && statusRow(model.sentence.glyph, model.sentence.tone, model.sentence.text),
     rows.length && el('section', '', headRow('Before', 'change since then'), ...rows),
     model.printings.length && el('section', '', headRow(model.printingsTitle, 'usual price'), ...shown.map(printing), more)];

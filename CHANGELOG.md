@@ -3,6 +3,10 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.3.0
+
+- Sudden price jumps: when a card rose or fell suddenly, its price view says by how much and around which day, and marks the day in the line. "Why?" names the likely reason if there is one: a ban, an unban or a new printing shortly before. The timing is no proof, and without a known reason it says how often such moves were coincidence in our test. The Price Guide and Home mark your cards that moved suddenly in the last two weeks.
+
 ## 3.2.1
 
 - Cleanup inside: code and styles left over from the old six-step panel are removed. Nothing looks or works differently.

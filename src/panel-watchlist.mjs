@@ -6,15 +6,15 @@ import { parseCents } from './watchlist-ui.mjs?v=20261225z1';
 import { hasCardNames } from './price-guide.mjs';
 import { createRawStorageAdapter, describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { createdAtMs } from './price-files.mjs';
-import { dataAge } from './panel-home.mjs?v=20261225z1';
+import { dataAge } from './panel-home.mjs?v=20261225j1';
 import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225z1';
 import { initShockEmails } from './panel-shock-emails.mjs';
 import { conditionPill } from './panel-icons.mjs?v=20261225z1';
 import { productPageAddress } from './seller-page-address.mjs?v=20261225z1';
 import { editionName } from './edition-names.mjs';
 import { cameraButton } from './panel-card-picture.mjs?v=20261225z1';
-import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261225z1';
-import { chartNode } from './panel-price-view.mjs?v=20261225z1';
+import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261225j1';
+import { chartNode } from './panel-price-view.mjs?v=20261225j1';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.
 const CONDITIONS = ['M', 'NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, `${code === 'M' ? 'MT' : code} · ${conditionText(code)}`]).concat([['PO', 'PO · Poor or better']]);
@@ -245,7 +245,7 @@ function pricesButton(watch, act) {
   return node;
 }
 
-export function initPanelWatchlist({ host, view, toast, pictures, captures = () => null, refresh = async () => {}, prices = null, openPrices = () => false }) {
+export function initPanelWatchlist({ host, view, toast, pictures, captures = () => null, refresh = async () => {}, prices = null, openPrices = () => false, onHistory = () => {} }) {
   const store = createWatchlistStore({ storage: host.storage });
   const data = { guide: null, entries: [], alerts: null, loading: false, error: '', deleting: '', formOpen: false, editing: '', history: null };
   let done = null, historyKey = '';
@@ -435,16 +435,18 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
     const lookup = lookupFor(data.guide);
     const cards = data.entries.map(entry => entry.printing.metacardId || lookup.productFor(entry.printing.productId)?.idMetacard).filter(Boolean);
     const ids = [...new Set(cards.flatMap(card => printingIds(data.guide, card)))];
-    const key = JSON.stringify([ids, prices.status().lastDay, data.guide.priceGuideCreatedAt]);
+    const key = JSON.stringify([ids, prices.status().lastDay, prices.status().jumps, data.guide.priceGuideCreatedAt]);
     if (key === historyKey) return;
     historyKey = key;
     const history = await prices.historyFor(ids);
-    if (key === historyKey) { data.history = history; draw(); }
+    if (key === historyKey) { data.history = history; draw(); onHistory(); }
   }
   prices?.onChange(() => { drawHistory(); loadHistory(); });
   draw();
   return {
     redraw: draw,
+    // How many watched cards made a sudden move lately, as their rows and the Price Guide show it.
+    jumped: () => new Set(watchlistModel(data).watches.filter(watch => watch.chart?.jumped).map(watch => watch.name)).size,
     // The watch form filled in for a card seen elsewhere ({ id } edits that watch). onDone: saved or left.
     openForm(prefill, onDone) {
       done = onDone;

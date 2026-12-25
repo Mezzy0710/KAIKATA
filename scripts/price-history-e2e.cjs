@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const ext = path.resolve(__dirname, "../dist/kaikata-extension");
 (async () => {
-  const { addDays, dayOf, publish } = await import("../tests/helpers/price-files.mjs");
+  const { addDays, dayOf, publish, sha256 } = await import("../tests/helpers/price-files.mjs");
   const { compactPriceGuide } = await import("../src/price-guide-loader.mjs");
   const today = new Date().toISOString().slice(0, 10), before = (count) => addDays(today, -count);
   const lately = new Date(Date.now() - 60000).toISOString();
@@ -81,10 +81,15 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     console.log("✓ Offline: only the Watchlist says so, the saved history stays");
 
     files = site(today); asked = [];
+    // Card 500 fell today; the file with the sudden moves says so.
+    const jumps = Buffer.from(JSON.stringify({ version: 1, lastDay: today, since: before(60), rulesSince: before(30),
+      jumps: [{ card: 500, day: today, from: before(4), up: false, moved: 3, versions: 4, reasons: [{ kind: "banned", format: "modern", day: before(2) }] }] }));
+    files.set("jumps.json", jumps);
+    files.set("index.json", Buffer.from(JSON.stringify({ ...JSON.parse(files.get("index.json")), jumps: { file: "jumps.json", bytes: jumps.length, sha256: sha256(jumps) } })));
     await view.getByRole("button", { name: "Try again" }).click();
     await view.getByText(/^Price history from /).waitFor();
     assert.equal(asked[0], "index.json");
-    assert.ok(asked.length <= 3 && asked.at(-1) === `days/${today}.bin.gz`, "one day later: only what is new");
+    assert.deepEqual(asked.filter((file) => file.startsWith("months/")).concat(asked.slice(-2)), [`days/${today}.bin.gz`, "jumps.json"], "one day later: only what is new");
     await panel.waitForFunction(async () => (await chrome.storage.local.get("kaikataWatchAlertsV1")).kaikataWatchAlertsV1?.history.length === 1);
     assert.equal((await stored("kaikataPriceGuideV1")).priceGuideCreatedAt, lately);
     asked = [];
@@ -95,7 +100,21 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     assert.equal((await stored("kaikataWatchAlertsV1")).history.length, 1);
     // The switch is in the Price Guide.
     await panel.locator("#panelGoHome").click();
-    await panel.getByRole("button", { name: /^Price Guide/ }).click();
+    const tile = panel.getByRole("button", { name: /^Price Guide/ });
+    await tile.getByText("1 card moved suddenly").waitFor();
+    if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "price-jump-home.png") });
+    await tile.click();
+    const guideView = panel.locator("#panelGuide");
+    await guideView.getByRole("button", { name: /Fixture Cavern Fell suddenly by €0[.]50/ }).press("Enter");
+    await guideView.locator(".pg-status").getByText(/^Fell suddenly by €0[.]50 around/).waitFor();
+    assert.equal(await guideView.locator(".chart .jp").count(), 1);
+    await guideView.getByRole("button", { name: "What is known about this sudden move" }).press("Enter");
+    await guideView.getByText(/^Likely reason: it was banned in Modern on .* no proof[.]$/).waitFor();
+    assert.equal(await panel.evaluate(() => document.activeElement.getAttribute("aria-expanded")), "true", "the focus stays on the button");
+    assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "price-jump.png") });
+    await guideView.getByRole("button", { name: "Back" }).click();
+    console.log("✓ Sudden move: Home, Price Guide and the price view with its likely reason");
     await panel.locator("#panelGuide").getByText("Pictures and daily prices").click();
     await panel.locator("#panelGuide").getByLabel("Update prices once a day").uncheck();
     await panel.waitForFunction(async () => (await chrome.storage.local.get("kaikataPriceFilesV1")).kaikataPriceFilesV1?.daily === false);

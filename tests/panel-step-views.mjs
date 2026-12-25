@@ -16,7 +16,7 @@ import { withEstimatedTrustee } from '../src/seller-cost.mjs?v=20261225z1';
 import { __testing } from '../src/app.mjs';
 import { state, ui } from '../src/app-context.mjs?v=20261225z1';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225z1';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20261225j1';
 
 const { optimizeCart } = __testing;
 ui.render = () => {};

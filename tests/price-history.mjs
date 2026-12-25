@@ -200,7 +200,7 @@ function chromeStorage(memory = {}) {
     return history;
   };
   let history = await start();
-  assert.deepEqual(history.status(), { state: "empty", share: 0, firstDay: "", lastDay: "", missing: [], problem: "", daily: true });
+  assert.deepEqual(history.status(), { state: "empty", share: 0, firstDay: "", lastDay: "", missing: [], problem: "", daily: true, jumps: "" });
   await history.open({ guide });
   await history.open({ view: true, guide: { ...guide, names: {} } });
   assert.deepEqual(net.asked(), [], "not before prices are looked at, and not without card names");
@@ -209,7 +209,7 @@ function chromeStorage(memory = {}) {
   await Promise.all([history.open({ view: true, guide }), history.open({ view: true, guide })]);
   assert.equal(net.asked().filter((file) => file === "index.json").length, 1);
   assert.ok(states.some((status) => status.state === "loading" && status.share > 0 && status.share < 1));
-  assert.deepEqual(states.at(-1), { state: "ready", share: 0, firstDay: "2030-01-01", lastDay: "2030-04-20", missing: [], problem: "", daily: true });
+  assert.deepEqual(states.at(-1), { state: "ready", share: 0, firstDay: "2030-01-01", lastDay: "2030-04-20", missing: [], problem: "", daily: true, jumps: "none" });
   assert.deepEqual(applied, [CREATED]);
   assert.equal((await history.historyFor([7])).cards[7].normal.trend.at(-1), 2.09);
   stop();
@@ -238,7 +238,7 @@ function chromeStorage(memory = {}) {
   await history.setDaily(true);
   history = await start();
   assert.equal(history.status().state, "empty");
-  assert.deepEqual(await history.historyFor([7]), { days: [], cards: {} });
+  assert.deepEqual(await history.historyFor([7]), { days: [], cards: {}, jumps: null });
   await history.open({ view: true, guide });
   assert.equal(history.status().state, "ready");
 
