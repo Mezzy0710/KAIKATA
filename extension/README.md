@@ -7,6 +7,7 @@ Experimental browser-extension scaffold for extracting structured shopping-cart 
 - Marks the rows of a confirmed plan on the cart page (keep, remove). Without a plan it adds nothing there.
 - Reads seller and item information from the page DOM.
 - Answers the side panel with the structured cart.
+- After the user said yes in the side panel, presses Cardmarket's own buttons to add or remove one planned card at a time (`cart-press-content.js`). Never on a checkout page.
 
 ## Extracted Fields
 

@@ -325,13 +325,9 @@
     return { articleValue, shipping, fee, method: chosen.replace(/\s*\(\s*[\d.,]+\s*€\s*\).*$/, "").slice(0, 60) };
   }
 
-  function buildCheckProgress(plan, { health = null, sellers = [] } = {}) {
-    const progress = { schemaVersion: 1, sessionId: String(plan?.optimizationSessionId || ""), status: "ok", message: "", rows: [], parcels: [] };
-    if (health && health.ok === false) {
-      return { ...progress, status: "unreadable", message: String(health.message || "The cart page could not be read.") };
-    }
+  // Every article of the cart page with its match: { item, match, sellerName }.
+  function matchedRows(plan, sellers) {
     const nameKey = (name) => String(name || "").toLowerCase().trim().replace(/\s+/g, " ");
-    const planRows = plan?.rows || [];
     // A seller can have more than one block on the page; its plan rows are used once.
     const groups = new Map();
     for (const seller of sellers) {
@@ -339,21 +335,45 @@
       if (!groups.has(key)) groups.set(key, { name: String(seller.name || ""), items: [] });
       groups.get(key).items.push(...(seller.items || []));
     }
-    for (const seller of sellers) if (seller.parcel) progress.parcels.push({ sellerName: String(seller.name || ""), ...seller.parcel });
-    for (const [key, group] of groups) {
+    return [...groups].flatMap(([key, group]) => {
       const planSeller = (plan?.sellers || []).find((entry) => nameKey(entry.sellerDisplayName) === key);
-      const own = planSeller ? planRows.filter((row) => row.sellerIndex === planSeller.sellerIndex) : [];
+      const own = planSeller ? (plan.rows || []).filter((row) => row.sellerIndex === planSeller.sellerIndex) : [];
       const items = mergeRowCopies(group.items);
-      matchRowsToPlan(items, own, { sellerDecision: planSeller?.decision }).forEach(({ parts, otherPrinting }, index) => {
-        for (const { planRow, quantity } of parts) progress.rows.push({
-          row: planRow ? planRows.indexOf(planRow) : null,
-          quantity,
-          sellerName: group.name,
-          cardName: String(items[index].cardName || ""),
-          condition: String(items[index].condition || ""),
-          unitPrice: parsePrice(items[index].price),
-          ...(otherPrinting ? { otherPrintingOf: planRows.indexOf(otherPrinting), printing: printingOf(items[index]) } : {})
-        });
+      return matchRowsToPlan(items, own, { sellerDecision: planSeller?.decision }).map((match, index) => ({ item: items[index], match, sellerName: group.name }));
+    });
+  }
+
+  // For removing (cart-press-content.js): is every card the plan buys in this cart, and which articles go?
+  // Only rows marked REMOVE or "KEEP n OF m" that belong to a plan row, never "?" or REVIEW.
+  function planRemovals(plan, sellers) {
+    const matched = matchedRows(plan, sellers), held = new Map(), removals = [], articles = {};
+    for (const { item, match } of matched) {
+      const articleId = String(item.articleId || ""), extra = match.cartQty - (match.keepQty ?? match.cartQty);
+      if (articleId) articles[articleId] = (articles[articleId] || 0) + match.cartQty;
+      for (const { planRow, quantity } of match.parts) if (planRow) held.set(planRow, (held.get(planRow) || 0) + quantity);
+      const planRow = extra > 0 && ["remove", "reduce"].includes(match.status) ? match.parts.at(-1).planRow : null;
+      if (planRow) removals.push({ articleId, row: plan.rows.indexOf(planRow), quantity: extra, cartQty: match.cartQty });
+    }
+    const buys = (row) => (row.decision === "add" ? Number(row.addQuantity || row.selectedQuantity) : row.decision === "selected" ? Number(row.selectedQuantity) : 0) || 0;
+    return { complete: (plan?.rows || []).every((row) => (held.get(row) || 0) >= buys(row)), removals, articles };
+  }
+
+  function buildCheckProgress(plan, { health = null, sellers = [] } = {}) {
+    const progress = { schemaVersion: 1, sessionId: String(plan?.optimizationSessionId || ""), status: "ok", message: "", rows: [], parcels: [] };
+    if (health && health.ok === false) {
+      return { ...progress, status: "unreadable", message: String(health.message || "The cart page could not be read.") };
+    }
+    for (const seller of sellers) if (seller.parcel) progress.parcels.push({ sellerName: String(seller.name || ""), ...seller.parcel });
+    for (const { item, match, sellerName } of matchedRows(plan, sellers)) {
+      const { parts, otherPrinting } = match;
+      for (const { planRow, quantity } of parts) progress.rows.push({
+        row: planRow ? plan.rows.indexOf(planRow) : null,
+        quantity,
+        sellerName,
+        cardName: String(item.cardName || ""),
+        condition: String(item.condition || ""),
+        unitPrice: parsePrice(item.price),
+        ...(otherPrinting ? { otherPrintingOf: plan.rows.indexOf(otherPrinting), printing: printingOf(item) } : {})
       });
     }
     return progress;
@@ -361,6 +381,7 @@
 
   globalThis.CartforgeMatching = {
     buildCheckProgress,
+    planRemovals,
     parcelCosts,
     normalizeCardName,
     normalizeCondition,

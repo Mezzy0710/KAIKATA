@@ -1,24 +1,24 @@
-import { host } from "./host.mjs?v=20261225z6";
-import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261225z6";
+import { host } from "./host.mjs?v=20261225z7";
+import { state, hasDom, elements, ui } from "./app-context.mjs?v=20261225z7";
 import {
   buildOfferGroups,
   makeVariantKey,
   buildDefaultDesiredQuantities,
   getTotalCopies,
   normalizeOfferKey
-} from "./offer-groups.mjs?v=20261225z6";
+} from "./offer-groups.mjs?v=20261225z7";
 import {
   buildInitialAssignment,
   scoreSelection,
   isBetterScore,
   groupSelectedOffersBySeller
-} from "./optimizer-search.mjs?v=20261225z6";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261225z6";
-import { buildCurrentConfirmedPlan, sendCurrentConfirmedPlanToExtension } from "./plan-confirm.mjs?v=20261225z6";
-import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261225z6";
-import { loadShippingData, parseCurrentInput } from "./input-flow.mjs?v=20261225z6";
-import { drawUnresolved, applyUnresolved } from "./plan-unresolved.mjs?v=20261225z6";
-import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261225z6";
+} from "./optimizer-search.mjs?v=20261225z7";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261225z7";
+import { buildCurrentConfirmedPlan, sendCurrentConfirmedPlanToExtension } from "./plan-confirm.mjs?v=20261225z7";
+import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261225z7";
+import { loadShippingData, parseCurrentInput } from "./input-flow.mjs?v=20261225z7";
+import { drawUnresolved, applyUnresolved } from "./plan-unresolved.mjs?v=20261225z7";
+import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20261225z7";
 
 ui.render = render;
 

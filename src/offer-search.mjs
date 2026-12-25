@@ -1,8 +1,8 @@
 // "Show" on a card of the Apply screen: opens the seller's page filtered for that card in KAIKATA's one tab,
 // asks the page for the article, and opens the page once more with the name alone before an offer counts as
-// gone. It adds nothing: Cardmarket's own button is the user's.
-import { conditionRank } from './offer-check.mjs?v=20261225z6';
-import { sellerPageAddresses } from './seller-page-address.mjs?v=20261225z6';
+// gone. It adds nothing itself: `found` names the tab, for the user's press or KAIKATA's (cart-press.mjs).
+import { conditionRank } from './offer-check.mjs?v=20261225z7';
+import { sellerPageAddresses } from './seller-page-address.mjs?v=20261225z7';
 
 const EPSILON = 0.005;
 
@@ -38,7 +38,7 @@ export function createOfferSearch({ host, redraw }) {
       const answer = page.ok ? await host.findOffer(page.tabId, { articleId: String(row.articleId || ''), sellerName: row.sellerDisplayName || row.sellerName, inCart, left, maxPrice: Number(row.currentUnitPrice ?? row.unitPrice) + EPSILON }) : page;
       if (mine !== run) return '';
       if (!answer.ok) { set(doubted ? { ...base, state: '', doubted } : null); return answer.error || 'The page could not be read.'; }
-      if (answer.offer) { set({ ...base, ...judgeOffer(row, answer, left) }); return ''; }
+      if (answer.offer) { set({ ...base, ...judgeOffer(row, answer, left), tabId: page.tabId }); return ''; }
       last = answer;
     }
     // Ask for the cart once; if it does not hold the card, the next search says so.

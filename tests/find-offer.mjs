@@ -3,8 +3,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { createExtensionHost, FIND_OFFER_MESSAGE } from "../src/host.mjs?v=20261225z6";
-import { createOfferSearch } from "../src/offer-search.mjs?v=20261225z6";
+import { createExtensionHost, FIND_OFFER_MESSAGE } from "../src/host.mjs?v=20261225z7";
+import { fakeDom } from "./helpers/page-dom.mjs";
+import { createOfferSearch } from "../src/offer-search.mjs?v=20261225z7";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const manifest = JSON.parse(await read("extension/manifest.json"));
@@ -15,68 +16,6 @@ const matches = (pattern, url) => new RegExp(`^${pattern.replace(/[.+?^${}()|[\]
 const scripts = manifest.content_scripts.filter((entry) => entry.matches.some((pattern) => matches(pattern, URL_OF))
   && !(entry.exclude_matches || []).some((pattern) => matches(pattern, URL_OF))).flatMap((entry) => entry.js);
 const sources = await Promise.all(scripts.map((name) => read(`extension/${name}`)));
-
-const parserOnly = { URL };
-vm.runInNewContext(await read("extension/cartforge-wants-parser.js"), parserOnly);
-const { parseHtml } = parserOnly.CartforgeWantsParser;
-
-// ── a document over the parser's tree, with what the content scripts use ───────────────────
-function fakeDom(html) {
-  const log = { scrolled: [], clicks: [], events: [] };
-  const wrapped = new WeakMap();
-  const wrap = (node) => {
-    if (!node) return null;
-    if (!wrapped.has(node)) wrapped.set(node, element(node));
-    return wrapped.get(node);
-  };
-  const textOf = (node) => (node.tag === "#text" ? node.text : (node.children || []).map(textOf).join(""));
-  const descendants = (node) => (node.children || []).filter((child) => child.tag !== "#text").flatMap((child) => [child, ...descendants(child)]);
-  // tag, #id, .class and [attr], [attr="v"], [attr^="v"]; a space means "somewhere below".
-  const fitsOne = (node, selector) => {
-    const parts = selector.match(/^[a-z0-9-]+|[#.][\w-]+|\[[^\]]+\]/gi);
-    assert.equal(parts?.join(""), selector, `this fake DOM cannot read the selector ${selector}`);
-    return parts.every((part) => {
-      if (part.startsWith("#")) return node.attrs.id === part.slice(1);
-      if (part.startsWith(".")) return ` ${node.attrs.class || ""} `.includes(` ${part.slice(1)} `);
-      if (!part.startsWith("[")) return node.tag === part;
-      const [, name, how, value] = part.match(/^\[([\w-]+)(?:(\^?=)"(.*)")?\]$/);
-      const has = node.attrs[name];
-      return has !== undefined && (!how || (how === "=" ? has === value : has.startsWith(value)));
-    });
-  };
-  const find = (root, selector) => selector.split(/\s+/).reduce((nodes, step) => [...new Set(nodes.flatMap((node) => descendants(node).filter((one) => fitsOne(one, step))))], [root]);
-  function element(node) {
-    return {
-      node,
-      style: {},
-      get id() { return node.attrs.id || ""; },
-      get textContent() { return textOf(node); },
-      set textContent(value) { node.children = [{ tag: "#text", text: String(value), parent: node }]; },
-      setAttribute(name, value) { node.attrs[name] = String(value); },
-      querySelector: (selector) => wrap(find(node, selector)[0]),
-      querySelectorAll: (selector) => find(node, selector).map(wrap),
-      prepend(child) { child.node.parent = node; node.children.unshift(child.node); },
-      remove() { node.parent.children = node.parent.children.filter((one) => one !== node); },
-      addEventListener() {},
-      scrollIntoView() { log.scrolled.push(node.attrs.id); },
-      click() { log.clicks.push(node.attrs.id || node.tag); },
-      submit() { log.clicks.push("submit"); },
-      requestSubmit() { log.clicks.push("submit"); },
-      dispatchEvent(event) { log.events.push(event.type); }
-    };
-  }
-  const root = parseHtml(html);
-  const document = {
-    documentElement: { outerHTML: html },
-    body: {},
-    querySelector: (selector) => wrap(find(root, selector)[0]),
-    querySelectorAll: (selector) => find(root, selector).map(wrap),
-    getElementById: (id) => wrap(descendants(root).find((node) => node.attrs.id === id)),
-    createElement: (tag) => wrap({ tag, attrs: {}, children: [] }),
-    addEventListener() {}
-  };
-  return { document, log };
-}
 
 // ── the page as Cardmarket's tab: its content scripts, and what they stored ────────────────
 function sellerTab({ html = fixture, url = URL_OF, stored = {}, holdStorage = false } = {}) {

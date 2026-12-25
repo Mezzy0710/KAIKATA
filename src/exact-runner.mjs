@@ -18,7 +18,7 @@ export function createExactRunner({ Worker = globalThis.Worker } = {}) {
         stop();
         onEnd();
       };
-      try { worker = new Worker(new URL("./exact-worker.mjs?v=20261225z6", import.meta.url), { type: "module" }); }
+      try { worker = new Worker(new URL("./exact-worker.mjs?v=20261225z7", import.meta.url), { type: "module" }); }
       catch (error) { return failed(error); }
       const own = worker;
       own.addEventListener("message", ({ data: { type, error, ...row } }) => {

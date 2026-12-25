@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "KAIKATA",
   "description": "KAIKATA — Cardmarket cart optimizer.",
-  "version": "3.5.1",
+  "version": "3.6.0",
   "icons": {
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
@@ -82,7 +82,9 @@
         "cartforge-matching.js",
         "cartforge-wants-flow.js",
         "cartforge-page-health.js",
-        "content-script.js"
+        "content-script.js",
+        "cartforge-cart-press.js",
+        "cart-press-content.js"
       ],
       "run_at": "document_idle"
     },
@@ -94,7 +96,9 @@
       "js": [
         "cartforge-language.js",
         "cartforge-additions.js",
-        "wants-page.js"
+        "wants-page.js",
+        "cartforge-cart-press.js",
+        "cart-press-content.js"
       ],
       "run_at": "document_idle"
     },

@@ -10,7 +10,7 @@ KAIKATA takes your Cardmarket cart data as input, extracts sellers, shipping met
 
 1. **Cart:** read the Cardmarket cart or a Shopping Wizard result with the side panel.
 2. **Plan:** choose which sellers to buy each card from, including shipping and trustee fees.
-3. **Apply:** change the cart on Cardmarket by hand, seller by seller, and check it. KAIKATA never places an order.
+3. **Apply:** KAIKATA first says what will happen. After your yes it adds the plan's cards to your real cart, one at a time with pauses, and later removes the ones you no longer need. You can also do it by hand. KAIKATA never checks out and never pays.
 
 ## The extension
 

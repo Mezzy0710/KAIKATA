@@ -6,9 +6,9 @@
 // The same page opened without the extension (Node tests, local browser checks) gets an inert host.
 //
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
-import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225z6";
+import { CAPTURES_KEY } from "./page-captures.mjs?v=20261225z7";
 
-import { englishUrl } from "./page-type.mjs?v=20261225z6";
+import { englishUrl } from "./page-type.mjs?v=20261225z7";
 
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
 export const WATCH_INTENT_KEY = "kaikataWatchIntentV1";
@@ -25,6 +25,10 @@ export const SUPPORTED_PLAN_SCHEMA_VERSIONS = [1, 2];
 export const READ_CART_MESSAGE = "KAIKATA_READ_CART";
 export const CHECK_CART_MESSAGE = "KAIKATA_CHECK_CART";
 export const FIND_OFFER_MESSAGE = "KAIKATA_FIND_OFFER";
+export const PRESS_CART_MESSAGE = "KAIKATA_PRESS_CART";
+// The user's consent to one run of presses, and its lock (extension/cartforge-cart-press.js).
+export const CART_PRESS_KEY = "kaikataCartPressV1";
+export const CART_PRESS_STALE_MS = 30_000;
 export const OWN_TAB_KEY = "kaikataCardmarketTabV1";
 export const CAPTURE_WANTS_STOCK_MESSAGE = "KAIKATA_CAPTURE_WANTS_STOCK";
 export const SYNC_SELLER_STOCK_MESSAGE = "KAIKATA_SYNC_SELLER_STOCK";
@@ -306,6 +310,55 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     return { ok: false, code: "no-script", error: "The seller's page did not answer. Check that tab, then press again." };
   }
 
+  // The cart page in that tab, compared with the plan, as "Check my cart" does for the active tab.
+  async function checkCartIn(tabId, plan) {
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      try {
+        const answer = await chrome.tabs.sendMessage(tabId, { type: CHECK_CART_MESSAGE, plan });
+        if (answer && typeof answer.ok === "boolean") return answer;
+      } catch { /* The page's script starts a moment after the page. */ }
+      await new Promise((resolve) => setTimeout(resolve, answerPauseMs));
+    }
+    return { ok: false, code: "no-script", error: "The cart page did not answer. Check that tab, then press again." };
+  }
+
+  // ── Changing the cart: one press of Cardmarket's own button per message ──────────────────
+  // Sent once and never again: without an answer the press may have happened, and only the cart can tell.
+  async function pressCart(tabId, message) {
+    const unknown = { ok: true, pressed: true, proven: false };
+    let timer = null;
+    try {
+      const answer = await Promise.race([
+        chrome.tabs.sendMessage(tabId, { type: PRESS_CART_MESSAGE, ...message }),
+        new Promise((resolve) => { timer = setTimeout(() => resolve(unknown), pageTimeoutMs); })
+      ]);
+      return typeof answer?.ok === "boolean" ? answer : unknown;
+    } catch {
+      return unknown;
+    } finally { clearTimeout(timer); }
+  }
+
+  // What the user confirmed, stored for the page's script, which presses nothing without it. It is the lock as
+  // well: false when another panel is at work.
+  async function claimCartPress({ runId, sessionId, kind, rows }) {
+    const held = (await storage.get(CART_PRESS_KEY))?.[CART_PRESS_KEY];
+    if (held && now() - Number(held.heartbeatAt) < CART_PRESS_STALE_MS) return false;
+    await storage.set({ [CART_PRESS_KEY]: { runId, sessionId, kind, rows, startedAt: now(), heartbeatAt: now() } });
+    // Two panels at the same moment: the later write wins, the other one sees it here.
+    await new Promise((resolve) => setTimeout(resolve, answerPauseMs));
+    return ownsCartPress(runId);
+  }
+  const ownsCartPress = async (runId) => (await storage.get(CART_PRESS_KEY))?.[CART_PRESS_KEY]?.runId === runId;
+  async function beatCartPress(runId) {
+    const held = (await storage.get(CART_PRESS_KEY))?.[CART_PRESS_KEY];
+    if (held?.runId !== runId) return false;
+    await storage.set({ [CART_PRESS_KEY]: { ...held, heartbeatAt: now() } });
+    return true;
+  }
+  async function releaseCartPress(runId) {
+    if (await ownsCartPress(runId)) await storage.remove(CART_PRESS_KEY);
+  }
+
   // Read only already-open pages; never creates, reloads or fetches a tab.
   async function getOpenCapturePages() {
     const tabs = await chrome.tabs.query({ url: ["https://*.cardmarket.com/*"] });
@@ -424,6 +477,11 @@ export function createExtensionHost({ chrome, flow, now = () => Date.now(), surf
     openPage,
     openInEnglish,
     findOffer,
+    checkCartIn,
+    pressCart,
+    claimCartPress,
+    beatCartPress,
+    releaseCartPress,
     readCapturePage,
     getOpenCapturePages,
     captureActiveSellerStock,
@@ -455,6 +513,11 @@ export function createWebHost() {
     openPage: async () => unsupported,
     openInEnglish: async () => unsupported,
     findOffer: async () => unsupported,
+    checkCartIn: async () => unsupported,
+    pressCart: async () => unsupported,
+    claimCartPress: async () => false,
+    beatCartPress: async () => false,
+    releaseCartPress: async () => {},
     readCapturePage: async () => unsupported,
     getOpenCapturePages: async () => [],
     captureActiveSellerStock: async () => unsupported,

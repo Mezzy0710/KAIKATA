@@ -1,13 +1,14 @@
 // Apply screen of the side panel: what still has to happen in the Cardmarket cart, in order, and the one
-// next press. KAIKATA opens the pages; the user presses Cardmarket's own buttons.
+// next press. After a confirmation KAIKATA adds or removes the cards itself (cart-press.mjs); each card can
+// also be shown on its page, where the user presses Cardmarket's own button.
 // Pure model + DOM. What is in the cart comes from planProgress() alone, never from a press here.
-import { normalizeSellerName } from './candidates.mjs?v=20261225z6';
-import { conditionCode } from './panel-step-cart.mjs?v=20261225z6';
-import { conditionPill, svgIcon } from './panel-icons.mjs?v=20261225z6';
-import { alertBox, button, cardmarketUrl, count, el, keyNumber, mountView, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z6';
+import { normalizeSellerName } from './candidates.mjs?v=20261225z7';
+import { conditionCode } from './panel-step-cart.mjs?v=20261225z7';
+import { conditionPill, svgIcon } from './panel-icons.mjs?v=20261225z7';
+import { alertBox, button, cardmarketUrl, count, el, keyNumber, mountView, panelMoney, sellerRow } from './panel-view.mjs?v=20261225z7';
 import { announceSummary } from './panel-a11y.mjs';
 
-const HAND = "You press Cardmarket's own button. This buys nothing";
+const ASKS = 'First says what will happen. Buys nothing';
 // "Nykthos, Shrine to Nyx" → "Nykthos": a button has one line.
 const shortName = name => name.split(/,| \/\/ /)[0];
 
@@ -47,7 +48,8 @@ function foundText(search, row, left) {
 // summary: { total, saving, badge, shipments, shipmentsLabel } of the Plan screen, for the end.
 // parcels: dearerParcels() of plan-parcels.mjs, the shipments that cost more in the cart than planned.
 // declared: an older version was told that the adds are done.
-export function applyStepModel({ plan, progress, checked = false, search = null, countries = new Map(), summary = null, declared = false, finished = false, parcels = [], activePage = {}, cartUrl = '', busy = false, notice = null, editable = true } = {}) {
+// press: the run that changes the cart now (cart-press.mjs): { kind, row, step, at, total, stopping }.
+export function applyStepModel({ plan, progress, checked = false, search = null, countries = new Map(), summary = null, declared = false, finished = false, parcels = [], press = null, activePage = {}, cartUrl = '', busy = false, notice = null, editable = true } = {}) {
   if (!plan || !progress) return { mode: 'none', alerts: [], primary: { label: 'Open your cart', action: 'open-cart', disabled: true, note: 'Use a plan first' } };
   const alerts = notice ? [notice] : [], onCart = activePage.type === 'cart', wizard = plan.source === 'wizard-capture';
   const readCart = (extra = {}) => ({ label: busy ? 'Reading…' : 'Read cart again', action: 'check-cart', disabled: busy, note: '', outline: true, ...extra });
@@ -58,9 +60,9 @@ export function applyStepModel({ plan, progress, checked = false, search = null,
   }
   const dearer = parcels.length ? {
     lines: parcels.map(one => ({ title: `Shipping from ${one.sellerName} is ${panelMoney(one.difference)} dearer than planned.`, text: `Your cart: ${panelMoney(one.real)}${one.method ? ` (${one.method})` : ''}, with the trustee fee. The plan: ${panelMoney(one.planned)}.` })),
-    again: editable, disabled: busy
+    again: editable, disabled: busy || Boolean(press)
   } : null;
-  if (progress.state === 'done' && checked) {
+  if (progress.state === 'done' && checked && !press) {
     return { mode: 'done', alerts, summary, dearer, primary: { label: 'Check out on Cardmarket', action: 'check-out', disabled: false, note: 'You pay there, not here', glyph: 'ext' } };
   }
   if (finished) alerts.push({ tone: 'info', strong: 'You finished this plan.', text: 'Your cart has changed since then.' });
@@ -71,13 +73,14 @@ export function applyStepModel({ plan, progress, checked = false, search = null,
     const { cart, keep, add, state } = progress.rows[row.index], removing = kind === 'rem';
     const done = removing ? !progress.rows[row.index].remove : cart >= keep, left = removing ? progress.rows[row.index].remove : Math.max(0, keep - cart);
     const found = !done && !removing && search?.index === row.index ? foundText(search, row, left) : null;
+    const pressing = !done && press?.row === row.index && press.step === 'pressing' && { word: removing ? 'Removing' : 'Adding', tone: 'dim', glyph: 'loader' };
     return {
       index: row.index, name: String(row.cardName || ''), kind, done, left,
       quantity: removing ? left || progress.rows[row.index].removed : keep, condition: conditionCode(row) || '',
       meta: [row.setName || row.expansion, row.language, row.foil && 'Foil', row.signed === true && 'Signed', row.altered === true && 'Altered'].filter(Boolean).join(', '),
       price: panelMoney(removing ? row.unitPrice : row.currentUnitPrice ?? row.unitPrice),
       part: removing ? (keep && left ? `keep ${keep} of ${cart}` : '') : !done && cart ? `${cart} of ${keep} in your cart` : '',
-      state: done ? { word: removing ? 'Removed' : 'In cart', tone: 'good', glyph: 'check' } : found, why: found?.why || '', add, missing: state === 'missing'
+      state: done ? { word: removing ? 'Removed' : 'In cart', tone: 'good', glyph: 'check' } : pressing || found, why: found?.why || '', add, missing: state === 'missing'
     };
   };
   const rows = plan.rows.map((row, index) => ({ ...row, index })), seen = row => progress.rows[row.index];
@@ -90,7 +93,7 @@ export function applyStepModel({ plan, progress, checked = false, search = null,
   const adding = !declared && [...unchanged, ...added, ...back].some(one => !one.done);
   const opening = search?.state === 'opening';
   // Removals wait until every new copy is in, so the user never ends up without a card.
-  for (const one of all) if (!one.done && !one.state && !waitsForWizard && (one.kind !== 'rem' || !onCart)) one.button = { action: one.kind === 'rem' ? 'open-cart' : 'show', disabled: opening || (one.kind === 'rem' && adding) };
+  for (const one of all) if (!one.done && !one.state && !waitsForWizard && (one.kind !== 'rem' || !onCart)) one.button = { action: one.kind === 'rem' ? 'open-cart' : 'show', disabled: opening || Boolean(press) || (one.kind === 'rem' && adding) };
 
   const bySeller = list => {
     const blocks = new Map();
@@ -110,10 +113,10 @@ export function applyStepModel({ plan, progress, checked = false, search = null,
   const blocks = groups.flatMap(group => group.blocks);
   for (const block of blocks) Object.assign(block, { finished: block.rows.filter(one => one.done).length, total: block.rows.length });
   // The seller whose page is open goes on; otherwise the first one with something left.
-  const unfinished = blocks.filter(block => block.finished < block.total), found = unfinished.find(block => block.rows.some(one => one.index === search?.index && one.kind !== 'rem' && !one.done));
+  const unfinished = blocks.filter(block => block.finished < block.total), found = unfinished.find(block => block.rows.some(one => one.index === (press?.row ?? search?.index) && (press ? one.kind === 'rem' === (press.kind === 'remove') : one.kind !== 'rem') && !one.done));
   const here = activePage.type === 'seller-offers' && unfinished.find(block => !block.wizard && block.rows[0].kind === 'add' && normalizeSellerName(block.name) === normalizeSellerName(activePage.seller));
-  const current = waitsForWizard ? unfinished[0] : found || here || unfinished.find(block => adding || block.rows[0].kind === 'rem');
-  if (current) Object.assign(current, { current: true, waits: waitsForWizard });
+  const current = waitsForWizard && !press ? unfinished[0] : found || here || unfinished.find(block => adding || block.rows[0].kind === 'rem');
+  if (current) Object.assign(current, { current: true, waits: waitsForWizard && !press });
 
   const note = (row, text) => ({ name: row.cardName, meta: [row.sellerName, row.condition].filter(Boolean).join(', '), text });
   const model = {
@@ -121,38 +124,38 @@ export function applyStepModel({ plan, progress, checked = false, search = null,
     labels: removed.length || !wizard ? [open.length === 1 ? 'change left' : 'changes left', 'done'] : [open.length === 1 ? 'card to add' : 'cards to add', 'in your cart'],
     groups,
     // Cards of the Wizard result the plan buys elsewhere. Of several copies the plan keeps, one leaves later.
-    untick: waitsForWizard ? rows.filter(row => row.decision !== 'add' && !row.leftOver && !seen(row).keep).map(row => note({ ...row, sellerName: seen(row).sellerName }, count(Number(row.quantity) || 1, 'copy', 'copies'))) : [],
+    untick: waitsForWizard && activePage.type === 'wizard' ? rows.filter(row => row.decision !== 'add' && !row.leftOver && !seen(row).keep).map(row => note({ ...row, sellerName: seen(row).sellerName }, count(Number(row.quantity) || 1, 'copy', 'copies'))) : [],
     review: progress.rows.filter(row => row.state === 'review').map(row => note(row, 'Check it')),
     // The same card, but not the printing the plan buys: said by name, or it looks like a card KAIKATA missed.
     versions: progress.unknown.filter(row => row.otherPrinting).map(row => ({ ...note(row, count(row.cart, 'copy', 'copies')), printing: row.otherPrinting.printing, planned: printingOf(plan.rows[row.otherPrinting.row]) })),
-    unknown: progress.unknown.filter(row => !row.otherPrinting).map(row => note(row, count(row.cart, 'copy', 'copies'))), newPlan: editable && progress.unknown.length > 0
+    unknown: progress.unknown.filter(row => !row.otherPrinting).map(row => note(row, count(row.cart, 'copy', 'copies'))), newPlan: editable && !press && progress.unknown.length > 0
   };
 
   // ── the next press ──
   const next = () => {
+    if (press) return { label: press.stopping ? 'Stopping…' : 'Stop', action: 'press-stop', disabled: press.stopping, outline: true, glyph: press.stopping ? '' : 'pause', note: press.stopping ? 'After the card it is working on' : press.row === null ? 'Reading your cart first' : `${press.kind === 'remove' ? 'Removing' : 'Adding'} ${press.at + 1} of ${press.total}. Keep this panel open` };
+    const toAdd = open.filter(one => one.kind !== 'rem').length;
+    const addAll = { label: `Add ${count(toAdd, 'card')}`, action: 'press-ask', kind: 'add', disabled: busy };
     const searched = open.find(one => one.index === search?.index && one.kind !== 'rem');
     if (opening) return { label: 'Opening…', action: '', disabled: true, note: '' };
     if (searched?.why) return { label: 'Plan without this offer', action: 'plan-without', disabled: busy, note: searched.why, skip: { label: 'Look again', action: 'show-again', disabled: false } };
     if (waitsForWizard && open.length) {
       const wizardPage = { label: 'Open the Wizard result', action: 'open-wizard', disabled: false };
-      return onCart ? readCart({ outline: false, note: 'Your Wizard result is not in this cart yet', skip: wizardPage })
-        : activePage.type === 'wizard' ? openCart('Check my cart', { note: 'Once the Wizard result is in your cart' })
-          : { ...wizardPage, glyph: 'ext', note: HAND, skip: { label: 'It is in my cart, check it', action: 'open-cart', disabled: false } };
+      return activePage.type === 'wizard' ? openCart('Check my cart', { note: 'Once the Wizard result is in your cart', skip: { ...addAll, label: `Let KAIKATA add ${count(toAdd, 'card')}` } })
+        : { ...addAll, glyph: 'cart', note: ASKS, skip: wizardPage };
     }
     if (searched && search.state === 'in-cart?') return openCart('Check my cart', { note: `${searched.name} may be in your cart already` });
     if (adding) {
       // The page is open: the press is the user's. The next card comes up by itself once this one is in.
       if (searched && search.state === 'found' && activePage.type === 'seller-offers') {
-        // Cardmarket takes the last copy off the page, so that press can't be seen there: the user goes on by hand.
-        const others = [...current.rows, ...blocks.flatMap(block => block.rows)].filter(one => !one.done && one.kind !== 'rem' && one !== searched);
-        return openCart('Check my cart', { outline: true, note: 'Add the marked card on the page. This list follows', ...(others.length ? { skip: { label: `Go on with ${shortName(others[0].name)}`, action: 'show', index: others[0].index, disabled: false } } : {}) });
+        return openCart('Check my cart', { outline: true, note: 'Add the marked card on the page. This list follows', skip: { ...addAll, label: `Let KAIKATA add ${count(toAdd, 'card')}` } });
       }
       const card = current.rows.find(one => !one.done);
-      return { label: `Show ${shortName(card.name)}`, action: 'show', index: card.index, disabled: false, note: HAND, glyph: 'search' };
+      return { ...addAll, glyph: 'cart', note: ASKS, skip: { label: `Show ${shortName(card.name)}, I add it myself`, action: 'show', index: card.index, disabled: false } };
     }
     const cuts = removed.filter(one => !one.done).length;
-    if (onCart) return readCart(cuts ? { note: 'Remove the marked cards on your cart page' } : {});
-    return openCart(cuts ? 'Open your cart' : 'Check my cart', { note: cuts ? `Remove ${count(cuts, 'marked card')} there` : 'KAIKATA compares it with your plan' });
+    if (cuts) return { label: `Remove ${count(cuts, 'card')}`, action: 'press-ask', kind: 'remove', disabled: busy, glyph: 'trash', note: ASKS, skip: onCart ? { ...readCart(), label: 'I removed them, read the cart' } : { label: 'Open your cart, I remove them myself', action: 'open-cart', disabled: false } };
+    return onCart ? readCart() : openCart('Check my cart', { note: 'KAIKATA compares it with your plan' });
   };
   return { ...model, primary: next() };
 }

@@ -138,16 +138,33 @@
     document.querySelectorAll("[data-cartforge-section]").forEach((el) => el.removeAttribute("data-cartforge-section"));
   }
 
-  // The cart as it is on the page now, matched with the plan.
-  function readCheckProgress(plan) {
-    const health = Health ? Health.checkCartHealth(Health.countCartAnchors(document)) : null;
-    const sellers = health?.ok === false ? [] : findSellerSections(document).map((section, sellerIndex) => ({
+  function readSellers() {
+    return findSellerSections(document).map((section, sellerIndex) => ({
       name: extractSellerNameFromSection(section, visibleText(section)),
       parcel: Matching.parcelCosts(visibleText(section)),
       items: findItemRows(section).map((row, rowIndex) => extractItem(row, sellerIndex, rowIndex))
     }));
-    return Matching.buildCheckProgress(plan, { health, sellers });
   }
+
+  const cartHealth = () => (Health ? Health.checkCartHealth(Health.countCartAnchors(document)) : null);
+
+  // The cart as it is on the page now, matched with the plan. cartCount: what the page's header says, null when
+  // there is none. It tells an empty cart from a login page.
+  function readCheckProgress(plan) {
+    const health = cartHealth(), header = document.querySelector("#cart");
+    const cartCount = header ? Number(header.querySelector(".main-nav-badge")?.textContent.trim()) || 0 : null;
+    return { ...Matching.buildCheckProgress(plan, { health, sellers: health?.ok === false ? [] : readSellers() }), cartCount };
+  }
+
+  // For cart-press-content.js, which removes what the plan drops.
+  globalThis.KaikataCartPage = {
+    read(plan) {
+      const health = cartHealth();
+      if (health?.ok === false) return { ok: false, error: health.message };
+      if (health?.empty && !document.querySelector("#cart")) return { ok: false, error: "The cart page could not be read." };
+      return { ok: true, ...Matching.planRemovals(plan, readSellers()) };
+    }
+  };
 
   // Written only when it changed: every page mutation runs a marking pass.
   function publishCheckProgress(progress) {

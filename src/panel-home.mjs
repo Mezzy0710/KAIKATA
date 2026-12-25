@@ -1,10 +1,10 @@
 import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
-import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225z6';
+import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225z7';
 import { createdAtMs } from './price-files.mjs';
 import { priceHit } from './price-hit.mjs';
-import { svgIcon } from './panel-icons.mjs?v=20261225z6';
-import { isCardmarketUrl } from './page-type.mjs?v=20261225z6';
+import { svgIcon } from './panel-icons.mjs?v=20261225z7';
+import { isCardmarketUrl } from './page-type.mjs?v=20261225z7';
 
 export function suggestedTile(page) {
   const type = typeof page === 'string' ? page : page?.type;
@@ -67,7 +67,7 @@ export function renderPanelHome(root, state, watchSummary, onOpen) {
   }
   const heading = el('h1', 'sr-only', 'Home');
   heading.dataset.screen = '';
-  root.replaceChildren(heading, tiles, el('p', 'home-note', 'Never buys. Never changes your cart.'));
+  root.replaceChildren(heading, tiles, el('p', 'home-note', 'Never buys. Changes your cart only after you say yes.'));
   if (focused) [...tiles.children].find(tile => tile.dataset.tile === focused)?.focus({ preventScroll: true });
 }
 
