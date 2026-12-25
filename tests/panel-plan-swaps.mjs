@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { currentPlanChoices, currentRunPlan, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225x";
 import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225x";
-import { listingKey } from "../src/plan-choices.mjs?v=20261225x";
+import { listingKey } from "../src/plan-choices.mjs?v=20261225y";
 import { round, state, suite } from "./helpers/december.mjs";
 import { articlesOf, copies, panel, ready, september, stocked, total } from "./helpers/plan-choices.mjs";
 

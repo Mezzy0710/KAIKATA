@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { applyWantsCapture, currentPlanChoices } from "../src/candidates-flow.mjs?v=20261225x";
 import { host } from "../src/host.mjs?v=20261225x";
-import { createPlanChoices } from "../src/plan-choices.mjs?v=20261225x";
+import { createPlanChoices } from "../src/plan-choices.mjs?v=20261225y";
 import { buildShippingIndex } from "../src/parser.mjs?v=20261225x";
 import { scoreSelection } from "../src/optimizer-search.mjs?v=20261225x";
 import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs?v=20261225x";

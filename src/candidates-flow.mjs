@@ -4,7 +4,7 @@ import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-gro
 import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261225x";
 import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261225x";
 import { preferenceFilter } from "./demand-fill.mjs?v=20261225x";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261225x";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261225y";
 import { optimizeCart } from "./cart-optimizer.mjs?v=20261225x";
 import { isBetterScore } from "./optimizer-search.mjs?v=20261225x";
 import { host } from "./host.mjs?v=20261225x";
