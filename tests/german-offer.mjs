@@ -6,9 +6,9 @@ import '../extension/cartforge-stock-capture.js';
 import '../extension/cartforge-card-sync.js';
 import fs from 'node:fs';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { germanOffer, germanTarget } from '../src/german-offer.mjs?v=20261227c1';
-import { createGermanCheck, germanModel, germanNodes } from '../src/panel-german-offer.mjs?v=20261227c1';
-import { WATCH_PAGES_KEY } from '../src/watch-check.mjs?v=20261227c1';
+import { germanOffer, germanTarget } from '../src/german-offer.mjs?v=20261227d1';
+import { createGermanCheck, germanModel, germanNodes } from '../src/panel-german-offer.mjs?v=20261227d1';
+import { WATCH_PAGES_KEY } from '../src/watch-check.mjs?v=20261227d1';
 
 fakeDocument();
 const now = Date.now(), records = [{ country: 'Germany', method: 'Letter', price: 1.25, tracked: false }, { country: 'Germany', method: 'Registered', price: 3.95, tracked: true }];
@@ -50,6 +50,22 @@ for (const [filter, applied, unfiltered] of [[{ idCountries: [7] }, true, false]
   const found = germanOffer(cavern, { readings: stored[WATCH_PAGES_KEY], records });
   assert.equal(found.proven, applied || unfiltered);
   assert.ok(found.offer.price > 0);
+}
+
+// The page of a single printing (saved 26 Dec 2026): no hidden field, and the rows do not name the product.
+{
+  const stored = {}, page = fs.readFileSync(new URL('./fixtures/pages-2026-12-25/card-hardened-scales.html', import.meta.url), 'utf8');
+  const idProduct = page.match(/name="idProduct"[^>]*value="(\d+)"|value="(\d+)"[^>]*name="idProduct"/).slice(1).find(Boolean);
+  const scales = { ...any, cardName: 'Hardened Scales', printing: { productId: idProduct } };
+  const all = page.replace(/(<select[^>]*name="minCondition"[\s\S]*?<\/select>)/g, block => block.replace(/ selected(="[^"]*")?/g, '').replace(/(<option[^>]*value="7")/, '$1 selected'))
+    .replace(/<input[^>]*name="language\[[^>]*>/g, box => box.replace(/ checked(="[^"]*")?/, ''));
+  for (const [html, proven] of [[page, false], [all, true]]) {
+    await globalThis.CartforgeCardSync.run({ parser: globalThis.CartforgeCardParser, isReadableOffer: globalThis.CartforgeStockCapture.isReadableOffer, targets: [germanTarget(scales)], maxPages: 1,
+      fetchPage: async url => ({ status: 200, url, text: async () => html }), sleep: async () => {}, storage: { get: async () => stored, set: async values => Object.assign(stored, values) } });
+    const found = germanOffer(scales, { readings: stored[WATCH_PAGES_KEY], records });
+    assert.equal(found.proven, proven, 'a page limited to English and Excellent does not prove the lowest of all');
+    assert.ok(found.offer.price > 0, 'the copies of this printing are found');
+  }
 }
 
 // The press: one request at a time, an error is said, the stored page is read again.

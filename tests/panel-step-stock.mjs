@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { __testing } from '../src/app.mjs';
-import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261227b1';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261227b1';
-import { createStockStep, drawStockStatus, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261227b1';
+import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261227d1';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261227d1';
+import { createStockStep, drawStockStatus, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261227d1';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const LIST = '90000001', NOW = Date.parse('2026-12-23T12:00:00Z');
@@ -48,7 +48,7 @@ const planNames = captures => new Set(captures.map(one => one.sellerName.toLower
   const captures = [...names.slice(0, 12).map(name => capture(name, { capturedAt: old(1) })), ...outside];
   view = model({ phase: 'done', captures, planNames: planNames(captures) });
   assert.deepEqual([view.checked, view.total], [17, 18]);
-  assert.equal(view.status.text, '17 of 18 sellers fully read');
+  assert.deepEqual([view.status.text, view.status.extra], ['12 of 13 sellers of your Wizard result fully read', { kind: 'ok', text: 'All 5 extra sellers read' }], 'the order is counted apart');
   assert.deepEqual(view.status.action, { action: 'check-stock', label: 'Read the last one', disabled: false, title: '' });
   assert.equal(view.status.note, '5 sellers read earlier, the oldest 5 h ago');
   assert.deepEqual(view.sellers.slice(13).map(row => [row.name, row.outside, row.age]), outside.map((one, index) => [one.sellerName, true, `Read ${index + 1} h ago`]));
@@ -57,10 +57,10 @@ const planNames = captures => new Set(captures.map(one => one.sellerName.toLower
   assert.deepEqual([view.total, view.hints], [13, ['Stock of 5 sellers was read for another wants list and is not used.']]);
   const all = [...captures, capture('Shop13')];
   view = model({ phase: 'done', captures: all, planNames: planNames(all) });
-  assert.deepEqual([view.status.kind, view.status.text, view.status.action], ['ok', 'All 18 sellers read', null]);
+  assert.deepEqual([view.status.kind, view.status.text, view.status.action], ['ok', 'All 13 sellers of your Wizard result read', null]);
   const partly = [...all.slice(0, -2), capture('Extra5', { complete: false, hits: 40, stoppedReason: 'Only one page was read.' }), all.at(-1)];
   view = model({ phase: 'done', captures: partly, planNames: planNames(partly) });
-  assert.deepEqual([view.status.text, view.status.action, view.sellers.at(-1).status, view.sellers.at(-1).detail], ['17 of 18 sellers fully read', null, 'partial', 'Only one page was read.']);
+  assert.deepEqual([view.status.text, view.status.extra.text, view.status.action, view.sellers.at(-1).status, view.sellers.at(-1).detail], ['All 13 sellers of your Wizard result read', '4 of 5 extra sellers fully read', null, 'partial', 'Only one page was read.']);
 }
 for (const [what, extra] of [['old', { capturedAt: old(25 * 60) }], ['another wants list', { wantsListId: '5' }], ['incomplete', { complete: false, hits: 40 }]]) {
   assert.equal(model({ captures: [capture('Shop01', extra)] }).checked, 0, `${what}: not read`);
@@ -126,14 +126,14 @@ async function check(fake, { stopAfter = Infinity, onStep = () => {}, targets } 
   const second = seen.find(step => step.now.sellers[1].status === 'reading').now;
   assert.deepEqual([second.status.name, second.live], ['Shop02', 'Reading Shop02. 1 of 13 read.']);
   view = model({ phase: 'done', run, captures: capturesOf(fake.store) });
-  assert.deepEqual([view.status.text, view.status.note, view.live], ['All 13 sellers read', '', 'Check ended. 13 of 13 sellers fully read.']);
+  assert.deepEqual([view.status.text, view.status.note, view.live], ['All 13 sellers of your Wizard result read', '', 'Check ended. 13 of 13 sellers fully read.']);
 }
 {
   // Cancel after five: five results stay, eight are not checked, and only those are read next.
   const fake = site(), { run, result } = await check(fake, { stopAfter: 5 });
   assert.equal(result.cancelled, true);
   view = model({ phase: 'done', run, captures: capturesOf(fake.store) });
-  assert.equal(view.status.text, '5 of 13 sellers fully read');
+  assert.equal(view.status.text, '5 of 13 sellers of your Wizard result fully read');
   assert.deepEqual(states(view), [...Array(5).fill('checked'), ...Array(8).fill('skipped')]);
   assert.equal(view.sellers[5].detail, 'Not read: you stopped the check.');
   assert.deepEqual(view.status.action, { action: 'check-stock', label: 'Read the other 8', disabled: false, title: '' });
@@ -144,7 +144,7 @@ async function check(fake, { stopAfter = Infinity, onStep = () => {}, targets } 
   assert.deepEqual([...new Set(fake.requests)], names.slice(5), 'fresh captures are not read again');
   // After a reload there is no run in memory, only the captures.
   view = model({ phase: 'done', captures: capturesOf(site({ store: fake.store }).store).slice(0, 5) });
-  assert.deepEqual([view.status.text, view.status.action.label], ['5 of 13 sellers fully read', 'Read the other 8']);
+  assert.deepEqual([view.status.text, view.status.action.label], ['5 of 13 sellers of your Wizard result fully read', 'Read the other 8']);
 }
 {
   // Cardmarket slows us down on the second page of the third seller.
@@ -154,7 +154,7 @@ async function check(fake, { stopAfter = Infinity, onStep = () => {}, targets } 
   assert.deepEqual(states(view).slice(0, 4), ['checked', 'checked', 'partial', 'skipped']);
   assert.match(view.sellers[2].detail, /slow down/);
   assert.equal(view.sellers[3].detail, 'Not read: the check stopped before this seller.');
-  assert.deepEqual([view.status.text, view.status.action.label], ['2 of 13 sellers fully read', 'Read the other 11']);
+  assert.deepEqual([view.status.text, view.status.action.label], ['2 of 13 sellers of your Wizard result fully read', 'Read the other 11']);
   assert.ok(view.alerts.some(alert => alert.tone === 'warning' && /slow down/.test(alert.text)));
   const blocked = site({ status: () => 429 }), refused = await check(blocked);
   view = model({ phase: 'done', run: refused.run, captures: [] });
@@ -220,7 +220,7 @@ globalThis.document = { createElement: tag => new Node(tag), createElementNS: (_
   shown({ phase: 'done', captures: [capture('Shop01')] });
   assert.equal(root.all().filter(node => node.attributes['aria-live'] === 'polite')[0], live[0], 'the live region is never replaced');
   assert.equal(bar.hidden, true);
-  assert.match(root.text, /1 of 13 sellers fully readRead the other 12/);
+  assert.match(root.text, /1 of 13 sellers of your Wizard result fully readRead the other 12/);
   root.querySelectorAll('button')[0].fire('click');
   assert.deepEqual(calls, ['cancel-stock', 'check-stock']);
   shown({ phase: 'done', editable: false });
@@ -377,9 +377,50 @@ const table = { state: 'loaded', found: 25, sellers: rich };
   assert.deepEqual([seen[0].total, seen[0].status.text, seen[0].more], [33, '0 of 33 read', null]);
   const saved = capturesOf(fake.store), whole = saved.filter(one => one.complete).length;
   view = model({ phase: 'done', run, captures: saved, planNames: planNames(saved), topSellers: table });
-  assert.equal(view.status.text, `${whole} of 33 sellers fully read`);
+  assert.equal(view.checked, whole);
+  assert.match(`${view.status.text}; ${view.status.extra.text}`, /^\d+ of 13 sellers of your Wizard result fully read; \d+ of 20 extra sellers fully read$/);
+  assert.deepEqual(view.status.stays, [], 'pages that are left are read by the next press, not named as unreadable');
   assert.match(view.alerts[0].text, new RegExp(`^One check reads at most 100 pages\\. ${33 - whole} sellers are not finished, with 65 more pages\\. The plan uses everything read so far\\.$`));
   assert.equal(view.more.plan.targets.length, 33 - whole, 'the next press reads only those');
+}
+{
+  // Live, 26 Dec 2026: "Check 3 more" read three sellers to their last page, but not every offer they announce, and
+  // came back the same without a word. They are named with the reason, and no button reads the same pages again.
+  const three = { state: 'loaded', found: 3, sellers: rich.slice(0, 3) }, fake = site(), row = (id, quantity = '1') => pageHtml(1, 1, [id], 1).match(/<div class="article-row".*<\/div>/)[0].replace('item-count">1<', `item-count">${quantity}<`);
+  const pages = {
+    Rich1: { hits: '4 Hits', rows: [[row(1), row(2)], [row(2), row(3)]] }, // an offer moved to the next page in between
+    Rich2: { hits: '2 Hits', rows: [[row(4), row(5, '')]] },
+    Rich3: { hits: '2000+ Hits', rows: [[row(6)]] }
+  };
+  fake.fetchPage = async url => {
+    const { hits, rows } = pages[new URL(url).pathname.split('/')[4]], page = Number(new URL(url).searchParams.get('site') || 1);
+    return { status: 200, url, text: async () => `<h1>x</h1><span>${hits}</span><span>Page ${page} of ${rows.length}</span>${rows[page - 1].join('')}` };
+  };
+  const own = names.map(name => capture(name)), before = model({ phase: 'done', captures: own, topSellers: three });
+  assert.equal(before.more.action.label, 'Check 3 more');
+  const { run, result } = await check(fake, { targets: before.more.plan.targets }), saved = [...own, ...capturesOf(fake.store)];
+  assert.equal(result.stoppedReason, null);
+  const shown = { phase: 'done', run, captures: saved, planNames: planNames(saved), topSellers: three };
+  view = model(shown);
+  assert.deepEqual([view.status.kind, view.status.text, view.status.extra], ['ok', 'All 13 sellers of your Wizard result read', { kind: 'warning', text: '0 of 3 extra sellers fully read' }]);
+  assert.deepEqual(view.status.stays.map(({ name, detail }) => `${name}: ${detail}`), [
+    'Rich1: The page lists 4 offers, KAIKATA could read 3. 1 offer was on two pages, so others were on none.',
+    'Rich2: 1 offer was left out: the price, quantity or article number could not be read (Card 5: quantity).',
+    'Rich3: Cardmarket only says that there are more than 2000 offers, so KAIKATA cannot tell whether it saw them all.'
+  ]);
+  assert.deepEqual([view.more.action, view.more.plan.targets.length], [null, 0], 'no button that reads the same pages to no effect');
+  assert.equal(saved.at(-1).offers.length, 1, 'what was read stays in use');
+  const root = new Node('div');
+  drawStockStatus(root, view, () => {});
+  assert.match(root.text, /3 sellers could not be read completely\. What was read is used:Rich1 The page lists 4 offers/);
+  // A seller of the order in the same state has no button either; a day later all are read again.
+  const mine = capture('Shop01', { complete: false, hits: 5, totalPages: 1, pagesFetched: 1, stoppedReason: 'The page lists 5 offers, KAIKATA could read 1.' });
+  view = model({ phase: 'done', captures: [mine, ...own.slice(1)] });
+  assert.deepEqual([view.status.text, view.status.action, view.status.stays.length], ['12 of 13 sellers of your Wizard result fully read', null, 1]);
+  assert.equal(model({ phase: 'done', captures: [{ ...mine, capturedAt: old(25 * 60) }, ...own.slice(1)] }).status.action.label, 'Read the last one');
+  // Under a filter the user can do something about it: named, and still offered.
+  view = model({ phase: 'done', captures: [{ ...mine, filtered: true }, ...own.slice(1)] });
+  assert.deepEqual([view.status.action.label, view.status.stays.length], ['Read the last one', 1]);
 }
 {
   // Stop, login and 429 during the additional sellers keep what was read.

@@ -7,18 +7,18 @@ import { createGuideStore } from './guide-store.mjs';
 import { describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { createdAtMs } from './price-files.mjs';
 import { GUIDE_MAX_AGE_MS } from './price-hit.mjs';
-import { checkedHit, DEFAULT_HOME, nextPage } from './watch-check.mjs?v=20261227c1';
-import { checkBoxModel, checkBoxNodes, costNodes, costsModel, createWatchCheck } from './panel-watch-check.mjs?v=20261227c1';
-import { dataAge } from './panel-home.mjs?v=20261227b1';
-import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261227b1';
+import { checkedHit, DEFAULT_HOME, nextPage } from './watch-check.mjs?v=20261227d1';
+import { checkBoxModel, checkBoxNodes, costNodes, costsModel, createWatchCheck } from './panel-watch-check.mjs?v=20261227d1';
+import { dataAge } from './panel-home.mjs?v=20261227d1';
+import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261227d1';
 import { announce, announceTyped } from './panel-a11y.mjs';
 import { initShockEmails } from './panel-shock-emails.mjs';
-import { conditionPill } from './panel-icons.mjs?v=20261227b1';
-import { productPageAddress } from './seller-page-address.mjs?v=20261227b1';
+import { conditionPill } from './panel-icons.mjs?v=20261227d1';
+import { productPageAddress } from './seller-page-address.mjs?v=20261227d1';
 import { editionName, isPlayableVersion } from './edition-names.mjs';
-import { cameraButton } from './panel-card-picture.mjs?v=20261227b1';
-import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261227b1';
-import { chartNode } from './panel-price-view.mjs?v=20261227c1';
+import { cameraButton } from './panel-card-picture.mjs?v=20261227d1';
+import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261227d1';
+import { chartNode } from './panel-price-view.mjs?v=20261227d1';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.
 const CONDITIONS = ['M', 'NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, `${code === 'M' ? 'MT' : code} · ${conditionText(code)}`]).concat([['PO', 'PO · Poor or better']]);

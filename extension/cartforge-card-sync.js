@@ -32,6 +32,8 @@
   const conditionsOf = (filter) => (new Set(filter.conditions).size === 7 ? [] : filter.conditions); // all seven: no wish
   function filterApplied(target, filter) {
     if (!filter) return false;
+    // Only foils, or none, although nobody asked for that.
+    if (filter.foil && !(filter.foil === "Y" && /[?&]isFoil=Y\b/.test(target.url))) return false;
     const same = (asked, used) => (!asked?.length && !(target.store === "watch" && used.length)) || (asked?.length === used.length && asked.every((value) => used.includes(value)));
     return same(target.countries.map(({ id }) => id), filter.countries)
       && same((target.languages || []).map(({ id }) => id), filter.languages)
@@ -108,14 +110,15 @@
         countries: target.countries.map(({ name }) => name), filterApplied: applied, shown: read.meta.shown, more: read.meta.more, lastPrice: read.meta.lastPrice,
         otherOffers: read.offers.length - matching.length, offers,
         // For a page that ignored its filter: did it use none at all? Then it shows the cheapest offers of everyone.
-        unfiltered: Boolean(read.meta.filter) && ![read.meta.filter.countries, read.meta.filter.languages, conditionsOf(read.meta.filter)].some((list) => list.length),
+        unfiltered: Boolean(read.meta.filter) && !read.meta.filter.foil && ![read.meta.filter.countries, read.meta.filter.languages, conditionsOf(read.meta.filter)].some((list) => list.length),
         unread: matching.filter((offer) => offer.unavailable !== true && !(offer.sellerName && isReadableOffer(offer))).length
       };
       const place = target.store === "watch" ? WATCH_KEY : KEY;
       const stored = (await storage.get(place))?.[place] || {};
       await storage.set({ [place]: { ...Object.fromEntries(Object.entries(stored).filter(([, entry]) => isFresh(entry, readAt))), [target.key]: record } });
       offersSaved += offers.length;
-      cards.push({ key: target.key, cardName: target.cardName, state: applied ? "read" : "filter-ignored", offers: offers.length });
+      cards.push({ key: target.key, cardName: target.cardName, state: applied ? "read" : "filter-ignored", offers: offers.length,
+        ...(applied ? {} : { page: kindOf(target.url), silent: !read.meta.filter }) });
       onProgress({ phase: "card-complete", ...at, pagesFetched, offersSaved });
     }
 

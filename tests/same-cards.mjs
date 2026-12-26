@@ -1,9 +1,9 @@
 // A saving compares the same cards: copies the user no longer wants leave the plan and the price it is compared with.
 import assert from "node:assert/strict";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261227b1";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261227d1";
 import { state, cartResult, wizardResult, wizardData, listData, capture, stockRow, itemsOf, withStock, start, read, buildOfferGroups, plain, round, groupsNow, suite } from "./helpers/december.mjs";
-import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261227b1";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261227b1";
+import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261227d1";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261227d1";
 
 const { test, finish } = suite("same-cards");
 const model = result => planStepModel({ parsed: state.parsed, result, countries: new Map() });

@@ -1,12 +1,12 @@
 // "Find the lowest German copy" in the Price Guide: words, DOM and the one press that reads one page of
 // Cardmarket. What the page proves: german-offer.mjs. The request: extension/cartforge-card-sync.js.
-import { GERMANY, germanTarget } from './german-offer.mjs?v=20261227c1';
-import { WATCH_PAGES_KEY, countryPage } from './watch-check.mjs?v=20261227c1';
-import { GUIDE_RUN } from './panel-watch-check.mjs?v=20261227c1';
-import { sellerStockChannelError } from './host.mjs?v=20261227b1';
-import { isCardmarketUrl } from './page-type.mjs?v=20261227b1';
+import { GERMANY, germanTarget } from './german-offer.mjs?v=20261227d1';
+import { WATCH_PAGES_KEY, countryPage } from './watch-check.mjs?v=20261227d1';
+import { GUIDE_RUN } from './panel-watch-check.mjs?v=20261227d1';
+import { sellerStockChannelError } from './host.mjs?v=20261227d1';
+import { isCardmarketUrl } from './page-type.mjs?v=20261227d1';
 import { announce } from './panel-a11y.mjs';
-import { button, el, linkedAlert, pageLink, panelMoney, readingStatus, refusedLink } from './panel-view.mjs?v=20261227b1';
+import { button, el, linkedAlert, pageLink, panelMoney, readingStatus, refusedLink } from './panel-view.mjs?v=20261227d1';
 
 const FAILED = { 'not-found': 'Cardmarket has no page with this address.', 'other-card': 'Cardmarket showed another card.', skipped: 'Cardmarket did not use the filter.' };
 const DOUBTS = {
@@ -60,18 +60,19 @@ export function createGermanCheck({ host, redraw }) {
     const own = { key: germanTarget(entry)?.key, active: true, runId: `${GUIDE_RUN}${Date.now()}-${++sequence}`, tabId: null, cancelling: false, error: '', refused: null };
     run = own; redraw();
     const end = (error = '', refused = null) => { run = { ...own, active: false, error, refused }; if (error) announce(error, { topic: 'german' }); };
+    let tabUrl = '';
     try {
       const page = await host.getActivePage();
       if (!isCardmarketUrl(page?.url)) { end('Open any Cardmarket tab, then try again.'); return; }
-      own.tabId = page.tabId;
+      own.tabId = page.tabId; tabUrl = page.url;
       const target = germanTarget(entry, page.url), answer = await host.runCardPages({ page, runId: own.runId, targets: [target], maxPages: 1 });
-      if (!answer || answer.code === 'no-script') { end(sellerStockChannelError()); return; }
+      if (!answer || answer.code === 'no-script') { end(sellerStockChannelError({ url: tabUrl })); return; }
       await load();
       const problem = answer.cancelled ? '' : answer.error || answer.stoppedReason || FAILED[answer.cards?.[0]?.state] || '';
       end(problem, answer.refused || null);
       if (!problem && !answer.cancelled) announce('German offers read', { topic: 'german' });
     } catch {
-      end(sellerStockChannelError());
+      end(sellerStockChannelError({ url: tabUrl }));
     } finally {
       redraw();
     }

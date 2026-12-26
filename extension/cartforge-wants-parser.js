@@ -318,12 +318,15 @@
     const urlInfo = readPageUrl(pageUrl);
     const pageText = clean(textOf(root));
     const hitsMatch = pageText.match(/([\d.,]+)\s+Hits\b/i);
+    const moreThan = hitsMatch ? null : pageText.match(/([\d.,]+)\s*\+\s*Hits\b/i);
     const pagesMatch = pageText.match(/Page\s+(\d+)\s+of\s+(\d+)/i);
     const meta = {
       sellerName: urlInfo.sellerName,
       wantsListId: urlInfo.wantsListId,
       sellerCountry: readCountry(root),
       hits: hitsMatch ? Number.parseInt(hitsMatch[1].replace(/[.,]/g, ""), 10) : null,
+      // "2000+ Hits": the page does not say how many, only that there are more.
+      ...(moreThan ? { moreThan: Number.parseInt(moreThan[1].replace(/[.,]/g, ""), 10) } : {}),
       page: pagesMatch ? Number(pagesMatch[1]) : urlInfo.page,
       pages: pagesMatch ? Number(pagesMatch[2]) : 1,
       filtered: readFiltered(root, pageUrl),
@@ -358,6 +361,7 @@
     let meta = resume?.meta || null;
     let totalPages = resume?.totalPages || 1;
     let pagesFetched = resume?.pagesFetched || 0;
+    let rowsRead = resume?.rowsRead || 0; // with an offer that two pages showed counted twice
     let stoppedReason = null;
     const limit = Math.max(0, Math.min(pagesFetched + requestedLimit, MAX_SYNC_PAGES));
 
@@ -414,6 +418,7 @@
         meta.cartEmpty = meta.cartEmpty === true ? parsed.meta.cartEmpty : meta.cartEmpty;
       }
       // The page number lets a later read of one page replace what this page held.
+      rowsRead += parsed.offers.length;
       parsed.offers.forEach((offer) => offersById.set(offer.idArticle, { ...offer, page }));
       onProgress({ page, totalPages: Math.min(totalPages, limit), offers: offersById.size });
     }
@@ -421,7 +426,7 @@
     if (!stoppedReason && totalPages > limit) {
       stoppedReason = `Stopped at the ${limit}-page limit (${totalPages} pages).`;
     }
-    return { meta, offers: [...offersById.values()], pagesFetched, totalPages, stoppedReason };
+    return { meta, offers: [...offersById.values()], pagesFetched, totalPages, rowsRead, stoppedReason };
   }
 
   globalThis.CartforgeWantsParser = {

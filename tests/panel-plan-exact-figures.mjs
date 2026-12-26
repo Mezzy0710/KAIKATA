@@ -1,7 +1,7 @@
 // The figures beside the offers of the Plan screen, once the exact calculation has answered: each is what the
 // press does (src/panel-plan-choices.mjs, exactFigures in src/exact-plan.mjs).
 import assert from "node:assert/strict";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261227b1";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261227d1";
 import { round, state, suite } from "./helpers/december.mjs";
 import { exactInPage, missed } from "./helpers/exact.mjs";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
