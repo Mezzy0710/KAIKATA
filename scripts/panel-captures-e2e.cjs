@@ -151,12 +151,12 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? 'âœ“' : 'â
     await primaryIs(panel, 'Make a plan');
     const read = await text(lists);
     assert.match(read, /â‚¬336[.]28 .*your Wizard result/);
-    assert.match(read, /1 Wizard result read/);
-    assert.match(read, /10 sellers with shipping/);
-    await lists.locator('[data-key="cart-list"]').evaluate(node => { node.open = true; });
-    await lists.getByText(`Using ${listName}, it matches your Wizard result.`).waitFor();
-    assert.match(await text(lists), /12 wants Â· 30 copies/);
-    assert.match(await text(lists), /Your usual rule: Excellent or better, English, any printing/);
+    assert.match(read, /12 cards to buy/);
+    assert.match(read, /From your wants list: Excellent or better, English, any printing/);
+    assert.match(read, /Who the Wizard buys from 10 sellers, with prices and shipping/);
+    await lists.locator('[data-key="cart-source"]').evaluate(node => { node.open = true; });
+    await lists.getByText('KAIKATA recognized it, because it fits your Wizard result.').waitFor();
+    assert.match(await text(lists), /12 cards, 30 copies/);
     assert.equal(await lists.locator('[data-accept-want]').count(), 0);
     await primaryIs(panel, 'Make a plan');
     await shots(panel, 'step-1-cart-wizard');
@@ -164,11 +164,9 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? 'âœ“' : 'â
     const inList = await checkCameras(panel, '#panelCartView');
     assert(inList >= 12, `cameras in the card list: ${inList}`);
     console.log(`âœ“ ${inList} card pictures from the Cart list fit at 360 px`);
-    await lists.getByRole('button', { name: 'Change list' }).click();
-    await lists.getByRole('button', { name: `Keep ${listName}` }).click();
-    // The fold is new again, so it is closed again.
-    await lists.locator('[data-key="cart-list"] > summary').click();
-    await lists.getByRole('button', { name: 'Change list' }).waitFor();
+    await lists.getByRole('button', { name: 'Use another' }).click();
+    await panel.getByRole('button', { name: `Keep ${listName}` }).click();
+    await lists.getByRole('button', { name: 'Use another' }).waitFor();
     console.log('âœ“ the Wizard result finds its wants list, which can be changed');
 
     // Failures show in Cart; what was stored before is kept.
@@ -182,10 +180,10 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? 'âœ“' : 'â
     await lists.locator('.alert').filter({ hasText: 'in another Cardmarket tab could not be read.' }).waitFor({ state: 'detached' });
     await panel.evaluate(() => { window.__realSet = chrome.storage.local.set.bind(chrome.storage.local); chrome.storage.local.set = async () => { throw new Error('test quota'); }; });
     await wants.reload();
-    await lists.locator('.alert-danger').filter({ hasText: 'Your wants lists are not saved: test quota.' }).waitFor();
+    await lists.locator('.x-need').filter({ hasText: 'Your wants lists are not saved: test quota.' }).waitFor();
     await panel.evaluate(() => { chrome.storage.local.set = window.__realSet; });
     await lists.getByRole('button', { name: 'Try again' }).click();
-    await panel.waitForFunction(() => !document.querySelector('#panelCartView .alert-danger'));
+    await panel.waitForFunction(() => !/are not saved/.test(document.querySelector('#panelCartView').textContent));
     wizardBody = '<html><h1>No results yet</h1></html>';
     await wizardPage.reload();
     await panel.waitForTimeout(600); // the panel saves 400 ms after its last change
@@ -200,7 +198,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? 'âœ“' : 'â
     });
     assert.match(await text(failed.locator('.tile').first()), /Cart Optimizer.*Step 1 of 3/s, 'a saved cart waits on Home');
     await enter(failed);
-    await failed.locator('.alert-danger').filter({ hasText: 'Your saved wants lists could not be loaded.', visible: true }).first().waitFor();
+    await failed.locator('.x-need').filter({ hasText: 'Your saved wants lists could not be loaded.', visible: true }).first().waitFor();
     assert.deepEqual(await stored(KEY), before);
     await failed.evaluate(() => { chrome.storage.local.get = window.__realGet; });
     await failed.getByRole('button', { name: 'Try again' }).first().click();
@@ -215,14 +213,14 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? 'âœ“' : 'â
     await lists.getByRole('button', { name: 'Use the newer read of this list' }).click();
     const accept = lists.locator('[data-accept-want]');
     await accept.first().waitFor();
-    await lists.getByRole('button', { name: /: Good or better$/ }).first().click();
+    await lists.getByRole('button', { name: /^Good for / }).first().click();
     await panel.waitForFunction(() => !document.querySelector('#panelCartView [data-accept-want]'));
-    await lists.locator('[data-key="cart-list"]').evaluate(fold => { fold.open = true; });
     await lists.getByRole('button', { name: 'Change condition' }).click();
     await accept.first().waitFor();
     for (let open = await accept.count(); open > 0; open -= 1) {
       assert.equal(await panel.locator('#panelPrimary').isDisabled(), true);
-      assert.equal(await panel.locator('#panelPrimaryNote').innerText(), `Answer the ${open === 1 ? 'question' : 'questions'} first`);
+      assert.equal(await panel.locator('#panelPrimaryNote').innerText(), `Answer the ${open === 1 ? 'question' : `${open} questions`} above first`);
+      await accept.first().evaluate(node => { node.closest('details').open = true; });
       await accept.first().click();
       await panel.waitForFunction(count => document.querySelectorAll('#panelCartView [data-accept-want]').length === count, open - 1);
     }

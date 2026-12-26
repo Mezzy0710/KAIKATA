@@ -38,7 +38,7 @@ module.exports = async function choiceSteps({ panel, openPanel, waitOpen, check,
 
   await panel.evaluate(async (payload) => chrome.storage.local.set({ cartforgeIncomingCartV1: { payload } }), JSON.parse(fs.readFileSync(FIXTURE, 'utf8').replace(/^\s*CARTFORGE_CART=/, '')));
   await panel.waitForFunction(() => /23 sellers/.test(document.querySelector('#panelCartView')?.textContent || ''), null, { timeout: 15000 });
-  await panel.getByRole('button', { name: 'Continue without a wants list' }).click();
+  await panel.getByRole('button', { name: 'Go on without a list' }).click();
   await waitOpen('plan');
   await panel.click('#panelSkip');
   await view.locator('.p-dial').waitFor({ timeout: 30000 });

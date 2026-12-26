@@ -105,7 +105,7 @@ await test("a row whose rule could not be read is not added, a missing minimum c
   const captures = { applied: { capture: { data: list, capturedAt: new Date().toISOString() }, entries: ambiguities }, overrides: {}, adding: true };
   const lists = listsStepModel({ parsed: state.parsed, demandGroups: state.activeDemandGroups, desired: state.desiredQuantityByCard, captures });
   const asked = lists.rows.find(one => one.name === GONE[1]);
-  assert.deepEqual([asked.review, asked.question, asked.answer, asked.conditions.length], [true, "Lowest condition?", "Leave it out", 7]);
+  assert.deepEqual([asked.review, asked.question, asked.answer, asked.conditions.length], [true, "which condition is still fine?", "Leave it out", 7]);
   assert.match(lists.absent.find(one => one.name === GONE[0]).why, /could not be read/);
   apply(true, { [keyOf(GONE[1])]: ["choice:minCondition:EX"] }, list);
   assert.equal(added()[0].selectedWant.minCondition, "EX");
@@ -119,7 +119,7 @@ await test("the Cart and Plan screens offer the cards and say what is loaded", (
   let found = cards(view());
   assert.deepEqual(found.open.map(one => [one.name, one.copies]), [[GONE[1], 0], [GONE[0], 1]]);
   const listsNow = captures => listsStepModel({ parsed: state.parsed, demandGroups: state.activeDemandGroups, desired: state.desiredQuantityByCard, captures });
-  assert.deepEqual(listsNow(view()).extra, { text: "2 cards on your list are not in this cart, so the plan leaves them out.", action: "add-missing", label: "Add them" });
+  assert.deepEqual(listsNow(view()).extra, { text: "The plan leaves them out unless KAIKATA looks for them too.", action: "add-missing", label: "Look for them" });
   const { result } = withStock(both());
   assert.deepEqual(model(result, { extra: found }).extra, { text: "2 cards on your list are not in your cart. The loaded offers have 1 of them.", action: "add-missing", label: "Add them" });
   assert.equal(model(result, { extra: found, confirmed: true }).extra, null, "a confirmed plan stays as it is");
@@ -131,7 +131,7 @@ await test("the Cart and Plan screens offer the cards and say what is loaded", (
   assert.match(plan.extra.text, /^2 cards from your list added: €3\d\.\d\d with shipping\. The saving counts only your cart's own cards\.$/);
   assert.deepEqual([plan.extra.action, plan.extra.label], ["undo-missing", "Undo"]);
   assert.ok(plan.sums.flat().some(([label]) => label === "Of that, cards added from your list"));
-  assert.equal(listsNow(view({ adding: true })).extra.action, "undo-missing");
+  assert.deepEqual(listsNow(view({ adding: true })).extra, { text: "KAIKATA looks for them too. Your total goes up, because they are 2 more cards.", action: "undo-missing", label: "Undo" });
 });
 
 await test("a plan the user chose instead: the saving pays for a dearer cart card, the added cards keep their cost", () => {

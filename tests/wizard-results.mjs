@@ -139,7 +139,7 @@ await test("the Cart step says how many results are read and offers the next one
   const base = result(10), second = result(5, moveSeller(0, "NewSeller"));
   const parsed = importResult(base);
   const model = (results, page) => cartStepModel({ parsed, wizardResults: results, activePage: { type: "wizard", url: PAGE + page }, readAt: now, now });
-  assert.equal(model([base], "run-10").reread.label, "Refresh");
+  assert.equal(model([base], "run-10").reread.label, "Read again");
   assert.equal(model([base], "run-5").reread.label, "Read this result too");
   assert.match(model([second, base], "run-5").results.text, /^2 Wizard results/);
 });

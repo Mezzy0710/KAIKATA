@@ -8,6 +8,7 @@ import { createBuyCheck } from './panel-plan-buy.mjs?v=20261230a1';
 import { createCardStep } from './panel-step-cards.mjs?v=20261230a1';
 import { createPlanSearch } from './panel-plan-search.mjs?v=20261230a1';
 import { restoreOpened } from './panel-box.mjs?v=20261230a1';
+import { MORE_CARDS } from './panel-step-lists.mjs?v=20261230a1';
 import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261230a1';
 import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261230a1';
 import { createOfferSearch } from './offer-search.mjs?v=20261230a1';
@@ -62,7 +63,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
   });
   const views = { choices, cards, planSearch: search, stillThere: () => [...lookedAt], captures: null, notice: null, primary: null, run, draw, mount, search: offers, press, whileReading, openReadCart, openList, restoreScreens };
   let listWanted = false;
-  // "Adjust quantities or printings": the next Cart screen shows the list open.
+  // "Change quantities or printings": the next Cart screen shows every card.
   function openList() { listWanted = true; redraw(); }
 
   const actions = {
@@ -260,8 +261,9 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
       model = cartStepModel({ ...common, readAt: cartReadAt, wizardResults: state.wizardResults, busy, notice: views.notice, storageError: views.captures?.view.saveError,
         accepted, offerGroups, captures: views.captures?.view, demandGroups: state.activeDemandGroups, desired: state.desiredQuantityByCard, preferences: state.variantPreferences });
       drawCartStep(q('#panelCartView'), model, run);
-      const list = q('#panelCartView [data-key="cart-list"]');
-      if (listWanted && list) { list.open = true; listWanted = false; }
+      const list = q(`#panelCartView [data-key="${MORE_CARDS}"]`);
+      if (listWanted && list) list.open = true;
+      listWanted = false;
     } else if (open === 'plan') {
       const check = stock.model(!reviewing && !planCurrent), waiting = planBusy || check.running || check.ending || Boolean(search.run);
       choices.sync();

@@ -3,8 +3,7 @@
 // also be shown on its page, where the user presses Cardmarket's own button.
 // Pure model + DOM. What is in the cart comes from planProgress() alone, never from a press here.
 import { normalizeSellerName } from './candidates.mjs?v=20261230a1';
-import { conditionCode } from './panel-step-cart.mjs?v=20261230a1';
-import { conditionPill, svgIcon } from './panel-icons.mjs?v=20261230a1';
+import { conditionCode, conditionPill, svgIcon } from './panel-icons.mjs?v=20261230a1';
 import { alertBox, button, cardmarketUrl, count, el, keyNumber, mountView, panelMoney, sellerRow } from './panel-view.mjs?v=20261230a1';
 import { announceSummary } from './panel-a11y.mjs';
 

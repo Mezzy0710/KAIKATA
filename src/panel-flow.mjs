@@ -33,7 +33,7 @@ import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mj
 import { CLEARLY_DEARER, dearerParcels, realParcels } from "./plan-parcels.mjs?v=20261230a1";
 import { buildHold, planBase } from "./plan-hold.mjs?v=20261230a1";
 import { alertBox, button, cardmarketUrl, icon, panelMoney, showToast as toast } from "./panel-view.mjs?v=20261230a1";
-import { openedLines } from "./panel-box.mjs?v=20261230a1";
+import { needBox, openedLines } from "./panel-box.mjs?v=20261230a1";
 import { initPanelTheme } from "./panel-theme.mjs?v=20261230a1";
 import { initCardPictures } from "./panel-card-picture.mjs?v=20261230a1";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261230a1";
@@ -652,13 +652,12 @@ function drawLanguage() {
   box.dataset.url = url;
   box.hidden = !url;
   if (!url) return box.replaceChildren();
-  const wizard = activePage.type === 'wizard' ? ' If the result is gone then, run the Shopping Wizard again.' : '';
-  box.replaceChildren(
-    alertBox('warning', 'This page is not in English.', `KAIKATA can only read Cardmarket in English.${wizard}`),
-    button('btn btn-outline btn-sm', 'Open in English', async () => {
-      const opened = await host.openInEnglish();
-      if (!opened.ok) setPanelMessage(opened.error);
-    }, 'open-english'));
+  const german = /\/de\//.test(url), wizard = activePage.type === 'wizard' ? ' If the result is gone then, run the Shopping Wizard again.' : '';
+  box.replaceChildren(needBox([{ key: 'language', title: `This Cardmarket page is ${german ? 'in German' : 'not in English'}`,
+    text: `KAIKATA can only read the English pages. Opening the page in English changes nothing in your account or your cart.${wizard}`, actions: [{ action: 'english', label: 'Open it in English' }] }], async () => {
+    const opened = await host.openInEnglish();
+    if (!opened.ok) setPanelMessage(opened.error);
+  }));
   announce('This page is not in English. KAIKATA can only read Cardmarket in English.');
 }
 

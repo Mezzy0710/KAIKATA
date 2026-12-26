@@ -113,9 +113,9 @@ const shots = createShots(check);
 
     if (process.env.E2E_BROKEN) {
       await panel.click("#panelPrimary");
-      await panel.waitForFunction(() => /Cardmarket page changed/.test(document.querySelector("#panelCartView .alert-danger")?.textContent || ""), null, { timeout: 10000 });
+      await panel.waitForFunction(() => /Cardmarket page changed/.test(document.querySelector("#panelCartView .x-need")?.textContent || ""), null, { timeout: 10000 });
       check("changed page is reported, nothing imported", (await panel.inputValue("#cartInput")) === "");
-      console.log(await panel.locator("#panelCartView .alert-danger").innerText());
+      console.log(await panel.locator("#panelCartView .x-need").innerText());
     } else {
       await panel.setViewportSize({ width: 420, height: 900 });
       const openSteps = () => panel.evaluate(() => [...document.querySelectorAll(".step-card:not([hidden]) .step-body:not([hidden])")].map((body) => body.parentElement.dataset.step));
@@ -171,18 +171,18 @@ const shots = createShots(check);
       await panel.getByRole('button', { name: /Cart Optimizer/ }).click();
       check("cart step is open first", JSON.stringify(await openSteps()) === '["cart"]', JSON.stringify(await openSteps()));
       const cartView = panel.locator("#panelCartView");
-      check("empty cart: Wizard first, then cart", JSON.stringify(await cartView.locator(".p-option .p-title").allInnerTexts()) === '["Shopping Wizard result","Cardmarket cart"]');
+      check("empty cart: Wizard first, then cart", JSON.stringify(await cartView.locator(".x-opt b").allInnerTexts()) === '["On a wants list","Already in your cart"]');
       check("the open page is marked", /Open$/.test((await cartView.locator('[data-source="cart"]').innerText()).trim()) && await cartView.locator('[data-source="wizard"] a').count() === 1);
       check("primary reads this cart", await panel.locator("#panelPrimary").innerText() === "Read this cart");
       await panel.evaluate(() => { window.__activeUrl = "https://www.cardmarket.com/en/Magic"; window.__fireActive(); });
       await panel.waitForFunction(() => document.querySelector("#panelPrimary").disabled);
-      check("other page: disabled with a reason", await panel.locator("#panelPrimaryNote").innerText() === "Waiting for a cart or Wizard page");
+      check("other page: disabled with a reason", await panel.locator("#panelPrimaryNote").innerText() === "First open one of the two pages");
       await panel.evaluate((url) => { window.__activeUrl = url; window.__fireActive(); }, CART_URL);
       await panel.waitForFunction(() => !document.querySelector("#panelPrimary").disabled);
-      // Reads the cart and checks it: the read cart stays open until "Make a plan".
+      // Reads the cart and checks it: the read cart stays open until the wants list is read or left out.
       const readAndUse = async () => {
         await panel.click("#panelPrimary");
-        await panel.waitForFunction(() => document.querySelector("#panelPrimary").textContent === "Make a plan", null, { timeout: 10000 });
+        await panel.waitForFunction(() => document.querySelector("#panelPrimary").textContent === "Read this wants list", null, { timeout: 10000 });
       };
       await readAndUse();
       check("Read cart imported the cart", (await panel.inputValue("#cartInput")).length > 100);
@@ -193,16 +193,16 @@ const shots = createShots(check);
       check("language and extras are read from the cart rows", /"language":"English","foil":true/.test(readDetails)
         && readDetails === details(fs.readFileSync(path.join(ROOT, "tests/fixtures/real-cart-2026-12.txt"), "utf8")), readDetails);
       const cartScreen = (await cartView.innerText()).replace(/\s+/g, " ");
-      check("read cart: one key number, the source and the folds", /€336\.53 .*10 your cart now,? shipments/.test(cartScreen) || /€336\.53/.test(cartScreen) && /your cart now/.test(cartScreen) && /10 sellers with shipping/.test(cartScreen), cartScreen);
-      check("no wants list yet: the choice stands there and the button waits", /Your wants list/.test(cartScreen) && await panel.locator("#panelPrimary").isDisabled()
-        && await panel.locator("#panelPrimaryNote").innerText() === "Choose a wants list first", cartScreen);
+      check("read cart: one key number, the source and the folds", /€336\.53 .*10 your cart now,? shipments/.test(cartScreen) || /€336\.53/.test(cartScreen) && /your cart now/.test(cartScreen) && /Who your cart buys from 10 sellers, with prices and shipping/.test(cartScreen), cartScreen);
+      check("no wants list yet: the choice stands there and the button waits", /One more thing: your wants list/.test(cartScreen) && await panel.locator("#panelPrimary").isDisabled()
+        && await panel.locator("#panelPrimaryNote").innerText() === "First open your wants list", cartScreen);
       check("only current step is shown", JSON.stringify(await visibleCards()) === '["cart"]', JSON.stringify(await visibleCards()));
       await shots(panel, 'step-1-cart');
       check('three steps on top, the first one current', JSON.stringify(await segments()) === '["Cart:current","Plan:upcoming","Apply:upcoming"]', JSON.stringify(await segments()));
       await panel.locator('.seg[data-stage="apply"]').dispatchEvent('click');
       check('a later step does not open', JSON.stringify(await openSteps()) === '["cart"]');
       const cartBefore = await panel.inputValue("#cartInput");
-      await panel.getByRole("button", { name: "Continue without a wants list" }).click();
+      await panel.getByRole("button", { name: "Go on without a list" }).click();
       await waitOpen("plan");
       let planView, applyView, skip;
       const locate = () => { [planView, applyView, skip] = ['#panelPlanView', '#panelApplyView', '#panelSkip'].map((id) => panel.locator(id)); };
@@ -308,7 +308,7 @@ const shots = createShots(check);
       await panel.click('#panelReset');
       await waitOpen('cart');
       await readAndUse();
-      await panel.getByRole("button", { name: "Continue without a wants list" }).click();
+      await panel.getByRole("button", { name: "Go on without a list" }).click();
       await waitOpen("plan");
       await skip.click();
       await planReady();
@@ -319,8 +319,6 @@ const shots = createShots(check);
       }, APP_CONTEXT_SPEC);
       check('stock that arrives later does not move the flow', JSON.stringify(await openSteps()) === '["plan"]' && /Not compared with other sellers/.test(await planScreen()));
       await panel.click('#panelBack'); await waitOpen('cart');
-      const openList = () => panel.locator('#panelCartView [data-key="cart-list"]').evaluate(node => { node.open = true; });
-      await openList();
       let quantity = panel.locator('#panelCartView [data-panel-qty]').first();
       const setQuantity = async value => { await quantity.fill(String(value)); await quantity.dispatchEvent('change'); };
       const listsReadOnly = async () => await panel.locator('#panelCartView .qty').count() > 0 && await panel.locator('#panelCartView input').count() === 0;
@@ -540,7 +538,6 @@ const shots = createShots(check);
       check('Clear plan removes both wire keys and keeps the cart',
         Object.keys(await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys)).length === 0
         && await panel.inputValue('#cartInput') === cartBeforeChange);
-      await openList();
       const editQuantity = Number(await quantity.inputValue());
       await setQuantity(editQuantity + 1);
       check('re-planning opens Cart editable', Number(await quantity.inputValue()) === editQuantity + 1);
@@ -562,7 +559,7 @@ const shots = createShots(check);
       await panel.waitForFunction(() => document.querySelector('#panelToast')?.textContent === 'Old plan cleared');
       check('reset clears the input', await panel.inputValue('#cartInput') === '');
       check('reset clears the shared plan', Object.keys(await panel.evaluate(keys => chrome.storage.local.get(keys), planKeys)).length === 0);
-      await readAndUse(); await panel.getByRole('button', { name: 'Continue without a wants list' }).click(); await waitOpen('plan');
+      await readAndUse(); await panel.getByRole('button', { name: 'Go on without a list' }).click(); await waitOpen('plan');
       await panel.click('#panelReset'); await waitOpen('cart');
       check('without a plan reset clears directly and toasts', await panel.inputValue('#cartInput') === ''
         && await panel.locator('[role="alertdialog"]').count() === 0

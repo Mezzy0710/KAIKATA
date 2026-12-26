@@ -65,6 +65,8 @@ export function svgIcon(name, size = '') {
 }
 
 export const CONDITION_NAMES = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
+const CONDITION_CODES = { mint: 'MT', 'near mint': 'NM', excellent: 'EX', good: 'GD', 'light played': 'LP', played: 'PL', poor: 'PO' };
+export const conditionCode = item => item.conditionCode || CONDITION_CODES[String(item.condition || '').toLowerCase()] || item.condition;
 
 // Cardmarket's own condition colors. A code KAIKATA does not know gets a neutral pill.
 export function conditionPill(code) {

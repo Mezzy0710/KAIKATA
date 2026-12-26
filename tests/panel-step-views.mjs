@@ -36,30 +36,29 @@ assert.equal(panelMoney(null), 'Unknown');
 // ── cart ───────────────────────────────────────────────────────────────────────────────────
 let cart = cartStepModel({ activePage: page('other') });
 assert.equal(cart.mode, 'empty');
-assert.deepEqual(cart.options.map(o => [o.title, o.open]), [['Shopping Wizard result', false], ['Cardmarket cart', false]], 'the Wizard comes first');
+assert.deepEqual(cart.options.map(o => [o.title, o.open]), [['On a wants list', false], ['Already in your cart', false]], 'the Wizard comes first');
 assert.ok(cart.options.every(o => o.href.startsWith('https://www.cardmarket.com/en/Magic/')));
-assert.deepEqual(cart.primary, { label: 'Read cart', action: '', disabled: true, note: 'Waiting for a cart or Wizard page' });
-assert.equal(cart.hint, true);
+assert.deepEqual(cart.primary, { label: 'Read my cards', action: '', disabled: true, note: 'First open one of the two pages' });
 cart = cartStepModel({ activePage: page('cart', CART) });
 assert.deepEqual(cart.options.map(o => o.open), [false, true]);
 assert.equal(cart.options[0].href, 'https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard', 'links are the English pages');
-assert.deepEqual([cart.primary.label, cart.primary.action, cart.primary.disabled], ['Read this cart', 'read-cart', false]);
+assert.deepEqual([cart.primary.label, cart.primary.action, cart.primary.disabled, cart.primary.note], ['Read this cart', 'read-cart', false, 'Only reads the page. Buys nothing.'], 'said before the press');
 cart = cartStepModel({ activePage: page('wizard') });
 assert.deepEqual([cart.primary.label, cart.primary.action, cart.options[0].open], ['Read this Wizard result', 'read-wizard', true]);
 assert.deepEqual(cartStepModel({ activePage: page('cart'), busy: true }).primary.disabled, true);
 const changed = { tone: 'danger', text: 'Cardmarket page changed: 1 of 10 seller sections have no article rows.' };
 cart = cartStepModel({ activePage: page('cart'), notice: changed });
-assert.deepEqual([cart.notice, cart.hint], [changed, false], 'a changed page is an error, not an empty state');
+assert.deepEqual(cart.notice, changed, 'a changed page is an error, not an empty state');
 
 const cartRead = cartStepModel({ parsed, activePage: page('other') });
 assert.deepEqual([cartRead.total, cartRead.label, cartRead.shipments], ['€336.53', 'your cart now', 10]);
-assert.deepEqual(cartRead.results, { text: 'Cart read', age: '', add: '', tip: null, dropped: '' });
+assert.deepEqual(cartRead.results, { text: 'Cart', count: 1, age: '', more: null, dropped: '' });
 assert.equal(cartRead.sellers.length, 10);
 assert.deepEqual([cartRead.sellers[4].name, cartRead.sellers[4].country, cartRead.sellers[4].total], ['Seller06', 'Italy', '€17.88']);
 assert.ok(cartRead.sellers.every(seller => seller.items.every(item => item.condition.length === 2)), 'conditions are the short codes of the pills');
-assert.deepEqual([cartRead.primary.label, cartRead.primary.disabled, cartRead.reread], ['Make a plan', true, null]);
+assert.deepEqual([cartRead.primary.label, cartRead.primary.disabled, cartRead.reread], ['Read this wants list', true, null]);
 const onCartPage = cartStepModel({ parsed, activePage: page('cart'), readAt: NOW - 13 * 60000, now: NOW });
-assert.deepEqual([onCartPage.reread, onCartPage.results.age], [{ action: 'read-cart', label: 'Refresh', disabled: false }, 'Read 13 min ago']);
+assert.deepEqual([onCartPage.reread, onCartPage.results.age], [{ action: 'read-cart', label: 'Read again', disabled: false, more: false }, 'Read 13 min ago']);
 assert.equal(cartStepModel({ parsed, activePage: page('cart'), editable: false }).reread, null, 'a finished step has no actions');
 assert.equal(cartStepModel({ parsed: { ...parsed, sellers: [{ ...parsed.sellers[0], total: null }] } }).total, 'Unknown');
 
@@ -87,7 +86,7 @@ const lists = extra => listsStepModel({ parsed, offerGroups, desired, captures: 
 assert.deepEqual([wantsListIdOf(LIST), wantsListIdOf('https://www.cardmarket.com/en/Magic/Wants'), wantsListIdOf('')], ['90000001', '', '']);
 let list = lists({ captures: view({ lists: [] }) });
 assert.equal(list.mode, 'unread');
-assert.deepEqual(list.primary, { label: 'Read wants list', action: 'read-list', disabled: true, note: 'Open the wants list first' });
+assert.deepEqual(list.primary, { label: 'Read this wants list', action: 'read-list', disabled: true, note: 'First open your wants list', skip: { label: 'Go on without a list', action: 'skip-list', disabled: false } });
 const linked = { ...parsed, wantsListIds: ['90000001'] };
 list = lists({ parsed: linked, activePage: page('cart', CART) });
 assert.deepEqual([list.fromCart, list.name, list.href], [true, listData.name, 'https://www.cardmarket.com/en/Magic/Wants/90000001'], "the name comes from the cart's seller link");
@@ -95,7 +94,7 @@ assert.equal(lists({ parsed: linked, captures: view({ lists: [], selectedId: '' 
 assert.deepEqual(list.stored, { label: `Use ${listData.name}`, age: 'Read 2 h ago' });
 assert.equal(lists({ now: NOW + 86400000 }).stored, null, 'an old copy is not offered');
 list = lists({ parsed: linked, activePage: page('wants-list', LIST) });
-assert.deepEqual([list.onPage, list.otherList, list.primary.disabled, list.primary.note], [true, false, false, '']);
+assert.deepEqual([list.onPage, list.otherList, list.primary.disabled, list.primary.note], [true, false, false, 'Only reads the page. Buys nothing.']);
 assert.equal(lists({ activePage: page('wants-list', 'https://www.cardmarket.com/en/Magic/Wants') }).primary.disabled, true, 'the overview is not a list');
 assert.equal(lists({ parsed: { ...parsed, wantsListIds: ['7'] }, activePage: page('wants-list', LIST) }).otherList, true);
 assert.equal(lists({ captures: view({ error: 'Cardmarket page changed.' }) }).errors[0].text, 'Cardmarket page changed.');
@@ -112,14 +111,14 @@ const applyWith = (overrides, data = reviewData) => {
 assert.equal(lists(applyWith({}, listData)).review, 0, 'every real fixture want matches a cart copy');
 list = lists(applyWith({}));
 assert.equal(list.mode, 'read');
-assert.equal(list.meta, '12 wants · 30 copies · read 2 h ago');
+assert.equal(list.meta, '12 cards, 30 copies, read 2 h ago');
 assert.equal(list.stale, false);
 assert.equal(lists({ ...applyWith({}), now: NOW + 86400000 }).stale, true, 'Old after 24 hours');
 const flagged = list.rows.filter(row => row.review);
 assert.ok(flagged.length > 1);
 assert.equal(list.review, flagged.length);
-assert.deepEqual([list.primary.disabled, list.primary.note], [true, 'Answer the questions first']);
-assert.ok(flagged.every(row => row.question === 'Lowest condition?' && row.answer === 'Any is fine'), 'asked in plain words');
+assert.deepEqual([list.primary.disabled, list.primary.note], [true, `Answer the ${flagged.length} questions above first`]);
+assert.ok(flagged.every(row => row.question === 'which condition is still fine?' && row.answer === 'Any is fine'), 'asked in plain words');
 assert.ok(flagged.every(row => row.why && row.details.some(part => part.unknown)), 'each flagged row names its reason and marks the unknown detail');
 // The usual rule is said once, in words; a row only shows what differs from it.
 {
@@ -157,14 +156,14 @@ flagged.forEach((row, index) => {
   assert.equal(next.review, flagged.length - index - 1);
 });
 const done = lists(applyWith(overrides));
-assert.deepEqual([done.primary.label, done.primary.note], ['Make a plan', '']);
+assert.deepEqual([done.primary.label, done.primary.note], ['Make a plan', 'Next: find a cheaper way to buy these cards. Buys nothing.']);
 assert.equal(done.short, done.rows.filter(row => row.why).length);
 assert.ok(done.rows.filter(row => row.why).every(row => /No copy in your cart fits/.test(row.why)), 'uncovered wants are named, not hidden');
 // Wants the cart does not hold are listed apart: nothing to accept, nothing added to the plan.
 const absentData = { ...listData, wants: [listData.wants[1], { ...listData.wants[0], idWant: 'x1', row: 98, cardName: 'Not In This Cart' }, { ...listData.wants[3], idWant: 'x2', row: 99, idProduct: '1' }] };
 const absent = lists(applyWith({}, absentData));
 assert.deepEqual([absent.rows.length, absent.absent.map(row => row.name), absent.review], [1, ['Not In This Cart', 'Hardened Scales'], 0]);
-assert.equal(absent.absentTitle, '2 cards on your list are not in this cart');
+assert.equal(absent.absentTitle, '2 cards of your list are not in your cart');
 assert.equal(absent.primary.disabled, false);
 assert.equal(applyWith({}, absentData).demandGroups.filter(group => !group.notOnList).length, 1, 'the other groups are cart cards the list does not name');
 assert.equal(absent.kept.length, applyWith({}, absentData).demandGroups.length - 1, 'and they are shown');
@@ -210,7 +209,7 @@ assert.equal(wizardRead.total, panelMoney(wizardRead.sellers.reduce((sum, seller
       captures: view({ applied: { capture: { ...capture, data }, entries: all.ambiguities } }), ...extra });
   };
   const blank = count => ({ ...listData, wants: listData.wants.map((want, index) => index < count ? { ...want, minCondition: null } : want) });
-  for (const [count, note] of [[0, ''], [1, 'Answer the question first'], [2, 'Answer the questions first']]) {
+  for (const [count, note] of [[0, 'Next: find a cheaper way to buy these cards. Buys nothing.'], [1, 'Answer the question above first'], [2, 'Answer the 2 questions above first']]) {
     const model = withList(blank(count));
     assert.equal(model.lists.rows.filter(row => row.review).length, count);
     assert.deepEqual([model.primary.label, model.primary.disabled, model.primary.note], ['Make a plan', count > 0, note], `${count} questions`);
@@ -218,21 +217,20 @@ assert.equal(wizardRead.total, panelMoney(wizardRead.sellers.reduce((sum, seller
   for (const recognized of [null, { kind: 'several', ids: ['90000001'] }, { kind: 'old', ids: ['90000001'] }]) {
     const model = cartStepModel({ parsed: wizard, offerGroups: groups, desired: wanted, captures: view({ recognized }), now: recognized?.kind === 'old' ? NOW + 86400000 : NOW });
     assert.equal(model.lists.mode, 'unread');
-    assert.deepEqual([model.primary.label, model.primary.disabled, model.primary.note], ['Make a plan', true, 'Choose a wants list first'], recognized?.kind || 'unknown list');
+    assert.deepEqual([model.primary.label, model.primary.disabled, model.primary.note], ['Read this wants list', true, 'First open your wants list'], recognized?.kind || 'unknown list');
   }
   const open = cartStepModel({ parsed: wizard, offerGroups: groups, captures: view(), activePage: page('wants-list', LIST), now: NOW });
-  assert.deepEqual([open.primary.label, open.primary.action, open.primary.disabled], ['Read wants list', 'read-list', false]);
+  assert.deepEqual([open.primary.label, open.primary.action, open.primary.disabled], ['Read this wants list', 'read-list', false]);
   assert.deepEqual([cartStepModel({ parsed: wizard, accepted: true, offerGroups: groups, desired: wanted }).primary.disabled], [false]);
-  // "Add another" is for Wizard results only; a result older than 24 hours is said to be left out.
+  // A second result is for Wizard results only; a result older than 24 hours is said to be left out.
   const result = (hours, name) => ({ capturedAt: new Date(NOW - hours * 3600000).toISOString(), sourceUrl: '', data: { sellers: [{ sellerName: name, articles: [{ idArticle: '1', quantity: 1 }] }] } });
   const two = withList(listData, { wizardResults: [result(1, 'Other')] });
-  assert.equal(two.results.text, '2 Wizard results read');
-  assert.equal(two.results.add, 'https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard');
+  assert.equal(two.results.text, '2 Wizard results');
+  assert.deepEqual(two.results.more, { here: false, open: 'https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard', earlier: 'https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard/Results' });
   assert.equal(two.results.dropped, '');
   const stale = withList(listData, { wizardResults: [result(25, 'Other')] });
-  assert.deepEqual([two.results.tip, /other strategy/.test(stale.results.tip.text), stale.results.tip.href], [null, true, 'https://www.cardmarket.com/en/Magic/Wants/ShoppingWizard/Results']);
-  assert.deepEqual([stale.results.text, stale.results.dropped], ['1 Wizard result read', '1 result is over 24 hours old and no longer used.']);
-  assert.equal(cartStepModel({ parsed, now: NOW, wizardResults: [result(1, 'Other')] }).results.add, '', 'a real cart takes no Wizard results');
+  assert.deepEqual([stale.results.text, stale.results.dropped], ['1 Wizard result', '1 result is over 24 hours old and no longer used.']);
+  assert.equal(cartStepModel({ parsed, now: NOW, wizardResults: [result(1, 'Other')] }).results.more, null, 'a real cart takes no Wizard results');
 }
 // The list a Wizard result was made from: said when it was found, asked when several fit.
 {
@@ -241,7 +239,7 @@ assert.equal(wizardRead.total, panelMoney(wizardRead.sellers.reduce((sum, seller
   const wizardLists = extra => lists({ parsed: wizard, offerGroups: wizardGroups, ...extra });
   const other = { id: '90000002', name: 'Other list', capture: { ...capture, data: { ...listData, id: '90000002' } } };
   const one = wizardLists({ demandGroups: used.groups, desired: used.desiredQuantityByCard, captures: view({ lists: [entry, other], applied: found, recognized: { kind: 'one', ids: ['90000001'] } }) });
-  assert.deepEqual([one.mode, one.found, one.canChange], ['read', `Using ${listData.name}, it matches your Wizard result.`, true]);
+  assert.deepEqual([one.mode, one.found, one.canChange], ['read', 'KAIKATA recognized it, because it fits your Wizard result.', true]);
   const change = wizardLists({ demandGroups: used.groups, captures: view({ lists: [entry, other], applied: found, choosing: true }) });
   assert.deepEqual([change.mode, change.keep, change.choices.length], ['unread', listData.name, 2]);
   const several = wizardLists({ captures: view({ lists: [entry, other], recognized: { kind: 'several', ids: ['90000001', '90000002'] } }) });
@@ -338,7 +336,7 @@ const byText = (root, tag, text) => root.querySelectorAll(tag).find(node => node
 const drawnText = (draw, model) => { const root = new Node('div'); draw(root, model, run); return root; };
 
 let root = drawnText(drawCartStep, cartStepModel({ activePage: page('cart') }));
-assert.match(root.text, /Start from either one.*Shopping Wizard result.*Open ↗.*Cardmarket cart.*Open$/);
+assert.match(root.text, /Buy your Magic cards for less.*1Cart.*2Plan.*3Apply.*only if you say yes.*Where are your cards now\?.*On a wants list.*Wizard ↗.*Already in your cart.*Open$/);
 assert.match(drawnText(drawCartStep, cart).text, /Cardmarket page changed/);
 root = drawnText(drawCartStep, cartStepModel({ activePage: page('other'), storageError: 'Could not restore saved captures.' }));
 await byText(root, 'button', 'Try again').fire('click');
@@ -350,14 +348,14 @@ assert.equal(root.querySelector('details').open, false);
 // The same screen with a wants list: questions up front, every card in the fold.
 const screen = extra => cartStepModel({ parsed, offerGroups, desired, now: NOW, ...extra });
 root = drawnText(drawCartStep, screen({ parsed: linked, captures: view() }));
-assert.match(root.text, /€336\.53.*Cart read.*Your wants list.*Not read yet.*Found in your cart's seller links.*Open wants list on Cardmarket.*Continue without a wants list/);
+assert.match(root.text, /€336\.53.*your cart now.*One more thing: your wants list.*only suggests copies you accept.*Your cart was filled from.*Open this wants list ↗.*Who your cart buys from.*10 sellers/);
 assert.doesNotMatch(root.text, /pickup/i);
 root = drawnText(drawCartStep, screen(applyWith({})));
-assert.match(root.text, new RegExp(`${flagged.length} questions about your cards.*Lowest condition\\?.*Any is fine.*${listData.name}.*cards ready`));
-assert.equal(root.querySelector('details').open, false, 'the folds are closed at first');
+assert.match(root.text, new RegExp(`${flagged[0].name}: which condition is still fine\\?.*Pick the worst condition you would accept.*Any is fine.*\\d+ cards to buy.*Set one to 0.*${listData.name}`));
+assert.deepEqual(root.querySelectorAll('details').filter(node => node.open).length, 1, 'the first question is open, everything else waits closed');
 await byText(root, 'button', 'Any is fine').fire('click');
 assert.deepEqual(calls.pop(), ['accept', { key: flagged[0].key }]);
-await byText(root, 'button', 'GD').fire('click');
+await byText(root, 'button', 'GDGood').fire('click');
 assert.deepEqual(calls.pop(), ['condition', { key: flagged[0].key, code: 'GD' }]);
 await byText(drawnText(drawCartStep, screen(applyWith({ [flagged[0].key]: [conditionChoice('GD')] }))), 'button', 'Change condition').fire('click');
 assert.deepEqual(calls.pop(), ['condition', { key: flagged[0].key, code: null }]);
@@ -366,8 +364,8 @@ const input = root.querySelector('input'); input.value = '4'; await input.fire('
 assert.equal(calls.pop()[0], 'quantity');
 const keptRow = { ...list.rows.find(row => row.editQty), key: 'kept-x', name: 'Only in the cart' };
 const full = screen(applyWith({}));
-assert.doesNotMatch(drawnText(drawCartStep, { ...full, lists: { ...full.lists, kept: [] } }).text, /Not on this list, kept/);
-assert.match(drawnText(drawCartStep, { ...full, lists: { ...full.lists, kept: [keptRow] } }).text, /Not on this list, kept[\s\S]*Only in the cart/);
+assert.doesNotMatch(drawnText(drawCartStep, { ...full, lists: { ...full.lists, kept: [] } }).text, /but not on this list/);
+assert.match(drawnText(drawCartStep, { ...full, lists: { ...full.lists, kept: [keptRow] } }).text, /In your cart, but not on this list[\s\S]*Only in the cart/);
 root = drawnText(drawCartStep, screen({ ...applyWith({}), editable: false }));
 // The camera only shows a picture, so a finished step keeps it.
 assert.equal(root.querySelectorAll('input').length + root.querySelectorAll('button').filter(node => node.className !== 'cam').length, 0, 'a finished step only shows');
