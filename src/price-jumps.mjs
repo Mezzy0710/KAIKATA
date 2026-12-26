@@ -4,11 +4,14 @@
 //
 // card: Cardmarket's card ID (idMetacard). day: when the jump was noticed; from: the day it was compared
 // with. moved: how many of the versions (printing and finish) went the same way. reasons: a ban, unban or
-// new printing shortly before: { kind, format, day }. The timing fits, which is no proof. The texts are
-// made here from fixed words. The amounts come from the price line on screen, never from the file.
+// new printing shortly before: { kind, format, day }, with texts made here from fixed words. Or an article a
+// daily web search found: { kind: "report", day, text, url }, day = published. Its sentence is outside text: it
+// is checked here and only shown as text. The timing fits, which is no proof. The amounts come from the price
+// line on screen, never from the file.
 import { PriceFileError } from "./price-files.mjs";
 
 export const RECENT_DAYS = 14;           // marked in the lists and on Home
+const OLD_ARTICLE_DAYS = 14;             // an article this much older than the move says so
 const RUN_DAYS = 21;                     // a jump goes on for up to three weeks
 const MOVED = 0.1, MOVED_EUR = 0.2;      // below that the line on screen did not jump
 const NEAR_DAYS = 5;                     // a missing price is taken from up to five days before
@@ -24,6 +27,17 @@ const count = (value) => Number.isInteger(value) && value > 0;
 const shortDay = (day) => new Date(day).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 const longDay = (day) => new Date(day).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 
+// One plain sentence, no markup and no address. The same rules as in the archive (src/move-reasons.mjs there), change both.
+const isSentence = (text) => typeof text === "string" && text.length >= 10 && text.length <= 60 && /^[A-Z0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9 ,'’:+&/()-]*$/.test(text) && !text.includes("//");
+function isArticle(url) {
+  if (typeof url !== "string" || url.length > 200) return false;
+  try {
+    const { href, protocol, username, password, port, search, hash, pathname } = new URL(url);
+    return href === url && protocol === "https:" && !username && !password && !port && !search && !hash && pathname.length > 5;
+  } catch { return false; }
+}
+const siteOf = (url) => new URL(url).hostname.replace(/^www\./, "");
+
 /** The checked content of jumps.json. A kind of reason this KAIKATA does not know is left out. */
 export function readJumps(bytes) {
   let file;
@@ -31,11 +45,11 @@ export function readJumps(bytes) {
   if (file?.version !== 1) throw new PriceFileError("version", `Jumps version ${file?.version}`);
   const good = (jump) => count(jump?.card) && isDay(jump.day) && isDay(jump.from) && jump.from < jump.day && typeof jump.up === "boolean" && count(jump.moved) && count(jump.versions) && Array.isArray(jump.reasons);
   if (!Array.isArray(file.jumps) || file.jumps.length > MAX_JUMPS || !file.jumps.every(good)) throw new PriceFileError("damaged", "The jumps have another format");
-  const known = (reason) => isDay(reason?.day) && (reason.kind === "printing" || (Object.hasOwn(RULES, reason.kind) && Object.hasOwn(FORMATS, reason.format)));
+  const known = (reason) => isDay(reason?.day) && (reason.kind === "printing" || (reason.kind === "report" && isSentence(reason.text) && isArticle(reason.url)) || (Object.hasOwn(RULES, reason.kind) && Object.hasOwn(FORMATS, reason.format)));
   return {
     rulesSince: isDay(file.rulesSince) ? file.rulesSince : "",
     jumps: file.jumps.map(({ card, day, from, up, moved, versions, reasons }) => ({
-      card, day, from, up, moved, versions, reasons: reasons.filter(known).map(({ kind, format = "", day: on }) => ({ kind, format, day: on }))
+      card, day, from, up, moved, versions, reasons: reasons.filter(known).map(({ kind, format = "", day: on, text, url }) => (kind === "report" ? { kind, format: "", day: on, text, url } : { kind, format, day: on }))
     }))
   };
 }
@@ -77,7 +91,15 @@ export const jumpHeadline = ({ up, visible, before, end, day }) => (visible
 const SHORT = { printing: "New printing", banned: "Banned in", restricted: "Restricted in", unbanned: "Unbanned in", unrestricted: "No longer restricted in" };
 /** A few words for a list; the list itself must say that a reason only fits in time. */
 export const jumpReason = ({ reasons: [reason], day }) => (!reason ? `No known reason, ${shortDay(day)}`
-  : reason.kind === "printing" ? SHORT.printing : `${SHORT[reason.kind]} ${FORMATS[reason.format]}`);
+  : reason.kind === "report" ? `Possibly: ${reason.text}` : reason.kind === "printing" ? SHORT.printing : `${SHORT[reason.kind]} ${FORMATS[reason.format]}`);
+
+/** The article behind a possible reason: { site, url, when }. Null without one. */
+export function jumpSource({ reasons, from }) {
+  const article = reasons.find(({ kind }) => kind === "report");
+  if (!article) return null;
+  const weeks = Math.round(gap(article.day, from) / 7);
+  return { site: siteOf(article.url), url: article.url, when: `${longDay(article.day)}${gap(article.day, from) > OLD_ARTICLE_DAYS ? `, about ${weeks} weeks before this move` : ""}` };
+}
 
 /** The newest jump of each card in the last two weeks, newest first. lastDay: the end of the price lines. */
 export function recentJumps(stored, lastDay) {
@@ -96,9 +118,10 @@ export function jumpDetails(jump, rulesSince = "") {
   const { up, visible, before, end, endDay, moved, versions, reasons, day, otherLine } = jump;
   const lines = [];
   for (const reason of reasons) {
-    lines.push(reason.kind === "printing"
-      ? `Possible reason: a new printing came to Cardmarket on ${longDay(reason.day)}, so more copies may be on offer. The timing fits, but that is no proof.`
-      : `Likely reason: ${RULES[reason.kind]} ${FORMATS[reason.format]} on ${longDay(reason.day)}. The timing fits, but that is no proof.`);
+    lines.push(reason.kind === "report" ? `Possible reason: ${reason.text}. An article says so, but that is no proof.`
+      : reason.kind === "printing"
+        ? `Possible reason: a new printing came to Cardmarket on ${longDay(reason.day)}, so more copies may be on offer. The timing fits, but that is no proof.`
+        : `Likely reason: ${RULES[reason.kind]} ${FORMATS[reason.format]} on ${longDay(reason.day)}. The timing fits, but that is no proof.`);
   }
   if (!reasons.length) {
     lines.push(`No known reason: ${rulesSince && day < rulesSince ? `our list of bans only starts on ${longDay(rulesSince)}` : up ? "no unban shortly before" : "no ban or new printing shortly before"}. In our test, about 1 in 4 such moves was probably coincidence.`);

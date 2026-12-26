@@ -1,4 +1,4 @@
-import { wantsPageUrl, normalizeSellerName } from "./candidates.mjs?v=20261227c2";
+import { wantsPageUrl, normalizeSellerName } from "./candidates.mjs?v=20261228a2";
 
 export const DEFAULT_SELLER_STOCK_PAGE_BUDGET = 100;
 // For the time estimate only: a page holds 20 offers, and a seller of one list seldom has more than 60.
