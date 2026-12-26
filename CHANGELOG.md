@@ -3,7 +3,7 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
-## 3.13.0
+## 3.14.0
 
 The lowest German copy in the Price Guide.
 
