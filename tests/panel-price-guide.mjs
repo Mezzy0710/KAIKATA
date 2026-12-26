@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { fakeDocument } from './helpers/fake-dom.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20261228a1';
+import { buildGuideStart } from '../src/panel-price-start.mjs?v=20261228a1';
 import { buildPriceView, chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261228a1';
 import { WATCHLIST_KEY } from '../src/watchlist.mjs';
 
@@ -122,5 +123,20 @@ assert.equal(chartGeometry([1, null, null, 2], 0, 328).path.match(/M/g).length, 
   assert.deepEqual([article.text, article.target, article.rel], ['example.com (new tab)', '_blank', 'noopener noreferrer']);
   assert.match(page.text, /Rose suddenly\. Possible reason: Invented\.Source: example\.com \(new tab\), 10 April\.More/);
   assert.ok(!nodes.filter(Boolean).flatMap(node => [node, ...node.all()]).some(node => node.children.includes(0)));
+}
+// A sudden move opens in place and stays open when the list is built again; the camera and the card are presses of their own.
+{
+  const move = { metacardId: '500', name: 'Invented Cavern', productId: '1', price: '€20.00', change: '+€5.00', tone: 'up', place: 'Possibly: Invented', jumped: '', line: [1, 2], details: ['Possible reason: Invented.', 'From €15.00 to €20.00.'], source: { site: 'example.com', url: 'https://example.com/an-article', when: '10 April' } };
+  const unfolded = new Set(), pressed = [], build = () => { const box = new Node('div'); box.append(...buildGuideStart({ searching: false, watched: [], cart: [], moves: [move] }, one => pressed.push(one), unfolded).filter(Boolean)); return box; };
+  let box = build();
+  const details = box.querySelectorAll('details')[0];
+  assert.equal(details.open, false);
+  assert.match(details.text, /Invented Cavern.*€20\.00.*Possibly: Invented.*€5\.00 dearer.*Possible reason: Invented\.Source: example\.com \(new tab\), 10 April\.From €15\.00 to €20\.00\.Show price details/);
+  assert.equal(box.querySelectorAll('button').find(node => node.dataset.pic === '1').parentNode, details.parentNode, 'the camera is not inside the summary');
+  details.open = true; await details.fire('toggle');
+  box = build();
+  assert.equal(box.querySelectorAll('details')[0].open, true);
+  await box.querySelectorAll('button').find(node => node.dataset.key === 'move-card-500').fire('click');
+  assert.equal(pressed[0], move);
 }
 console.log('✓ price guide screens');

@@ -200,6 +200,8 @@ assert.ok(performance.now() - started < 300, `100 printings took ${performance.n
   const model = jumps => guideModel({ guide, history: { ...jumped, jumps: { rulesSince: '', jumps } } }).moves;
   const [move, ...none] = model([jump(500, 4, [{ kind: 'unbanned', format: 'commander', day: days.at(-9) }]), jump(501, 2), jump(77777, 1)]);
   assert.deepEqual([move.name, move.place, move.change, move.tone, move.price], ['Invented Cavern', 'Unbanned in Commander', '+€9.40', 'up', '€19.40']);
+  assert.match(move.details.join(' '), /^Likely reason: it was unbanned in Commander.*From €10\.00 to €19\.40/);
+  assert.deepEqual([move.source, move.productId], [null, '1']);
   assert.deepEqual(none, [], 'a move the price does not show, and an unknown card, are left out');
   assert.match(model([jump(500, 4)])[0].place, /^No known reason, \d+ Dec$/);
   assert.deepEqual(model([jump(500, 20)]), [], 'older than two weeks');

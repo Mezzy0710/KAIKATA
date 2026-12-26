@@ -291,7 +291,7 @@ function moveRows(guide, history) {
   const known = card => printingIds(guide, card.metacardId).some(id => history.cards[id]);
   return movedCards(guide, history).filter(known).map(card => guideRow(guide, card, history))
     .filter(row => row.jumped && row.trend >= MIN_MOVE_PRICE).slice(0, MAX_MOVES)
-    .map(({ jump, ...row }) => ({ ...row, place: jumpReason(jump), jumped: '', change: signed(Math.round((jump.end - jump.before) * 100) / 100), tone: jump.up ? 'up' : 'down' }));
+    .map(({ jump, ...row }) => ({ ...row, place: jumpReason(jump), details: jumpDetails(jump, history.jumps.rulesSince), source: jumpSource(jump), jumped: '', change: signed(Math.round((jump.end - jump.before) * 100) / 100), tone: jump.up ? 'up' : 'down' }));
 }
 
 export function guideModel({ guide, entries = [], cartNames = [], query = '', history = null }) {

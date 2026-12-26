@@ -170,6 +170,10 @@ function gauge(range) {
   return el('div', '', bar, el('div', 'pg-ends', end(range.low, 'lowest'), end(range.high, 'highest')), range.since && small(`Prices since ${range.since}.`));
 }
 
+/** What is known about a sudden move: the reason, its article, then (all) the figures. */
+export const jumpLines = ({ details, source }, all) => [el('p', '', details[0]),
+  source && el('p', '', 'Source: ', pageLink('', source.site, source.url), `, ${source.when}.`), ...(all ? details.slice(1) : []).map(text => el('p', '', text))];
+
 function priceSection(model, facts, { act, width, missing, whyOpen }) {
   const jump = model.jump;
   const why = jump && button('link-btn pg-why', whyOpen ? 'Less' : 'More', () => act('why'), 'jump-why');
@@ -182,8 +186,7 @@ function priceSection(model, facts, { act, width, missing, whyOpen }) {
     facts.range && gauge(facts.range),
     model.chart && chartNode(model.chart, width, 'chart'),
     missing && line('alert', 'warn', missing.text, retry(missing.action, () => act('history'), 'history-missing')),
-    jump && el('div', 'pg-jump', line('alert', 'warn', el('b', '', `${jump.text}. `), el('p', '', jump.details[0]), jump.source && el('p', '', 'Source: ', pageLink('', jump.source.site, jump.source.url), `, ${jump.source.when}.`),
-      ...(whyOpen ? jump.details.slice(1) : []).map(text => el('p', '', text)), jump.details.length > 1 && why)),
+    jump && el('div', 'pg-jump', line('alert', 'warn', el('b', '', `${jump.text}. `), ...jumpLines(jump, whyOpen), jump.details.length > 1 && why)),
     model.changes.length > 0 && el('div', 'pg-changes', ...model.changes.map(one => el('div', '', small(one.label), move(one)))),
     model.swing && line(model.swing.glyph, model.swing.tone, model.swing.text),
     model.verdict && small('The past says nothing about tomorrow: in our test, prices marked low, normal or high all came close to a coin flip afterwards.')));

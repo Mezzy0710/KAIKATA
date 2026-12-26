@@ -8,7 +8,9 @@ package a version without an entry here.
 Possible reasons for sudden price moves.
 
 - A sudden move without a ban or a new printing behind it can now show a possible reason from an article, for example "Possibly: Star Wars announced, players expect Rebels".
-- An opened card names the site and the day of the article, with a link. If the article is much older than the move, it says so.
+- In the list of sudden moves, a press on a row opens the details in place: the reason, the article with its link, and the figures. From there one more press opens the card.
+- Each sudden move has the camera that shows the card's picture.
+- An opened card also names the site and the day of the article, with a link. If the article is much older than the move, it says so.
 - It is always a possible reason, never proof. If no article fits, it still says "No known reason".
 - The reasons come with the daily price files, the same file for everyone. KAIKATA itself searches nothing.
 
