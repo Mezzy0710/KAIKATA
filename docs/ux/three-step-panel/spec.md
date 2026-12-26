@@ -47,7 +47,7 @@ From top to bottom:
 1. **Key number:** total of the plan, saving against now, estimate mark, number of shipments and "2 fewer".
 2. **Price against shipments** (only with more than one possibility): up to four choices, each with the number of shipments and the extra cost, "cheapest" or "+€3.00". Never a second total.
 3. **Your own choices** (only if there are any): "2 choices of yours, €1.20 above the cheapest" with Undo.
-4. **Seller check:** seller being read and "4 of 9 read" with Stop; afterwards "13 of 14 sellers fully read" with "Read the last one". The count covers every seller whose stock is used, not only those of the cart.
+4. **Seller check:** seller being read and "4 of 9 read" with Stop; afterwards "13 of 14 sellers of your cart fully read" with "Read the last one". Other sellers whose stock is used are counted on a line of their own ("All 5 extra sellers read"). A seller whose pages were all read, but not every offer, is named with the reason and gets no button.
 5. **Your 8 shipments +4 −4 | shipping | total:** the sellers to buy from. The total includes shipping and fee. Shipping is that of the planned cards and is marked if it is an estimate.
 6. **Could save a shipment:** sellers outside the plan where one swap makes a shipment unnecessary, with the change to the total.
 7. **Not needed any more** (Wizard) or **Leaving your cart** (cart): with the cost of keeping them.

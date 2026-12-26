@@ -8,10 +8,21 @@ package a version without an entry here.
 Price emails in one press, and for your watch prices.
 
 - New: an email when the lowest price of a Watchlist card reaches your price. It says "possible hit", because Cardmarket's price file does not know the seller's country or, for non-foils, the condition. It needs the matching change in your price archive. Send your list again after you change a price.
-
 - Tick your Watchlist or your wants lists, press "Get emails", then press Create on GitHub. The section says what happens before you press.
 - The address of your price archive is asked once, then the field is gone. A build made for the archive's owner does not ask at all.
 - The Watchlist can now be left out, to get emails for wants lists only.
+
+## 3.12.1
+
+Fixes from the live test of 3.12.0.
+
+- "Check 3 more" no longer comes back again and again. A seller whose pages were all read, but not every offer, is not offered for reading again while the reading is fresh. Plan names these sellers with the reason: which offer could not be read, how many offers are missing, or that offers moved between two pages while they were read. What was read is still used.
+- The sellers of your cart or Wizard result are counted apart from the extra ones: "All 8 sellers of your Wizard result read", then "24 of 27 extra sellers fully read".
+- The filter is now recognized on the page of a single printing. KAIKATA said "Cardmarket did not use the filter" there although it did, and stopped reading pages like it. The offers of such a page also count for a watch on exactly that printing; before, none of them did.
+- "Cardmarket did not use the filter" names the card and whether its page is that of one printing. If the page only did not say which filter it used, the message says that instead.
+- "Check in Germany", the seller check and "Look for cheaper copies" work from Magic's start page too. There KAIKATA asked for a reload that changed nothing. On pages where it cannot read (another game, the checkout) it says to open a Magic page.
+- If "Check in Germany" mostly found printings you left out, it says so instead of "Cardmarket has more".
+- A seller with "2000+ Hits" is no longer reported as a page in the wrong language.
 
 ## 3.12.0
 

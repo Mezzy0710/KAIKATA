@@ -1,7 +1,7 @@
 // A seller lowers a price after the plan was made: the plan's own article counts as the planned card at the lower
 // price, and removing never takes a copy the plan buys. CHEAPER_RUNS=20000 for a longer run.
 import assert from "node:assert/strict";
-import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261227b1";
+import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261227c2";
 import { extension, plain, suite } from "./helpers/december.mjs";
 
 const { test, finish } = suite("cheaper-than-planned");

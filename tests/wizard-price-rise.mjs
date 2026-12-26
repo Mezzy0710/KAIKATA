@@ -1,11 +1,11 @@
 // A Wizard order whose cards got dearer or cheaper since: the same order costs the same on both sides of the
 // comparison, because the trustee fee and the shipping method follow the price on both.
 import assert from "node:assert/strict";
-import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261227b1";
-import { buildShippingIndex } from "../src/parser.mjs?v=20261227b1";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261227b1";
-import { estimateCurrentTotal } from "../src/seller-cost.mjs?v=20261227b1";
-import { bestSingleResult } from "../src/wizard-results.mjs?v=20261227b1";
+import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261227c2";
+import { buildShippingIndex } from "../src/parser.mjs?v=20261227c2";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261227c2";
+import { estimateCurrentTotal } from "../src/seller-cost.mjs?v=20261227c2";
+import { bestSingleResult } from "../src/wizard-results.mjs?v=20261227c2";
 import { fullStock, listData, plain, round, state, suite, withStock, wizardData, wizardResult } from "./helpers/december.mjs";
 
 console.info = () => {};

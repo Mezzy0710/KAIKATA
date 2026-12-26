@@ -2,10 +2,10 @@
 // untracked price for a seller who only ships tracked. The search and the exact calculation against every
 // possible plan of small random orders. LIMIT_RUNS=1000 LIMIT_SEED=2 for a longer run.
 import assert from "node:assert/strict";
-import { optimizeCart, planProblem } from "../src/cart-optimizer.mjs?v=20261227b1";
-import { exactPlans } from "../src/exact-plan.mjs?v=20261227b1";
-import { createPlanChoices } from "../src/plan-choices.mjs?v=20261227b1";
-import { copiesTooMany, withinLimit } from "../src/product-limit.mjs?v=20261227b1";
+import { optimizeCart, planProblem } from "../src/cart-optimizer.mjs?v=20261227c2";
+import { exactPlans } from "../src/exact-plan.mjs?v=20261227c2";
+import { createPlanChoices } from "../src/plan-choices.mjs?v=20261227c2";
+import { copiesTooMany, withinLimit } from "../src/product-limit.mjs?v=20261227c2";
 import { round, start, state, suite } from "./helpers/december.mjs";
 import { breaksLimit, everyPlan, highs, lowestOf, random } from "./helpers/exact.mjs";
 

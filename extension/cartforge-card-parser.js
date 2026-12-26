@@ -65,11 +65,32 @@
     };
   }
 
+  // The hidden field belongs to the "load more" button. A page that shows all its offers has neither, and says it
+  // with the ticked boxes of its filter form (saved page of 26 Dec 2026). A filter KAIKATA did not ask for (seller type,
+  // delivery time, edition, …) hides offers too: then the form proves nothing.
+  const CODES = ["MT", "NM", "EX", "GD", "LP", "PL", "PO"];
+  const NO_LIMIT = { sellerReputation: "5", maxShippingTime: "7", "extra[isSigned]": "0", "extra[isAltered]": "0" };
+  function readFilterForm(root) {
+    const form = first(root, (node) => node.tag === "form" && node.attrs.id === "FilterForm");
+    const chosen = (select) => { const options = all(select, (node) => node.tag === "option"); return (options.find((option) => "selected" in option.attrs) || options[0])?.attrs.value; };
+    const selects = new Map(all(form, (node) => node.tag === "select").map((select) => [select.attrs.name, chosen(select)]));
+    const condition = Number(selects.get("minCondition"));
+    if (!(condition >= 1 && condition <= 7)) return null;
+    const ticked = all(form, (node) => node.tag === "input" && node.attrs.type === "checkbox" && "checked" in node.attrs);
+    const of = (name) => ticked.filter((box) => box.attrs.name?.startsWith(`${name}[`)).map((box) => Number(box.attrs.value));
+    const countries = of("sellerCountry"), languages = of("language");
+    const amount = first(form, (node) => node.tag === "input" && node.attrs.name === "amount");
+    if (ticked.length > countries.length + languages.length || Number(amount?.attrs.value || 0) > 0
+      || Object.entries(NO_LIMIT).some(([name, value]) => selects.has(name) && selects.get(name) !== value)) return null;
+    const foil = selects.get("extra[isFoil]");
+    return { countries, languages, conditions: condition === 7 ? [] : CODES.slice(0, condition), ...(foil === "Y" || foil === "N" ? { foil } : {}) };
+  }
+
   // The filter the page itself says it used: { countries, languages, conditions } as Cardmarket's numbers
   // and codes. Empty lists: no filter. Null: the page does not say.
   function readFilter(root) {
     const field = first(root, (node) => node.tag === "input" && node.attrs.name === "filterSettings");
-    if (!field) return null;
+    if (!field) return readFilterForm(root);
     try {
       const read = JSON.parse(String(field.attrs.value).replace(/\\+,/g, ","));
       const list = (value) => (Array.isArray(value) ? value : value && typeof value === "object" ? Object.values(value) : value === undefined || value === null ? [] : [value]);
@@ -86,7 +107,12 @@
     // The number of versions or the set stands in a span inside the heading.
     const cardName = clean((heading?.children || []).filter((node) => node.tag === "#text").map((node) => node.text).join(" "));
     const rows = all(root, (node) => /^articleRow\d+$/.test(node.attrs.id || ""));
-    const offers = rows.map((row) => parseRow(row, { cardName, capturedAt }));
+    // On the page of one printing the rows name neither the product nor the set: the filter form and the heading do.
+    const filterForm = first(root, (node) => node.attrs.id === "FilterForm");
+    const pageProduct = first(filterForm, (node) => node.tag === "input" && node.attrs.name === "idProduct")?.attrs.value || "";
+    const pageSet = /^\d+$/.test(pageProduct) ? words(first(heading, (node) => node.tag === "span")).replace(/\s+-\s+Singles$/i, "") : "";
+    const offers = rows.map((row) => parseRow(row, { cardName, capturedAt })).map((offer) => offer.productId || !/^\d+$/.test(pageProduct) ? offer
+      : { ...offer, productId: pageProduct, expansion: offer.expansion || pageSet });
     const form = first(root, (node) => node.attrs.id === "FilterForm" || node.attrs.name === "filterSettings");
     const prices = offers.map((offer) => offer.price).filter(Number.isFinite);
     return {
