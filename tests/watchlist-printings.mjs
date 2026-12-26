@@ -43,7 +43,7 @@ assert.equal(priceHit(some, { guide, now }), null);
 {
   const [row] = watchlistModel({ guide, entries: [some], now }).watches;
   assert.equal(row.state, "watching");
-  assert.match(row.sub, /All printings but 1/);
+  assert.match(row.sub, /any printing but 1/);
 }
 
 // Editing keeps the choice; changing to one printing drops it.

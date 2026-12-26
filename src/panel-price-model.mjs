@@ -242,8 +242,8 @@ export function watchChart(guide, entry, history) {
   if (!guide || !history || !metacardId) return null;
   const { days, series, lead } = scopeData(guide, metacardId, productId ? String(productId) : 'any', entry.finish, history, entry.printing.excluded);
   if (observed(series) < MIN_LINE_DAYS) return null;
-  const jump = lead ? null : jumpIn(history.jumps, metacardId, days, series);
-  return { days, values: series, own: null, lead, jump: jump?.at ?? null, jumped: isRecent(jump) ? jumpHeadline(jump) : '' };
+  const jump = lead ? null : jumpIn(history.jumps, metacardId, days, series), before = series.find(Number.isFinite), end = series.findLast(Number.isFinite);
+  return { change: lead ? null : changeOf(end, before), days, values: series, own: entry.targetBasis === 'delivered' ? null : entry.targetCents / 100, lead, jump: jump?.at ?? null, jumped: isRecent(jump) ? jumpHeadline(jump) : '' };
 }
 
 // One row of the Price Guide: today's price, where it stands in 90 days, the small line and the change of 30 days.

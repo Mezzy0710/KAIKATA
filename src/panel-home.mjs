@@ -37,7 +37,7 @@ export function homeTileStatus(state = {}, watchSummary = {}, now = Date.now()) 
   const jumped = Math.max(0, Number(watchSummary.jumped) || 0);
   return {
     optimizer, hits,
-    watchlist: watchSummary.failed ? 'Could not be read' : hits ? `${hits} price ${hits === 1 ? 'hit' : 'hits'}` : watches ? `${watches} ${watches === 1 ? 'watch' : 'watches'}, no price hit` : 'No watches yet',
+    watchlist: watchSummary.failed ? 'Could not be read' : hits ? `${hits} ${hits === 1 ? 'card' : 'cards'} reached your price` : watches ? `${watches} ${watches === 1 ? 'card' : 'cards'}, none at your price` : 'No cards yet',
     jumped,
     guide: jumped ? `${jumped} ${jumped === 1 ? 'card' : 'cards'} moved suddenly` : guideStatus(state.pricesCreatedAt, now)
   };

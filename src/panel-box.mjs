@@ -36,8 +36,10 @@ export function boxFold(key, { glyph = '', color = 'slate', title, sub = '', val
   const node = el('details', 'x-fold', el('summary', 'x-line', glyph && sign(glyph, color), words(title, sub), value !== '' && el('span', 'x-value', String(value)), el('span', 'more', icon('down'))),
     el('div', flush ? 'x-rows' : 'x-body', ...body));
   node.dataset.key = key;
-  node.open = isOpened(key, open);
-  node.addEventListener('toggle', () => { if (node.isConnected !== false) setOpened(key, node.open); });
+  // Only what the user changes is kept: a line that opens by itself also fires "toggle".
+  let shown = isOpened(key, open);
+  node.open = shown;
+  node.addEventListener('toggle', () => { if (node.isConnected !== false && node.open !== shown) { shown = node.open; setOpened(key, shown); } });
   return node;
 }
 
