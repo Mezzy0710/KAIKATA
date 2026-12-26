@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { fakeDocument } from './helpers/fake-dom.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
-import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20261228b1';
-import { buildGuideStart } from '../src/panel-price-start.mjs?v=20261228b1';
-import { buildPriceView, chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261228b1';
+import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20261229p1';
+import { buildGuideStart } from '../src/panel-price-start.mjs?v=20261229p1';
+import { buildPriceView, chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261229p1';
 import { WATCHLIST_KEY } from '../src/watchlist.mjs';
 
 const { Node } = fakeDocument();

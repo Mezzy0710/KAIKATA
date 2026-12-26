@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { fakeDocument } from './helpers/fake-dom.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
-import { MAX_ISSUE_URL, SHOCK_EMAILS_KEY, parseRepo, restoreShockEmails, shockIssue, shockListText, shockTargets } from '../src/shock-email-list.mjs';
+import { MAX_ISSUE_URL, SHOCK_EMAILS_KEY, parseRepo, priceTargets, restoreShockEmails, shockIssue, shockListText, shockTargets } from '../src/shock-email-list.mjs';
 import { initShockEmails, shockEmailsModel } from '../src/panel-shock-emails.mjs';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -19,7 +19,7 @@ const entries = [watch('a', 'Sol Ring', { productId: '254220' }), watch('b', 'Gr
 // ── repository ──
 for (const value of ['me/my-archive', ' https://github.com/me/my-archive/ ', 'github.com/me/my-archive.git']) assert.equal(parseRepo(value), 'me/my-archive', value);
 for (const value of ['', 'me', 'me/my archive', 'https://evil.example/me/x', 'me/x/issues', 'me/..', 'me/x?y=1']) assert.equal(parseRepo(value), null, value);
-assert.deepEqual(restoreShockEmails({ schemaVersion: 1, repo: 'x', listIds: ['1', 'a'], sent: { text: 1 } }), { schemaVersion: 1, repo: '', listIds: ['1'], sent: null });
+assert.deepEqual(restoreShockEmails({ schemaVersion: 1, repo: 'x', listIds: ['1', 'a'], sent: { text: 1 } }), { schemaVersion: 1, repo: '', watches: true, listIds: ['1'], sent: null });
 
 // ── list ──
 assert.equal(shockListText(shockTargets({ entries })), 'KAIKATA watchlist v1, 2 lines\nproduct 254220 nonfoil Sol Ring\ncard 12345 foil Griselbrand', 'paused watches stay out');
@@ -37,6 +37,22 @@ const wants = (...rows) => ({ lists: [{ id: '1', name: 'x', capture: { data: { w
 assert.deepEqual(shockTargets(wants([5, 'yes'], [5, 'no'], [5, 'yes'], [6, 'any'])).map(t => [t.id, t.finish, t.name]), [[5, 'foil', 'Sol Ring'], [5, 'nonfoil', 'Sol Ring'], [6, 'any', 'Sol Ring']]);
 assert.deepEqual(shockTargets(wants([5, 'yes'], [5, 'any'], [5, 'no'])).map(t => t.finish), ['any'], '"any" covers foil and non-foil');
 
+// ── target prices ──
+const priced = (entry, targetCents) => ({ ...entry, targetCents, targetBasis: 'unit' });
+const targets = priceTargets({ entries: [priced(entries[0], 150), priced(entries[1], 2499), priced(entries[2], 100), { ...priced(entries[0], 90), targetBasis: 'delivered' }] });
+assert.equal(shockListText(targets), 'KAIKATA watchlist v1, 2 lines\nprice product 254220 nonfoil 150 Sol Ring\nprice card 12345 foil 2499 Griselbrand', 'paused and delivered prices stay out');
+const twice = [priced(watch('d', 'Tower', { metacardId: '5', excluded: ['8', '9'] }), 100), priced(watch('e', 'Tower', { metacardId: '5', excluded: ['9'] }), 300)];
+assert.deepEqual(priceTargets({ entries: twice }).map(t => [t.price, t.not]), [[300, [9]]], 'the highest price, and only what both leave out');
+assert.match(shockListText(priceTargets({ entries: twice })), /price card 5 nonfoil 300 not=9 Tower/);
+const withCopy = compactPriceGuide({ savedAt: NOW, priceGuide: { createdAt, priceGuides: [] }, productList: { createdAt, products: [{ idProduct: 31, name: 'Tower', idExpansion: 1, idMetacard: 5 }, { idProduct: 32, name: 'Tower', idExpansion: 3, idMetacard: 5 }] } });
+const { isPlayableVersion } = await import('../src/edition-names.mjs');
+const skipped = [31, 32].filter(idProduct => !isPlayableVersion({ idProduct, idExpansion: idProduct === 31 ? 1 : 3 }));
+assert.deepEqual(priceTargets({ entries: [priced(watch('f', 'Tower', { metacardId: '5' }), 100)], guide: withCopy })[0].not, skipped);
+// A changed watch price asks to send again.
+const own = [priced(entries[0], 150)], asSent = { text: shockListText([...shockTargets({ entries: own }), ...priceTargets({ entries: own })]), at: NOW };
+assert.equal(shockEmailsModel({ settings: restoreShockEmails({ schemaVersion: 1, repo: 'me/a', sent: asSent }), entries: own }).state, 'current');
+assert.equal(shockEmailsModel({ settings: restoreShockEmails({ schemaVersion: 1, repo: 'me/a', sent: asSent }), entries: [priced(entries[0], 140)] }).state, 'changed');
+
 // ── issue ──
 const bodyOf = url => new URL(url).searchParams.get('body');
 const issue = shockIssue('me/my-archive', all);
@@ -52,7 +68,16 @@ assert.equal(huge.paste.split('\n').length, 501);
 // ── model ──
 const settings = value => restoreShockEmails({ schemaVersion: 1, ...value });
 let model = shockEmailsModel({ settings: settings({}), entries, lists: [list, { id: '2', name: 'Unread', capture: null }], now: NOW });
-assert.deepEqual([model.state, model.issue, model.watches, model.lists], ['new', null, '2 active watches', [{ id: '90000001', name: 'Test deck', on: false, meta: `${data.wants.length} cards · Read 2 h ago` }]]);
+assert.deepEqual([model.state, model.issue, model.setup, model.watches, model.lists], ['new', null, true, { on: true, meta: '2 active watches' }, [{ id: '90000001', name: 'Test deck', on: false, meta: `${data.wants.length} cards · Read 2 h ago` }]]);
+// A build of the owner brings the address: never asked. What the user entered wins.
+model = shockEmailsModel({ settings: settings({}), builtIn: 'me/built', entries });
+assert.deepEqual([model.setup, model.changeable, model.repoText], [false, false, '']);
+assert.ok(model.issue.url.startsWith('https://github.com/me/built/issues/new?'));
+assert.ok(shockEmailsModel({ settings: settings({ repo: 'me/own' }), builtIn: 'me/built', entries }).issue.url.startsWith('https://github.com/me/own/'));
+assert.equal(shockEmailsModel({ settings: settings({}), builtIn: 'not a repo', entries }).setup, true);
+// The Watchlist can be left out.
+model = shockEmailsModel({ settings: settings({ repo: 'me/a', watches: false, listIds: ['90000001'] }), entries, lists: [list] });
+assert.equal(model.total, data.wants.length);
 const sent = { text: shockListText(shockTargets({ entries })), at: NOW };
 model = shockEmailsModel({ settings: settings({ repo: 'me/a', sent }), entries });
 assert.deepEqual([model.state, model.sentAt], ['current', '24 Dec']);
@@ -64,23 +89,37 @@ assert.equal(shockEmailsModel({ settings: settings({ repo: 'me/a' }) }).issue, n
 fakeDocument();
 const memory = {}, toasts = [];
 const storage = { async get(key) { return key in memory ? { [key]: structuredClone(memory[key]) } : {}; }, async set(values) { Object.assign(memory, structuredClone(values)); } };
-const view = initShockEmails({ storage, toast: text => toasts.push(text), captures: () => ({ lists: [list] }) });
+const view = initShockEmails({ storage, toast: text => toasts.push(text), captures: () => ({ lists: [list] }), archive: async () => '' });
 await view.ready;
 view.draw({ entries, guide: null });
-const input = index => view.root.querySelectorAll('input')[index], link = () => view.root.querySelector('a');
-assert.match(view.root.text, /Price shock emails.*Not set up.*2 active watches.*Test deck.*Send 2 cards to GitHub.*Enter your price archive first/);
+const field = () => view.root.querySelectorAll('input').find(node => node.id === 'panelShockRepo');
+const boxes = () => view.root.querySelectorAll('input').filter(node => node.type === 'checkbox'), link = () => view.root.querySelector('a');
+assert.match(view.root.text, /Price emails.*Not set up.*Asked once.*My Watchlist2 active watches.*Test deck.*Get emails.*Enter your price archive above first/);
 assert.equal(link(), null);
-input(0).value = 'nonsense'; await input(0).fire('change');
-assert.match(view.root.text, /Enter it as owner\/name/);
-assert.equal(input(0).value, 'nonsense', 'what was typed stays');
-input(0).value = 'https://github.com/me/my-archive'; await input(0).fire('change');
-assert.equal(input(0).value, 'me/my-archive');
-input(1).checked = true; await input(1).fire('change');
-assert.match(view.root.text, new RegExp(`Send ${2 + data.wants.length} cards to GitHub`));
+field().value = 'nonsense'; await field().fire('change');
+assert.match(view.root.text, /not the address of a GitHub repository/);
+assert.equal(field().value, 'nonsense', 'what was typed stays');
+field().value = 'https://github.com/me/my-archive'; await field().fire('change');
+assert.equal(field(), undefined, 'the field goes once the address is known');
+boxes()[1].checked = true; await boxes()[1].fire('change');
+assert.match(view.root.text, new RegExp(`GitHub opens with ${2 + data.wants.length} cards filled in`));
 assert.equal(memory[SHOCK_EMAILS_KEY].sent, null, 'nothing counts as sent before the click');
 await link().fire('click'); await new Promise(resolve => setTimeout(resolve));
-assert.match(view.root.text, /Up to date.*Press Create there\. Last opened/);
+assert.match(view.root.text, /Opened on GitHub.*Open on GitHub again.*If you pressed Create there/);
 assert.equal(memory[SHOCK_EMAILS_KEY].sent.text, shockListText(all));
-view.draw({ entries: [], guide: null });
-assert.match(view.root.text, /List changed/);
-console.log('✓ shock emails: repository, list, prefilled issue, model and panel section');
+boxes()[0].checked = false; await boxes()[0].fire('change');
+assert.match(view.root.text, /List changed.*Update emails/);
+await link().fire('click'); await new Promise(resolve => setTimeout(resolve));
+assert.equal(memory[SHOCK_EMAILS_KEY].sent.text, shockListText(shockTargets({ lists: [list], listIds: ['90000001'] })), 'an unticked Watchlist is not sent');
+boxes()[1].checked = false; await boxes()[1].fire('change');
+assert.match(view.root.text, /Stop emails/);
+await view.root.querySelectorAll('button').find(node => node.textContent === 'Change price archive').fire('click');
+assert.equal(field().value, 'me/my-archive');
+// With the address from the build the field never shows.
+for (const key of Object.keys(memory)) delete memory[key];
+const owner = initShockEmails({ storage, toast() {}, archive: async () => 'me/built' });
+await owner.ready;
+owner.draw({ entries, guide: null });
+assert.equal(owner.root.querySelectorAll('input').some(node => node.id === 'panelShockRepo'), false);
+assert.match(owner.root.text, /Get emails.*GitHub opens with 2 cards filled in/);
+console.log('✓ shock emails: address, list, prefilled issue, model and panel section');

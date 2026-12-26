@@ -89,7 +89,7 @@ let workerFailed = false;
 export function createChoiceRunner(onMessage, onError = () => {}, { Worker = globalThis.Worker } = {}) {
   if (Worker && !workerFailed) {
     try {
-      const worker = new Worker(new URL("./plan-choice-worker.mjs?v=20261228b1", import.meta.url), { type: "module" });
+      const worker = new Worker(new URL("./plan-choice-worker.mjs?v=20261229p1", import.meta.url), { type: "module" });
       worker.addEventListener("message", ({ data }) => onMessage(data));
       worker.addEventListener("error", (event) => {
         console.warn("[KAIKATA] The plan choices run without a worker.", event.message);

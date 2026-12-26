@@ -5,12 +5,12 @@
 // Worth it: a copy at or below the price of the watch that costs no more delivered than a copy from the user's
 // country (home) at that price would. A page shows the 50 cheapest offers, so every offer it does not show costs
 // at least as much as its last one; with that, "not worth it" can be proven country by country.
-import { cardPageTarget, COUNTRIES } from './card-page-address.mjs?v=20261228b1';
+import { cardPageTarget, COUNTRIES } from './card-page-address.mjs?v=20261229p1';
 import { lookupFor, priceHit } from './price-hit.mjs';
-import { deliveryCost, freshReadings } from './card-offers.mjs?v=20261228b1';
+import { deliveryCost, freshReadings } from './card-offers.mjs?v=20261229p1';
 import { isPlayableVersion } from './edition-names.mjs';
-import { roundMoney } from './format.mjs?v=20261228b1';
-import { recordIsTracked } from './shipping.mjs?v=20261228b1';
+import { roundMoney } from './format.mjs?v=20261229p1';
+import { recordIsTracked } from './shipping.mjs?v=20261229p1';
 
 export const WATCH_PAGES_KEY = 'kaikataWatchPagesV1'; // written by cartforge-card-sync.js
 export const HOME_KEY = 'kaikataHomeCountryV1';

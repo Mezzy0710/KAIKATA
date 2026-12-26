@@ -52,6 +52,7 @@ try {
     "app-assets/licenses/circle-flags.txt",
     "app-assets/flags/de.svg",
     "app/panel.html",
+    "app/price-archive.json",
     "cartforge-page-health.js",
     "app/styles.css",
     "app/shipping_data.json",
@@ -76,6 +77,11 @@ try {
       assert.ok(files.has(path.posix.join(path.posix.dirname(file), specifier)), `${file} imports ${specifier}`);
     }
   }
+
+  // The owner's price archive comes from a file that is never committed.
+  const address = async () => JSON.parse(await readFile(path.join(result.buildDir, "app", "price-archive.json"), "utf8")).repo;
+  const own = await readFile(path.join(root, "_private", "price-archive.txt"), "utf8").catch(() => "");
+  assert.equal(await address(), own.trim());
 
   // Extension pages run under script-src 'self': no inline scripts, handlers or remote CSS.
   assert.ok(!files.has("app/index.html"), "No tab page: the side panel is the only app page.");

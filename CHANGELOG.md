@@ -3,6 +3,15 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.15.0
+
+Price emails in one press, and for your watch prices.
+
+- New: an email when the lowest price of a Watchlist card reaches your price. It says "possible hit", because Cardmarket's price file does not know the seller's country or, for non-foils, the condition. It needs the matching change in your price archive. Send your list again after you change a price.
+- Tick your Watchlist or your wants lists, press "Get emails", then press Create on GitHub. The section says what happens before you press.
+- The address of your price archive is asked once, then the field is gone. A build made for the archive's owner does not ask at all.
+- The Watchlist can now be left out, to get emails for wants lists only.
+
 ## 3.14.0
 
 The lowest German copy in the Price Guide.

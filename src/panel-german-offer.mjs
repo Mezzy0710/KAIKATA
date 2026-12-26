@@ -1,12 +1,12 @@
 // "Find the lowest German copy" in the Price Guide: words, DOM and the one press that reads one page of
 // Cardmarket. What the page proves: german-offer.mjs. The request: extension/cartforge-card-sync.js.
-import { GERMANY, germanTarget } from './german-offer.mjs?v=20261228b1';
-import { WATCH_PAGES_KEY, countryPage } from './watch-check.mjs?v=20261228b1';
-import { GUIDE_RUN } from './panel-watch-check.mjs?v=20261228b1';
-import { sellerStockChannelError } from './host.mjs?v=20261228b1';
-import { isCardmarketUrl } from './page-type.mjs?v=20261228b1';
+import { GERMANY, germanTarget } from './german-offer.mjs?v=20261229p1';
+import { WATCH_PAGES_KEY, countryPage } from './watch-check.mjs?v=20261229p1';
+import { GUIDE_RUN } from './panel-watch-check.mjs?v=20261229p1';
+import { sellerStockChannelError } from './host.mjs?v=20261229p1';
+import { isCardmarketUrl } from './page-type.mjs?v=20261229p1';
 import { announce } from './panel-a11y.mjs';
-import { button, el, linkedAlert, pageLink, panelMoney, readingStatus, refusedLink } from './panel-view.mjs?v=20261228b1';
+import { button, el, linkedAlert, pageLink, panelMoney, readingStatus, refusedLink } from './panel-view.mjs?v=20261229p1';
 
 const FAILED = { 'not-found': 'Cardmarket has no page with this address.', 'other-card': 'Cardmarket showed another card.', skipped: 'Cardmarket did not use the filter.' };
 const DOUBTS = {
