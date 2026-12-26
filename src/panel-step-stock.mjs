@@ -1,13 +1,13 @@
 // The seller check of the Plan screen: which sellers were read, for this cart or Wizard result, and
 // the run itself. Pure model + its status line + run control. What the stock does to the plan is
 // panel-step-plan.mjs. Requests stay in the content script (extension/stock-sync-content.js).
-import { normalizeSellerName } from './candidates.mjs?v=20261227b1';
-import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261227b1';
-import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261227b1';
-import { CAPTURES_KEY, captureAge } from './page-captures.mjs?v=20261227b1';
-import { svgIcon } from './panel-icons.mjs?v=20261227b1';
+import { normalizeSellerName } from './candidates.mjs?v=20261227c1';
+import { buildSellerStockPlan, deriveSellerStockSource, readToTheEnd, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261227c1';
+import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261227c1';
+import { CAPTURES_KEY, captureAge } from './page-captures.mjs?v=20261227c1';
+import { svgIcon } from './panel-icons.mjs?v=20261227c1';
 import { announce } from './panel-a11y.mjs';
-import { button, cardmarketUrl, count, el, icon, mountView, linkedAlert, pageLink, refusedLink } from './panel-view.mjs?v=20261227b1';
+import { button, cardmarketUrl, count, el, icon, mountView, linkedAlert, pageLink, refusedLink } from './panel-view.mjs?v=20261227c1';
 
 const nameKey = normalizeSellerName;
 const LOCK_POLL_MS = 10_000;
@@ -75,6 +75,9 @@ export function minutes({ minWaitSeconds, maxWaitSeconds }) {
 }
 const agoText = (capturedAt, now) => captureAge({ capturedAt }, now).text;
 
+// Reading this seller again would not help, or not before the user changed something on the page.
+const staysPartial = (capture, now) => capture.filtered === true || readToTheEnd(capture, capture.wantsListId, now);
+
 // phase: "before", "done" or "skipped" (checkPhase in panel-steps.mjs). planNames: the sellers whose
 // stock the plan can use. One count covers every seller of this cart or Wizard result and every other
 // seller whose stock is used, so the check and the plan never name two different numbers.
@@ -113,7 +116,7 @@ export function stockStepModel({
     } else if (listId && reusableCapture(capture, listId, now)) row.status = 'checked';
     else if (capture && fresh) {
       const mine = stopped?.cancelled && shownRun.last === key;
-      Object.assign(row, { status: 'partial', detail: mine ? 'You stopped the check before its last page.' : capture.stoppedReason || 'Some of its pages were not read.' });
+      Object.assign(row, { status: 'partial', detail: mine ? 'You stopped the check before its last page.' : capture.stoppedReason || 'Some of its pages were not read.', stays: staysPartial(capture, now) });
     } else if (outcome && !outcome.saved) Object.assign(row, { status: 'failed', detail: outcome.reason || 'The page could not be read.' });
     else if (stopped && (shownRun.adopted || shownRun.targets.some(target => nameKey(target) === key))) {
       Object.assign(row, { status: 'skipped', detail: stopped.cancelled ? 'Not read: you stopped the check.' : 'Not read: the check stopped before this seller.' });
@@ -125,7 +128,7 @@ export function stockStepModel({
     const key = nameKey(capture.sellerName);
     if (readable.has(key) || !usable(capture)) continue;
     const complete = reusableCapture(capture, capture.wantsListId, now);
-    rows.push({ key, name: capture.sellerName, country: capture.sellerCountry || '', outside: true, status: complete ? 'checked' : 'partial',
+    rows.push({ key, name: capture.sellerName, country: capture.sellerCountry || '', outside: true, stays: !complete && staysPartial(capture, now), status: complete ? 'checked' : 'partial',
       detail: complete ? '' : capture.stoppedReason || 'Some of its pages were not read.', age: agoText(capture.capturedAt, now) });
   }
 
@@ -151,8 +154,17 @@ export function stockStepModel({
       action: { action: 'cancel-stock', label: shownRun.cancelling ? 'Stopping…' : 'Stop', disabled: shownRun.cancelling, title: '' } };
   } else if (phase === 'skipped') status = { kind: 'none', text: 'Seller pages not used', note: '', action: again('Look for better offers') };
   else if (phase === 'done') {
-    status = checked === total ? { kind: 'ok', text: total === 1 ? 'The seller was read' : `All ${total} sellers read`, note, action: null }
-      : { kind: 'warning', text: `${checked} of ${count(total, 'seller')} fully read`, note, action: remaining ? again(remaining === 1 ? 'Read the last one' : `Read the other ${remaining}`) : null };
+    // The order's own sellers and the others are counted apart, so nobody has to wonder which ones are meant.
+    const own = rows.filter(row => !row.outside), others = rows.filter(row => row.outside), order = ` of your ${source.source || 'cart'}`;
+    const line = (list, one, many, of) => {
+      const done = list.filter(row => row.status === 'checked').length;
+      return done === list.length ? { kind: 'ok', text: list.length === 1 ? `The ${one}${of} was read` : `All ${list.length} ${many}${of} read` }
+        : { kind: 'warning', text: `${done} of ${count(list.length, one, many)}${of} fully read` };
+    };
+    status = {
+      ...line(own, 'seller', 'sellers', order), note, extra: others.length ? line(others, 'extra seller', 'extra sellers', '') : null,
+      stays: rows.filter(row => row.stays).map(({ name, detail }) => ({ name, detail })), action: remaining ? again(remaining === 1 ? 'Read the last one' : `Read the other ${remaining}`) : null
+    };
   }
 
   // The footer before the check. With every seller read it goes on without a request.
@@ -255,7 +267,10 @@ export function drawStockStatus(root, model, run) {
     return [
       status && el('div', 'p-status', mark, status.name && el('span', 'p-check-name', status.name), el('span', status.name ? 'p-check-count' : 'p-min', status.text),
         status.action && act(status.action, 'link-btn p-end')),
+      status?.extra && el('div', 'p-status', Object.assign(icon(GLYPHS[status.extra.kind][0]), { className: `icon ${GLYPHS[status.extra.kind][1]}` }), el('span', 'p-min', status.extra.text)),
       status?.note && el('p', 'p-hint', status.note),
+      status?.stays?.length > 0 && el('div', 'p-hint p-stays', el('p', '', `${count(status.stays.length, 'seller')} could not be read completely. What was read is used:`),
+        el('ul', '', ...status.stays.map(({ name, detail }) => el('li', '', el('b', '', name), ` ${detail}`)))),
       ...alerts.map(alert => {
         const node = linkedAlert(alert);
         if (alert.tone !== 'danger') { delete node.dataset.say; node.setAttribute('role', 'note'); } // the live region speaks; only errors interrupt

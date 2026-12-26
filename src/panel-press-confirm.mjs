@@ -1,7 +1,7 @@
 // Before KAIKATA changes the real cart it says what will happen, every time, and nothing starts without
 // "yes" (owner's decision, 25 Dec 2026). Pure text + dialog. The focus starts on "Not now"; Escape means it.
-import { button, count, el } from './panel-view.mjs?v=20261227b1';
-import { pressMinutes } from './cart-press.mjs?v=20261227b1';
+import { button, count, el } from './panel-view.mjs?v=20261227c1';
+import { pressMinutes } from './cart-press.mjs?v=20261227c1';
 
 // cards: [{ name, quantity, seller }] of the run. total: the plan's total as the Plan screen shows it.
 export function pressQuestion({ kind, cards, total = '', estimate = false }) {

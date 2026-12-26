@@ -3,6 +3,15 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.12.1
+
+Fixes from the live test of 3.12.0.
+
+- "Check 3 more" no longer comes back again and again. A seller whose pages were all read, but not every offer, is not offered for reading again while the reading is fresh. Plan names these sellers with the reason: which offer could not be read, how many offers are missing, or that offers moved between two pages while they were read. What was read is still used.
+- The sellers of your cart or Wizard result are counted apart from the extra ones: "All 8 sellers of your Wizard result read", then "24 of 27 extra sellers fully read".
+- "Cardmarket did not use the filter" names the card and whether its page is that of one printing. If the page only did not say which filter it used, the message says that instead.
+- A seller with "2000+ Hits" is no longer reported as a page in the wrong language.
+
 ## 3.12.0
 
 A new Price Guide.

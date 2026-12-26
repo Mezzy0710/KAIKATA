@@ -8,8 +8,8 @@
 //   applyHold()      the offers of a run with those facts; splitHeld() turns them into demands for the optimizer:
 //                    one that can only be filled by the held listing, and one for the copies still open
 //   carryProgress()  the two progress records of the new plan, so that nothing is asked for twice
-import { normalizeSellerName as nameKey } from './candidates.mjs?v=20261227b1';
-import { sameArticles, withRealParcels } from './plan-parcels.mjs?v=20261227b1';
+import { normalizeSellerName as nameKey } from './candidates.mjs?v=20261227c1';
+import { sameArticles, withRealParcels } from './plan-parcels.mjs?v=20261227c1';
 
 const whole = value => Math.max(0, Math.trunc(Number(value)) || 0);
 const articleOf = offer => String(offer.articleId || offer.stockArticleId || '');

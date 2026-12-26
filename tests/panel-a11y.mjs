@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fakeDocument } from './helpers/fake-dom.mjs';
 import { announce, announceSummary, announceTyped, focusHeading, initAnnouncer, leaveHidden, setDisabled } from '../src/panel-a11y.mjs';
-import { alertBox, button, disclosure, el, keyNumber, mountView, pageLink, showToast } from '../src/panel-view.mjs?v=20261227b1';
+import { alertBox, button, disclosure, el, keyNumber, mountView, pageLink, showToast } from '../src/panel-view.mjs?v=20261227c1';
 
 fakeDocument();
 const body = document.body = document.createElement('body');

@@ -20,25 +20,28 @@
 
   // Only what was really read is stock. Same check as src/offer-check.mjs (a test keeps both equal):
   // the app applies it again, because older captures are already stored.
-  function isReadableOffer(offer) {
-    return Boolean(offer)
-      && /^\d+$/.test(String(offer.idArticle ?? "")) && Number(offer.idArticle) > 0
-      && String(offer.cardName ?? "").trim() !== ""
-      && offer.stockUnknown !== true && Number.isInteger(offer.available) && offer.available > 0
-      && Number.isFinite(offer.price) && offer.price >= 0;
+  const isReadableOffer = (offer) => unreadPart(offer) === "";
+  // What of an offer could not be read; "" when all of it was.
+  function unreadPart(offer) {
+    if (!(/^\d+$/.test(String(offer?.idArticle ?? "")) && Number(offer.idArticle) > 0)) return "article number";
+    if (String(offer.cardName ?? "").trim() === "") return "name";
+    if (!(offer.stockUnknown !== true && Number.isInteger(offer.available) && offer.available > 0)) return "quantity";
+    return Number.isFinite(offer.price) && offer.price >= 0 ? "" : "price";
   }
+  const unreadNote = (offer) => `${String(offer?.cardName || "").trim() || "Unnamed card"}: ${unreadPart(offer) || "another seller or list"}`;
 
   // Why a capture is not the seller's whole stock; null when it is.
-  function partialReason({ result, rejected, allPagesRead, pagesTogether, hits, offerCount, filtered }) {
+  function partialReason({ result, rejected, allPagesRead, pagesTogether, hits, moreThan, offerCount, repeated, filtered, notes }) {
     const reasons = [];
     if (filtered) reasons.push("A filter was set on the seller's page, so other offers may be missing. Clear it and read the stock again.");
     if (result?.stoppedReason) reasons.push(result.stoppedReason);
     else if (!allPagesRead && pagesTogether) reasons.push("Its pages were read one at a time, so KAIKATA cannot tell whether every offer is still there.");
-    if (rejected) reasons.push(`${rejected} ${rejected === 1 ? "offer was" : "offers were"} left out: the price, quantity or article number could not be read.`);
+    if (rejected) reasons.push(`${rejected} ${rejected === 1 ? "offer was" : "offers were"} left out: the price, quantity or article number could not be read${notes.length ? ` (${notes.slice(0, 3).join(", ")}${notes.length > 3 ? ", …" : ""})` : ""}.`);
+    else if (!reasons.length && allPagesRead && hits === null && moreThan) reasons.push(`Cardmarket only says that there are more than ${moreThan} offers, so KAIKATA cannot tell whether it saw them all.`);
     else if (!reasons.length && allPagesRead && hits === null) reasons.push("KAIKATA could not read how many offers the seller has. Set Cardmarket to English and read the stock again.");
     // Every page was read, but not every announced offer: say that, not that pages are missing.
     else if (!reasons.length && allPagesRead && hits !== null && offerCount < hits) {
-      reasons.push(`The page lists ${hits} ${hits === 1 ? "offer" : "offers"}, KAIKATA could read ${offerCount}.`);
+      reasons.push(`The page lists ${hits} ${hits === 1 ? "offer" : "offers"}, KAIKATA could read ${offerCount}.${repeated > 0 ? ` ${repeated === 1 ? "1 offer was" : `${repeated} offers were`} on two pages, so others were on none.` : ""}`);
     }
     return reasons.join(" ") || null;
   }
@@ -65,9 +68,10 @@
 
     const readNow = new Map();
     let rejected = Number(result?.rejectedOffers) || 0;
+    const notes = [...(result?.rejectedNotes || [])];
     for (const offer of result?.offers || []) {
       if (isReadableOffer(offer)) readNow.set(offer.idArticle, mergeRecent ? { ...offer, page: meta.page } : offer);
-      else rejected += 1;
+      else { rejected += 1; notes.push(unreadNote(offer)); }
     }
     // Which pages the capture consists of; a walk always reads them from the first one on.
     const pagesOf = (entry) => entry.pagesRead || Array.from({ length: Number(entry.pagesFetched) || 0 }, (_, index) => index + 1);
@@ -92,7 +96,8 @@
       pagesFetched,
       ...(pagesRead ? { pagesRead } : {}),
       rejectedOffers: rejected,
-      stoppedReason: complete ? null : partialReason({ result, rejected, allPagesRead, pagesTogether: pagesRead?.length >= totalPages, hits, offerCount: readNow.size, filtered: filtered === true }),
+      stoppedReason: complete ? null : partialReason({ result, rejected, allPagesRead, pagesTogether: pagesRead?.length >= totalPages, hits, moreThan: meta.moreThan, offerCount: readNow.size,
+        repeated: (Number(result?.rowsRead) || 0) - readNow.size - rejected, filtered: filtered === true, notes }),
       complete,
       // What a missing article proves: see replay in src/wizard-results.mjs.
       filtered,
@@ -121,6 +126,6 @@
       pagesFetched: result.pagesFetched, stoppedReason: entry.stoppedReason };
   }
 
-  globalThis.CartforgeStockCapture = { capture, storeResult, isReadableOffer, tryBegin, end, KEY };
+  globalThis.CartforgeStockCapture = { capture, storeResult, isReadableOffer, unreadNote, tryBegin, end, KEY };
   if (typeof module !== "undefined") module.exports = globalThis.CartforgeStockCapture;
 })();

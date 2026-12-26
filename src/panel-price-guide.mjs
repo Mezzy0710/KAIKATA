@@ -4,15 +4,15 @@ import { createWatchlistStore } from './watchlist.mjs';
 import { hasCardNames } from './price-guide.mjs';
 import { createGuideStore } from './guide-store.mjs';
 import { downloadPriceGuide } from './price-guide-loader.mjs';
-import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261227b1';
+import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261227c1';
 import { announce, announceTyped, focusHeading } from './panel-a11y.mjs';
-import { pictureAddress } from './panel-card-picture.mjs?v=20261227b1';
-import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261227b1';
-import { priceFacts } from './panel-price-facts.mjs?v=20261227b1';
+import { pictureAddress } from './panel-card-picture.mjs?v=20261227c1';
+import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261227c1';
+import { priceFacts } from './panel-price-facts.mjs?v=20261227c1';
 import { createCardFacts, hasCardFacts } from './card-facts.mjs';
-import { buildPriceView } from './panel-price-view.mjs?v=20261227b1';
-import { buildGuideStart } from './panel-price-start.mjs?v=20261227b1';
-import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261227b1';
+import { buildPriceView } from './panel-price-view.mjs?v=20261227c1';
+import { buildGuideStart } from './panel-price-start.mjs?v=20261227c1';
+import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261227c1';
 
 /**
  * openWatch(prefill, done): shows the watch form filled in; done() comes back here.

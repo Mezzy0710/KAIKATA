@@ -1,21 +1,21 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261227b1";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261227b1";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261227b1";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261227b1";
-import { preferenceFilter } from "./demand-fill.mjs?v=20261227b1";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261227b1";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261227b1";
-import { isBetterScore } from "./optimizer-search.mjs?v=20261227b1";
-import { host } from "./host.mjs?v=20261227b1";
-import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261227b1";
-import { copiesFor, costOfOthers, wantedCopies } from "./same-cards.mjs?v=20261227b1";
-import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261227b1";
-import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261227b1";
-import { withCardOffers, withoutDominated } from "./card-offers.mjs?v=20261227b1";
-import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261227b1";
-import { buildShippingIndex } from "./parser.mjs?v=20261227b1";
-import { adaptSelectedWants, candidateOfferEligible, wantMayShow, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261227b1";
+import { state, ui } from "./app-context.mjs?v=20261227c1";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261227c1";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261227c1";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261227c1";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261227c1";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261227c1";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261227c1";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261227c1";
+import { host } from "./host.mjs?v=20261227c1";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261227c1";
+import { copiesFor, costOfOthers, wantedCopies } from "./same-cards.mjs?v=20261227c1";
+import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261227c1";
+import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261227c1";
+import { withCardOffers, withoutDominated } from "./card-offers.mjs?v=20261227c1";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261227c1";
+import { buildShippingIndex } from "./parser.mjs?v=20261227c1";
+import { adaptSelectedWants, candidateOfferEligible, wantMayShow, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261227c1";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Returns whether it changed.

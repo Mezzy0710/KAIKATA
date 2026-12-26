@@ -111,7 +111,8 @@
       const stored = (await storage.get(place))?.[place] || {};
       await storage.set({ [place]: { ...Object.fromEntries(Object.entries(stored).filter(([, entry]) => isFresh(entry, readAt))), [target.key]: record } });
       offersSaved += offers.length;
-      cards.push({ key: target.key, cardName: target.cardName, state: applied ? "read" : "filter-ignored", offers: offers.length });
+      cards.push({ key: target.key, cardName: target.cardName, state: applied ? "read" : "filter-ignored", offers: offers.length,
+        ...(applied ? {} : { page: kindOf(target.url), silent: !read.meta.filter }) });
       onProgress({ phase: "card-complete", ...at, pagesFetched, offersSaved });
     }
 

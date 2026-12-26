@@ -1,6 +1,6 @@
 // The filtered address of a seller's page for one planned card (src/seller-page-address.mjs).
 import assert from "node:assert/strict";
-import { sellerPageAddresses } from "../src/seller-page-address.mjs?v=20261227b1";
+import { sellerPageAddresses } from "../src/seller-page-address.mjs?v=20261227c1";
 
 const row = (extra = {}) => ({ sellerDisplayName: "Seller02", cardName: "Sol Ring", ...extra });
 const query = (extra, index = 0) => Object.fromEntries(new URL(sellerPageAddresses(row(extra))[index]).searchParams);

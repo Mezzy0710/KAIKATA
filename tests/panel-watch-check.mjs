@@ -5,10 +5,10 @@ import { readFile } from "node:fs/promises";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { suite } from "./helpers/december.mjs";
 import { cavernPage, readPages } from "./helpers/card-pages.mjs";
-import { buildShippingIndex } from "../src/parser.mjs?v=20261227b1";
-import { loadHomeData, HOME_STORAGE_KEYS } from "../src/panel-home.mjs?v=20261227b1";
-import { initPanelWatchlist, watchlistModel } from "../src/panel-watchlist.mjs?v=20261227b1";
-import { HOME_KEY, nextPage, WATCH_PAGES_KEY } from "../src/watch-check.mjs?v=20261227b1";
+import { buildShippingIndex } from "../src/parser.mjs?v=20261227c1";
+import { loadHomeData, HOME_STORAGE_KEYS } from "../src/panel-home.mjs?v=20261227c1";
+import { initPanelWatchlist, watchlistModel } from "../src/panel-watchlist.mjs?v=20261227c1";
+import { HOME_KEY, nextPage, WATCH_PAGES_KEY } from "../src/watch-check.mjs?v=20261227c1";
 
 const { Node } = fakeDocument();
 const { test, finish } = suite("panel-watch-check");

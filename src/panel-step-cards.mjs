@@ -1,17 +1,17 @@
 // "Look for cheaper copies" on the Plan screen: which cards of the plan are worth a look at their page on
 // Cardmarket, the one press that reads those pages and then the stock of the best new sellers, and what came of
 // it. Pure model + DOM + run control. What to look at: dear-cards.mjs. The requests: extension/cartforge-card-sync.js.
-import { state } from './app-context.mjs?v=20261227b1';
-import { currentPlanChoices, planCosts, planHold, usableCardOffers } from './candidates-flow.mjs?v=20261227b1';
-import { normalizeSellerName } from './candidates.mjs?v=20261227b1';
-import { CARD_PAGES_KEY, freshReadings } from './card-offers.mjs?v=20261227b1';
-import { dearCards, sellersWorthReading, usualPriceFrom } from './dear-cards.mjs?v=20261227b1';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261227b1';
-import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261227b1';
-import { isCardmarketUrl, minutes } from './panel-step-stock.mjs?v=20261227b1';
+import { state } from './app-context.mjs?v=20261227c1';
+import { currentPlanChoices, planCosts, planHold, usableCardOffers } from './candidates-flow.mjs?v=20261227c1';
+import { normalizeSellerName } from './candidates.mjs?v=20261227c1';
+import { CARD_PAGES_KEY, freshReadings } from './card-offers.mjs?v=20261227c1';
+import { dearCards, sellersWorthReading, usualPriceFrom } from './dear-cards.mjs?v=20261227c1';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261227c1';
+import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261227c1';
+import { isCardmarketUrl, minutes } from './panel-step-stock.mjs?v=20261227c1';
 import { announce } from './panel-a11y.mjs';
-import { WATCH_RUN } from './panel-watch-check.mjs?v=20261227b1';
-import { button, count, el, fold, icon, linkedAlert, mountView, panelMoney, readingStatus, refusedLink } from './panel-view.mjs?v=20261227b1';
+import { WATCH_RUN } from './panel-watch-check.mjs?v=20261227c1';
+import { button, count, el, fold, icon, linkedAlert, mountView, panelMoney, readingStatus, refusedLink } from './panel-view.mjs?v=20261227c1';
 
 export const PAGE_BUDGET = 100; // for one press: the card pages and the sellers after them
 const MAX_CARD_PAGES = 80;
@@ -32,6 +32,12 @@ function outcomeOf(card, { result, reading, state: ended }) {
   if (!reading.filterApplied) return { text: 'The page did not use the filter. Only matching offers count', tone: 'warn' };
   const all = !reading.more || (Number.isFinite(reading.lastPrice) && reading.lastPrice * card.copies + card.delivery >= card.inPlan);
   return { text: all ? `Nothing cheaper in ${count(reading.shown, 'offer')}` : `Read ${reading.shown} offers, a cheaper one may follow`, tone: '' };
+}
+// Which page did not use its filter, or did not say so.
+function ignoredFilter(cards) {
+  const names = [...new Set(cards.map(card => card.cardName))].join(' and '), page = cards.every(card => card.page === 'version') ? 'page of this one printing' : 'page';
+  const silent = cards.length > 0 && cards.every(card => card.silent);
+  return { strong: silent ? `The ${page} did not say which filter it used: ${names}.` : `Cardmarket did not use the filter on the ${page}: ${names}.` };
 }
 const plainName = name => String(name).replace(/\s*\(V\.\d+\)\s*$/i, '').toLowerCase();
 const sameCard = (left, right) => plainName(left) === plainName(right);
@@ -56,7 +62,7 @@ export function cardStepModel({ cards = [], readings = [], run = null, result = 
   if (ended?.error) alerts.push({ tone: 'danger', strong: '', text: ended.error, link: refusedLink(ended.refused) });
   else if (ended?.cancelled) alerts.push({ tone: 'info', strong: 'You stopped.', text: 'The plan uses every card page read so far.' });
   else if (ended?.reason) alerts.push({ tone: 'warning', strong: 'Reading stopped early.', text: `${ended.reason}${nothing ? '' : ' The plan uses every card page read so far.'}`, link: refusedLink(ended.refused) });
-  if (ended?.ignored) alerts.push({ tone: 'warning', strong: 'Cardmarket did not use the filter.', text: 'KAIKATA left out offers from other countries, languages and conditions, so a cheaper copy can be missing.' });
+  if (ended?.ignored?.length) alerts.push({ tone: 'warning', ...ignoredFilter(ended.ignored), text: 'KAIKATA left out offers from other countries, languages and conditions, so a cheaper copy can be missing.' });
   const row = card => ({
     key: card.target.key, name: card.cardName, cost: panelMoney(card.inPlan),
     note: card.shared ? `${panelMoney(card.price)}, in a parcel that costs ${panelMoney(card.shared.parcel)} for ${card.shared.cards} cards`
@@ -164,7 +170,7 @@ export function createCardStep({
       catch { answer = lost(); }
       Object.assign(ended, {
         states: Object.fromEntries((answer.cards || []).map(card => [card.key, card.state])), offers: answer.offersSaved || 0,
-        cancelled: answer.cancelled === true, reason: answer.stoppedReason || '', error: answer.error || '', refused: answer.refused || null, ignored: (answer.cards || []).some(card => card.state === 'filter-ignored')
+        cancelled: answer.cancelled === true, reason: answer.stoppedReason || '', error: answer.error || '', refused: answer.refused || null, ignored: (answer.cards || []).filter(card => card.state === 'filter-ignored')
       });
       if (!answer.error && !answer.read && !answer.stoppedReason) ended.reason = '';
       const list = await readings();

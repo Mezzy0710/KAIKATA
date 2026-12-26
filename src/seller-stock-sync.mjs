@@ -1,4 +1,4 @@
-import { wantsPageUrl, normalizeSellerName } from "./candidates.mjs?v=20261227b1";
+import { wantsPageUrl, normalizeSellerName } from "./candidates.mjs?v=20261227c1";
 
 export const DEFAULT_SELLER_STOCK_PAGE_BUDGET = 100;
 // For the time estimate only: a page holds 20 offers, and a seller of one list seldom has more than 60.
@@ -45,12 +45,14 @@ export function buildSellerStockPlan({ sellers = [], source = "cart", wantsListI
   const byName = new Map((Array.isArray(captures) ? captures : []).map(capture => [normalizeSellerName(capture?.sellerName), capture]));
   const reused = [];
   const targets = [];
+  const settled = [];
   for (const seller of names) {
     const capture = byName.get(normalizeSellerName(seller.sellerName));
     if (reusableCapture(capture, id, now)) {
       reused.push({ sellerName: seller.sellerName, offerCount: capture.offers.length, capturedAt: capture.capturedAt });
       continue;
     }
+    if (readToTheEnd(capture, id, now)) { settled.push(seller.sellerName); continue; }
     if (!id) continue;
     const url = new URL(wantsPageUrl(seller.sellerName, id));
     url.searchParams.set("sortBy", "name_asc");
@@ -67,6 +69,7 @@ export function buildSellerStockPlan({ sellers = [], source = "cart", wantsListI
     cachedCount: reused.length,
     cachedOffers: reused.reduce((sum, entry) => sum + entry.offerCount, 0),
     reused,
+    settled,
     targets,
     pageBudget: budget,
     minPages,
@@ -94,7 +97,7 @@ export function suggestSellers({ topSellers = null, sellers = [], captures = [],
   if (topSellersState(topSellers, now) !== "loaded") return [];
   const known = new Set([
     ...sellers.map(({ sellerName }) => normalizeSellerName(sellerName)),
-    ...captures.filter((capture) => reusableCapture(capture, wantsListId, now)).map(({ sellerName }) => normalizeSellerName(sellerName))
+    ...captures.filter((capture) => reusableCapture(capture, wantsListId, now) || readToTheEnd(capture, wantsListId, now)).map(({ sellerName }) => normalizeSellerName(sellerName))
   ]);
   return topSellers.sellers
     .filter(({ sellerName }) => usableSellerName(sellerName) && !known.has(normalizeSellerName(sellerName)))
@@ -121,6 +124,15 @@ export function reusableCapture(capture, wantsListId, now = Date.now()) {
     && String(capture.wantsListId || "") === String(wantsListId || "")
     && Array.isArray(capture.offers)
     && (capture.complete === true || (capture.hits === 0 && capture.filtered !== true)));
+}
+
+// Every page was read, and still not every offer the seller has (an unreadable row, a count that does not
+// fit). Reading the same pages again leads to the same, so no button offers it while the reading is fresh.
+export function readToTheEnd(capture, wantsListId, now = Date.now()) {
+  const age = now - Date.parse(capture?.capturedAt || "");
+  return Boolean(age >= 0 && age <= SELLER_STOCK_CAPTURE_TTL_MS && String(capture.wantsListId || "") === String(wantsListId || "")
+    && capture.complete !== true && capture.filtered !== true && !capture.pagesRead && capture.offers?.length > 0
+    && Number(capture.totalPages) > 0 && Number(capture.pagesFetched) >= Number(capture.totalPages));
 }
 
 function uniqueSellerRows(sellers) {
