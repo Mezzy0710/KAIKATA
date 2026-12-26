@@ -43,7 +43,7 @@ export function createCardPictures({ doc, storage, timer }) {
   let enabled = true, loaded = false, current = null, box = null, pending = 0, pinned = false, place = '';
 
   const cameraOf = event => event.target?.closest?.('[data-pic]') || null;
-  const rowOf = node => node.closest('.o-row, .item, .pg-line, .pg-picker, summary') || node;
+  const rowOf = node => node.closest('.o-row, .item, summary') || node;
   const rects = node => ({ row: rowOf(node).getBoundingClientRect(), anchor: node.getBoundingClientRect() });
   const where = ({ row, anchor }) => [row.top, row.bottom, anchor.left, anchor.top].map(Math.round).join();
 

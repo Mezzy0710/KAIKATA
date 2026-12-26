@@ -3,6 +3,18 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.12.0
+
+A new Price Guide.
+
+- A card now opens with its picture, both finishes with their prices, and four colored tiles that answer: is today a good price, what would I really pay, why does it cost this much, and what is coming up. A press on a tile leads to its section.
+- Is today a good price? Today's place between the lowest and the highest price of 90 days, the price line, what changed in a week, a month and three months, and how much this price normally moves in a week.
+- Why does it cost this much? How much Commander decks play the card, how often it is in Legacy, Pauper and Premodern tournament decks (data provided by TopDeck.gg), in how many sets it was printed and when, and whether it is on the Reserved List.
+- What is coming up? Announced versions, and whether the card leaves Standard at the next rotation.
+- The start shows a small line of 30 days beside each card, and the cards whose price moved suddenly in the last two weeks.
+- New: opening a card asks Scryfall for its picture, Commander rank, printings and announced versions. Scryfall then sees which card it is. The answer is kept for a week. The switch "Card pictures and facts" under "Pictures and daily prices" turns it off; then only a press asks. This replaces the button "Check for new versions".
+- The tournament figures come with the daily price files, the same file for everyone.
+
 ## 3.10.0
 
 Price hits with their delivery.

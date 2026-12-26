@@ -5,7 +5,7 @@ import { normalizeSellerName } from './candidates.mjs?v=20261225p1';
 import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261225p1';
 import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261225p1';
 import { CAPTURES_KEY, captureAge } from './page-captures.mjs?v=20261225p1';
-import { svgIcon } from './panel-icons.mjs?v=20261225p1';
+import { svgIcon } from './panel-icons.mjs?v=20261227a1';
 import { announce } from './panel-a11y.mjs';
 import { alertBox, button, cardmarketUrl, count, el, icon, mountView, pageLink } from './panel-view.mjs?v=20261225p1';
 

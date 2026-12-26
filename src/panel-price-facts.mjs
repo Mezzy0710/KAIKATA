@@ -1,38 +1,23 @@
-// The buying facts under a card's price: a new version that is announced, what a copy costs delivered,
-// the lowest and highest price of 90 days, and foil beside non-foil. Pure; facts only, no advice.
-import { guidePrices, printingNames, shortDay } from './panel-price-model.mjs?v=20261225p1';
+// The facts of the price view beside the price line: what a copy costs delivered, the lowest and highest
+// price of 90 days, why the card costs that much, what is coming up, and the four tiles. Pure; no advice.
+import { guidePrices, shortDay } from './panel-price-model.mjs?v=20261227a1';
 import { calculateShippingCost, calculateTrusteeFee } from './shipping.mjs?v=20261225p1';
 import { createUpcomingLookup } from './upcoming-printings.mjs';
+import { hasCardFacts } from './card-facts.mjs';
+import { playedIn, rotationOf } from './price-play.mjs';
 import { panelMoney } from './panel-view.mjs?v=20261225p1';
 
 const RANGE_DAYS = 90;
 const SELLER_COUNTRY = 'Germany';
 const MIN_PRICE_FOR_EFFECT = 2; // € per copy; what a new version did to older ones was only measured from here up
-// Every set has them, so the list of announced cards leaves them out.
-const BASIC_LAND = /^(Snow-Covered )?(Plains|Island|Swamp|Mountain|Forest)$|^Wastes$/i;
+const RANKED_CARDS = '32,700';  // cards with a Commander rank at Scryfall, December 2026
+const FAMILIAR_RANK = 2000;     // up to here the rank says more than a tournament share
 
 const cents = value => Math.round(value * 100);
 const longDate = day => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const dayAndMonth = day => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 const inSet = printing => (printing.setName ? ` (${printing.setName})` : '');
-
-// upcoming: the stored answer of upcoming-printings.mjs or null. Null for basic lands.
-export function newsFact({ name, productId = '', price = null, upcoming = null, loading = false, error = '', now = Date.now() }) {
-  if (BASIC_LAND.test(String(name).trim())) return null;
-  const lookup = createUpcomingLookup(upcoming, { now });
-  const action = lookup && !lookup.stale ? null : { label: loading ? 'Loading…' : 'Check for new versions', disabled: loading };
-  const base = { action, error, found: false, text: '', more: [], checked: lookup ? shortDay(lookup.savedAt) : '', stale: Boolean(lookup?.stale) };
-  if (!lookup) return { ...base, text: 'New versions have not been checked.' };
-  const printings = [...new Map(lookup.printingsOf(name).map(one => [`${one.releasedAt}|${one.setName}`, one])).values()];
-  if (!printings.length) return { ...base, text: `No new version announced (checked ${base.checked}).` };
-  const notOut = printings.find(one => one.firstPrinting);
-  const own = productId && lookup.printingsOf(name).find(one => String(one.idProduct) === String(productId));
-  const first = notOut || own || printings[0];
-  const text = `${notOut ? 'This card comes out' : own ? 'This version comes out' : 'A new version comes out'} on ${longDate(first.releasedAt)}${inSet(first)}.`;
-  const more = printings.filter(one => one !== first && !(one.releasedAt === first.releasedAt && one.setName === first.setName))
-    .slice(0, 2).map(one => `Also on ${longDate(one.releasedAt)}${inSet(one)}.`);
-  if (!notOut && !own && price >= MIN_PRICE_FOR_EFFECT) more.push('Older versions got about 13 % cheaper in the one set measured.');
-  return { ...base, found: true, text, more };
-}
+const ranked = rank => (rank ? `No. ${rank.toLocaleString('en-US')}` : 'No rank');
 
 // One copy, alone in its parcel, from a German seller who asks the usual price.
 export function costFact(price, shippingRecords) {
@@ -41,13 +26,14 @@ export function costFact(price, shippingRecords) {
   if (!shipping.ok) return null;
   const { fee } = calculateTrusteeFee({ articleValue: price, shippingMethod: shipping.method, tracked: shipping.tracked, isRegistered: shipping.isRegistered });
   return {
-    total: `About ${panelMoney((cents(price) + cents(shipping.cost) + cents(fee)) / 100)} with shipping`,
-    parts: `Bought alone from a German seller: ${panelMoney(price)} usual price + ${panelMoney(shipping.cost)} ${shipping.tracked ? 'tracked shipping' : 'shipping'}${fee ? ` + ${panelMoney(fee)} trustee fee` : ''}.`,
-    caveat: 'An estimate: the usual price is for all countries.'
+    total: panelMoney((cents(price) + cents(shipping.cost) + cents(fee)) / 100),
+    rows: [['Usual price', price], [shipping.tracked ? 'Tracked shipping' : 'Shipping', shipping.cost], ['Trustee fee', fee]]
+      .filter(([, amount]) => amount > 0).map(([label, amount]) => ({ label, amount, value: panelMoney(amount) })),
+    caveat: 'The usual price is for all countries, so a German copy can cost more or less.'
   };
 }
 
-// days and values: the line of the chart, one price per day, today last.
+// days and values: the line of the chart, one price per day, today last. at: today's place, 0 to 100.
 export function rangeFact(days, values) {
   const from = Math.max(0, values.length - RANGE_DAYS);
   const seen = values.map((value, index) => ({ value, day: days[index], index })).filter(one => one.index >= from && Number.isFinite(one.value));
@@ -56,40 +42,99 @@ export function rangeFact(days, values) {
   // Of several days with the same price the latest one is named.
   const low = seen.reduce((a, b) => (cents(b.value) <= cents(a.value) ? b : a));
   const high = seen.reduce((a, b) => (cents(b.value) >= cents(a.value) ? b : a));
-  const above = (cents(today) - cents(low.value)) / 100, below = (cents(high.value) - cents(today)) / 100;
-  const sentence = !above && !below ? 'The price has not changed in this time.'
-    : !above ? `Today is the lowest price of this time, ${panelMoney(below)} below the highest.`
-      : !below ? `Today is the highest price of this time, ${panelMoney(above)} above the lowest.`
-        : `Today is ${panelMoney(above)} above the lowest and ${panelMoney(below)} below the highest.`;
-  const row = (label, one) => ({ label, day: shortDay(one.day), value: panelMoney(one.value) });
+  if (cents(low.value) === cents(high.value)) return null;
+  const end = one => ({ value: panelMoney(one.value), day: shortDay(one.day) });
+  return { since: seen[0].index > from ? shortDay(seen[0].day) : '', low: end(low), high: end(high), at: Math.round((today - low.value) / (high.value - low.value) * 100) };
+}
+
+// The usual price of both finishes; over all printings each finish has its own cheapest one.
+export function finishFact(guide, metacardId, scope) {
+  const price = foil => guidePrices(guide, scope === 'any' ? { metacardId } : { productId: scope }, foil).trend;
+  return { nonfoil: price(false) > 0 ? panelMoney(price(false)) : 'no price', foil: price(true) > 0 ? panelMoney(price(true)) : 'no price' };
+}
+
+/** card: the answer of card-facts.mjs. `day` is the date of the event, '' when nothing is announced. */
+export function newsFact({ name, productId = '', price = null, card, now = Date.now() }) {
+  const printings = createUpcomingLookup({ schemaVersion: 1, savedAt: card.savedAt, printings: card.upcoming }, { now }).printingsOf(name);
+  const own = productId && printings.find(one => String(one.idProduct) === String(productId));
+  // Each date and set once: languages and finishes are not other versions.
+  const events = [...new Map(printings.map(one => [`${one.releasedAt}|${one.setName}`, one])).values()];
+  if (!events.length) return { day: '', title: 'No new version announced', text: `Checked ${shortDay(card.savedAt)} at Scryfall. That never means none will come.` };
+  const notOut = !card.sets.length && printings.find(one => one.firstPrinting);
+  const first = notOut || own || events[0];
+  const text = [first.setName && `${first.setName}.`, ...events.filter(one => !(one.releasedAt === first.releasedAt && one.setName === first.setName))
+    .slice(0, 2).map(one => `Also on ${longDate(one.releasedAt)}${inSet(one)}.`)];
+  if (!notOut && !own && price >= MIN_PRICE_FOR_EFFECT) text.push('Older versions got about 13 % cheaper in the one set measured.');
+  return { day: first.releasedAt, title: `${notOut ? 'This card' : own ? 'This version' : 'A new version'} comes out`, text: text.filter(Boolean).join(' ') };
+}
+
+export function rotationFact(rotation) {
+  if (!rotation) return null;
+  return rotation.leaves
+    ? { day: rotation.day, title: 'Leaves Standard', text: `In ${rotation.days} ${rotation.days === 1 ? 'day' : 'days'}. We don’t know yet what that does to prices. Our test of it ends in March 2027.` }
+    : { day: '', title: 'Stays in Standard', text: `Not affected on ${dayAndMonth(rotation.day)}.` };
+}
+
+// In which sets and years it came out. Promos have sets of their own.
+export function printedFact(sets, year) {
+  if (!sets.length) return { value: 'Not yet', text: 'It is not out yet.', years: [] };
+  const years = sets.map(set => Number(set.day.slice(0, 4))), first = years[0], last = years.at(-1), newest = sets.at(-1).name;
   return {
-    title: seen[0].index > from ? `Since ${shortDay(seen[0].day)}` : `Last ${RANGE_DAYS} days`,
-    rows: [row('Lowest', low), row('Highest', high)], sentence
+    value: `${sets.length} ${sets.length === 1 ? 'set' : 'sets'}`,
+    text: `${first === last ? first === year ? `First printed in ${first}.` : `Only in ${first}, not since then.` : `First in ${first}, last in ${last}${newest && `: ${newest}`}.`} Promos count too.`,
+    years: Array.from({ length: Math.max(year, last) - first + 1 }, (_, i) => ({ year: first + i, count: years.filter(one => one === first + i).length }))
   };
 }
 
-// The usual price of both finishes. Over all printings each finish has its own cheapest one, so
-// its set is named: the two may be different printings.
-export function finishFact(guide, metacardId, scope, names) {
-  const of = foil => guidePrices(guide, scope === 'any' ? { metacardId } : { productId: scope }, foil);
-  const plain = of(false), foil = of(true);
-  if (!(plain.trend > 0) || !(foil.trend > 0)) return null;
-  const more = (cents(foil.trend) - cents(plain.trend)) / 100;
-  const row = (label, one) => ({ label, set: scope === 'any' ? names.get(one.productId) || '' : '', value: panelMoney(one.trend) });
+// What the tournament files say; null before they are loaded.
+export function playFact(play, oracleId) {
+  const played = playedIn(play, oracleId);
+  if (!played?.measured) return null;
   return {
-    rows: [row('Non-foil', plain), row('Foil', foil)],
-    sentence: !more ? 'Foil costs the same.' : `Foil costs ${panelMoney(Math.abs(more))} ${more > 0 ? 'more' : 'less'}.`
+    rows: played.formats.map(({ name, share }) => ({ name, width: Math.round(share), value: `${Math.round(share)} in 100` })),
+    none: played.formats.length ? '' : `Hardly played in ${played.measured}.`,
+    note: `Paper tournaments of the last 12 months.${played.unmeasured ? ` Too few published decks for ${played.unmeasured}.` : ''}`
   };
 }
 
-/** model: priceViewModel() of the same card. */
-export function priceFacts({ guide, model, setNames = null, shippingRecords = null, upcoming = null, loading = false, error = '', now = Date.now() }) {
-  const names = printingNames(guide, model.metacardId, setNames, model.scope);
+const TILE_WITHOUT = {
+  basic: ['Basic land', 'part of nearly every set'], asking: ['Loading…', 'from Scryfall'], off: ['Not asked', 'Scryfall is switched off'],
+  error: ['Unknown', 'Scryfall did not answer'], none: ['Unknown', 'not found on Scryfall']
+};
+
+/** The four answers under the price: [strong, small] for each section. */
+export function tilesFor({ model, cost, card, state, play, news, rotation }) {
+  const price = model.label ? [model.label, 'over 90 days'] : model.lead ? ['New here', 'no older prices'] : ['loading', 'reading'].includes(model.state) ? ['Loading…', 'price history'] : ['Unclear', 'too little to compare'];
+  const pay = cost ? [cost.total, 'estimate with shipping'] : ['No price', 'for this printing'];
+  if (state !== 'ready') return { price, pay, why: TILE_WITHOUT[state], next: state === 'basic' ? ['Every set', 'brings new ones'] : TILE_WITHOUT[state] };
+  const best = play?.rows[0];
+  const why = best && !(card.rank && card.rank <= FAMILIAR_RANK) ? [best.value, `${best.name} decks`] : [ranked(card.rank), 'in Commander'];
+  const next = rotation?.leaves ? ['Leaves Standard', `on ${dayAndMonth(rotation.day)}`] : news.day ? [news.title.replace(' comes out', '').replace(/^A n/, 'N'), `on ${dayAndMonth(news.day)}`] : ['Nothing new', 'announced so far'];
+  return { price, pay, why, next };
+}
+
+/**
+ * model: priceViewModel() of the same card. card: its stored answer from Scryfall or null; asking, error and
+ * allowed (the switch) say why there is none. play: the stored play.json or null.
+ */
+export function priceFacts({ guide, model, shippingRecords = null, card = null, asking = false, error = '', allowed = true, play = null, now = Date.now() }) {
   const price = guidePrices(guide, model.scope === 'any' ? { metacardId: model.metacardId } : { productId: model.scope }, model.finish === 'foil').trend;
-  return {
-    news: newsFact({ name: model.name, productId: model.scope === 'any' ? '' : model.scope, price, upcoming, loading, error, now }),
-    cost: costFact(price, shippingRecords),
-    range: model.chart && !model.lead ? rangeFact(model.chart.days, model.chart.values) : null,
-    finishes: finishFact(guide, model.metacardId, model.scope, names)
+  const today = new Date(now).toISOString().slice(0, 10), cost = costFact(price, shippingRecords);
+  const state = !hasCardFacts(model.name) ? 'basic' : card ? (card.found ? 'ready' : 'none') : error ? 'error' : asking || allowed ? 'asking' : 'off';
+  const facts = {
+    state, error, cost, range: model.chart && !model.lead ? rangeFact(model.chart.days, model.chart.values) : null,
+    finishes: finishFact(guide, model.metacardId, model.scope), why: null, next: null
   };
+  let news = null, rotation = null, played = null;
+  if (state === 'ready') {
+    news = newsFact({ name: model.name, productId: model.scope === 'any' ? '' : model.scope, price, card, now });
+    rotation = rotationOf(play, { standard: card.standard, sets: card.sets.map(set => set.code) }, today);
+    played = playFact(play, card.oracleId);
+    facts.why = {
+      rank: { value: ranked(card.rank), text: card.rank ? `of about ${RANKED_CARDS} cards by how many decks play it. Number 1 is played most.` : 'No Commander rank is known for it.' },
+      play: played, printed: printedFact(card.sets, Number(today.slice(0, 4))), reserved: card.reserved
+    };
+    facts.next = [rotationFact(rotation), news].filter(Boolean);
+  }
+  return { ...facts, tiles: tilesFor({ model, cost, card, state, play: played, news, rotation }) };
 }

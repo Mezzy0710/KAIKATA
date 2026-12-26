@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { jumpDetails, jumpHeadline, jumpIn, readJumps } from "../src/price-jumps.mjs";
 import { readHistory, runPriceUpdate } from "../src/price-history-store.mjs";
 import { compactPriceGuide } from "../src/price-guide-loader.mjs";
-import { guideModel, priceViewModel, watchChart } from "../src/panel-price-model.mjs?v=20261225p1";
+import { guideModel, priceViewModel, watchChart } from "../src/panel-price-model.mjs?v=20261227a1";
 import { homeTileStatus } from "../src/panel-home.mjs?v=20261225p1";
 import { addDays, dayOf, memoryDatabase, publish, server, sha256 } from "./helpers/price-files.mjs";
 
@@ -141,13 +141,12 @@ const view = (history, over = {}) => priceViewModel({ guide, metacardId: "500", 
 {
   const model = view(historyWith(jump()));
   assert.match(model.jump.text, /^Rose suddenly by €/);
-  assert.deepEqual([model.jump.known, model.sentence, model.chart.jump], [true, null, on("2030-04-16")]);
-  assert.ok(!model.rows.some((row) => row.label === "Usual move in a week"), "one jump would shape it");
+  assert.deepEqual([model.jump.known, model.swing, model.chart.jump], [true, null, on("2030-04-16")]);
   const calmOne = view(historyWith(jump()), { scope: "2" });
   assert.match(calmOne.jump.text, /^Other versions/);
-  assert.deepEqual([calmOne.chart.jump, calmOne.sentence.text], [null, "Normal ups and downs for this card"]);
+  assert.deepEqual([calmOne.chart.jump, calmOne.swing.tone], [null, "good"]);
   const none = view(historyWith());
-  assert.deepEqual([none.jump, none.chart.jump, /Rose more/.test(none.sentence.text)], [null, null, true]);
+  assert.deepEqual([none.jump, none.chart.jump, /^This week (was normal|moved more than usual)\. In 4 of 5 weeks this price moves by €/.test(none.swing.text)], [null, null, true]);
   assert.equal(view({ ...historyWith(), jumps: null }).jump, null, "nothing loaded yet");
 
   // The cheapest printing is new: the line is of the others, so no amount is given for the price shown.
@@ -168,7 +167,7 @@ const view = (history, over = {}) => priceViewModel({ guide, metacardId: "500", 
   lines[1] = days.map((_, i) => (i < on("2030-03-02") ? 10 + (i % 2) / 10 : 18 + (i % 2) / 10));
   const old = historyWith(jump({ day: "2030-03-05", from: "2030-03-01", reasons: [] }));
   assert.equal(row("1", old), "");
-  assert.ok(view(old).jump.visible && view(old).sentence, "and the sentence about the ups and downs is back");
+  assert.deepEqual([view(old).jump.visible, view(old).swing], [true, null], "one jump would shape the usual move");
 }
 assert.equal(homeTileStatus({}, { jumped: 1 }).guide, "1 card moved suddenly");
 assert.equal(homeTileStatus({}, {}).guide, "No prices yet");

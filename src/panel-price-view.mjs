@@ -1,10 +1,10 @@
 // The price of a card and the small price line: DOM only, the model comes from panel-price-model.mjs.
 import { heading3, alertBox, button, el, icon, panelMoney, select } from './panel-view.mjs?v=20261225p1';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225p1';
-import { shortDay } from './panel-price-model.mjs?v=20261225p1';
+import { PLAY_CREDIT } from './price-play.mjs';
+import { shortDay } from './panel-price-model.mjs?v=20261227a1';
 
 const SVG = 'http://www.w3.org/2000/svg';
-const HEIGHT = 148, RIGHT = 44, TOP = 12, BOTTOM = 22;
+const HEIGHT = 140, RIGHT = 44, TOP = 12, BOTTOM = 22;
 const FIRST_PRINTINGS = 4;
 
 function svg(tag, attributes = {}, ...children) {
@@ -28,13 +28,17 @@ export function chartGeometry(values, own, width) {
   for (let tick = Math.ceil(low / step) * step; tick <= high + 1e-9; tick += step) ticks.push(tick);
   const x = index => index / Math.max(1, values.length - 1) * (width - RIGHT - 6) + 2;
   const y = price => TOP + (high - price) / (high - low || 1) * (HEIGHT - TOP - BOTTOM);
-  let path = '', drawing = false;
+  let path = '', area = '', from = 0, before = 0, drawing = false;
+  const close = () => { if (path) area += `L${x(before).toFixed(1)} ${HEIGHT - BOTTOM}L${x(from).toFixed(1)} ${HEIGHT - BOTTOM}Z`; };
   values.forEach((value, index) => {
     if (!Number.isFinite(value)) { drawing = drawing && Number.isFinite(values[index + 1]); return; }
-    path += `${drawing ? 'L' : 'M'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`;
+    if (!drawing) { close(); from = index; }
+    const point = `${drawing ? 'L' : 'M'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`;
+    path += point; area += point; before = index;
     drawing = true;
   });
-  return { low, high, step, ticks, x, y, path, showOwn };
+  close();
+  return { low, high, step, ticks, x, y, path, area, showOwn };
 }
 
 /** The line of the price. Mouse, finger and arrow keys read single days. */
@@ -52,6 +56,7 @@ export function chartNode({ days, values, own, jump = null }, width, key = '') {
       svgText(`€${price(tick)}`, { class: 'tk', x: w, y: g.y(tick) + 4, 'text-anchor': 'end' })]),
     ...(g.showOwn ? [svg('line', { class: 'lim', x1: 0, x2: w - RIGHT, y1: g.y(own), y2: g.y(own) }),
       svgText('your price', { class: 'lt', x: 0, y: g.y(own) + (g.y(own) > HEIGHT - BOTTOM - 16 || values.slice(0, 26).some(v => Number.isFinite(v) && g.y(v) > g.y(own) && g.y(v) < g.y(own) + 22) ? -5 : 14) })] : []),
+    ...(g.area ? [svg('path', { class: 'area', d: g.area })] : []),
     svg('path', { class: 'ln1', d: g.path }),
     ...(jump === null ? [] : [svg('circle', { class: 'jp', cx: g.x(jump), cy: g.y(values[jump]), r: 5 })]),
     svg('circle', { class: 'nw', cx: g.x(known.at(-1)), cy: g.y(values[known.at(-1)]), r: 4 }),
@@ -106,8 +111,33 @@ const retry = (label, onClick, key) => {
   node.append(icon('refresh'), label);
   return node;
 };
-const statusRow = (glyph, tone, text, ...more) => el('div', 'w-guide pg-status', el('span', `w-glyph ${tone}`.trim(), icon(glyph)), el('span', '', text), ...more);
-const headRow = (left, right) => el('div', 'pg-head', heading3('', left), el('span', '', right));
+const small = text => el('p', 'pg-small', text);
+const lead = (...parts) => el('p', 'pg-lead', ...parts);
+const line = (glyph, tone, ...content) => el('div', `pg-say ${tone}`.trim(), icon(glyph), el('div', '', ...content));
+const part = (...content) => el('div', 'pg-part', ...content);
+const fact = (title, value, text) => el('div', 'pg-figure', el('b', '', title), value && el('span', 'pg-n', value), text && small(text));
+
+/** One question with its color and icon. key: where its tile leads. */
+export function section(key, tone, glyph, question, ...content) {
+  const title = heading3('pg-q', question);
+  title.tabIndex = -1;
+  const node = el('section', `pg-sec ${tone}`, el('div', 'pg-top', el('span', 'pg-ic', icon(glyph)), title), ...content);
+  node.dataset.section = key;
+  return node;
+}
+const body = (...content) => el('div', 'pg-body', ...content);
+
+const hidden = text => { const node = el('span', '', text); node.setAttribute('aria-hidden', 'true'); return node; };
+/** An amount with an arrow: up is dearer, down is cheaper. */
+export const move = ({ text, tone, said = '' }, className = '') => el('b', `${className} ${tone && `pg-${tone}`}`.trim(),
+  tone && icon(tone === 'up' ? 'dearer' : 'cheaper'), ...(said ? [el('span', 'sr-only', said), hidden(text)] : [text]));
+
+const TILES = [['price', 'blue', 'chart'], ['pay', 'teal', 'truck'], ['why', 'violet', 'trophy'], ['next', 'rose', 'calendar']];
+const tileRow = (tiles, act) => el('div', 'pg-tiles', ...TILES.map(([key, tone, glyph]) => {
+  const node = button(`pg-tile ${tone}`, '', () => act('section', key), `tile-${key}`);
+  node.append(el('span', 'pg-ic', icon(glyph)), el('span', '', el('b', '', tiles[key][0]), ' ', el('small', '', tiles[key][1])));
+  return node;
+}));
 
 function historyBox(model, act) {
   if (model.state === 'loading') {
@@ -127,71 +157,141 @@ function historyBox(model, act) {
     return node;
   }
   if (model.state === 'short') return box('No history for this printing', `Prices only since ${model.since}.`);
-  return null;
+  return model.state === 'blank' ? lead('There are too few days with a price for this printing to compare.') : null;
 }
 
-function newsRow(news, act) {
-  if (!news) return null;
-  const check = news.action && button('link-btn', news.action.label, () => act('news'), 'news-check');
-  if (check) { check.disabled = news.action.disabled; check.dataset.tip = 'Asks Scryfall one general question about announced cards.'; }
-  return el('div', 'pg-news',
-    statusRow(news.found ? 'sparkles' : 'clock', news.found ? 'warn' : '', news.text),
-    ...news.more.map(line => el('p', 'pg-note', line)),
-    news.found && news.stale && el('p', 'pg-note', `Checked ${news.checked}.`),
-    news.error && el('div', 'pg-pad', alertBox('danger', '', news.error)),
-    check && el('div', 'pg-check', check));
+function gauge(range) {
+  const dot = el('i'), today = el('span', '', 'today');
+  dot.style.left = `${range.at}%`;
+  today.style.left = `${Math.max(9, Math.min(91, range.at))}%`;
+  const bar = el('div', 'pg-gauge', today, dot);
+  bar.setAttribute('aria-hidden', 'true');
+  const end = ({ value, day }, word) => el('div', '', el('b', '', value), el('span', '', `${word}, ${day}`));
+  return el('div', '', bar, el('div', 'pg-ends', end(range.low, 'lowest'), end(range.high, 'highest')), range.since && small(`Prices since ${range.since}.`));
 }
-const costBox = cost => cost && el('div', 'pg-cost', el('b', '', cost.total), el('p', '', cost.parts), el('p', '', cost.caveat));
-const factRow = (label, small, value) => el('div', 'pg-row', el('span', '', label, small && el('small', '', small)), el('span', 'pg-value', value), el('span', 'pg-change', ''));
-const rangeSection = range => range && el('section', '', headRow(range.title, 'usual price'),
-  ...range.rows.map(row => factRow(row.label, row.day, row.value)), el('p', 'pg-fact', range.sentence));
-const finishSection = finishes => finishes && el('section', '', headRow('Foil and non-foil', 'usual price'),
-  ...finishes.rows.map(row => factRow(row.label, row.set, row.value)), el('p', 'pg-fact', finishes.sentence));
 
-// missing: the history line of the Watchlist when days could not be loaded, or null.
-// whyOpen: the details of the sudden move are shown.
-export function buildPriceView(model, { act, width, allPrintings, missing, whyOpen = false }) {
-  const pick = select(model.options, model.scope, value => act('scope', value), { key: 'printing', label: 'Printing' });
-  const foil = el('input');
-  foil.type = 'checkbox'; foil.checked = model.finish === 'foil'; foil.dataset.key = 'foil';
-  foil.addEventListener('change', () => act('foil', foil.checked ? 'foil' : 'nonfoil'));
-  const picker = el('div', 'pg-picker', cameraButton({ productId: model.camera.productId, name: model.name, set: model.camera.set, key: 'picker' }), pick,
-    model.foil && el('label', 'p-check pg-foil', foil, el('span', '', 'Foil')));
-  const tip = (text, data) => {
-    const node = button('pg-tip', text, () => {});
-    node.append(icon('info'));
-    node.dataset.tip = data;
+function priceSection(model, facts, { act, width, missing, whyOpen }) {
+  const jump = model.jump;
+  const why = jump && button('link-btn pg-why', whyOpen ? 'Less' : 'More', () => act('why'), 'jump-why');
+  if (why) { why.setAttribute('aria-expanded', String(whyOpen)); why.setAttribute('aria-label', 'What is known about this sudden move'); }
+  const history = historyBox(model, act);
+  return section('price', 'blue', 'chart', 'Is today a good price?', body(
+    model.verdict && lead(el('b', '', model.verdict[0]), ` ${model.verdict[1]}`),
+    model.lead && lead('This printing is new here, so there are no older prices to compare. The line shows the cheapest of the others.'),
+    history,
+    facts.range && gauge(facts.range),
+    model.chart && chartNode(model.chart, width, 'chart'),
+    missing && line('alert', 'warn', missing.text, retry(missing.action, () => act('history'), 'history-missing')),
+    jump && el('div', 'pg-jump', line('alert', 'warn', el('b', '', `${jump.text}. `), ...(whyOpen ? jump.details : jump.details.slice(0, 1)).map(text => el('p', '', text)), jump.details.length > 1 && why)),
+    model.changes.length > 0 && el('div', 'pg-changes', ...model.changes.map(one => el('div', '', small(one.label), move(one)))),
+    model.swing && line(model.swing.glyph, model.swing.tone, model.swing.text),
+    model.verdict && small('The past says nothing about tomorrow: in our test, prices marked low, normal or high all came close to a coin flip afterwards.')));
+}
+
+function paySection({ cost }) {
+  if (!cost) return section('pay', 'teal', 'truck', 'What would I really pay?', body(lead('There is no usual price for this printing.')));
+  const bar = el('div', 'pg-stack', ...cost.rows.map(row => { const node = el('i'); node.style.flex = String(row.amount); return node; }));
+  bar.setAttribute('aria-hidden', 'true');
+  return section('pay', 'teal', 'truck', 'What would I really pay?', body(
+    lead('One copy alone from a German seller:'),
+    el('div', 'pg-cost', bar, ...cost.rows.map(row => el('div', 'pg-r', el('i', 'pg-key'), el('span', '', row.label), el('span', '', row.value))),
+      el('div', 'pg-r pg-sum', el('span', '', 'Together'), el('span', 'pg-badge', 'Estimate'), el('span', '', cost.total))),
+    small(cost.caveat)));
+}
+
+function playPart(play) {
+  if (!play) return part(el('b', '', 'Tournament decks'), small('No tournament figures yet. They come with the daily prices.'));
+  const credit = el('a', '', PLAY_CREDIT.name, el('span', 'sr-only', ' (new tab)'));
+  credit.href = PLAY_CREDIT.url; credit.target = '_blank'; credit.rel = 'noopener noreferrer';
+  return part(el('b', '', 'Tournament decks'), play.none && lead(play.none),
+    play.rows.length > 0 && el('div', '', ...play.rows.map(row => {
+      const fill = el('i');
+      fill.style.width = `${row.width}%`;
+      return el('div', 'pg-bar', el('span', '', row.name), el('u', '', fill), el('span', '', row.value));
+    })), el('p', 'pg-small', `${play.note} Data provided by `, credit));
+}
+
+function yearsChart(years) {
+  if (years.length < 2) return null;
+  const top = Math.max(...years.map(one => one.count));
+  const bars = el('div', 'pg-years', ...years.map(one => {
+    const node = el('i', one.count ? '' : 'none');
+    if (one.count) { node.style.height = `${Math.max(18, Math.round(one.count / top * 100))}%`; node.title = `${one.year}: ${one.count}`; }
+    return node;
+  }));
+  bars.setAttribute('role', 'img');
+  bars.setAttribute('aria-label', `Sets per year: ${years.filter(one => one.count).map(one => `${one.year} ${one.count}`).join(', ')}`);
+  const ends = el('div', 'pg-ends', el('span', '', String(years[0].year)), el('span', '', String(years.at(-1).year)));
+  ends.style.maxWidth = `${Math.max(90, years.length * 16)}px`;
+  return el('div', '', bars, ends);
+}
+
+// What stands in the two Scryfall sections while there is no answer.
+function withoutFacts(facts, act) {
+  if (facts.state === 'basic') return [lead('Nearly every set has basic lands, so a rank or a number of printings says nothing here.')];
+  if (facts.state === 'none') return [lead('Scryfall does not know a playing card with this name.')];
+  if (facts.state === 'asking') return [lead('Asking Scryfall…')];
+  if (facts.state === 'error') return [alertBox('danger', '', facts.error), retry('Try again', () => act('facts'), 'facts-retry')];
+  return [lead('Commander rank, printings and announced versions come from Scryfall. You switched it off under “Pictures and daily prices”.'),
+    retry('Ask Scryfall about this card', () => act('facts'), 'facts-retry')];
+}
+
+function whySection(facts, act) {
+  const { why } = facts;
+  return section('why', 'violet', 'trophy', 'Why does it cost this much?', body(...(!why ? withoutFacts(facts, act) : [
+    fact('Commander', why.rank.value, why.rank.text),
+    playPart(why.play),
+    part(fact('Printed in', why.printed.value, why.printed.text), yearsChart(why.printed.years),
+      why.reserved && line('lock', '', el('b', '', 'On the Reserved List.'), ' Wizards of the Coast has promised not to print this card again.'))
+  ])));
+}
+
+function nextSection(facts) {
+  const event = one => {
+    const day = one.day && new Date(`${one.day}T00:00:00Z`);
+    const tile = day ? el('span', 'pg-cal', el('small', '', day.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })), String(day.getUTCDate())) : el('span', 'pg-cal none', icon('check'));
+    return el('div', 'pg-event', tile, el('div', '', lead(el('b', '', one.title)), small(one.text)));
+  };
+  const waiting = { basic: 'Every new set has new basic lands.', none: 'Nothing is known about it.', asking: 'Asking Scryfall…' }[facts.state] || 'This also comes from Scryfall.';
+  return section('next', 'rose', 'calendar', 'What is coming up?', body(...(facts.next ? facts.next.map(event) : [lead(waiting)])));
+}
+
+function printingSection(model, { act, allPrintings }) {
+  if (model.printings.length < 2) return null;
+  const rest = model.printings.length - FIRST_PRINTINGS;
+  const rows = (allPrintings ? model.printings : model.printings.slice(0, FIRST_PRINTINGS)).map(row => {
+    const press = button('pg-pr', '', () => act('scope', row.id), `printing-${row.id}`);
+    press.append(el('span', 'pg-name', el('span', '', row.set), row.version && ' ', row.version && el('small', '', row.version)), el('b', '', row.value), el('span', 'pg-change', row.change), icon('right'));
+    return press;
+  });
+  const more = rest > 0 && button('pg-pr pg-more', allPrintings ? 'Show fewer' : `${rest} more`, () => act('more'), 'more-printings');
+  if (more) more.setAttribute('aria-expanded', String(allPrintings));
+  return section('printings', 'slate', 'layers', 'Which printing?', ...rows, more);
+}
+
+function hero(model, facts, { act, picture }) {
+  const tip = button('pg-tip', 'usual price', () => {});
+  tip.append(icon('info'));
+  tip.dataset.tip = 'The usual price is Cardmarket’s own “trend”: what copies really sell for, not what sellers ask. It mixes all conditions and languages.';
+  const finish = (value, label) => {
+    const node = button('', '', () => act('foil', value), `finish-${value}`);
+    node.append(label, el('b', '', facts.finishes[value]));
+    node.setAttribute('aria-pressed', String(model.finish === value));
     return node;
   };
-  const hero = el('div', 'pg-hero', el('div', 'pg-big', model.price), el('div', 'pg-label', model.label),
-    el('div', 'pg-under', tip('usual price', 'The usual price is Cardmarket’s own “trend”: what copies really sell for, not what sellers ask. It mixes all conditions and languages.'), el('span', '', model.offers)),
-    el('div', 'pg-under pg-right', model.label ? tip('for the last 90 days', model.labelTip) : ''));
-  const history = historyBox(model, act);
-  const rows = model.rows.map(row => el('div', 'pg-row', el('span', '', row.label, row.note && el('small', '', row.note)), el('span', 'pg-value', row.value), el('span', 'pg-change', row.change)));
-  const shown = allPrintings ? model.printings : model.printings.slice(0, FIRST_PRINTINGS);
-  const printing = row => {
-    const press = button('pg-press', '', () => act('scope', row.id), `printing-${row.id}`);
-    press.append(el('span', 'pg-name', el('span', 'pg-set', row.set), row.version && el('small', '', row.version)), el('span', 'pg-value', row.value), el('span', 'pg-change', row.change), icon('right'));
-    return el('div', 'pg-line', cameraButton({ productId: row.id, name: model.name, set: [row.set, row.version].filter(Boolean).join(', '), key: `printing-${row.id}` }), press);
-  };
-  const why = model.jump && button('link-btn pg-why', model.jump.known ? 'Why?' : 'Details', () => act('why'), 'jump-why');
-  if (why) { why.setAttribute('aria-expanded', String(whyOpen)); why.setAttribute('aria-label', 'What is known about this sudden move'); }
-  const rest = model.printings.length - FIRST_PRINTINGS;
-  const more = rest > 0 && button('pg-more', allPrintings ? 'Show fewer' : `${rest} more ${rest === 1 ? 'printing' : 'printings'}`, () => act('more'), 'more-printings');
-  if (more) more.setAttribute('aria-expanded', String(allPrintings));
-  const facts = model.facts || {};
-  return [picker, hero,
+  return el('div', `pg-hero${picture ? '' : ' no-pic'}`, picture, el('div', '',
+    select(model.options, model.scope, value => act('scope', value), { key: 'printing', label: 'Printing' }),
+    el('div', 'pg-big', model.price),
+    el('div', 'pg-under', tip, el('span', '', model.offers)),
+    model.foil && el('div', 'pg-finish', finish('nonfoil', 'Non-foil'), finish('foil', 'Foil'))));
+}
+
+// missing: the history line of the Watchlist when days could not be loaded, or null.
+// whyOpen: all details of the sudden move are shown. picture: the node with the card picture, or null.
+export function buildPriceView(model, options) {
+  const { act } = options, facts = model.facts;
+  return [hero(model, facts, options),
     model.note && el('p', 'pg-note', model.note),
-    newsRow(facts.news, act),
-    costBox(facts.cost),
-    history && el('div', 'pg-pad', history),
-    model.chart && el('div', 'pg-pad', chartNode(model.chart, width, 'chart')),
-    missing && statusRow('alert', 'warn', missing.text, retry(missing.action, () => act('history'), 'history-missing')),
-    model.jump && statusRow('alert', 'warn', model.jump.text, why),
-    model.jump && whyOpen && el('div', 'pg-reason', ...model.jump.details.map(line => el('p', '', line))),
-    model.sentence && statusRow(model.sentence.glyph, model.sentence.tone, model.sentence.text),
-    rows.length && el('section', '', headRow('Before', 'change since then'), ...rows),
-    rangeSection(facts.range),
-    finishSection(facts.finishes),
-    model.printings.length && el('section', '', headRow(model.printingsTitle, 'usual price'), ...shown.map(printing), more)];
+    tileRow(facts.tiles, act),
+    priceSection(model, facts, options), paySection(facts), whySection(facts, act), nextSection(facts), printingSection(model, options)];
 }

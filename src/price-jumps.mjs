@@ -74,6 +74,20 @@ export const jumpHeadline = ({ up, visible, before, end, day }) => (visible
   ? `${up ? "Rose" : "Fell"} suddenly by ${euro(Math.abs(end - before))} around ${shortDay(day)}`
   : `Other versions of this card ${up ? "rose" : "fell"} suddenly around ${shortDay(day)}`);
 
+const SHORT = { printing: "New printing", banned: "Banned in", restricted: "Restricted in", unbanned: "Unbanned in", unrestricted: "No longer restricted in" };
+/** A few words for a list; the list itself must say that a reason only fits in time. */
+export const jumpReason = ({ reasons: [reason], day }) => (!reason ? `No known reason, ${shortDay(day)}`
+  : reason.kind === "printing" ? SHORT.printing : `${SHORT[reason.kind]} ${FORMATS[reason.format]}`);
+
+/** The newest jump of each card in the last two weeks, newest first. lastDay: the end of the price lines. */
+export function recentJumps(stored, lastDay) {
+  const cards = new Map();
+  for (const jump of [...(stored?.jumps || [])].sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0))) {
+    if (jump.day <= lastDay && gap(jump.day, lastDay) <= RECENT_DAYS && !cards.has(jump.card)) cards.set(jump.card, jump);
+  }
+  return [...cards.values()];
+}
+
 /**
  * What is known about a jump, the reason first. Facts and how sure they are, no advice.
  * otherLine: the line on screen is not of the printing whose price is shown.

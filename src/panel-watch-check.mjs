@@ -7,7 +7,7 @@ import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs
 import { isCardmarketUrl } from './page-type.mjs?v=20261225p1';
 import { minutes } from './panel-step-stock.mjs?v=20261225p1';
 import { announce } from './panel-a11y.mjs';
-import { flag } from './panel-icons.mjs?v=20261225p1';
+import { flag } from './panel-icons.mjs?v=20261227a1';
 import { alertBox, button, count, el, pageLink, panelMoney, readingStatus, select } from './panel-view.mjs?v=20261225p1';
 
 const PAGE_BUDGET = 100; // for one press

@@ -3,7 +3,7 @@
 import { ABSENT, canLookFor, chosenCondition, withChosenCondition } from './offer-demand-adapter.mjs?v=20261225p1';
 import { cartOffer, missingCards } from './missing-cards.mjs?v=20261225p1';
 import { captureAge } from './page-captures.mjs?v=20261225p1';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225p1';
+import { cameraButton } from './panel-card-picture.mjs?v=20261227a1';
 import { makeVariantKey } from './offer-groups.mjs?v=20261225p1';
 import { alertBox, badge, button, cardmarketUrl, conditionText, count, disclosure, el, fold, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261225p1';
 

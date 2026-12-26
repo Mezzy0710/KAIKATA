@@ -6,14 +6,15 @@ import { editionName } from './edition-names.mjs';
 import { scopeFacts } from './insights.mjs';
 import { cardStatistics } from './market-stats.mjs';
 import { withoutBlips } from './blips.mjs';
-import { RECENT_DAYS, jumpDetails, jumpHeadline, jumpIn } from './price-jumps.mjs';
+import { RECENT_DAYS, jumpDetails, jumpHeadline, jumpIn, jumpReason, recentJumps } from './price-jumps.mjs';
 import { panelMoney } from './panel-view.mjs?v=20261225p1';
 
 const MAX_RESULTS = 8;
 const HISTORY_WINDOW = 94;   // days in the line of the cheapest of several printings
 const MIN_LINE_DAYS = 30;    // below this there is no line
 export const LINE_DAYS_NEEDED = 90;
-const JUMP_IS_NEWS_DAYS = 30; // this long a jump replaces the sentence about the ups and downs
+const MAX_MOVES = 6, MIN_MOVE_PRICE = 2; // the sudden moves on the start screen
+const SPARK_DAYS = 31;
 
 export { guidePrices, lookupFor };
 const nameLists = new WeakMap();
@@ -139,17 +140,30 @@ function ownPrice(entries, ids, metacardId, scope, finish) {
 }
 
 const LABELS = { low: 'Low', normal: 'Normal', high: 'High' };
-const HORIZON_ROWS = [[7, 'A week ago'], [30, 'A month ago'], [90, 'Three months ago']];
-const HORIZON_WORDS = { 7: 'week', 30: 'month', 90: 'three months' };
+const VERDICTS = {
+  low: ['Lower than on most days', 'of the last 90.'], normal: ['About the middle', 'of the last 90 days.'], high: ['Higher than on most days', 'of the last 90.']
+};
+const HORIZON_ROWS = [[7, 'Week', 'a week ago'], [30, 'Month', 'a month ago'], [90, '3 months', 'three months ago']];
 
-function sentence(stats, days) {
-  if (stats.level === 'weak') return { glyph: 'alert', tone: 'warn', text: `Too few sales: the price changed on ${stats.moves} of 90 days` };
-  if (stats.level === 'none') return { glyph: 'clock', tone: '', text: `${days} days of prices so far, ${LINE_DAYS_NEEDED} make it complete` };
-  const swings = [7, 30, 90].map(h => ({ h, swings: stats.returns[h]?.swings ?? 0 }));
-  const top = swings.reduce((a, b) => (Math.abs(b.swings) > Math.abs(a.swings) ? b : a));
-  return Math.abs(top.swings) >= 2
-    ? { glyph: 'chart', tone: '', text: `${top.swings > 0 ? 'Rose' : 'Fell'} more than usual over the last ${HORIZON_WORDS[top.h]}` }
-    : { glyph: 'check', tone: 'good', text: 'Normal ups and downs for this card' };
+// Up is dearer than before, down is cheaper. said: the same for screen readers.
+function moveSince(now, before, ago) {
+  if (!Number.isFinite(before) || now === null) return { text: 'unknown', tone: '', said: `Price of ${ago} unknown` };
+  const by = Math.round((now - before) * 100) / 100, amount = panelMoney(Math.abs(by));
+  return Math.abs(by) < 0.005 ? { text: 'same', tone: '', said: `The same as ${ago}` }
+    : { text: amount, tone: by > 0 ? 'up' : 'down', said: `${amount} ${by > 0 ? 'more' : 'less'} than ${ago}` };
+}
+
+// How much this price normally moves. Per week only: 90 days hold just three separate months.
+function swing(stats, days, today, jumped) {
+  if (stats.level === 'weak') return { glyph: 'alert', tone: 'warn', text: `Too few sales: the price changed on only ${stats.moves} of 90 days.` };
+  if (stats.level === 'none') return { glyph: 'clock', tone: '', text: `${days} days of prices so far, ${LINE_DAYS_NEEDED} make it complete.` };
+  if (jumped) return null; // the jump would shape the usual move
+  const typical = stats.volatility.typicalEur, before = stats.returns[7]?.before;
+  if (typical < 0.005) return { glyph: 'check', tone: 'good', text: 'This price hardly moves from week to week.' };
+  const usual = `In 4 of 5 weeks this price moves by ${panelMoney(typical)} or less.`;
+  if (!Number.isFinite(before)) return { glyph: 'info', tone: '', text: usual };
+  const calm = Math.abs(today - before) <= typical + 0.005;
+  return { glyph: calm ? 'check' : 'alert', tone: calm ? 'good' : 'warn', text: `${calm ? 'This week was normal.' : 'This week moved more than usual.'} ${usual}` };
 }
 
 /**
@@ -166,7 +180,7 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', opened 
   const stored = Boolean(status?.lastDay);
   const own = ownPrice(entries, ids, metacardId, picked, finish);
   const count = data.priced.length + data.unpriced.length;
-  const options = [['any', ids.length === 1 || !count ? names.get(data.productId || ids[0]) : count === 1 ? names.get((data.priced[0] || data.unpriced[0]).id) : `Cheapest of ${count} printings`]]
+  const options = [['any', ids.length === 1 || !count ? names.get(data.productId || ids[0]) : count === 1 ? names.get((data.priced[0] || data.unpriced[0]).id) : `Lowest offer of ${count} printings`]]
     .concat(ids.length === 1 ? [] : [...data.priced, ...data.unpriced].map(row => [row.id, names.get(row.id)]));
   if (picked !== 'any' && ids.length > 1 && !options.some(([id]) => id === picked)) options.push([picked, names.get(picked)]);
   for (const [id, name] of names) if (!ids.includes(id) && !options.some(([other]) => other === id)) options.push([id, name]);
@@ -185,34 +199,22 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', opened 
   const found = line ? jumpIn(history.jumps, metacardId, days, series) : null;
   const jump = found && lead ? { ...found, visible: false, otherLine: true, at: null } : found;
   const label = stats?.place && stats.level !== 'weak' && !lead ? stats.place.label : '';
-  const tips = stats?.place && {
-    low: `It cost more on ${stats.place.dearer} of the last 90 days.`,
-    high: `It cost less on ${stats.place.cheaper} of the last 90 days.`,
-    normal: `About the middle of the last 90 days, which was ${panelMoney(stats.place.middle)}.`
-  };
 
-  const rows = [];
-  if (line && !lead && data.trend !== null) {
-    for (const [horizon, text] of HORIZON_ROWS) {
-      const before = stats.level === 'none' ? series.at(-1 - horizon) : stats.returns[horizon]?.before;
-      if (Number.isFinite(before)) rows.push({ label: text, value: panelMoney(before), change: signed(Math.round((data.trend - before) * 100) / 100) });
-    }
-    if (!jump?.visible && stats.level !== 'weak' && stats.level !== 'none' && stats.volatility.typicalEur >= 0.005) {
-      rows.push({ label: 'Usual move in a week', value: panelMoney(stats.volatility.typicalEur), change: 'or less', note: `volatility ${(stats.volatility.weekly * 100).toFixed(1)}% a week` });
-    }
-  }
+  const changes = line && !lead && data.trend !== null
+    ? HORIZON_ROWS.map(([horizon, text, ago]) => ({ label: text, ...moveSince(data.trend, stats.level === 'none' ? series.at(-1 - horizon) : stats.returns[horizon]?.before, ago) })) : [];
 
-  const printings = data.priced.filter(row => picked === 'any' || row.id !== picked).map(row => ({
+  // All printings, also when one was chosen: the shown one says so, the others how far they are from it.
+  const printings = ids.length === 1 ? [] : data.priced.map(row => ({
     id: row.id, ...parts.get(row.id), value: panelMoney(row.trend),
-    change: data.trend === null || (picked === 'any' && row.id === data.productId) ? '' : signed(Math.round((row.trend - data.trend) * 100) / 100)
-  })).concat(ids.length === 1 ? [] : data.unpriced.filter(row => row.id !== picked).map(row => ({ id: row.id, ...parts.get(row.id), value: row.why, change: '' })));
+    change: row.id === data.productId ? 'shown' : data.trend === null ? '' : signed(Math.round((row.trend - data.trend) * 100) / 100)
+  })).concat(data.unpriced.map(row => ({ id: row.id, ...parts.get(row.id), value: row.why, change: row.id === data.productId ? 'shown' : '' })));
   const watched = watchFor(entries, ids, metacardId, picked, finish);
 
   return {
     name, metacardId: String(metacardId), scope: picked, finish, foil: hasFoil(guide, metacardId, opened, scope),
     options, camera: { productId: data.productId, set: names.get(data.productId) || '' },
     price: panelMoney(data.trend), offers: data.low === null ? 'no offer now' : `offers from ${panelMoney(data.low)}`,
-    label: label ? LABELS[label] : '', labelTip: label ? `${tips[label]} This says nothing about tomorrow: in our test, cards marked low, normal or high all came close to a coin flip afterwards.` : '',
+    label: label ? LABELS[label] : '', verdict: label ? VERDICTS[label] : null,
     state, lead, share: status?.share ?? 0,
     note: picked !== 'any' || ids.length < 2 || !data.productId ? ''
       : lead ? `Lowest offer today: ${names.get(data.productId)}. It is new here, so the line shows the cheapest of the others.`
@@ -220,10 +222,8 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', opened 
     since: state === 'short' ? shortDay(days[series.findIndex(Number.isFinite)]) : '',
     chart: line ? { days, values: series, own, jump: jump?.at ?? null } : null,
     jump: jump && { text: jumpHeadline(jump), visible: jump.visible, known: jump.reasons.length > 0, details: jumpDetails(jump, history.jumps.rulesSince) },
-    // "Rose more than usual" would only say the jump again.
-    sentence: !stats || (jump?.visible && jump.ago <= JUMP_IS_NEWS_DAYS && !['weak', 'none'].includes(stats.level)) ? null : sentence(stats, n),
-    rows, printings, watched: watched?.id || '',
-    printingsTitle: picked === 'any' ? 'All printings' : 'Other printings'
+    swing: stats && !lead ? swing(stats, n, data.trend, Boolean(jump?.visible)) : null,
+    changes, printings, watched: watched?.id || ''
   };
 }
 
@@ -241,15 +241,19 @@ export function watchChart(guide, entry, history) {
   return { days, values: series, own: null, lead, jump: jump?.at ?? null, jumped: isRecent(jump) ? jumpHeadline(jump) : '' };
 }
 
-// One row of the Price Guide: today's price and the change in 30 days.
+// One row of the Price Guide: today's price, where it stands in 90 days, the small line and the change of 30 days.
 function guideRow(guide, { metacardId, name, scope = 'any', finish = 'nonfoil' }, history) {
   const data = scopeData(guide, metacardId, scope, finish, history);
   const before = data.series.at(-31), end = data.series.at(-1);
   // Only when the line ends at the price shown: the cheapest printing may be new.
   const comparable = !data.lead && Number.isFinite(before) && Number.isFinite(end) && data.trend !== null && Math.abs(end - data.trend) < 0.01;
   const jump = data.lead || observed(data.series) < MIN_LINE_DAYS ? null : jumpIn(history.jumps, metacardId, data.days, data.series);
+  const stats = data.lead || observed(data.series) < MIN_LINE_DAYS ? null : cardStatistics(data.series);
+  const label = stats?.place && stats.level !== 'weak' ? LABELS[stats.place.label] : '';
+  const by = comparable ? Math.round((data.trend - before) * 100) / 100 : 0;
   return {
-    metacardId: String(metacardId), name, scope, finish, productId: data.productId, jumped: isRecent(jump) ? jumpHeadline(jump) : '',
+    metacardId: String(metacardId), name, scope, finish, productId: data.productId, trend: data.trend, jump: jump?.visible ? jump : null,
+    place: label ? `${label} over 90 days` : stats?.level === 'weak' ? 'Too few sales' : '', line: data.lead ? [] : data.series.slice(-SPARK_DAYS), tone: Math.abs(by) < 0.005 ? '' : by > 0 ? 'up' : 'down', jumped: isRecent(jump) ? jumpHeadline(jump) : '',
     price: panelMoney(data.trend), change: comparable ? signed(Math.round((data.trend - before) * 100) / 100) : ''
   };
 }
@@ -276,8 +280,22 @@ export function guideCards(guide, { entries = [], cartNames = [], query = '' }) 
   return { searching: false, results: [], watched, cart };
 }
 
+// Cards whose price jumped in the last two weeks: the screen needs their history to show an amount.
+export function movedCards(guide, history) {
+  if (!hasCardNames(guide) || !history?.days?.length) return [];
+  return recentJumps(history.jumps, history.days.at(-1)).filter(jump => guide.names[jump.card])
+    .map(jump => ({ metacardId: String(jump.card), name: guide.names[jump.card] }));
+}
+// Only moves the price beside them shows, from a price where they matter.
+function moveRows(guide, history) {
+  const known = card => printingIds(guide, card.metacardId).some(id => history.cards[id]);
+  return movedCards(guide, history).filter(known).map(card => guideRow(guide, card, history))
+    .filter(row => row.jumped && row.trend >= MIN_MOVE_PRICE).slice(0, MAX_MOVES)
+    .map(({ jump, ...row }) => ({ ...row, place: jumpReason(jump), jumped: '', change: signed(Math.round((jump.end - jump.before) * 100) / 100), tone: jump.up ? 'up' : 'down' }));
+}
+
 export function guideModel({ guide, entries = [], cartNames = [], query = '', history = null }) {
   const cards = guideCards(guide, { entries, cartNames, query });
-  const rows = list => list.map(card => guideRow(guide, card, history));
-  return { names: hasCardNames(guide), searching: cards.searching, results: rows(cards.results), watched: rows(cards.watched), cart: rows(cards.cart) };
+  const rows = list => list.map(card => { const { jump, ...row } = guideRow(guide, card, history); return row; });
+  return { names: hasCardNames(guide), searching: cards.searching, results: rows(cards.results), watched: rows(cards.watched), cart: rows(cards.cart), moves: cards.searching ? [] : moveRows(guide, history) };
 }

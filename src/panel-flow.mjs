@@ -34,15 +34,15 @@ import { CLEARLY_DEARER, dearerParcels, realParcels } from "./plan-parcels.mjs?v
 import { buildHold, planBase } from "./plan-hold.mjs?v=20261225p1";
 import { alertBox, button, cardmarketUrl, icon, panelMoney, showToast as toast } from "./panel-view.mjs?v=20261225p1";
 import { initPanelTheme } from "./panel-theme.mjs?v=20261225p1";
-import { initCardPictures } from "./panel-card-picture.mjs?v=20261225p1";
+import { initCardPictures } from "./panel-card-picture.mjs?v=20261227a1";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225p1";
 import { announce, focusHeading, initAnnouncer, leaveHidden } from "./panel-a11y.mjs";
 import { createStepViews } from "./panel-step-views.mjs?v=20261225p1";
 import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225p1";
 import { buildShippingIndex } from "./parser.mjs?v=20261225p1";
 import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261225p1";
-import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225p1";
-import { lookupFor } from "./panel-price-model.mjs?v=20261225p1";
+import { initPriceGuide } from "./panel-price-guide.mjs?v=20261227a1";
+import { lookupFor } from "./panel-price-model.mjs?v=20261227a1";
 import { GUIDE_CHANGED_KEY, createGuideStore } from "./guide-store.mjs";
 import { createPriceHistory } from "./price-history.mjs";
 import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225p1";

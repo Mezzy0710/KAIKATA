@@ -8,7 +8,7 @@ import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=2026122
 import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261225p1';
 import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261225p1';
 import { listAlerts, listChoices, listFold, listQuestions, listsStepModel } from './panel-step-lists.mjs?v=20261225p1';
-import { conditionPill } from './panel-icons.mjs?v=20261225p1';
+import { conditionPill } from './panel-icons.mjs?v=20261227a1';
 import { alertBox, badge, button, cardmarketUrl, count, el, fold, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261225p1';
 import { announceSummary } from './panel-a11y.mjs';
 

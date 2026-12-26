@@ -11,6 +11,9 @@ const MAX_PAGES = 12; // 175 cards a page; a fully revealed set with its extras 
 const PAUSE_MS = 600; // Scryfall allows two searches a second
 const NOT_A_CARD = new Set(["token", "double_faced_token", "emblem", "art_series"]);
 
+/** No token, art card or oversized card. */
+export const isPlayingCard = (card) => Boolean(card?.name) && !NOT_A_CARD.has(card.layout) && !card.oversized;
+
 const dayOf = (now) => new Date(now).toISOString().slice(0, 10);
 
 /**
@@ -27,8 +30,8 @@ export function cardNameKey(name) {
 export function compactUpcoming(cards, { now = Date.now() } = {}) {
   const today = dayOf(now);
   return (Array.isArray(cards) ? cards : [])
-    .filter((card) => card?.name && /^\d{4}-\d{2}-\d{2}$/.test(card.released_at) && card.released_at > today
-      && !NOT_A_CARD.has(card.layout) && !/^Basic\b/.test(card.type_line || "") && !card.oversized)
+    .filter((card) => isPlayingCard(card) && /^\d{4}-\d{2}-\d{2}$/.test(card.released_at) && card.released_at > today
+      && !/^Basic\b/.test(card.type_line || ""))
     .map((card) => ({
       name: card.name,
       setName: card.set_name || "",

@@ -9,7 +9,7 @@ import { adaptSelectedWants, wizardCaptureToCartPayload, chosenOnly, conditionCh
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { createWatchlistStore, WATCHLIST_KEY } from '../src/watchlist.mjs';
 import { alertBox, badge, el, fold, icon, keyNumber, panelMoney, rowMark, sellerRow } from '../src/panel-view.mjs?v=20261225p1';
-import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261225p1';
+import { CONDITION_NAMES, FLAG_CODES, ICONS, conditionPill, flag, svgIcon } from '../src/panel-icons.mjs?v=20261227a1';
 import { cartStepModel, classifyCartRead, drawCartStep } from '../src/panel-step-cart.mjs?v=20261225p1';
 import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=20261225p1';
 import { __testing } from '../src/app.mjs';

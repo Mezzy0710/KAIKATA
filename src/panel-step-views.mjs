@@ -18,7 +18,7 @@ import { confirmPress, pressQuestion } from './panel-press-confirm.mjs?v=2026122
 import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261225p1';
 import { createExactRunner } from './exact-runner.mjs?v=20261225p1';
 import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261225p1';
-import { svgIcon } from './panel-icons.mjs?v=20261225p1';
+import { svgIcon } from './panel-icons.mjs?v=20261227a1';
 import { button, el } from './panel-view.mjs?v=20261225p1';
 import { announce, isShown, setDisabled } from './panel-a11y.mjs';
 

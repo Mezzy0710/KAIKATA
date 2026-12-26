@@ -1,16 +1,17 @@
 // The Price Guide of the side panel: its start (search, watched cards, last cart), the price of one
-// card, and its settings. The numbers come from panel-price-model.mjs.
+// card, and its settings. The numbers come from panel-price-model.mjs, what Scryfall knows from card-facts.mjs.
 import { createWatchlistStore } from './watchlist.mjs';
 import { hasCardNames } from './price-guide.mjs';
 import { createGuideStore } from './guide-store.mjs';
 import { downloadPriceGuide } from './price-guide-loader.mjs';
-import { heading3, alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261225p1';
+import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261225p1';
 import { announce, announceTyped, focusHeading } from './panel-a11y.mjs';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225p1';
-import { guideCards, guideDay, guideModel, lookupFor, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261225p1';
-import { priceFacts } from './panel-price-facts.mjs?v=20261225p1';
-import { downloadUpcomingPrintings, UPCOMING_STORAGE_KEY } from './upcoming-printings.mjs';
-import { buildPriceView } from './panel-price-view.mjs?v=20261225p1';
+import { pictureAddress } from './panel-card-picture.mjs?v=20261227a1';
+import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261227a1';
+import { priceFacts } from './panel-price-facts.mjs?v=20261227a1';
+import { createCardFacts, hasCardFacts } from './card-facts.mjs';
+import { buildPriceView } from './panel-price-view.mjs?v=20261227a1';
+import { buildGuideStart } from './panel-price-start.mjs?v=20261227a1';
 import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261225p1';
 
 /**
@@ -21,11 +22,12 @@ import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=202612
 export function initPriceGuide({ host, view, toast, prices, pictures, setNames = () => null, cartNames = () => [], shippingRecords = () => null, openWatch, leave, show }) {
   const data = { guide: null, entries: [], history: null, error: '', loading: false, query: '' };
   let found = null; // cards of the current search, null without one
-  const news = { upcoming: null, loading: false, error: '' }; // announced cards, shared with the Plan screen
-  const newsStorage = {
+  const cardFacts = createCardFacts({ storage: {
     get: async key => (await host.storage.get(key))?.[key] ?? null,
     set: (key, value) => host.storage.set({ [key]: value })
-  };
+  } });
+  const known = { card: null, asking: false, error: '' }; // what Scryfall says about the open card
+  let picture = { productId: '', node: null };
   let screen = 'guide', card = null, origin = null, allPrintings = false, whyOpen = false, guideScroll = 0, historyKey = '', token = 0, visible = false;
 
   const title = el('h2', 'step-title', 'Price Guide');
@@ -34,7 +36,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   search.type = 'search'; search.autocomplete = 'off'; search.placeholder = 'Search any card'; search.dataset.key = 'guide-search';
   search.setAttribute('aria-label', 'Search any card');
   search.addEventListener('input', () => { data.query = search.value; load(); draw(); announceTyped(found === null ? '' : found ? `${found} ${found === 1 ? 'card' : 'cards'}` : 'No card with this name'); });
-  const searchBox = el('div', 'pg-search', search), listBox = el('div'), guideFoot = el('div'), startBox = el('div', '', searchBox, listBox, guideFoot);
+  const searchBox = el('div', 'pg-search', icon('search'), search), listBox = el('div'), guideFoot = el('div'), startBox = el('div', '', searchBox, listBox, guideFoot);
   const priceBox = el('div'), errorBox = el('div', 'p-pad');
   const back = button('btn btn-outline', '', () => goBack());
   back.append(icon('left'), 'Back');
@@ -52,12 +54,12 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     if (!hasCardNames(data.guide)) return [];
     if (screen === 'price') return printingIds(data.guide, card.metacardId, card.opened, card.scope);
     const cards = guideCards(data.guide, { entries: data.entries, cartNames: cartNames(), query: data.query });
-    return [...cards.results, ...cards.watched, ...cards.cart].flatMap(one => printingIds(data.guide, one.metacardId, one.scope));
+    return [...cards.results, ...cards.watched, ...cards.cart, ...(cards.searching ? [] : movedCards(data.guide, data.history))].flatMap(one => printingIds(data.guide, one.metacardId, one.scope));
   }
   // Reads the stored history again when the cards or the stored days changed.
   async function load() {
     const ids = wantedIds(), status = prices.status();
-    const key = JSON.stringify([ids, status.lastDay, status.firstDay, status.jumps, guideDay(data.guide)]);
+    const key = JSON.stringify([ids, status.lastDay, status.firstDay, status.jumps, status.play, guideDay(data.guide)]);
     if (key === historyKey) return;
     historyKey = key;
     const mine = ++token;
@@ -66,6 +68,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     if (mine !== token) return;
     data.history = history;
     draw();
+    if (screen === 'guide') load(); // the jumps are known now: their cards need a history too
   }
 
   async function refresh() {
@@ -77,22 +80,52 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     await load(); draw();
   }
 
-  async function readNews() {
-    try { news.upcoming = await newsStorage.get(UPCOMING_STORAGE_KEY); } catch { return; }
-    draw();
-  }
-  // Only from its button: one general question, no card is named.
-  async function checkNews() {
-    if (news.loading) return;
-    news.loading = true; news.error = ''; draw(); announce('Checking for new versions');
-    const result = await downloadUpcomingPrintings({ storage: newsStorage });
-    news.loading = false;
-    if (result.ok) { news.upcoming = result.upcoming; announce('New versions checked'); } else news.error = result.error;
+  // Opening a card asks Scryfall about it once a week, unless the user switched that off; then only a press does.
+  async function learnCard(pressed = false) {
+    const mine = card, { name } = card;
+    if (!hasCardFacts(name)) return;
+    await pictures.ready;
+    const allowed = pressed || pictures.enabled;
+    if (mine !== card) return;
+    known.asking = allowed; known.error = ''; draw();
+    const result = allowed ? await cardFacts.ask(name) : { ok: true, facts: await cardFacts.read(name) };
+    if (mine !== card) return;
+    known.asking = false;
+    if (result.ok) known.card = result.facts; else known.error = result.error;
+    if (pressed && result.ok) announce('Scryfall answered');
     draw();
   }
 
+  // One node per printing, so that a redraw does not ask for the picture again. A press or a rest on it shows it large.
+  function pictureOf(productId) {
+    if (!pictures.enabled || !pictureAddress(productId)) return null;
+    if (picture.productId !== productId) {
+      const image = el('img'), node = el('button', 'pg-pic', image, el('span', '', 'Loading picture'));
+      image.alt = ''; image.referrerPolicy = 'no-referrer'; image.hidden = true;
+      image.addEventListener('load', () => { image.hidden = false; node.children[1].hidden = true; });
+      image.addEventListener('error', () => { node.children[1].textContent = 'No picture for this version'; });
+      image.src = pictureAddress(productId);
+      node.type = 'button';
+      Object.assign(node.dataset, { pic: productId, key: 'pic-hero' });
+      picture = { productId, node };
+    }
+    Object.assign(picture.node.dataset, { name: card.name });
+    picture.node.setAttribute('aria-label', `Show picture of ${card.name}`);
+    return picture.node;
+  }
+
+  // From a tile to its section, with the focus.
+  function showSection(key) {
+    const target = [...priceBox.querySelectorAll('[data-section]')].find(node => node.dataset.section === key);
+    if (!target) return;
+    const calm = win()?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView?.({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+    target.querySelector('span[tabindex]')?.focus({ preventScroll: true });
+  }
+
   function act(action, value) {
-    if (action === 'news') { checkNews(); return; }
+    if (action === 'facts') { learnCard(true); return; }
+    if (action === 'section') { showSection(value); return; }
     if (action === 'history') { prices.update({ force: true }); return; }
     if (action === 'more') allPrintings = !allPrintings;
     if (action === 'why') whyOpen = !whyOpen;
@@ -121,8 +154,8 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
       history: data.history, status: prices.status(), entries: data.entries, setNames: setNames()
     });
     model.facts = priceFacts({
-      guide: data.guide, model, setNames: setNames(), shippingRecords: shippingRecords(),
-      upcoming: news.upcoming, loading: news.loading, error: news.error
+      guide: data.guide, model, shippingRecords: shippingRecords(), play: data.history?.play ?? null,
+      card: known.card, asking: known.asking, error: known.error, allowed: pictures.enabled
     });
     return model;
   }
@@ -135,33 +168,21 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     screen = 'price'; origin = from; allPrintings = false; whyOpen = false; data.history = null; historyKey = '';
     visible = true;
     show();
-    news.error = '';
-    load(); draw(); readNews();
+    Object.assign(known, { card: null, asking: false, error: '' });
+    load(); draw(); learnCard();
     win()?.scrollTo(0, 0);
     focusHeading(title);
     prices.open({ view: true, guide: data.guide });
   }
 
   function goBack() {
-    const from = card && `card-${card.metacardId}`;
+    const from = card && [`card-${card.metacardId}`, `move-${card.metacardId}`];
     screen = 'guide'; card = null; historyKey = '';
     if (origin) { const done = origin; origin = null; visible = false; leave(done); return; }
     load(); draw();
     win()?.scrollTo(0, guideScroll);
-    const pressed = [...listBox.querySelectorAll('[data-key]')].find(node => node.dataset.key === from);
+    const pressed = [...listBox.querySelectorAll('[data-key]')].find(node => from?.includes(node.dataset.key));
     if (pressed) pressed.focus({ preventScroll: true }); else focusHeading(title);
-  }
-
-  function jumpMark(text) {
-    if (!text) return null;
-    const mark = el('span', 'w-glyph warn pg-mark', icon('alert'), el('span', 'sr-only', `${text}. `));
-    mark.title = text;
-    return mark;
-  }
-  function row(one) {
-    const press = button('pg-press', '', () => openCard(one), `card-${one.metacardId}`);
-    press.append(el('span', 'pg-name', one.name), el('span', 'pg-value', jumpMark(one.jumped), one.price), el('span', 'pg-change', one.change), icon('right'));
-    return el('div', 'pg-line', cameraButton({ productId: one.productId, name: one.name, key: `guide-${one.metacardId}` }), press);
   }
 
   function settings(daily) {
@@ -172,7 +193,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
       return el('label', 'p-check pg-setting', input, el('span', '', el('span', 'p-block', label), el('span', 'p-hint', hint)));
     };
     return fold('guide-settings', { label: 'Pictures and daily prices' }, [
-      check('Card pictures', 'Loaded from Scryfall only when you point at a camera. Scryfall then sees which card, as with any website.', 'panelCardPictures', pictures.enabled,
+      check('Card pictures and facts', 'From Scryfall: pictures when you point at a camera; picture, Commander rank, printings and announced versions when you open a card here. Scryfall then sees which card, as with any website.', 'panelCardPictures', pictures.enabled,
         value => pictures.setEnabled(value).catch(() => toast('This setting could not be saved'))),
       check('Update prices once a day', 'When you open KAIKATA. It loads the same files for everyone, so nobody learns which cards you look at. About 0.1 MB a day, 7 MB the first time.', 'panelPricesDaily', daily,
         value => prices.setDaily(value).catch(() => toast('Your choice could not be saved. Try again.'))),
@@ -194,7 +215,8 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
       const model = priceModelNow();
       const missing = status.lastDay && line.tone === 'warn' ? line : null;
       const width = view.clientWidth - 32;
-      mountView(priceBox, { model, allPrintings, whyOpen, missing, width }, () => buildPriceView(model, { act, width, allPrintings, whyOpen, missing }));
+      const shown = pictureOf(model.camera.productId);
+      mountView(priceBox, { model, allPrintings, whyOpen, missing, width, picture: Boolean(shown) }, () => buildPriceView(model, { act, width, allPrintings, whyOpen, missing, picture: shown }));
       watchButton.replaceChildren(icon(model.watched ? 'bell' : 'plus'), model.watched ? 'Change my price' : 'Watch this card');
       return;
     }
@@ -204,12 +226,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     found = model.searching ? model.results.length : null;
     mountView(listBox, { model, loading: data.loading }, () => {
       if (!model.names) return [el('div', 'p-pad p-stack', alertBox('info', '', 'Load daily prices to search cards by name.'), load())];
-      const group = (heading, rows) => rows.length && el('section', '', el('div', 'pg-head', heading3('', heading), el('span', '', '30 days')), ...rows.map(row));
-      if (model.searching) {
-        return [group(`${model.results.length} ${model.results.length === 1 ? 'card' : 'cards'}`, model.results) || el('p', 'p-hint p-pad', 'No card with this name.')];
-      }
-      return [group('Your watched cards', model.watched), group('In your last cart', model.cart),
-        !model.watched.length && !model.cart.length && el('p', 'p-hint p-pad', 'Search for a card to see its price.')];
+      return buildGuideStart(model, openCard);
     });
     const age = watchlistModel({ guide: data.guide, loading: data.loading }).guide;
     mountView(guideFoot, { age, line, daily: status.daily, pictures: pictures.enabled, names }, () => {
