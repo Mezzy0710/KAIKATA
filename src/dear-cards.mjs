@@ -5,11 +5,11 @@
 // with the usual price plus the cheapest delivery of a new parcel. So a cheap card with a dear parcel counts
 // like a dear card. A dear parcel shared by a few cards is looked at as a whole, because without only one of
 // them it would cost the same.
-import { estimateSellerCost } from './seller-cost.mjs?v=20261225p1';
-import { deliveryCost } from './card-offers.mjs?v=20261225p1';
-import { cardPageTarget, COUNTRIES } from './card-page-address.mjs?v=20261225p1';
-import { normalizeSellerName } from './candidates.mjs?v=20261225p1';
-import { roundMoney } from './format.mjs?v=20261225p1';
+import { estimateSellerCost } from './seller-cost.mjs?v=20261226a1';
+import { deliveryCost } from './card-offers.mjs?v=20261226a1';
+import { cardPageTarget, COUNTRIES } from './card-page-address.mjs?v=20261226a1';
+import { normalizeSellerName } from './candidates.mjs?v=20261226a1';
+import { roundMoney } from './format.mjs?v=20261226a1';
 import { lookupFor } from './price-hit.mjs';
 import { isPlayableVersion } from './edition-names.mjs';
 

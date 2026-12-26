@@ -54,7 +54,7 @@ module.exports = async function choiceSteps({ panel, openPanel, waitOpen, check,
 
   await view.locator('.p-dial button').nth(1).click();
   await totalIs(cheapest + 3);
-  check('12 shipments: the plan changes with it', / 12 .*shipments, 11 fewer/.test(await text('.p-key')) && (await dial())[1] === '12 +€3.00 *', `${await text('.p-key')} ${await dial()}`);
+  check('12 shipments: the plan changes with it', /€3\.00 more than now .* 12 .*shipments, 1 fewer/.test(await text('.p-key')) && (await dial())[1] === '12 +€3.00 *', `${await text('.p-key')} ${await dial()}`);
   const toast = await panel.locator('#panelToast').innerText();
   check('the message says what changed', /Total \+€3\.00, 12 shipments instead of 13/.test(toast.replace(/\s+/g, ' ')), toast);
 

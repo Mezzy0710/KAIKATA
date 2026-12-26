@@ -1,14 +1,14 @@
 // Plan screen of the side panel: the total, the seller check, every shipment with its shipping price,
 // and what the total includes. Before the check it shows the cart or Wizard result as it is.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { cartTotalNow } from './seller-cost.mjs?v=20261225p1';
-import { buyBlock } from './panel-plan-buy.mjs?v=20261225p1';
-import { drawCardStep } from './panel-step-cards.mjs?v=20261225p1';
-import { drawStockStatus } from './panel-step-stock.mjs?v=20261225p1';
-import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261225p1';
-import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261225p1';
-import { planOffer } from './missing-cards.mjs?v=20261225p1';
-import { extraLine } from './panel-step-lists.mjs?v=20261225p1';
+import { cartTotalNow } from './seller-cost.mjs?v=20261226a1';
+import { buyBlock } from './panel-plan-buy.mjs?v=20261226a1';
+import { drawCardStep } from './panel-step-cards.mjs?v=20261226a1';
+import { drawStockStatus } from './panel-step-stock.mjs?v=20261226a1';
+import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261226a1';
+import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261226a1';
+import { planOffer } from './missing-cards.mjs?v=20261226a1';
+import { extraLine } from './panel-step-lists.mjs?v=20261226a1';
 import { announceSummary } from './panel-a11y.mjs';
 
 const EPSILON = 0.005;
@@ -115,11 +115,11 @@ export function planStepModel({ parsed, result, outcomes = [], check = null, cou
     : result.partialPlan ? { label: 'Use this plan', action: 'confirm', disabled: true, note: `${count(missing, 'copy is', 'copies are')} missing. ${result.insufficientGroups.some(group => group.missingFromResult) ? 'Check a seller for the card, or leave it out in Cart.' : 'Adjust your quantities or printings first.'}` }
       : confirmed ? { label: 'Open your cart on Cardmarket', action: 'open-cart', disabled: false, note: 'Plan confirmed. The marks are on your cart page.' }
         : { label: confirming ? 'Confirming…' : 'Use this plan', action: 'confirm', disabled: confirming, note: NOTE };
-  const now = parsed.sellers.filter(seller => seller.items?.length).length;
+  const now = result.comparisonShipments ?? parsed.sellers.filter(seller => seller.items?.length).length;
   return {
     ...common, mode: 'plan', total: panelMoney(result.selectedTotal), badge, label: '', saving: review ? { text: '', tone: '' } : savingOf(result, unshown),
     shipments: result.usedSellers.length, shipmentsLabel: shipmentsLabel(result.usedSellers.length, now),
-    totalNote: result.partialPlan ? 'Only the copies found so far.' : result.shippingIncomplete ? 'Without the unknown shipping.' : '',
+    totalNote: result.partialPlan ? 'Only the copies found so far.' : result.shippingIncomplete ? 'Without the unknown shipping.' : !review && result.unwantedCopies && Number.isFinite(result.savings) ? `Compared without the ${count(result.unwantedCopies, 'copy', 'copies')} you left out: ${panelMoney(result.comparisonTotal)} for the same cards in ${wizard ? 'your Wizard result' : 'your cart'}.` : '',
     missing: result.insufficientGroups.map(group => group.missingFromResult && !group.allocatedQuantity ? `${group.displayCardName}: ${wizard && !group.replacesPrinting ? 'not in your Wizard result' : group.selectedWant?.minCondition ? 'no copy in the loaded offers' : 'choose its lowest condition in Cart'} (${count(group.desiredQuantity, 'copy', 'copies')} wanted)` : `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`)
       .concat(result.overLimit ? ['Cardmarket takes at most 8 copies of one printing from different sellers. More of it has to come from one seller.'] : []),
     dropMissing: Boolean(extra?.adding && editable && !confirmed && !check?.running && !waiting && result.insufficientGroups.some(group => group.missingFromResult)),
@@ -132,7 +132,7 @@ export function planStepModel({ parsed, result, outcomes = [], check = null, cou
       ['Cards', panelMoney(result.cardTotal)], ['Shipping', panelMoney(result.shippingTotal)],
       [`Trustee fees${costs.some(({ cost }) => feeEstimated(cost)) ? ', estimated' : ''}`, panelMoney(result.trusteeTotal)], ['Plan', panelMoney(result.selectedTotal)],
       ...(Number.isFinite(result.addedCost) ? [['Of that, cards added from your list', panelMoney(result.addedCost)]] : []),
-      ...(review ? [] : [[wizard ? 'Your Wizard result' : 'Your cart now', panelMoney(result.comparisonTotal ?? result.currentTotal)]])
+      ...(review ? [] : [[`${wizard ? 'Your Wizard result' : 'Your cart now'}${result.unwantedCopies ? ', same cards' : ''}`, panelMoney(result.comparisonTotal ?? (result.unwantedCopies ? null : result.currentTotal))]])
     ],
     how: howLines(result, costs, wizard), primary
   };

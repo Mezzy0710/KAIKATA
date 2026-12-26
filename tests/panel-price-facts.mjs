@@ -1,8 +1,8 @@
 // The buying facts under a card's price: new versions, cost delivered, 90 days, foil.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { costFact, finishFact, newsFact, rangeFact } from '../src/panel-price-facts.mjs?v=20261225p1';
-import { buildShippingIndex } from '../src/parser.mjs?v=20261225p1';
+import { costFact, finishFact, newsFact, rangeFact } from '../src/panel-price-facts.mjs?v=20261226a1';
+import { buildShippingIndex } from '../src/parser.mjs?v=20261226a1';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 
 const records = buildShippingIndex(JSON.parse(readFileSync(new URL('../shipping_data.json', import.meta.url))));

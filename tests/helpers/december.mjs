@@ -2,10 +2,10 @@
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { __testing } from "../../src/app.mjs";
-import { ui } from "../../src/app-context.mjs?v=20261225p1";
-import { mergeStock, runPlanOptimization } from "../../src/candidates-flow.mjs?v=20261225p1";
-import { parseExtractedCartPayload } from "../../src/importer.mjs?v=20261225p1";
-import { wizardCaptureToCartPayload } from "../../src/offer-demand-adapter.mjs?v=20261225p1";
+import { ui } from "../../src/app-context.mjs?v=20261226a1";
+import { mergeStock, runPlanOptimization } from "../../src/candidates-flow.mjs?v=20261226a1";
+import { parseExtractedCartPayload } from "../../src/importer.mjs?v=20261226a1";
+import { wizardCaptureToCartPayload } from "../../src/offer-demand-adapter.mjs?v=20261226a1";
 
 export const { state, buildOfferGroups, optimizeCart } = __testing;
 export const LIST = "90000001";
