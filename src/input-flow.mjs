@@ -1,9 +1,9 @@
 // Getting a cart in and resetting: the cart payload, shipping data, parse, clear.
-import { state, ui, elements } from "./app-context.mjs?v=20261227c1";
-import { parseExtractedCartPayload } from "./importer.mjs?v=20261227c1";
-import { parseCart, buildShippingIndex, inferSellerCountry } from "./parser.mjs?v=20261227c1";
-import { buildOfferGroups, buildDefaultDesiredQuantities } from "./offer-groups.mjs?v=20261227c1";
-import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261227c1";
+import { state, ui, elements } from "./app-context.mjs?v=20261227c2";
+import { parseExtractedCartPayload } from "./importer.mjs?v=20261227c2";
+import { parseCart, buildShippingIndex, inferSellerCountry } from "./parser.mjs?v=20261227c2";
+import { buildOfferGroups, buildDefaultDesiredQuantities } from "./offer-groups.mjs?v=20261227c2";
+import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20261227c2";
 
 // A cart payload from the extension (handed over by the cart page, or read by the panel).
 export function importCartPayload(payload) {

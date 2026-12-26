@@ -1,13 +1,13 @@
 // The seller check of the Plan screen: which sellers were read, for this cart or Wizard result, and
 // the run itself. Pure model + its status line + run control. What the stock does to the plan is
 // panel-step-plan.mjs. Requests stay in the content script (extension/stock-sync-content.js).
-import { normalizeSellerName } from './candidates.mjs?v=20261227c1';
-import { buildSellerStockPlan, deriveSellerStockSource, readToTheEnd, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261227c1';
-import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261227c1';
-import { CAPTURES_KEY, captureAge } from './page-captures.mjs?v=20261227c1';
-import { svgIcon } from './panel-icons.mjs?v=20261227c1';
+import { normalizeSellerName } from './candidates.mjs?v=20261227c2';
+import { buildSellerStockPlan, deriveSellerStockSource, readToTheEnd, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261227c2';
+import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261227c2';
+import { CAPTURES_KEY, captureAge } from './page-captures.mjs?v=20261227c2';
+import { svgIcon } from './panel-icons.mjs?v=20261227c2';
 import { announce } from './panel-a11y.mjs';
-import { button, cardmarketUrl, count, el, icon, mountView, linkedAlert, pageLink, refusedLink } from './panel-view.mjs?v=20261227c1';
+import { button, cardmarketUrl, count, el, icon, mountView, linkedAlert, pageLink, refusedLink } from './panel-view.mjs?v=20261227c2';
 
 const nameKey = normalizeSellerName;
 const LOCK_POLL_MS = 10_000;
@@ -379,7 +379,7 @@ export function createStockStep({
       apply({ type: 'start', runId, tabId: page.tabId, wantsListId: plan.wantsListId, targets });
       dispatchFlow({ type: 'restart-sync' });
       redraw();
-      const lost = () => ({ ok: false, error: sellerStockChannelError({ reached: run.reached, savedSellerCount: run.savedCount }) });
+      const lost = () => ({ ok: false, error: sellerStockChannelError({ reached: run.reached, savedSellerCount: run.savedCount, url: page.url }) });
       let result;
       try {
         result = await host.runSellerStockSync({ page, runId, targets, maxPages: plan.pageBudget });

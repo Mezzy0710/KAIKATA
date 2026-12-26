@@ -7,6 +7,8 @@ assert.equal(detectSurface({ querySelector: () => ({ getAttribute: () => "panel"
 assert.equal(detectSurface({ querySelector: () => null }), "tab");
 assert.equal(detectSurface(undefined), "tab");
 assert.equal(sellerStockChannelError(), "Reload this Cardmarket tab once so KAIKATA can run the sync.");
+assert.match(sellerStockChannelError({ url: "https://www.cardmarket.com/en/Magic/Cards/Sol-Ring" }), /^Reload this Cardmarket tab once/);
+assert.match(sellerStockChannelError({ url: "https://www.cardmarket.com/en/Pokemon" }), /^KAIKATA cannot read from this Cardmarket page\. Open a Magic page/, "a reload would change nothing there");
 assert.equal(sellerStockChannelError({ reached: true, savedSellerCount: 3 }), "The Cardmarket tab was navigated or closed. 3 sellers were saved.");
 
 function fakeChrome({ tabs = [], sendMessage } = {}) {

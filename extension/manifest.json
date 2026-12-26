@@ -48,7 +48,9 @@
     {
       "matches": [
         "https://www.cardmarket.com/*/Magic/*",
-        "https://*.cardmarket.com/*/Magic/*"
+        "https://*.cardmarket.com/*/Magic/*",
+        "https://*.cardmarket.com/*/Magic",
+        "https://*.cardmarket.com/*/Magic?*"
       ],
       "exclude_matches": [
         "https://www.cardmarket.com/*/Magic/ShoppingCart/Checkout*",

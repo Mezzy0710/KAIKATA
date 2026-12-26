@@ -1,14 +1,14 @@
 // "Check in Germany" on the Watchlist: the one press that reads the pages of the cards whose price was hit, and
 // what each copy costs delivered. Pure models + DOM + run control. What the pages prove, and which page comes
 // next: watch-check.mjs. The requests: extension/cartforge-card-sync.js.
-import { HOME_COUNTRIES, HOME_KEY, WATCH_PAGES_KEY, countryPage, nextPage } from './watch-check.mjs?v=20261227c1';
-import { freshReadings } from './card-offers.mjs?v=20261227c1';
-import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261227c1';
-import { isCardmarketUrl } from './page-type.mjs?v=20261227c1';
-import { minutes } from './panel-step-stock.mjs?v=20261227c1';
+import { HOME_COUNTRIES, HOME_KEY, WATCH_PAGES_KEY, countryPage, nextPage } from './watch-check.mjs?v=20261227c2';
+import { freshReadings } from './card-offers.mjs?v=20261227c2';
+import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261227c2';
+import { isCardmarketUrl } from './page-type.mjs?v=20261227c2';
+import { minutes } from './panel-step-stock.mjs?v=20261227c2';
 import { announce } from './panel-a11y.mjs';
-import { flag } from './panel-icons.mjs?v=20261227c1';
-import { button, count, el, linkedAlert, pageLink, panelMoney, readingStatus, refusedLink, select } from './panel-view.mjs?v=20261227c1';
+import { flag } from './panel-icons.mjs?v=20261227c2';
+import { button, count, el, linkedAlert, pageLink, panelMoney, readingStatus, refusedLink, select } from './panel-view.mjs?v=20261227c2';
 
 const PAGE_BUDGET = 100; // for one press
 const MAX_ROUNDS = 3; // pages per card, see watch-check.mjs
@@ -20,7 +20,7 @@ export const WATCH_RUN = 'watch-'; // how the runs of this check begin; the plan
 export function costsModel(entry, check, home) {
   const { offer, cheapest, verdict, limit, ignored, shown } = check, at = panelMoney(limit);
   const rows = [offer, check.home, cheapest].filter((one, index, list) => one && list.indexOf(one) === index).sort((a, b) => a.importTax - b.importTax || a.total - b.total);
-  const more = ignored ? 'Cardmarket did not use the filter, so a better copy can be missing.' : `None of the ${shown} offers read costs that little, but Cardmarket has more.`;
+  const more = check.leftOut && check.leftOut >= shown / 2 ? `${check.leftOut} of the ${shown} offers read are printings you left out, so Cardmarket did not show enough of the others.` : ignored ? 'Cardmarket did not use the filter, so a better copy can be missing.' : `None of the ${shown} offers read costs that little, but Cardmarket has more.`;
   const text = !rows.length && verdict === 'dear' ? 'Cardmarket shows no copy in your condition and language.'
     : [`At your price, a copy from ${home} would cost ${at} delivered.`, verdict === 'worth' ? '' : verdict === 'open' ? more : 'No offer costs that little.',
       check.homeKnown && !check.home ? `There is no copy from ${home}.` : ''].filter(Boolean).join(' ');
@@ -113,7 +113,7 @@ export function createWatchCheck({
         if (run.cancelling) { ended.cancelled = true; break; }
         run = { ...run, runId: `${WATCH_RUN}${Date.now()}-${++sequence}`, round, done: 0, cardCount: targets.length, current: targets[0].cardName };
         redraw();
-        const lost = () => ({ ok: false, error: run.reached ? 'The Cardmarket tab was navigated or closed. Every page read so far counts.' : sellerStockChannelError() });
+        const lost = () => ({ ok: false, error: run.reached ? 'The Cardmarket tab was navigated or closed. Every page read so far counts.' : sellerStockChannelError({ url: page.url }) });
         let answer;
         try { answer = await host.runCardPages({ page, runId: run.runId, targets, maxPages: left }); if (!answer || answer.code === 'no-script') answer = lost(); }
         catch { answer = lost(); }

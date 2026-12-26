@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { jumpDetails, jumpHeadline, jumpIn, readJumps } from "../src/price-jumps.mjs";
 import { readHistory, runPriceUpdate } from "../src/price-history-store.mjs";
 import { compactPriceGuide } from "../src/price-guide-loader.mjs";
-import { guideModel, priceViewModel, watchChart } from "../src/panel-price-model.mjs?v=20261227c1";
-import { homeTileStatus } from "../src/panel-home.mjs?v=20261227c1";
+import { guideModel, priceViewModel, watchChart } from "../src/panel-price-model.mjs?v=20261227c2";
+import { homeTileStatus } from "../src/panel-home.mjs?v=20261227c2";
 import { addDays, dayOf, memoryDatabase, publish, server, sha256 } from "./helpers/price-files.mjs";
 
 const bytesOf = (file) => Buffer.from(JSON.stringify(file));

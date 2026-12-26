@@ -31,6 +31,8 @@
   // The Watchlist also draws conclusions from what a page does not show: a filter nobody asked for counts as ignored.
   function filterApplied(target, filter) {
     if (!filter) return false;
+    // Only foils, or none, although nobody asked for that.
+    if (filter.foil && !(filter.foil === "Y" && /[?&]isFoil=Y\b/.test(target.url))) return false;
     const same = (asked, used) => (!asked?.length && !(target.store === "watch" && used.length)) || (asked?.length === used.length && asked.every((value) => used.includes(value)));
     return same(target.countries.map(({ id }) => id), filter.countries)
       && same((target.languages || []).map(({ id }) => id), filter.languages)
