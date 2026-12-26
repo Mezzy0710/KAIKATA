@@ -145,12 +145,17 @@ const VERDICTS = {
 };
 const HORIZON_ROWS = [[7, 'Week', 'a week ago'], [30, 'Month', 'a month ago'], [90, '3 months', 'three months ago']];
 
-// Up is dearer than before, down is cheaper. said: the same for screen readers.
+// A change since before: euros, percent and direction. The percent has a decimal below 10. said: for screen readers.
+function changeOf(now, before) {
+  const by = Math.round((now - before) * 100) / 100, sign = by > 0 ? '+' : '−';
+  if (Math.abs(by) < 0.005) return { text: 'same', share: '', tone: '', said: 'no change' };
+  const percent = Math.abs(by / before) * 100, size = percent < 9.95 ? percent.toFixed(1).replace(/\.0$/, '') : percent.toFixed(0);
+  return { text: signed(by), share: `${sign}${size}%`, tone: by > 0 ? 'up' : 'down', said: `${by > 0 ? 'up' : 'down'} ${panelMoney(Math.abs(by))}, ${size}%` };
+}
 function moveSince(now, before, ago) {
-  if (!Number.isFinite(before) || now === null) return { text: 'unknown', tone: '', said: `Price of ${ago} unknown` };
-  const by = Math.round((now - before) * 100) / 100, amount = panelMoney(Math.abs(by));
-  return Math.abs(by) < 0.005 ? { text: 'same', tone: '', said: `The same as ${ago}` }
-    : { text: amount, tone: by > 0 ? 'up' : 'down', said: `${amount} ${by > 0 ? 'more' : 'less'} than ${ago}` };
+  if (!Number.isFinite(before) || now === null) return { text: 'unknown', share: '', tone: '', said: `Price of ${ago} unknown` };
+  const change = changeOf(now, before);
+  return { ...change, said: change.tone ? `${change.said} since ${ago}` : `The same as ${ago}` };
 }
 
 // How much this price normally moves. Per week only: 90 days hold just three separate months.
@@ -250,11 +255,10 @@ function guideRow(guide, { metacardId, name, scope = 'any', finish = 'nonfoil' }
   const jump = data.lead || observed(data.series) < MIN_LINE_DAYS ? null : jumpIn(history.jumps, metacardId, data.days, data.series);
   const stats = data.lead || observed(data.series) < MIN_LINE_DAYS ? null : cardStatistics(data.series);
   const label = stats?.place && stats.level !== 'weak' ? LABELS[stats.place.label] : '';
-  const by = comparable ? Math.round((data.trend - before) * 100) / 100 : 0;
   return {
     metacardId: String(metacardId), name, scope, finish, productId: data.productId, trend: data.trend, jump: jump?.visible ? jump : null,
-    place: label ? `${label} over 90 days` : stats?.level === 'weak' ? 'Too few sales' : '', line: data.lead ? [] : data.series.slice(-SPARK_DAYS), tone: Math.abs(by) < 0.005 ? '' : by > 0 ? 'up' : 'down', jumped: isRecent(jump) ? jumpHeadline(jump) : '',
-    price: panelMoney(data.trend), change: comparable ? signed(Math.round((data.trend - before) * 100) / 100) : ''
+    place: label ? `${label} over 90 days` : stats?.level === 'weak' ? 'Too few sales' : '', line: data.lead ? [] : data.series.slice(-SPARK_DAYS), jumped: isRecent(jump) ? jumpHeadline(jump) : '',
+    price: panelMoney(data.trend), change: comparable ? changeOf(data.trend, before) : null
   };
 }
 
@@ -291,7 +295,7 @@ function moveRows(guide, history) {
   const known = card => printingIds(guide, card.metacardId).some(id => history.cards[id]);
   return movedCards(guide, history).filter(known).map(card => guideRow(guide, card, history))
     .filter(row => row.jumped && row.trend >= MIN_MOVE_PRICE).slice(0, MAX_MOVES)
-    .map(({ jump, ...row }) => ({ ...row, place: jumpReason(jump), details: jumpDetails(jump, history.jumps.rulesSince), source: jumpSource(jump), jumped: '', change: signed(Math.round((jump.end - jump.before) * 100) / 100), tone: jump.up ? 'up' : 'down' }));
+    .map(({ jump, ...row }) => ({ ...row, place: jumpReason(jump), details: jumpDetails(jump, history.jumps.rulesSince), source: jumpSource(jump), jumped: '', change: changeOf(jump.end, jump.before) }));
 }
 
 export function guideModel({ guide, entries = [], cartNames = [], query = '', history = null }) {

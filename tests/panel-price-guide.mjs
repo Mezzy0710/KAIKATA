@@ -45,7 +45,7 @@ const byKey = key => find('button', node => node.dataset.key === key);
 guideScreens.update({ guide, entries: [] });
 await guideScreens.openStart();
 await settle();
-assert.match(view.text, /Price Guide.*In your last cart.*Invented Cavern Too few sales€20\.00 €1\.00 dearer.*Prices from today.*Card pictures and facts.*Update prices once a day.*MTGJSON/);
+assert.match(view.text, /Price Guide.*In your last cart.*Invented Cavern Too few sales€20\.00 up €1\.00, 5\.3%\+€1\.00\+5\.3%.*Prices from today.*Card pictures and facts.*Update prices once a day.*MTGJSON/);
 const search = find('input', node => node.type === 'search');
 search.value = 'invent'; await search.fire('input'); await settle();
 assert.match(view.text, /1 card.*Invented Cavern.*€20\.00/);
@@ -56,7 +56,7 @@ for (const [id, value] of [['panelCardPictures', false], ['panelPricesDaily', fa
 assert.deepEqual(calls.splice(0), [['pictures', false], ['daily', false]]);
 
 await byKey('card-500').fire('click'); await settle();
-assert.match(view.text, /Invented Cavern.*€20\.00.*offers from €15\.50.*Is today a good price\?.*Month.*€1\.00 more than a month ago.*Which printing\?/);
+assert.match(view.text, /Invented Cavern.*€20\.00.*offers from €15\.50.*Is today a good price\?.*Month.*up €1\.00, 5\.3% since a month ago.*Which printing\?/);
 assert.match(view.text, /Watch this card/);
 // Pictures and facts are switched off: Scryfall hears nothing until the press.
 assert.match(view.text, /Not asked Scryfall is switched off.*€19\.00lowest.*€20\.00highest.*Together.*Estimate€\d+\.\d\d.*You switched it off/);
@@ -126,12 +126,12 @@ assert.equal(chartGeometry([1, null, null, 2], 0, 328).path.match(/M/g).length, 
 }
 // A sudden move opens in place and stays open when the list is built again; the camera and the card are presses of their own.
 {
-  const move = { metacardId: '500', name: 'Invented Cavern', productId: '1', price: '€20.00', change: '+€5.00', tone: 'up', place: 'Possibly: Invented', jumped: '', line: [1, 2], details: ['Possible reason: Invented.', 'From €15.00 to €20.00.'], source: { site: 'example.com', url: 'https://example.com/an-article', when: '10 April' } };
+  const move = { metacardId: '500', name: 'Invented Cavern', productId: '1', price: '€20.00', change: { text: '+€5.00', share: '+33%', tone: 'up', said: 'up €5.00, 33%' }, place: 'Possibly: Invented', jumped: '', line: [1, 2], details: ['Possible reason: Invented.', 'From €15.00 to €20.00.'], source: { site: 'example.com', url: 'https://example.com/an-article', when: '10 April' } };
   const unfolded = new Set(), pressed = [], build = () => { const box = new Node('div'); box.append(...buildGuideStart({ searching: false, watched: [], cart: [], moves: [move] }, one => pressed.push(one), unfolded).filter(Boolean)); return box; };
   let box = build();
   const details = box.querySelectorAll('details')[0];
   assert.equal(details.open, false);
-  assert.match(details.text, /Invented Cavern.*€20\.00.*Possibly: Invented.*€5\.00 dearer.*Possible reason: Invented\.Source: example\.com \(new tab\), 10 April\.From €15\.00 to €20\.00\.Show price details/);
+  assert.match(details.text, /Invented Cavern.*€20\.00.*Possibly: Invented.*up €5\.00, 33%\+€5\.00\+33%.*Possible reason: Invented\.Source: example\.com \(new tab\), 10 April\.From €15\.00 to €20\.00\.Show price details/);
   assert.equal(box.querySelectorAll('button').find(node => node.dataset.pic === '1').parentNode, details.parentNode, 'the camera is not inside the summary');
   details.open = true; await details.fire('toggle');
   box = build();

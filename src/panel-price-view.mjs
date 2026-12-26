@@ -128,9 +128,9 @@ export function section(key, tone, glyph, question, ...content) {
 const body = (...content) => el('div', 'pg-body', ...content);
 
 const hidden = text => { const node = el('span', '', text); node.setAttribute('aria-hidden', 'true'); return node; };
-/** An amount with an arrow: up is dearer, down is cheaper. */
-export const move = ({ text, tone, said = '' }, className = '') => el('b', `${className} ${tone && `pg-${tone}`}`.trim(),
-  tone && icon(tone === 'up' ? 'dearer' : 'cheaper'), ...(said ? [el('span', 'sr-only', said), hidden(text)] : [text]));
+/** A change with its sign, the percent below it: green is up, red is down. */
+export const move = ({ text, share = '', tone, said = '' }, className = '') => el('b', `${className} ${tone && `pg-${tone}`}`.trim(),
+  said && el('span', 'sr-only', said), hidden(text), share && hidden(share));
 
 const TILES = [['price', 'blue', 'chart'], ['pay', 'teal', 'truck'], ['why', 'violet', 'trophy'], ['next', 'rose', 'calendar']];
 const tileRow = (tiles, act) => el('div', 'pg-tiles', ...TILES.map(([key, tone, glyph]) => {

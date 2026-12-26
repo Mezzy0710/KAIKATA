@@ -26,14 +26,12 @@ function spark(values) {
 }
 
 function changeNode(one) {
-  const amount = one.change.replace(/^[+−]/, '');
-  const change = { text: amount, tone: one.tone, said: one.tone ? `${amount} ${one.tone === 'up' ? 'dearer' : 'cheaper'}` : 'no change' };
-  return one.change && move(change, 'pg-by');
+  return one.change && move(one.change, 'pg-by');
 }
 
 function row(one, open) {
   const press = button('pg-li', '', () => open(one), `card-${one.metacardId}`);
-  const place = el('small', one.jumped ? 'pg-up' : '', one.jumped && icon('alert'), one.jumped || one.place);
+  const place = el('small', one.jumped ? 'pg-alert' : '', one.jumped && icon('alert'), one.jumped || one.place);
   press.append(el('span', 'pg-card', el('span', 'pg-nm', one.name), ' ', place), spark(one.line),
     el('span', 'pg-end', el('b', '', one.price), ' ', changeNode(one)));
   return press;
@@ -62,7 +60,7 @@ export function buildGuideStart(model, open, unfolded = new Set()) {
   }
   const { watched, cart, moves } = model;
   return [list('watched', 'blue', 'eye', 'Your watched cards', watched), list('cart', 'teal', 'cart', 'In your last cart', cart),
-    [...watched, ...cart].some(one => one.line.length) && el('p', 'pg-note', 'The small lines and the amounts under the prices show 30 days.'),
+    [...watched, ...cart].some(one => one.line.length) && el('p', 'pg-note', 'The small lines and the changes under the prices show 30 days.'),
     !watched.length && !cart.length && el('p', 'p-hint p-pad', 'Search for a card to see its price.'),
-    list('moves', 'violet', 'chart', 'Sudden moves in the last 2 weeks', moves, el('p', 'pg-small pg-foot', 'The amount is the sudden move. A reason only fits in time, that is no proof. Without one, about 1 in 4 such moves was probably coincidence.'))];
+    list('moves', 'violet', 'chart', 'Sudden moves in the last 2 weeks', moves, el('p', 'pg-small pg-foot', 'The change under a price is the sudden move. A reason only fits in time, that is no proof. Without one, about 1 in 4 such moves was probably coincidence.'))];
 }
