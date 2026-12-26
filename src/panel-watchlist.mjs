@@ -7,18 +7,18 @@ import { createGuideStore } from './guide-store.mjs';
 import { describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { createdAtMs } from './price-files.mjs';
 import { GUIDE_MAX_AGE_MS } from './price-hit.mjs';
-import { checkedHit, DEFAULT_HOME, nextPage } from './watch-check.mjs?v=20261225p1';
-import { checkBoxModel, checkBoxNodes, costNodes, costsModel, createWatchCheck } from './panel-watch-check.mjs?v=20261225p1';
-import { dataAge } from './panel-home.mjs?v=20261225p1';
-import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225p1';
+import { checkedHit, DEFAULT_HOME, nextPage } from './watch-check.mjs?v=20261226p1';
+import { checkBoxModel, checkBoxNodes, costNodes, costsModel, createWatchCheck } from './panel-watch-check.mjs?v=20261226p1';
+import { dataAge } from './panel-home.mjs?v=20261226p1';
+import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261226p1';
 import { announce, announceTyped } from './panel-a11y.mjs';
 import { initShockEmails } from './panel-shock-emails.mjs';
-import { conditionPill } from './panel-icons.mjs?v=20261225p1';
-import { productPageAddress } from './seller-page-address.mjs?v=20261225p1';
-import { editionName } from './edition-names.mjs';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225p1';
-import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261225p1';
-import { chartNode } from './panel-price-view.mjs?v=20261225p1';
+import { conditionPill } from './panel-icons.mjs?v=20261226p1';
+import { productPageAddress } from './seller-page-address.mjs?v=20261226p1';
+import { editionName, isPlayableVersion } from './edition-names.mjs';
+import { cameraButton } from './panel-card-picture.mjs?v=20261226p1';
+import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261226p1';
+import { chartNode } from './panel-price-view.mjs?v=20261226p1';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.
 const CONDITIONS = ['M', 'NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, `${code === 'M' ? 'MT' : code} · ${conditionText(code)}`]).concat([['PO', 'PO · Poor or better']]);
@@ -76,6 +76,23 @@ export function printingOptions(guide, metacardId, foil = false, captures = null
   }).sort((a, b) => b.named - a.named || b.set - a.set).map(item => item.option);
 }
 
+// What "Any printing" can stand for, one choice each: [product ID, set name, version and trend price].
+export function countablePrintings(guide, metacardId, foil = false, captures = null) {
+  const lookup = lookupFor(guide);
+  if (!lookup || !metacardId) return [];
+  const labels = new Map(printingOptions(guide, metacardId, foil, captures));
+  const rows = lookup.printingsOf(metacardId).filter(isPlayableVersion);
+  const set = row => labels.get(String(row.idProduct)).split(' · ')[0];
+  const versions = new Map();
+  for (const row of [...rows].sort((a, b) => a.idProduct - b.idProduct)) versions.set(set(row), [...(versions.get(set(row)) || []), row.idProduct]);
+  return [...labels].filter(([id]) => rows.some(row => String(row.idProduct) === id)).map(([id, label]) => {
+    const [name, trend] = label.split(' · '), same = versions.get(name);
+    return [id, same.length > 1 ? `${name}, print ${same.indexOf(Number(id)) + 1}` : name, trend];
+  });
+}
+
+const anyPrinting = (metacardId, name, excluded) => ({ metacardId, name, ...(excluded?.length ? { excluded } : {}) });
+
 export function watchFromForm(form) {
   // One printing from a page button is complete without its card.
   if (!form.metacardId && !(form.printing === 'one' && form.productId)) throw new Error('Choose a card from the search results.');
@@ -85,7 +102,7 @@ export function watchFromForm(form) {
   return {
     cardName: form.name,
     printing: form.printing === 'one' ? { productId: form.productId, ...(form.expansion ? { expansion: form.expansion } : {}) }
-      : { metacardId: form.metacardId, name: form.name },
+      : anyPrinting(form.metacardId, form.name, form.excluded),
     finish: form.finish, quantity: 1, targetCents, targetBasis: 'unit',
     filters: { condition: form.condition, ...(form.language ? { language: form.language } : {}) }, source: form.source || 'product'
   };
@@ -97,6 +114,7 @@ export function formFromWatch(entry, guide = null) {
   const card = metacardId || (productId && lookupFor(guide)?.productFor(productId)?.idMetacard);
   return {
     query: entry.cardName, metacardId: card ? String(card) : '', name: entry.cardName, printing: productId ? 'one' : 'any', productId,
+    ...(entry.printing.excluded ? { excluded: entry.printing.excluded } : {}),
     condition: entry.filters.condition || '', language: entry.filters.language || '', finish: entry.finish, price: (entry.targetCents / 100).toFixed(2)
   };
 }
@@ -109,7 +127,7 @@ export function watchEdits(entry, form) {
   if (form.printing === 'one' ? !form.productId : !form.metacardId) throw new Error('Choose a printing.');
   const { condition, language, ...others } = entry.filters;
   return {
-    printing: form.printing === 'any' ? { metacardId: form.metacardId, name: entry.cardName }
+    printing: form.printing === 'any' ? anyPrinting(form.metacardId, entry.cardName, form.excluded)
       : form.productId === entry.printing.productId ? entry.printing : { productId: form.productId },
     finish: form.finish, targetCents,
     filters: { ...others, ...(form.condition ? { condition: form.condition } : {}), ...(form.language ? { language: form.language } : {}) }
@@ -118,8 +136,8 @@ export function watchEdits(entry, form) {
 
 export function formHint(guide, form, alerts) {
   const prices = form.metacardId && (form.printing === 'any' || form.productId)
-    ? guidePrices(guide, form.printing === 'one' ? { productId: form.productId } : { metacardId: form.metacardId }, form.finish === 'foil') : null;
-  const now = prices ? `Trend now ${panelMoney(prices.trend)} · lowest ${panelMoney(prices.low)}${form.printing === 'any' ? ' (cheapest printing)' : ''}. ` : '';
+    ? guidePrices(guide, form.printing === 'one' ? { productId: form.productId } : anyPrinting(form.metacardId, form.name, form.excluded), form.finish === 'foil') : null;
+  const now = prices ? `Trend now ${panelMoney(prices.trend)} · lowest ${panelMoney(prices.low)}${form.printing !== 'any' ? '' : form.excluded?.length ? ' (cheapest ticked printing)' : ' (cheapest printing)'}. ` : '';
   return `${now}Price hits show here${alerts?.enabled ? ' and as a Chrome notification.' : '. Chrome notifications are off.'}`;
 }
 
@@ -180,18 +198,19 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
         : gap && old ? `Was ${gap}` : gap.replace(/^at/, 'At'));
     const printed = setName(lookupFor(guide)?.productFor(productId)?.idExpansion);
     const set = !any && (printed || entry.printing.expansion);
+    const left = entry.printing.excluded?.length || 0;
     const limit = delivered ? `${panelMoney(target)} delivered for ${entry.quantity}` : panelMoney(target);
     return {
       id: entry.id, name: entry.cardName, state, productId, set: printed || entry.printing.expansion || '',
       condition: entry.filters.condition || '',
       sub: [`Below ${limit}`, entry.filters.language || 'Any language',
-        any ? 'Any printing' : set || 'One printing', entry.finish === 'foil' && 'Foil'].filter(Boolean).join(' · '),
+        any ? (left ? `All printings but ${left}` : 'Any printing') : set || 'One printing', entry.finish === 'foil' && 'Foil'].filter(Boolean).join(' · '),
       low: panelMoney(low), trend: panelMoney(trend), apart: trendNote(low, trend), shown: panelMoney(price), seen: Boolean(hit?.seen),
       tone: hit ? 'good' : '',
       status, costs,
       limit: `your price ${limit}`,
       bar: delivered || price === null ? null : Math.min(100, Math.round(price / target * MARK_AT)),
-      hit: latest ? alertText(latest) : '', any, deleting: deleting === entry.id,
+      hit: latest ? alertText(latest) : '', any, left, deleting: deleting === entry.id,
       url: productPageAddress({ productId, language: entry.filters.language, condition: entry.filters.condition, foil: entry.finish === 'foil' }),
       cheapestIn: any && productId ? printed || 'a set not named here' : '',
       chart: watchChart(guide, entry, history)
@@ -255,7 +274,7 @@ function watchNode(watch, act, width) {
       el('div', 'p-grid2', price('Lowest in price guide', watch.low), price('Trend price', watch.trend)),
       watch.apart && el('p', 'p-hint', watch.apart),
       !watch.seen && el('p', 'p-hint', watch.any
-        ? `Both prices are of the cheapest printing${watch.cheapestIn ? `, ${watch.cheapestIn}` : ''}. They cover any country, condition and language.`
+        ? `Both prices are of the cheapest ${watch.left ? 'ticked ' : ''}printing${watch.cheapestIn ? `, ${watch.cheapestIn}` : ''}. They cover any country, condition and language.`
         : 'The daily guide shows the lowest price in any country, condition and language. When you read a seller who has it as you want it, this row says "Offer seen".'),
       watch.hit && alertBox('success', '', watch.hit), el('div', 'p-row', ...actions))]);
   node.className += ' w-row';
@@ -267,6 +286,49 @@ function pricesButton(watch, act) {
   const node = button('btn btn-sm btn-outline', '', () => act('prices', watch.id), `prices-${watch.id}`);
   node.append(icon('chart'), 'Prices');
   return node;
+}
+
+// "Any printing": a checkbox per printing. An unticked one never counts. Rebuilt only when the list itself
+// changes, so a press keeps its place while prices are redrawn.
+function printingChoice(form, changed) {
+  const summary = el('summary', 'w-count'), list = el('div', 'w-prints');
+  const node = el('details', 'w-printings', summary,
+    el('p', 'p-hint', 'Untick the printings you do not want. Printings released later count too.'), list);
+  let shown = '', boxes = [], first = true;
+  const sync = () => {
+    const out = form().excluded || [];
+    let count = 0;
+    for (const box of boxes) { box.checked = !out.includes(box.value); if (box.checked) count++; }
+    summary.textContent = count === boxes.length ? `All ${count} printings count` : `${count} of ${boxes.length} printings count`;
+  };
+  return {
+    node,
+    update(printings, name) {
+      node.hidden = printings.length < 2;
+      if (node.hidden) return;
+      if (first) { node.open = Boolean(form().excluded?.length); first = false; }
+      const signature = JSON.stringify(printings);
+      if (signature !== shown) {
+        shown = signature;
+        boxes = [];
+        list.replaceChildren(...printings.map(([id, set, trend]) => {
+          const box = el('input');
+          box.type = 'checkbox'; box.value = id; box.dataset.key = `counts-${id}`;
+          box.addEventListener('change', () => {
+            const out = new Set(form().excluded || []);
+            if (box.checked) out.delete(id); else out.add(id);
+            if (boxes.every(one => out.has(one.value))) { box.checked = true; announce('At least one printing has to count.'); return; }
+            form().excluded = [...out];
+            sync(); changed();
+          });
+          boxes.push(box);
+          return el('div', 'w-print', cameraButton({ productId: id, name, set, key: `counts-${id}` }),
+            el('label', 'p-check', box, el('span', 'p-min', el('span', 'p-block', set), el('span', 'p-hint', trend))));
+        }));
+      }
+      sync();
+    }
+  };
 }
 
 export function initPanelWatchlist({ host, view, toast, pictures, captures = () => null, refresh = async () => {}, prices = null, openPrices = () => false, onHistory = () => {}, records = () => null, ...running }) {
@@ -347,6 +409,7 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
     query.value = form.query;
     const results = el('div', 'list p-results'), cardHint = el('span', 'p-hint'), load = el('div');
     const printing = el('div'), hint = el('p', 'p-hint'), problem = el('div');
+    const counted = printingChoice(() => form, () => { hint.textContent = formHint(data.guide, form, data.alerts); });
     const kind = select([['any', 'Any printing'], ['one', 'One printing']], form.printing, set('printing', () => refreshForm()));
     const foil = el('input');
     foil.type = 'checkbox'; foil.checked = form.finish === 'foil';
@@ -363,7 +426,7 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
     });
     function choose(card, fill = true) {
       given = null; delete form.expansion; delete form.source;
-      Object.assign(form, { metacardId: card?.metacardId || '', name: card?.name || '', productId: '' });
+      Object.assign(form, { metacardId: card?.metacardId || '', name: card?.name || '', productId: '', excluded: [] });
       if (fill) { form.query = query.value = card.name; query.focus(); }
       refreshForm();
     }
@@ -387,6 +450,7 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
       kind.value = form.printing;
       // Without the daily prices, a watch on one printing does not know the card's other printings.
       kind.children[0].disabled = Boolean(entry || given?.productId) && !form.metacardId;
+      counted.update(form.printing === 'any' ? countablePrintings(data.guide, form.metacardId, form.finish === 'foil', captures()) : [], entry?.cardName || form.name);
       if (form.printing === 'any') printing.replaceChildren();
       else {
         const options = printingOptions(data.guide, form.metacardId, form.finish === 'foil', captures());
@@ -404,7 +468,7 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
     const priceLabel = entry?.targetBasis === 'delivered' ? `Tell me at or below, delivered for ${entry.quantity}` : 'Tell me at or below';
     const node = el('form', 'w-form',
       load, entry ? el('p', 'w-card', entry.cardName) : field('panelWatchCard', 'Card', query, results, cardHint),
-      field('panelWatchKind', 'Printing', kind, printing,
+      field('panelWatchKind', 'Printing', kind, printing, counted.node,
         el('label', 'p-check', foil, el('span', '', 'Foil'))),
       el('div', 'p-grid2', field('panelWatchCondition', 'Condition', select(conditions, form.condition, set('condition'))),
         field('panelWatchLanguage', 'Language', select(languages, form.language, set('language')))),

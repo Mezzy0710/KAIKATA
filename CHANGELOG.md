@@ -3,6 +3,15 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.11.0
+
+Choose the printings, clearer buttons.
+
+- A watch on "Any printing" has a checkbox for every printing. An unticked one never counts: not for the price hit, its notification, "Check in Germany", the line in the row or the price shock emails. Printings that come out later count.
+- If you use price shock emails, send your list again after you untick a printing. Your price archive needs the matching change to read it; an older one ignores the unticked printings.
+- "Watch with KAIKATA" on Cardmarket's pages is orange with white, with KAIKATA as the wordmark.
+- "Add ×1" on a seller's page is a small outlined button at the right of the card, next to the price.
+
 ## 3.10.0
 
 Price hits with their delivery.

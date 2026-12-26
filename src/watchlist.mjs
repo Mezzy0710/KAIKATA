@@ -43,11 +43,17 @@ export function validateWatchEntry(input) {
   if (!printing || typeof printing !== "object" || Array.isArray(printing)) {
     throw new WatchlistValidationError("printing must identify a product or metacard", "printing");
   }
-  const unexpectedPrintingField = Object.keys(printing).find((key) => !["productId", "metacardId", "expansion", "name"].includes(key));
+  const unexpectedPrintingField = Object.keys(printing).find((key) => !["productId", "metacardId", "expansion", "name", "excluded"].includes(key));
   if (unexpectedPrintingField) throw new WatchlistValidationError(`unsupported printing field: ${unexpectedPrintingField}`, "printing");
   const productId = optionalText(printing.productId, "printing.productId", 40);
   const metacardId = optionalText(printing.metacardId, "printing.metacardId", 40);
   if (!productId && !metacardId) throw new WatchlistValidationError("printing needs productId or metacardId", "printing");
+  // "Any printing but these": product IDs that never count. A printing that comes out later counts.
+  const excluded = printing.excluded ?? [];
+  if (!Array.isArray(excluded) || excluded.length > 2000 || excluded.some((id) => typeof id !== "string" || !/^[1-9]\d{0,11}$/.test(id))) {
+    throw new WatchlistValidationError("excluded printings must be product IDs", "printing.excluded");
+  }
+  if (excluded.length && productId) throw new WatchlistValidationError("a watch on one printing cannot exclude printings", "printing.excluded");
   const finish = input.finish;
   if (!FINISHES.has(finish)) throw new WatchlistValidationError("finish must be nonfoil or foil", "finish");
   if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 999) {
@@ -85,7 +91,8 @@ export function validateWatchEntry(input) {
     ...(productId ? { productId } : {}),
     ...(metacardId ? { metacardId } : {}),
     ...(optionalText(printing.expansion, "printing.expansion") ? { expansion: printing.expansion.trim() } : {}),
-    ...(optionalText(printing.name, "printing.name") ? { name: printing.name.trim() } : {})
+    ...(optionalText(printing.name, "printing.name") ? { name: printing.name.trim() } : {}),
+    ...(excluded.length ? { excluded: [...new Set(excluded)].sort() } : {})
   };
   return {
     id, cardName, printing: cleanPrinting, finish, quantity: input.quantity,

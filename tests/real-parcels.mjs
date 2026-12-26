@@ -1,15 +1,15 @@
 // What the cart shows against what the plan counted: sellers who only ship tracked (the sign on their offers) and
 // parcels that cost more than planned (src/plan-parcels.mjs), on the December cart and Wizard result.
 import assert from "node:assert/strict";
-import { applyStepModel, drawApplyStep } from "../src/panel-step-apply.mjs?v=20261225p1";
-import { lastInputs, planChoicesInput, planHold, runPlanOptimization, setPlanHold } from "../src/candidates-flow.mjs?v=20261225p1";
-import { planProblem } from "../src/cart-optimizer.mjs?v=20261225p1";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261225p1";
-import { exactRows } from "../src/exact-plan.mjs?v=20261225p1";
-import { buildHold, carryProgress, planBase } from "../src/plan-hold.mjs?v=20261225p1";
-import { dearerParcels, realParcels, withRealParcels } from "../src/plan-parcels.mjs?v=20261225p1";
-import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261225p1";
-import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs?v=20261225p1";
+import { applyStepModel, drawApplyStep } from "../src/panel-step-apply.mjs?v=20261226p1";
+import { lastInputs, planChoicesInput, planHold, runPlanOptimization, setPlanHold } from "../src/candidates-flow.mjs?v=20261226p1";
+import { planProblem } from "../src/cart-optimizer.mjs?v=20261226p1";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261226p1";
+import { exactRows } from "../src/exact-plan.mjs?v=20261226p1";
+import { buildHold, carryProgress, planBase } from "../src/plan-hold.mjs?v=20261226p1";
+import { dearerParcels, realParcels, withRealParcels } from "../src/plan-parcels.mjs?v=20261226p1";
+import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261226p1";
+import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs?v=20261226p1";
 import { SOURCES, capture, extension, itemsOf, plain, read, round, state, stockRow, suite, withStock } from "./helpers/december.mjs";
 import { highs } from "./helpers/exact.mjs";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
@@ -37,7 +37,7 @@ await test("the signs about shipping are read as Cardmarket words them, and thei
   for (const text of ["Offers untracked shipping", "Only untracked shipping", "Tracked shipping"]) assert.deepEqual(offersWith(`<span title="${text}"></span>`), plainOffers, text);
 });
 await test("an offer of a seller who does not ship here reaches no plan", async () => {
-  const { stockCaptures } = await import("../src/candidates-flow.mjs?v=20261225p1"), before = state.candidateSellers;
+  const { stockCaptures } = await import("../src/candidates-flow.mjs?v=20261226p1"), before = state.candidateSellers;
   const own = { sellerName: "Fresh01", offers: [{ idArticle: "1" }, { idArticle: "2", unavailable: true }] }, other = { sellerName: "Fresh02", offers: [{ idArticle: "3" }] };
   state.candidateSellers = [own, other];
   const [first, second] = stockCaptures();

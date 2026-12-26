@@ -30,7 +30,9 @@ function observations(entries, guide, captures, now) {
 
 // What a price was compared with. The order is that of the stored crossings: only ever add at the end.
 const settingsOf = rule => JSON.stringify([rule.printing.productId, rule.printing.metacardId, rule.finish, rule.quantity,
-  rule.targetCents, rule.targetBasis, Object.entries(rule.filters || {}).sort()]);
+  rule.targetCents, rule.targetBasis, Object.entries(rule.filters || {}).sort(),
+  // Left out when empty, so a watch saved before 3.11.0 still reads as unchanged.
+  ...(rule.printing.excluded ? [rule.printing.excluded] : [])]);
 const conditionOf = rule => rule.filters?.condition || "";
 // What changed between two settings: the card itself, or your price and condition.
 function changes(before, after) {
@@ -83,7 +85,7 @@ export function updateAlerts(state, entries, guide, captures, now, { unmuted = "
     if (!below || prior?.below || muted.includes(rule.id)) continue;
     if (rule.id !== unmuted && (beforeEdit[key]?.below || wasTold(rule, event))) continue;
     added.push({ ...event, cardName: rule.cardName, finish: rule.finish, targetCents: rule.targetCents, condition: conditionOf(rule),
-      ...(rule.printing.productId ? {} : { anyPrinting: true }), id: crypto.randomUUID(), createdAt: now, acknowledged: false });
+      ...(rule.printing.productId ? {} : rule.printing.excluded ? { somePrintings: true } : { anyPrinting: true }), id: crypto.randomUUID(), createdAt: now, acknowledged: false });
   }
   if (unmuted && added.length > 1) {
     // One press, one alert: an offer that was read on a seller's page says more than the daily guide.
@@ -156,5 +158,6 @@ export function alertText(item) {
   if (item.kind === "offer") return "Price hit: " + item.seller + " offers it for " + yours + " Check the stock before you buy.";
   // Saved before 3.2.1, when the trend raised alerts too.
   if (item.metric === "trend") return "Trend price " + yours;
-  return "Price hit: lowest offer " + yours + (item.anyPrinting ? " Cheapest printing, any country, condition or language." : " Any country, condition or language.");
+  return "Price hit: lowest offer " + yours + (item.anyPrinting || item.somePrintings
+    ? (item.somePrintings ? " Cheapest of your printings" : " Cheapest printing") + ", any country, condition or language." : " Any country, condition or language.");
 }

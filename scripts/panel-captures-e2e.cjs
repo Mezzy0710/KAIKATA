@@ -299,7 +299,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await showCard('Ancient Tomb');
     await apply.locator('.a-row', { hasText: 'Ancient Tomb' }).getByText('Page open').waitFor();
     assert.match(own.url(), /name=Ancient%20Tomb&.*idLanguages=1&condition=\d&isFoil=N/);
-    assert.equal(await own.locator('#stockRow555').getByText('ADD ×1').count(), 1, 'the row is marked without a wants list in the address');
+    assert.equal(await own.locator('#stockRow555').getByText('Add ×1').count(), 1, 'the row is marked without a wants list in the address');
     await shots(panel, 'step-3-apply-show');
     await own.locator('#stockRow555 button[type=submit]').click();
     copiesInCart += 1;

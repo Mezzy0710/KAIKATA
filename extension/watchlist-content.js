@@ -137,15 +137,18 @@
     return ids.size === 1 ? [...ids][0] : "";
   }
 
+  // The wordmark, small version (the same letters as in the side panel's header).
+  const WORDMARK = "M0 100L0 0L17 0L17 100ZM28 28.02L62.18 0L89 0L28 50ZM28 50L89 100L62.18 100L28 71.98ZM119 100L151.5 15.34L160.61 39.06L137.21 100ZM175.6 0L214 100L195.79 100L157.4 0ZM258 100L258 0L275 0L275 100ZM321 100L321 0L338 0L338 100ZM349 28.02L383.18 0L410 0L349 50ZM349 50L410 100L383.18 100L349 71.98ZM440 100L472.5 15.34L481.61 39.06L458.21 100ZM496.6 0L535 100L516.79 100L478.4 0ZM563 0L641 0L641 17L563 17ZM593.5 100L593.5 28L610.5 28L610.5 100ZM669 100L701.5 15.34L710.61 39.06L687.21 100ZM725.6 0L764 100L745.79 100L707.4 0Z";
+
   // On the wants list all buttons stand in one vertical line: at the right end of the Card cell, or, without
   // room for that, on their own line under the name. Set in code, because the cell itself is Cardmarket's.
   function placeInCell(cell, button, wide) {
-    Object.assign(cell.style, { position: wide ? "relative" : "", minWidth: wide ? "350px" : "" });
+    Object.assign(cell.style, { position: wide ? "relative" : "", minWidth: wide ? "370px" : "" });
     // Cardmarket's own padding class says !important.
-    if (wide) cell.style.setProperty("padding-right", "174px", "important"); else cell.style.removeProperty("padding-right");
-    Object.assign(button.style, { width: "154px" }, wide
-      ? { position: "absolute", right: "8px", top: "50%", transform: "translateY(-50%)", margin: "0", display: "" }
-      : { position: "", right: "", top: "", transform: "", margin: "6px 0", display: "block" });
+    if (wide) cell.style.setProperty("padding-right", "194px", "important"); else cell.style.removeProperty("padding-right");
+    Object.assign(button.style, { width: "174px" }, wide
+      ? { position: "absolute", right: "8px", top: "50%", transform: "translateY(-50%)", margin: "0", display: "flex" }
+      : { position: "", right: "", top: "", transform: "", margin: "6px 0", display: "flex" });
   }
 
   globalThis.KaikataWatchActions = Object.freeze({ findWatchTargets, isSingleProductPage, productIdFromFields, placeInCell });
@@ -170,13 +173,28 @@
     return link?.closest?.("td") || row;
   }
 
+  // "Watch with KAIKATA", with KAIKATA drawn as the wordmark. The word stays in the text for screen readers.
+  function labelButton(button, before) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const [name, value] of [["viewBox", "0 0 764 100"], ["width", "76"], ["height", "10"], ["fill", "currentColor"], ["aria-hidden", "true"]]) svg.setAttribute(name, value);
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", WORDMARK);
+    svg.append(path);
+    const word = document.createElement("span");
+    word.textContent = " KAIKATA";
+    word.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%%);white-space:nowrap;";
+    const text = document.createElement("span");
+    text.textContent = before;
+    button.replaceChildren(text, svg, word);
+  }
+
   function buttonFor(row, source, cardName, printing, lookupProductId = "") {
     const host = buttonHost(row);
     if (host.querySelector?.(":scope > .kaikata-watch-button")) return;
     const button = document.createElement("button");
-    button.type = "button"; button.className = "kaikata-watch-button"; button.textContent = "Watch with KAIKATA";
+    button.type = "button"; button.className = "kaikata-watch-button"; labelButton(button, "Watch with");
     button.setAttribute("aria-label", `Watch ${cardName} with KAIKATA`);
-    button.style.cssText = "margin:6px 0;padding:6px 10px;border:1px solid #a7482f;border-radius:6px;background:#fff9ef;color:#522618;font:600 12px/1.3 system-ui;cursor:pointer;";
+    button.style.cssText = "display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:6px;margin:6px 0;padding:6px 10px;border:1px solid #c23f22;border-radius:6px;background:#c23f22;color:#fff;font:600 12px/1.3 system-ui;cursor:pointer;";
     button.addEventListener("click", async () => {
       button.disabled = true; button.textContent = "Opening KAIKATA…";
       try {
@@ -185,9 +203,10 @@
           ...(lookupProductId ? { lookupProductId } : {})
         } });
         const opened = await chrome.runtime.sendMessage({ type: "KAIKATA_OPEN_WATCHLIST" });
-        button.textContent = opened?.ok ? "Continue in KAIKATA" : "Saved. Click the KAIKATA icon";
+        if (opened?.ok) labelButton(button, "Continue in");
+        else button.textContent = "Saved. Click the KAIKATA icon";
       } catch {
-        button.disabled = false; button.textContent = "Watch with KAIKATA";
+        button.disabled = false; labelButton(button, "Watch with");
       }
     });
     if (host.tagName === "TD") placeInCell(host, button, wideWindow?.matches === true);

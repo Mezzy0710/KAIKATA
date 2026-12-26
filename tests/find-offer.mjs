@@ -3,9 +3,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { createExtensionHost, FIND_OFFER_MESSAGE } from "../src/host.mjs?v=20261225p1";
+import { createExtensionHost, FIND_OFFER_MESSAGE } from "../src/host.mjs?v=20261226p1";
 import { fakeDom } from "./helpers/page-dom.mjs";
-import { createOfferSearch } from "../src/offer-search.mjs?v=20261225p1";
+import { createOfferSearch } from "../src/offer-search.mjs?v=20261226p1";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 const manifest = JSON.parse(await read("extension/manifest.json"));
@@ -63,7 +63,7 @@ assert.ok(scripts.includes("wants-page.js") && scripts.indexOf("cartforge-wants-
 {
   const tab = sellerTab({ stored: planStored([planRow(CAVERN)]) });
   assert.deepEqual(await ask(tab), { ok: true, pages: 1, cartCopies: 0, offer: { price: 46.99, available: 1, condition: "EX" } });
-  assert.deepEqual(tab.marks(CAVERN), ["ADD ×1"]);
+  assert.deepEqual(tab.marks(CAVERN), ["Add ×1"]);
   assert.deepEqual(tab.log.scrolled, [`stockRow${CAVERN}`]);
   untouched(tab);
 }
@@ -94,7 +94,7 @@ assert.ok(scripts.includes("wants-page.js") && scripts.indexOf("cartforge-wants-
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(tab.marks(CAVERN), [], "not asked for yet");
   await ask(tab, { inCart: 1 });
-  assert.deepEqual(tab.marks(CAVERN).sort(), ["ADD ×1", "In cart ×1"]);
+  assert.deepEqual(tab.marks(CAVERN).sort(), ["Add ×1", "In cart ×1"]);
   await ask(tab, { inCart: 1 });
   assert.equal(tab.marks(CAVERN).length, 2, "asking again does not add marks");
 }
@@ -108,7 +108,7 @@ assert.ok(scripts.includes("wants-page.js") && scripts.indexOf("cartforge-wants-
   assert.equal(answer, null);
   tab.release();
   await pending;
-  assert.deepEqual([answer.ok, tab.marks(CAVERN)], [true, ["ADD ×1"]]);
+  assert.deepEqual([answer.ok, tab.marks(CAVERN)], [true, ["Add ×1"]]);
 }
 
 // The pages that must never read as "sold".

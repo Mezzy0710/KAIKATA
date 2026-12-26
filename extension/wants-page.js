@@ -28,11 +28,12 @@
     const rows = planned();
     document.querySelectorAll("[data-cartforge-add]").forEach((pill) => pill.remove());
     for (const row of rows) {
+      // The marks stand at the right end of the card's column, next to the price.
       const host = document.getElementById(`stockRow${row.articleId}`)?.querySelector(".col-sellerProductInfo");
       if (!host) continue;
       const added = inCart(row);
       if (added) pill(host, row, `In cart ×${added}`, false);
-      if (remaining(row) && !tooDear.has(String(row.articleId))) pill(host, row, `ADD ×${remaining(row)}`, true);
+      if (remaining(row) && !tooDear.has(String(row.articleId))) pill(host, row, `Add ×${remaining(row)}`, true);
     }
   }
 
@@ -56,10 +57,13 @@
         if (checkbox && !checkbox.checked) checkbox.click();
       });
     }
+    // Text in Cardmarket's own color, so it reads on their light and dark pages; the frame marks the button.
+    // It floats beside the column's content and changes nothing of Cardmarket's.
     Object.assign(node.style, {
-      display: "inline-block", marginRight: "6px", padding: "1px 8px", borderRadius: "999px",
-      border: "0", background: selectable ? "#4F7A5A" : "#E3F2E6", color: selectable ? "#FFFFFF" : "#225B35",
-      fontSize: "10.5px", fontWeight: "700", fontFamily: "inherit", cursor: selectable ? "pointer" : "default"
+      float: "right", marginLeft: "8px", marginRight: "4px", padding: "1px 10px", borderRadius: "6px",
+      border: selectable ? "1px solid #D84A2B" : "1px solid transparent", background: "transparent", color: "inherit",
+      fontSize: "12px", lineHeight: "20px", fontWeight: "600", fontFamily: "inherit", whiteSpace: "nowrap",
+      cursor: selectable ? "pointer" : "default"
     });
     host.prepend(node);
   }

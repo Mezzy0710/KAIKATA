@@ -5,12 +5,12 @@
 // Worth it: a copy at or below the price of the watch that costs no more delivered than a copy from the user's
 // country (home) at that price would. A page shows the 50 cheapest offers, so every offer it does not show costs
 // at least as much as its last one; with that, "not worth it" can be proven country by country.
-import { cardPageTarget, COUNTRIES } from './card-page-address.mjs?v=20261225p1';
+import { cardPageTarget, COUNTRIES } from './card-page-address.mjs?v=20261226p1';
 import { lookupFor, priceHit } from './price-hit.mjs';
-import { deliveryCost, freshReadings } from './card-offers.mjs?v=20261225p1';
+import { deliveryCost, freshReadings } from './card-offers.mjs?v=20261226p1';
 import { isPlayableVersion } from './edition-names.mjs';
-import { roundMoney } from './format.mjs?v=20261225p1';
-import { recordIsTracked } from './shipping.mjs?v=20261225p1';
+import { roundMoney } from './format.mjs?v=20261226p1';
+import { recordIsTracked } from './shipping.mjs?v=20261226p1';
 
 export const WATCH_PAGES_KEY = 'kaikataWatchPagesV1'; // written by cartforge-card-sync.js
 export const HOME_KEY = 'kaikataHomeCountryV1';
@@ -56,7 +56,8 @@ export function watchCheck(entry, { readings = [], records, home = DEFAULT_HOME,
   if (atHome === null) return null;
   const limit = roundMoney(target + atHome), byId = new Map(pages.flatMap(page => page.offers).map(offer => [String(offer.idArticle), offer]));
   const wanted = offer => offer.foil === (entry.finish === 'foil') && offer.price > 0 && !(offer.extras || []).some(extra => NOT_COMPARABLE.test(extra))
-    && (entry.printing.productId ? String(offer.productId) === entry.printing.productId : isPlayableVersion({ idProduct: offer.productId, idExpansion: offer.idExpansion }));
+    && (entry.printing.productId ? String(offer.productId) === entry.printing.productId : isPlayableVersion({ idProduct: offer.productId, idExpansion: offer.idExpansion })
+      && !entry.printing.excluded?.includes(String(offer.productId)));
   const offers = [...byId.values()].filter(wanted).flatMap(offer => {
     const delivery = delivered(offer.sellerCountry, offer.price, records, { trackedOnly: offer.trackedOnly === true, sales: offer.sellerSales ?? null });
     return delivery === null ? [] : [{ country: offer.sellerCountry, seller: offer.sellerName, price: offer.price, delivery, total: roundMoney(offer.price + delivery), importTax: OUTSIDE_EU.has(offer.sellerCountry) }];
