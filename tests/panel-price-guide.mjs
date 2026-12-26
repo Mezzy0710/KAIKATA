@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { fakeDocument } from './helpers/fake-dom.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
-import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20261227b1';
-import { buildPriceView, chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261227b1';
+import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20261228a1';
+import { buildPriceView, chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261228a1';
 import { WATCHLIST_KEY } from '../src/watchlist.mjs';
 
 const { Node } = fakeDocument();
@@ -115,7 +115,12 @@ assert.equal(chartGeometry([1, null, null, 2], 0, 328).path.match(/M/g).length, 
 {
   const facts = { tiles: { price: ['', ''], pay: ['', ''], why: ['', ''], next: ['', ''] }, state: 'ready', cost: null, range: null, next: [],
     why: { rank: { value: 'No. 1', text: '' }, play: { rows: [], none: 'Hardly played.', note: '' }, printed: { value: '1 set', text: '', years: [] }, reserved: false } };
-  const nodes = buildPriceView({ options: [], price: '', offers: '', state: 'ok', changes: [], printings: [], facts }, { act() {}, width: 328 });
+  const jump = { text: 'Rose suddenly', details: ['Possible reason: Invented.', 'Second line.'], source: { site: 'example.com', url: 'https://example.com/an-article', when: '10 April' } };
+  const nodes = buildPriceView({ options: [], price: '', offers: '', state: 'ok', changes: [], printings: [], jump, facts }, { act() {}, width: 328 });
+  const page = new Node('div'); page.append(...nodes.filter(Boolean));
+  const article = page.querySelectorAll('a').find(node => node.href === jump.source.url);
+  assert.deepEqual([article.text, article.target, article.rel], ['example.com (new tab)', '_blank', 'noopener noreferrer']);
+  assert.match(page.text, /Rose suddenly\. Possible reason: Invented\.Source: example\.com \(new tab\), 10 April\.More/);
   assert.ok(!nodes.filter(Boolean).flatMap(node => [node, ...node.all()]).some(node => node.children.includes(0)));
 }
 console.log('✓ price guide screens');

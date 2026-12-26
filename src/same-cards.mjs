@@ -5,10 +5,10 @@
 // left them out) leave both the plan and the price it is compared with, together with the parcels only they needed.
 // Where the cart holds a wanted card at several sellers, the copies that make it cheapest stay, so a saving is
 // never too high.
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261227b1";
-import { buildOfferGroups, normalizeOfferKey } from "./offer-groups.mjs?v=20261227b1";
-import { estimateSellerCost } from "./seller-cost.mjs?v=20261227b1";
-import { offerSubtotal, roundMoney } from "./format.mjs?v=20261227b1";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261228a1";
+import { buildOfferGroups, normalizeOfferKey } from "./offer-groups.mjs?v=20261228a1";
+import { estimateSellerCost } from "./seller-cost.mjs?v=20261228a1";
+import { offerSubtotal, roundMoney } from "./format.mjs?v=20261228a1";
 
 const idOf = ({ sellerIndex, itemIndex }) => `${sellerIndex}:${itemIndex}`;
 const copies = (offers) => offers.reduce((sum, offer) => sum + offer.quantity, 0);

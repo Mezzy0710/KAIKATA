@@ -1,7 +1,7 @@
 // The price of a card and the small price line: DOM only, the model comes from panel-price-model.mjs.
-import { heading3, alertBox, button, el, icon, panelMoney, select } from './panel-view.mjs?v=20261227b1';
+import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261228a1';
 import { PLAY_CREDIT } from './price-play.mjs';
-import { shortDay } from './panel-price-model.mjs?v=20261227b1';
+import { shortDay } from './panel-price-model.mjs?v=20261228a1';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HEIGHT = 140, RIGHT = 44, TOP = 12, BOTTOM = 22;
@@ -182,7 +182,8 @@ function priceSection(model, facts, { act, width, missing, whyOpen }) {
     facts.range && gauge(facts.range),
     model.chart && chartNode(model.chart, width, 'chart'),
     missing && line('alert', 'warn', missing.text, retry(missing.action, () => act('history'), 'history-missing')),
-    jump && el('div', 'pg-jump', line('alert', 'warn', el('b', '', `${jump.text}. `), ...(whyOpen ? jump.details : jump.details.slice(0, 1)).map(text => el('p', '', text)), jump.details.length > 1 && why)),
+    jump && el('div', 'pg-jump', line('alert', 'warn', el('b', '', `${jump.text}. `), el('p', '', jump.details[0]), jump.source && el('p', '', 'Source: ', pageLink('', jump.source.site, jump.source.url), `, ${jump.source.when}.`),
+      ...(whyOpen ? jump.details.slice(1) : []).map(text => el('p', '', text)), jump.details.length > 1 && why)),
     model.changes.length > 0 && el('div', 'pg-changes', ...model.changes.map(one => el('div', '', small(one.label), move(one)))),
     model.swing && line(model.swing.glyph, model.swing.tone, model.swing.text),
     model.verdict && small('The past says nothing about tomorrow: in our test, prices marked low, normal or high all came close to a coin flip afterwards.')));

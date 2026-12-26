@@ -1,10 +1,10 @@
 // Sudden price jumps: the public file, its loading beside the prices, and what the screens say. Invented data.
 import assert from "node:assert/strict";
-import { jumpDetails, jumpHeadline, jumpIn, readJumps } from "../src/price-jumps.mjs";
+import { jumpDetails, jumpHeadline, jumpIn, jumpReason, jumpSource, readJumps } from "../src/price-jumps.mjs";
 import { readHistory, runPriceUpdate } from "../src/price-history-store.mjs";
 import { compactPriceGuide } from "../src/price-guide-loader.mjs";
-import { guideModel, priceViewModel, watchChart } from "../src/panel-price-model.mjs?v=20261227b1";
-import { homeTileStatus } from "../src/panel-home.mjs?v=20261227b1";
+import { guideModel, priceViewModel, watchChart } from "../src/panel-price-model.mjs?v=20261228a1";
+import { homeTileStatus } from "../src/panel-home.mjs?v=20261228a1";
 import { addDays, dayOf, memoryDatabase, publish, server, sha256 } from "./helpers/price-files.mjs";
 
 const bytesOf = (file) => Buffer.from(JSON.stringify(file));
@@ -19,6 +19,15 @@ assert.deepEqual(read(fileOf([jump({ reasons: [{ kind: "rumor", day: "2030-04-14
 for (const bad of [{ card: "500" }, { day: "soon" }, { from: "2030-04-16" }, { up: 1 }, { moved: 0 }, { reasons: null }]) assert.throws(() => read(fileOf([jump(bad)])), (error) => error.problem === "damaged");
 assert.throws(() => read(fileOf(null)), (error) => error.problem === "damaged");
 assert.throws(() => read(fileOf([], { version: 2 })), (error) => error.problem === "version");
+
+// An article as a possible reason: one plain sentence and a plain https address, otherwise it is left out.
+const report = (over) => ({ kind: "report", day: "2030-04-10", text: "New crossover announced, players expect Rebels", url: "https://www.example.com/an-article/", ...over });
+{
+  const kept = (over) => read(fileOf([jump({ reasons: [report(over)] })])).jumps[0].reasons;
+  assert.deepEqual(kept({ quote: "x" }), [{ kind: "report", format: "", day: "2030-04-10", text: report().text, url: report().url }]);
+  for (const over of [{ text: "<b>bold words</b>" }, { text: "short" }, { text: "x".repeat(61) }, { text: 5 }, { text: "See https://example.com" }, { text: "Two lines\nof text" }, { day: "soon" },
+    { url: "http://www.example.com/an-article/" }, { url: "javascript:alert(1)" }, { url: "https://a@example.com/an-article/" }, { url: "https://example.com/an-article?x=1" }, { url: "https://example.com/" }, { url: undefined }]) assert.deepEqual(kept(over), [], JSON.stringify(over));
+}
 
 // ── loading ──
 const HOUR = 3600000, at = (day, hour = 8) => Date.parse(day) + hour * HOUR;
@@ -114,6 +123,15 @@ const stored = (...jumps) => read(fileOf(jumps));
   assert.equal(jumpIn(stored(jump()), "500", days, rising.map((price, i) => (i === on("2030-04-16") ? null : price))).at, on("2030-04-17"));
   // The newest one the line shows wins over a newer one of other versions.
   assert.equal(jumpIn(stored(jump(), jump({ day: "2030-04-23", from: "2030-04-20", up: false })), "500", days, rising).day, "2030-04-16");
+}
+{ // a possible reason from an article
+  const one = jumpIn(stored(jump({ reasons: [report()] })), "500", days, rising);
+  assert.equal(jumpReason(one), "Possibly: New crossover announced, players expect Rebels");
+  assert.equal(jumpDetails(one)[0], "Possible reason: New crossover announced, players expect Rebels. An article says so, but that is no proof.");
+  assert.deepEqual(jumpSource(one), { site: "example.com", url: "https://www.example.com/an-article/", when: "10 April" });
+  assert.equal(jumpSource({ ...one, reasons: [report({ day: "2030-02-15" })] }).when, "15 February, about 8 weeks before this move");
+  assert.equal(jumpSource({ ...one, reasons: [report({ day: "2030-04-18" })] }).when, "18 April", "written after the move began");
+  assert.deepEqual([jumpSource(jump()), jumpSource(jump({ reasons: [] }))], [null, null]);
 }
 { // without a known reason; a fall; one version alone
   const falling = days.map((_, i) => (i < on("2030-04-13") ? 20 : 12));

@@ -3,6 +3,15 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.13.0
+
+Possible reasons for sudden price moves.
+
+- A sudden move without a ban or a new printing behind it can now show a possible reason from an article, for example "Possibly: Star Wars announced, players expect Rebels".
+- An opened card names the site and the day of the article, with a link. If the article is much older than the move, it says so.
+- It is always a possible reason, never proof. If no article fits, it still says "No known reason".
+- The reasons come with the daily price files, the same file for everyone. KAIKATA itself searches nothing.
+
 ## 3.12.0
 
 A new Price Guide.

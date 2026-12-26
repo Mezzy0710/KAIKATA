@@ -3,7 +3,7 @@
 //
 // An article is recognized by its ID. Cardmarket can give copies a new ID once they are in the
 // cart; such a row is compared by seller, card, version, condition and price instead.
-import { conditionRank } from "./offer-check.mjs?v=20261227b1";
+import { conditionRank } from "./offer-check.mjs?v=20261228a1";
 
 const cents = (value) => Math.round(Number(value) * 100);
 const text = (value) => String(value ?? "").trim().toLowerCase();

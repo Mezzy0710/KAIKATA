@@ -6,8 +6,8 @@ import { editionName } from './edition-names.mjs';
 import { scopeFacts } from './insights.mjs';
 import { cardStatistics } from './market-stats.mjs';
 import { withoutBlips } from './blips.mjs';
-import { RECENT_DAYS, jumpDetails, jumpHeadline, jumpIn, jumpReason, recentJumps } from './price-jumps.mjs';
-import { panelMoney } from './panel-view.mjs?v=20261227b1';
+import { RECENT_DAYS, jumpDetails, jumpHeadline, jumpIn, jumpReason, jumpSource, recentJumps } from './price-jumps.mjs';
+import { panelMoney } from './panel-view.mjs?v=20261228a1';
 
 const MAX_RESULTS = 8;
 const HISTORY_WINDOW = 94;   // days in the line of the cheapest of several printings
@@ -221,7 +221,7 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', opened 
         : `Lowest offer today: ${names.get(data.productId)}.`,
     since: state === 'short' ? shortDay(days[series.findIndex(Number.isFinite)]) : '',
     chart: line ? { days, values: series, own, jump: jump?.at ?? null } : null,
-    jump: jump && { text: jumpHeadline(jump), visible: jump.visible, known: jump.reasons.length > 0, details: jumpDetails(jump, history.jumps.rulesSince) },
+    jump: jump && { text: jumpHeadline(jump), visible: jump.visible, known: jump.reasons.length > 0, details: jumpDetails(jump, history.jumps.rulesSince), source: jumpSource(jump) },
     swing: stats && !lead ? swing(stats, n, data.trend, Boolean(jump?.visible)) : null,
     changes, printings, watched: watched?.id || ''
   };

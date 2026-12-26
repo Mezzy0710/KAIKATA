@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { createExtensionHost, CART_PRESS_KEY, CART_PRESS_STALE_MS, PRESS_CART_MESSAGE } from "../src/host.mjs?v=20261227b1";
+import { createExtensionHost, CART_PRESS_KEY, CART_PRESS_STALE_MS, PRESS_CART_MESSAGE } from "../src/host.mjs?v=20261228a1";
 import { fakeDom } from "./helpers/page-dom.mjs";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");

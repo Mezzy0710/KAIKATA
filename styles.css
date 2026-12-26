@@ -1272,6 +1272,7 @@ body.surface-panel .pg-say.warn > .icon{color:var(--warning)}
 body.surface-panel .pg-say .btn{margin-top:6px}
 body.surface-panel .pg-jump{padding:9px 10px;border:1px solid var(--warning-line);border-radius:10px;background:var(--warning-soft)}
 body.surface-panel .pg-jump p + p{margin-top:4px}
+body.surface-panel .pg-jump a{color:var(--foreground);font-weight:500;text-underline-offset:3px}
 body.surface-panel .pg-jump .link-btn{min-height:24px;margin-left:-4px;color:var(--foreground)}
 body.surface-panel .pg-gauge{position:relative;height:8px;margin:22px 8px 6px;border-radius:9px;background:color-mix(in srgb,var(--c) 26%,var(--card))}
 body.surface-panel .pg-gauge i{position:absolute;top:-4px;width:16px;height:16px;margin-left:-8px;border:3px solid var(--card);border-radius:50%;background:var(--c)}
