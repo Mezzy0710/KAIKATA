@@ -1,8 +1,8 @@
 // The price of a card and the small price line: DOM only, the model comes from panel-price-model.mjs.
-import { heading3, alertBox, button, el, icon, panelMoney, select } from './panel-view.mjs?v=20261227d1';
-import { germanNodes } from './panel-german-offer.mjs?v=20261227d1';
+import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261228b1';
+import { germanNodes } from './panel-german-offer.mjs?v=20261228b1';
 import { PLAY_CREDIT } from './price-play.mjs';
-import { shortDay } from './panel-price-model.mjs?v=20261227d1';
+import { shortDay } from './panel-price-model.mjs?v=20261228b1';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HEIGHT = 140, RIGHT = 44, TOP = 12, BOTTOM = 22;
@@ -129,9 +129,9 @@ export function section(key, tone, glyph, question, ...content) {
 const body = (...content) => el('div', 'pg-body', ...content);
 
 const hidden = text => { const node = el('span', '', text); node.setAttribute('aria-hidden', 'true'); return node; };
-/** An amount with an arrow: up is dearer, down is cheaper. */
-export const move = ({ text, tone, said = '' }, className = '') => el('b', `${className} ${tone && `pg-${tone}`}`.trim(),
-  tone && icon(tone === 'up' ? 'dearer' : 'cheaper'), ...(said ? [el('span', 'sr-only', said), hidden(text)] : [text]));
+/** A change with its sign, the percent below it: green is up, red is down. */
+export const move = ({ text, share = '', tone, said = '' }, className = '') => el('b', `${className} ${tone && `pg-${tone}`}`.trim(),
+  said && el('span', 'sr-only', said), hidden(text), share && hidden(share));
 
 const TILES = [['price', 'blue', 'chart'], ['pay', 'teal', 'truck'], ['why', 'violet', 'trophy'], ['next', 'rose', 'calendar']];
 const tileRow = (tiles, act) => el('div', 'pg-tiles', ...TILES.map(([key, tone, glyph]) => {
@@ -171,6 +171,10 @@ function gauge(range) {
   return el('div', '', bar, el('div', 'pg-ends', end(range.low, 'lowest'), end(range.high, 'highest')), range.since && small(`Prices since ${range.since}.`));
 }
 
+/** What is known about a sudden move: the reason, its article, then (all) the figures. */
+export const jumpLines = ({ details, source }, all) => [el('p', '', details[0]),
+  source && el('p', '', 'Source: ', pageLink('', source.site, source.url), `, ${source.when}.`), ...(all ? details.slice(1) : []).map(text => el('p', '', text))];
+
 function priceSection(model, facts, { act, width, missing, whyOpen }) {
   const jump = model.jump;
   const why = jump && button('link-btn pg-why', whyOpen ? 'Less' : 'More', () => act('why'), 'jump-why');
@@ -183,7 +187,7 @@ function priceSection(model, facts, { act, width, missing, whyOpen }) {
     facts.range && gauge(facts.range),
     model.chart && chartNode(model.chart, width, 'chart'),
     missing && line('alert', 'warn', missing.text, retry(missing.action, () => act('history'), 'history-missing')),
-    jump && el('div', 'pg-jump', line('alert', 'warn', el('b', '', `${jump.text}. `), ...(whyOpen ? jump.details : jump.details.slice(0, 1)).map(text => el('p', '', text)), jump.details.length > 1 && why)),
+    jump && el('div', 'pg-jump', line('alert', 'warn', el('b', '', `${jump.text}. `), ...jumpLines(jump, whyOpen), jump.details.length > 1 && why)),
     model.changes.length > 0 && el('div', 'pg-changes', ...model.changes.map(one => el('div', '', small(one.label), move(one)))),
     model.swing && line(model.swing.glyph, model.swing.tone, model.swing.text),
     model.verdict && small('The past says nothing about tomorrow: in our test, prices marked low, normal or high all came close to a coin flip afterwards.')));

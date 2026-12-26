@@ -1,8 +1,8 @@
 // What the price screens show, on invented prices.
 import assert from 'node:assert/strict';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
-import { watchlistModel } from '../src/panel-watchlist.mjs?v=20261227d1';
-import { priceViewModel, watchChart, guideModel, withToday, metacardByName, printingIds, printingNames, watchFor } from '../src/panel-price-model.mjs?v=20261227d1';
+import { watchlistModel } from '../src/panel-watchlist.mjs?v=20261228b1';
+import { priceViewModel, watchChart, guideModel, withToday, metacardByName, printingIds, printingNames, watchFor } from '../src/panel-price-model.mjs?v=20261228b1';
 
 const DAY = 86400000;
 const days = Array.from({ length: 95 }, (_, i) => new Date(Date.parse('2026-09-22') + i * DAY).toISOString().slice(0, 10));
@@ -46,7 +46,7 @@ assert.equal(model.chart.own, null, 'no price of your own without a watch');
 assert.equal(model.label, 'High');
 assert.deepEqual(model.verdict, ['Higher than on most days', 'of the last 90.']);
 assert.deepEqual(model.changes.map(row => row.label), ['Week', 'Month', '3 months']);
-assert.deepEqual(model.changes[0], { label: 'Week', text: '€0.70', tone: 'up', said: '€0.70 more than a week ago' });
+assert.deepEqual(model.changes[0], { label: 'Week', text: '+€0.70', share: '+3.7%', tone: 'up', said: 'up €0.70, 3.7% since a week ago' });
 assert.match(model.swing.text, /^This week was normal\. In 4 of 5 weeks this price moves by €\d\.\d\d or less\.$/);
 // One printing.
 model = view({ scope: '2' });
@@ -72,7 +72,7 @@ sixty.days = sixty.days.slice(-60);
 for (const card of Object.values(sixty.cards)) for (const finish of Object.values(card)) for (const key of Object.keys(finish)) finish[key] = finish[key].slice(-60);
 const young = view({ scope: '1', history: sixty, status: status({ firstDay: sixty.days[0] }) });
 assert.deepEqual([young.label, young.swing.text], ['', '60 days of prices so far, 90 make it complete.']);
-assert.deepEqual(young.changes.map(row => row.text), ['€0.70', '€3.00', 'unknown']);
+assert.deepEqual(young.changes.map(row => row.text), ['+€0.70', '+€3.00', 'unknown']);
 
 // The cheapest printing is new in the data: the line shows the others, without a label or older prices.
 const fresh = view({ history: historyOf(undefined, cards => { cards[1].normal.trend = days.map(() => null); }) });
@@ -144,7 +144,7 @@ assert.equal(watchFor([{ ...watch, printing: { metacardId: '500' } }], ['1', '2'
   const listed = guideModel({ guide: withCollector, entries: [collector], history: past }).watched[0];
   const seen = at({ scope: '23', opened: '23' });
   assert.deepEqual([row.trend, listed.price, seen.price], ['€6.00', '€6.00', '€6.00']);
-  assert.deepEqual([listed.change, seen.scope, seen.offers, seen.watched, seen.foil, seen.chart.values.at(-1), seen.chart.own], ['+€1.00', '23', 'offers from €5.00', 'w', true, 6, 25]);
+  assert.deepEqual([listed.change.text, seen.scope, seen.offers, seen.watched, seen.foil, seen.chart.values.at(-1), seen.chart.own], ['+€1.00', '23', 'offers from €5.00', 'w', true, 6, 25]);
   assert.equal(watchChart(withCollector, collector, past).values.at(-1), 6);
   assert.deepEqual(seen.options.map(([id]) => id), ['any', '21', '22', '23']);
   assert.match(seen.options[3][1], /Collectors' Edition/);
@@ -172,12 +172,12 @@ assert.equal(watchChart(guide, watch, null), null);
 // The Price Guide: watched cards, then the last cart without them, and the search.
 const lists = guideModel({ guide, entries: [watch], cartNames: ['Plain Card', 'Invented Cavern', 'Plain Card', 'Unknown'], history: historyOf() });
 assert.deepEqual(lists.watched.map(row => [row.name, row.price, row.scope]), [['Invented Cavern', '€30.10', '2']]);
-assert.match(lists.watched[0].change, /€|same/);
+assert.match(lists.watched[0].change.text, /€|same/);
 assert.deepEqual([lists.watched[0].place, lists.watched[0].line.length, lists.watched[0].line.at(-1)], ['Normal over 90 days', 31, 30.1]);
 assert.deepEqual(lists.moves, [], 'no jumps loaded');
 assert.deepEqual(lists.cart.map(row => row.name), ['Plain Card']);
 assert.equal(guideModel({ guide, query: 'plain' }).results[0].name, 'Plain Card');
-assert.equal(guideModel({ guide, entries: [watch] }).watched[0].change, '', 'no change without a history');
+assert.equal(guideModel({ guide, entries: [watch] }).watched[0].change, null, 'no change without a history');
 assert.equal(guideModel({ guide: null }).names, false);
 assert.equal(metacardByName(guide, 'invented cavern (V.3)'), '500');
 assert.deepEqual([...printingNames(guide, '500').values()], ['Set unknown, print 1', 'Set unknown, print 2', 'Set unknown, print 3', 'Set unknown, print 4']);
@@ -199,7 +199,9 @@ assert.ok(performance.now() - started < 300, `100 printings took ${performance.n
   const jumped = historyOf([1, 9], cards => { cards[1].normal.trend = days.map((_, i) => (i < 88 ? 10 : 19.4)); });
   const model = jumps => guideModel({ guide, history: { ...jumped, jumps: { rulesSince: '', jumps } } }).moves;
   const [move, ...none] = model([jump(500, 4, [{ kind: 'unbanned', format: 'commander', day: days.at(-9) }]), jump(501, 2), jump(77777, 1)]);
-  assert.deepEqual([move.name, move.place, move.change, move.tone, move.price], ['Invented Cavern', 'Unbanned in Commander', '+€9.40', 'up', '€19.40']);
+  assert.deepEqual([move.name, move.place, move.change, move.price], ['Invented Cavern', 'Unbanned in Commander', { text: '+€9.40', share: '+94%', tone: 'up', said: 'up €9.40, 94%' }, '€19.40']);
+  assert.match(move.details.join(' '), /^Likely reason: it was unbanned in Commander.*From €10\.00 to €19\.40/);
+  assert.deepEqual([move.source, move.productId], [null, '1']);
   assert.deepEqual(none, [], 'a move the price does not show, and an unknown card, are left out');
   assert.match(model([jump(500, 4)])[0].place, /^No known reason, \d+ Dec$/);
   assert.deepEqual(model([jump(500, 20)]), [], 'older than two weeks');

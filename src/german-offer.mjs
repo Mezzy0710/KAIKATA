@@ -1,10 +1,10 @@
 // The lowest offer from Germany for the card on the Price Guide's screen, from one page of Cardmarket that the
 // user asked for. Pure. It is only called the lowest when the page proves it: Cardmarket shows the cheapest
 // offers first, so a page of German offers, or a page without any filter, cannot hide a cheaper German one.
-import { delivered, targetFor, wantedOffer } from './watch-check.mjs?v=20261227d1';
-import { freshReadings } from './card-offers.mjs?v=20261227d1';
-import { conditionRank } from './offer-check.mjs?v=20261227d1';
-import { roundMoney } from './format.mjs?v=20261227d1';
+import { delivered, targetFor, wantedOffer } from './watch-check.mjs?v=20261228b1';
+import { freshReadings } from './card-offers.mjs?v=20261228b1';
+import { conditionRank } from './offer-check.mjs?v=20261228b1';
+import { roundMoney } from './format.mjs?v=20261228b1';
 
 export const GERMANY = 'Germany';
 
