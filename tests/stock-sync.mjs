@@ -358,7 +358,7 @@ assert.equal(validated.rejected, 3);
 {
   const manifest = JSON.parse(await readFile(new URL("../extension/manifest.json", import.meta.url), "utf8"));
   const allPages = manifest.content_scripts[0];
-  assert.ok(allPages.matches.every(pattern => /\/\*\/Magic\/\*/.test(pattern)));
+  assert.ok(allPages.matches.every(pattern => /\/\*\/Magic(\/\*|\?\*)?$/.test(pattern)));
   assert.ok(!allPages.exclude_matches.some(pattern => /ShoppingCart\*/.test(pattern) && !/ShoppingCart\/Checkout/.test(pattern)), "stock sync stays available on the cart page");
   assert.ok(allPages.exclude_matches.some(pattern => /ShoppingCart\/Checkout\*/.test(pattern)));
   assert.ok(allPages.exclude_matches.some(pattern => /Checkout\*/.test(pattern)));

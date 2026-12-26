@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { state, suite } from "./helpers/december.mjs";
 import { cavernPage, order, readPages } from "./helpers/card-pages.mjs";
-import { host as appHost } from "../src/host.mjs?v=20261227b1";
-import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261227b1";
-import { cardStepModel, createCardStep, drawCardStep } from "../src/panel-step-cards.mjs?v=20261227b1";
+import { host as appHost } from "../src/host.mjs?v=20261227c2";
+import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261227c2";
+import { cardStepModel, createCardStep, drawCardStep } from "../src/panel-step-cards.mjs?v=20261227c2";
 
 const { Node } = fakeDocument();
 appHost.surface = "panel";
@@ -50,7 +50,8 @@ await test("afterwards every card says what its page showed, and no more than th
   const alerts = (options) => model({ run: ended(options) }).alerts.map(({ tone, strong, text: words }) => `${tone} ${strong} ${words}`);
   assert.match(alerts({ reason: "Cardmarket asked to slow down (HTTP 429) at X." })[0], /^warning Reading stopped early\..*429.*every card page read so far/);
   assert.match(alerts({ cancelled: true, reason: "Stopped by you." })[0], /^info You stopped\./);
-  assert.match(alerts({ ignored: true })[0], /^warning Cardmarket did not use the filter\./);
+  assert.match(alerts({ ignored: [{ cardName: "Hardened Scales", page: "version" }] })[0], /^warning Cardmarket did not use the filter on the page of this one printing: Hardened Scales\./);
+  assert.match(alerts({ ignored: [{ cardName: "Hardened Scales", page: "version", silent: true }] })[0], /^warning The page of this one printing did not say which filter it used: Hardened Scales\./);
 });
 
 await test("the screen: text stays text, one button, a progress bar while it runs", () => {
@@ -137,7 +138,7 @@ await test("a stop, a refusal or a page without the filter: what was read counts
   const ignored = controller();
   await ignored.step.init();
   await ignored.step.run("check-cards");
-  assert.match(ignored.step.model().alerts[0].strong, /did not use the filter/);
+  assert.match(ignored.step.model().alerts[0].strong, /did not use the filter on the page: \w/);
 });
 
 await test("Stop, another cart in between, and a run that an earlier panel started", async () => {

@@ -1089,6 +1089,10 @@ body.surface-panel .p-reading .progress{margin-top:8px}
 body.surface-panel .p-reading .progress > span{transition:width .25s}
 body.surface-panel .p-reading .p-stack{gap:8px}
 body.surface-panel .p-reading .p-stack > .p-status + .p-hint{margin:-10px 0 0 24px}
+body.surface-panel .p-reading .p-stack > .p-status + .p-status{margin-top:-10px}
+body.surface-panel .p-stays{margin-left:24px}
+body.surface-panel .p-stays ul{margin:4px 0 0;padding-left:16px}
+body.surface-panel .p-stays b{color:var(--foreground);font-weight:500}
 body.surface-panel .p-check-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body.surface-panel .p-check-count{flex:none;color:var(--muted-foreground)}
 body.surface-panel .p-status .link-btn{flex:none;color:var(--foreground)}

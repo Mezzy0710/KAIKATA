@@ -2,15 +2,15 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { __testing } from "../src/app.mjs?v=20261227b1";
-import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261227b1";
-import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261227b1";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261227b1";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261227b1";
-import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261227b1";
-import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261227b1";
-import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261227b1";
-import { cartTotalNow } from "../src/seller-cost.mjs?v=20261227b1";
+import { __testing } from "../src/app.mjs?v=20261227c2";
+import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261227c2";
+import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261227c2";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261227c2";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261227c2";
+import { wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261227c2";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261227c2";
+import { reduceStockRun, stockStepModel } from "../src/panel-step-stock.mjs?v=20261227c2";
+import { cartTotalNow } from "../src/seller-cost.mjs?v=20261227c2";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const { state, buildOfferGroups, optimizeCart, makeVariantKey, normalizeOfferKey } = __testing;
@@ -158,7 +158,7 @@ for (const [parsed, label] of [[cart, "your cart now"], [wizard, "your Wizard re
   const stopped = reduceStockRun(run, { type: "finish", result: { cancelled: true } });
   const five = checkOf(parsed, { run: stopped, captures: names.slice(0, 5).map(fresh) });
   const model = planOf(parsed, plan(parsed), { check: five });
-  assert.deepEqual([model.mode, model.primary.action, model.check.status.text, model.check.status.action.label], ["plan", "confirm", "5 of 10 sellers fully read", "Read the other 5"]);
+  assert.deepEqual([model.mode, model.primary.action, model.check.status.text.replace("Wizard result", "cart"), model.check.status.action.label], ["plan", "confirm", "5 of 10 sellers of your cart fully read", "Read the other 5"]);
   assert.equal(model.sellers.buy.find((seller) => seller.name === names[7]).warning, "Not read: you stopped the check.");
   assert.equal(rowSum(model), cents(model.total));
   // Cardmarket slowed the check down: partly read and unread sellers say so in their row.
@@ -241,7 +241,7 @@ assert.match(drawn(drawPlanStep, planOf(wizard, { ...plan(wizard), unshownCopies
   const result = plan(cart, { captures: [cheap] });
   const check = checkOf(cart, { captures: [read("Seller02")], planNames: new Set(["seller02"]) });
   const root = drawn(drawPlanStep, planOf(cart, result, { check }));
-  assert.match(root.text, /^€\d+\.\d\d€\d+\.\d\d savedestimate9shipments,1 fewer.*1 of 10 sellers fully read.*Read the other 9.*Your 9 shipments\+1.*−1.*shippingtotal.*shipping €\d+\.\d\d€\d+\.\d\dIn your plan.*New.*Other offers.*Does not lower the total.*Leaving your cart.*Not in your plan.*What the total includesCards.*Adjust quantities/);
+  assert.match(root.text, /^€\d+\.\d\d€\d+\.\d\d savedestimate9shipments,1 fewer.*1 of 10 sellers of your cart fully read.*Read the other 9.*Your 9 shipments\+1.*−1.*shippingtotal.*shipping €\d+\.\d\d€\d+\.\d\dIn your plan.*New.*Other offers.*Does not lower the total.*Leaving your cart.*Not in your plan.*What the total includesCards.*Adjust quantities/);
   assert.ok(root.querySelectorAll("details").every((node) => node.open === false), "every seller and fold is closed at first");
   assert.doesNotMatch(root.text, /null|undefined|NaN|Seller\d+[+−]0/);
   await click(root, "Adjust quantities"); assert.equal(calls.pop()[0], "adjust");

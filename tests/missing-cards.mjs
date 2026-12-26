@@ -2,12 +2,12 @@
 // filled from the loaded offers. The saving still counts only the cards that were there before.
 import assert from "node:assert/strict";
 import { state, cartResult, wizardResult, wizardData, listData, capture, withStock, plain, round, suite, LIST } from "./helpers/december.mjs";
-import { applyWantsCapture, currentPlanChoices, finishPlan, setPlanHold } from "../src/candidates-flow.mjs?v=20261227b1";
-import { adaptSelectedWants, NOT_IN_RESULT, OTHER_PRINTING } from "../src/offer-demand-adapter.mjs?v=20261227b1";
-import { dropFromPlan, missingCards } from "../src/missing-cards.mjs?v=20261227b1";
-import { listsStepModel } from "../src/panel-step-lists.mjs?v=20261227b1";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261227b1";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261227b1";
+import { applyWantsCapture, currentPlanChoices, finishPlan, setPlanHold } from "../src/candidates-flow.mjs?v=20261227c2";
+import { adaptSelectedWants, NOT_IN_RESULT, OTHER_PRINTING } from "../src/offer-demand-adapter.mjs?v=20261227c2";
+import { dropFromPlan, missingCards } from "../src/missing-cards.mjs?v=20261227c2";
+import { listsStepModel } from "../src/panel-step-lists.mjs?v=20261227c2";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261227c2";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261227c2";
 
 const { test, finish } = suite("missing-cards");
 const GONE = ["Trouble in Pairs", "Phyrexian Tower"];

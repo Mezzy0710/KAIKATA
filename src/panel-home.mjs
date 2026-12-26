@@ -1,11 +1,11 @@
 import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
-import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261227b1';
+import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261227c2';
 import { createdAtMs } from './price-files.mjs';
-import { freshReadings } from './card-offers.mjs?v=20261227b1';
-import { checkedHit, DEFAULT_HOME, HOME_COUNTRIES, HOME_KEY, WATCH_PAGES_KEY } from './watch-check.mjs?v=20261227b1';
-import { svgIcon } from './panel-icons.mjs?v=20261227b1';
-import { isCardmarketUrl } from './page-type.mjs?v=20261227b1';
+import { freshReadings } from './card-offers.mjs?v=20261227c2';
+import { checkedHit, DEFAULT_HOME, HOME_COUNTRIES, HOME_KEY, WATCH_PAGES_KEY } from './watch-check.mjs?v=20261227c2';
+import { svgIcon } from './panel-icons.mjs?v=20261227c2';
+import { isCardmarketUrl } from './page-type.mjs?v=20261227c2';
 
 export function suggestedTile(page) {
   const type = typeof page === 'string' ? page : page?.type;

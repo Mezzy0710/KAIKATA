@@ -44,19 +44,19 @@
 
   function validatedOffers(offers, target) {
     const accepted = [];
-    let rejected = 0;
+    const notes = [];
     for (const offer of Array.isArray(offers) ? offers : []) {
       const idArticle = String(offer?.idArticle || "");
       const valid = sellerKey(offer?.sellerName) === sellerKey(target.sellerName)
         && String(offer?.wantsListId || "") === target.wantsListId
         && globalThis.CartforgeStockCapture.isReadableOffer(offer);
       if (!valid) {
-        rejected += 1;
+        notes.push(globalThis.CartforgeStockCapture.unreadNote(offer));
         continue;
       }
       accepted.push({ ...offer, idArticle, sellerName: target.sellerName, wantsListId: target.wantsListId });
     }
-    return { offers: accepted, rejected };
+    return { offers: accepted, rejected: notes.length, notes };
   }
 
   function isRateOrAccessStop(reason) {
@@ -158,6 +158,7 @@
         ...result,
         offers: validation.offers,
         rejectedOffers: validation.rejected,
+        rejectedNotes: validation.notes,
         stoppedReason: result.stoppedReason || (noValidatedRows ? "No parsed offer passed validation." : null),
         complete: !result.stoppedReason && !noValidatedRows && validation.offers.length >= (result.meta?.hits ?? Infinity)
       };
