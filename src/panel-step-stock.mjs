@@ -1,13 +1,13 @@
 // The seller check of the Plan screen: which sellers were read, for this cart or Wizard result, and
 // the run itself. Pure model + its status line + run control. What the stock does to the plan is
 // panel-step-plan.mjs. Requests stay in the content script (extension/stock-sync-content.js).
-import { normalizeSellerName } from './candidates.mjs?v=20261225p1';
-import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261225p1';
-import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261225p1';
-import { CAPTURES_KEY, captureAge } from './page-captures.mjs?v=20261225p1';
-import { svgIcon } from './panel-icons.mjs?v=20261227a1';
+import { normalizeSellerName } from './candidates.mjs?v=20261227b1';
+import { buildSellerStockPlan, deriveSellerStockSource, reusableCapture, SELLER_STOCK_CAPTURE_TTL_MS } from './seller-stock-sync.mjs?v=20261227b1';
+import { SELLER_STOCK_SYNC_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261227b1';
+import { CAPTURES_KEY, captureAge } from './page-captures.mjs?v=20261227b1';
+import { svgIcon } from './panel-icons.mjs?v=20261227b1';
 import { announce } from './panel-a11y.mjs';
-import { alertBox, button, cardmarketUrl, count, el, icon, mountView, pageLink } from './panel-view.mjs?v=20261225p1';
+import { button, cardmarketUrl, count, el, icon, mountView, linkedAlert, pageLink, refusedLink } from './panel-view.mjs?v=20261227b1';
 
 const nameKey = normalizeSellerName;
 const LOCK_POLL_MS = 10_000;
@@ -63,7 +63,7 @@ function finishRun(run, result) {
   for (const name of result.rejectedTargets || []) outcomes[nameKey(name)] = { saved: false, reason: 'KAIKATA could not build a safe address for this seller.' };
   return {
     ...run, active: false, cancelling: false, current: null, outcomes,
-    ended: { cancelled, reason: String(result.stoppedReason || ''), error: String(result.error || ''), started: run.reached || !result.error }
+    ended: { cancelled, reason: String(result.stoppedReason || ''), error: String(result.error || ''), refused: result.refused || null, started: run.reached || !result.error }
   };
 }
 
@@ -177,9 +177,9 @@ export function stockStepModel({
   const alerts = [];
   if (storageError) alerts.push({ tone: 'danger', strong: '', text: storageError });
   if (notice) alerts.push({ tone: 'danger', strong: '', text: notice });
-  if (ended?.error) alerts.push({ tone: 'danger', strong: '', text: ended.error });
+  if (ended?.error) alerts.push({ tone: 'danger', strong: '', text: ended.error, link: refusedLink(ended.refused) });
   else if (ended?.cancelled) alerts.push({ tone: 'info', strong: 'You stopped the check.', text: 'The plan uses everything read so far.' });
-  else if (ended?.reason) alerts.push({ tone: 'warning', strong: 'The check stopped early.', text: `${ended.reason} The plan uses everything read so far.` });
+  else if (ended?.reason) alerts.push({ tone: 'warning', strong: 'The check stopped early.', text: `${ended.reason} The plan uses everything read so far.`, link: refusedLink(ended.refused) });
   if (manual?.message) alerts.push({ tone: 'info', strong: '', text: manual.message });
 
   const hints = [];
@@ -257,7 +257,7 @@ export function drawStockStatus(root, model, run) {
         status.action && act(status.action, 'link-btn p-end')),
       status?.note && el('p', 'p-hint', status.note),
       ...alerts.map(alert => {
-        const node = alertBox(alert.tone, alert.strong, alert.text);
+        const node = linkedAlert(alert);
         if (alert.tone !== 'danger') { delete node.dataset.say; node.setAttribute('role', 'note'); } // the live region speaks; only errors interrupt
         return node;
       }),

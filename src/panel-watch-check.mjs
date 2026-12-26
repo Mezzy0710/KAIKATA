@@ -1,14 +1,14 @@
 // "Check in Germany" on the Watchlist: the one press that reads the pages of the cards whose price was hit, and
 // what each copy costs delivered. Pure models + DOM + run control. What the pages prove, and which page comes
 // next: watch-check.mjs. The requests: extension/cartforge-card-sync.js.
-import { HOME_COUNTRIES, HOME_KEY, WATCH_PAGES_KEY, countryPage, nextPage } from './watch-check.mjs?v=20261225p1';
-import { freshReadings } from './card-offers.mjs?v=20261225p1';
-import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261225p1';
-import { isCardmarketUrl } from './page-type.mjs?v=20261225p1';
-import { minutes } from './panel-step-stock.mjs?v=20261225p1';
+import { HOME_COUNTRIES, HOME_KEY, WATCH_PAGES_KEY, countryPage, nextPage } from './watch-check.mjs?v=20261227b1';
+import { freshReadings } from './card-offers.mjs?v=20261227b1';
+import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261227b1';
+import { isCardmarketUrl } from './page-type.mjs?v=20261227b1';
+import { minutes } from './panel-step-stock.mjs?v=20261227b1';
 import { announce } from './panel-a11y.mjs';
-import { flag } from './panel-icons.mjs?v=20261227a1';
-import { alertBox, button, count, el, pageLink, panelMoney, readingStatus, select } from './panel-view.mjs?v=20261225p1';
+import { flag } from './panel-icons.mjs?v=20261227b1';
+import { button, count, el, linkedAlert, pageLink, panelMoney, readingStatus, refusedLink, select } from './panel-view.mjs?v=20261227b1';
 
 const PAGE_BUDGET = 100; // for one press
 const MAX_ROUNDS = 3; // pages per card, see watch-check.mjs
@@ -41,9 +41,9 @@ export function checkBoxModel({ hits, pending, home, run = null }) {
   }
   const ended = run?.ended, alerts = [];
   if (!hits.length && !ended?.error) return null;
-  if (ended?.error) alerts.push({ tone: 'danger', strong: '', text: ended.error });
+  if (ended?.error) alerts.push({ tone: 'danger', strong: '', text: ended.error, link: refusedLink(ended.refused) });
   else if (ended?.cancelled) alerts.push({ tone: 'info', strong: 'You stopped.', text: 'Every page read so far counts.' });
-  else if (ended?.reason) alerts.push({ tone: 'warning', strong: 'Reading stopped early.', text: `${ended.reason} Every page read so far counts.` });
+  else if (ended?.reason) alerts.push({ tone: 'warning', strong: 'Reading stopped early.', text: `${ended.reason} Every page read so far counts.`, link: refusedLink(ended.refused) });
   if (ended?.failed.length) alerts.push({ tone: 'warning', strong: '', text: `Not checked: ${ended.failed.map(({ name, why }) => `${name} (${why})`).join(', ')}.` });
   const having = verdict => hits.filter(({ check }) => check?.verdict === verdict).length, worth = having('worth'), open = having('open'), all = hits.length, asked = pending.length;
   const answer = all === 1 ? (open ? 'Cardmarket did not show enough offers to tell whether your price hit is worth it delivered.' : `Your price hit is ${worth ? '' : 'not '}worth it delivered.`)
@@ -61,7 +61,7 @@ export function checkBoxNodes(model, act) {
   if (model.running) return readingStatus(model.status, 'Card pages read', () => act('cancel-check'), 'cancel-check');
   const check = button('btn btn-sm btn-outline', model.button, () => act('check-hits'), 'check-hits');
   const country = select(HOME_COUNTRIES.map(name => [name, name]), model.home, value => act('home', value), { key: 'home-country' });
-  return [...model.alerts.map(({ tone, strong, text }) => alertBox(tone, strong, text)),
+  return [...model.alerts.map(linkedAlert),
     el('div', 'p-option', el('span', '', el('h3', 'p-title', 'Price hits delivered'), model.text && el('span', 'p-hint', model.text)), check,
       el('label', 'w-home', el('span', 'p-hint', 'Compare with offers from'), country))];
 }
@@ -119,7 +119,7 @@ export function createWatchCheck({
         catch { answer = lost(); }
         left -= answer.pagesFetched || 0; readAny += answer.read || 0;
         for (const { key, cardName, state } of answer.cards || []) if (FAILED[state]) { dead.add(key); ended.failed.push({ name: cardName, why: FAILED[state] }); }
-        Object.assign(ended, { cancelled: answer.cancelled === true, reason: answer.stoppedReason || '', error: answer.error || '' });
+        Object.assign(ended, { cancelled: answer.cancelled === true, reason: answer.stoppedReason || '', error: answer.error || '', refused: answer.refused || null });
         if (ended.cancelled || ended.reason || ended.error) break;
       }
       await refresh();

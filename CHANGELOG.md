@@ -15,6 +15,23 @@ A new Price Guide.
 - New: opening a card asks Scryfall for its picture, Commander rank, printings and announced versions. Scryfall then sees which card it is. The answer is kept for a week. The switch "Card pictures and facts" under "Pictures and daily prices" turns it off; then only a press asks. This replaces the button "Check for new versions".
 - The tournament figures come with the daily price files, the same file for everyone.
 
+## 3.11.0
+
+Choose the printings, clearer buttons.
+
+- A watch on "Any printing" has a checkbox for every printing. An unticked one never counts: not for the price hit, its notification, "Check in Germany", the line in the row or the price shock emails. Printings that come out later count.
+- If you use price shock emails, send your list again after you untick a printing. Your price archive needs the matching change to read it; an older one ignores the unticked printings.
+- "Watch with KAIKATA" on Cardmarket's pages is orange with white, with KAIKATA as the wordmark.
+- "Add ×1" on a seller's page is a small outlined button at the right of the card, next to the price.
+
+## 3.10.1
+
+Fixes from the live test of 3.10.0.
+
+- The saving counts only cards you still want. Cards you set to 0, fewer copies of a card, and cards the wants list gives up leave the plan and the price it is compared with, together with the shipments only they needed. Before, their price was shown as saved. A line under the total says so. The same holds for a cart with a card at several sellers of which you want one: the cheapest of them is what the plan is compared with.
+- When Cardmarket refuses a page (HTTP 403), KAIKATA says whether it was a security check or a block, with a link to the page. It sends nothing more until a Cardmarket page opened normally in a tab. If it is refused again after that, it waits an hour. It never tries to get past a check.
+- "Look for cheaper copies" no longer says "No cheaper plan with what was found" when no page could be read.
+
 ## 3.10.0
 
 Price hits with their delivery.

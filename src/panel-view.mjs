@@ -1,5 +1,5 @@
 // Shared DOM helpers of the panel views. Text goes in through textContent only.
-import { flag, svgIcon } from './panel-icons.mjs?v=20261227a1';
+import { flag, svgIcon } from './panel-icons.mjs?v=20261227b1';
 import { announce, announceNew, focusHeading, focusLost, keepFocus, wordsIn } from './panel-a11y.mjs';
 
 export function el(tag, className = '', ...children) {
@@ -35,6 +35,20 @@ export function alertBox(tone, strong, text) {
     el('span', '', strong ? el('strong', '', strong) : '', strong && text ? ' ' : '', text || ''));
   node.dataset.say = [strong, text].filter(Boolean).join(' ');
   if (tone === 'danger') node.dataset.urgent = 'true';
+  return node;
+}
+
+// The page Cardmarket refused (cartforge-access.js), as a link the user can open. Null for any other address.
+export function refusedLink(refused) {
+  try {
+    const url = new URL(refused?.url || '');
+    return url.protocol === 'https:' && /(^|\.)cardmarket\.com$/i.test(url.hostname) ? { label: 'Open the page ↗', href: url.href } : null;
+  } catch { return null; }
+}
+// An alert with a link of its own below its words.
+export function linkedAlert({ tone, strong, text, link = null }) {
+  const node = alertBox(tone, strong, text);
+  if (link) node.lastElementChild.append(el('br'), pageLink('w-link', link.label, link.href));
   return node;
 }
 

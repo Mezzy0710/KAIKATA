@@ -35,7 +35,7 @@ function cardPage(url, { name, from, obeys = true, article }) {
     const errors = [], asked = [], mode = { obeys: true, status: 200 };
     context.on('page', one => one.on('pageerror', error => errors.push(error.message)));
     await context.route(/^https?:/, route => {
-      const url = new URL(route.request().url()), html = (body, status = 200) => route.fulfill({ status, contentType: 'text/html; charset=utf-8', body });
+      const url = new URL(route.request().url()), html = (body, status = 200) => route.fulfill({ status, contentType: 'text/html; charset=utf-8', headers: status === 403 ? { 'cf-mitigated': 'challenge' } : {}, body });
       if (url.href === LIST) return html(wantsHtml);
       if (url.href === WIZARD) return html(wizardHtml);
       if (!['fetch', 'xhr'].includes(route.request().resourceType())) return route.abort();
@@ -113,7 +113,7 @@ function cardPage(url, { name, from, obeys = true, article }) {
     console.log('✓ the same plan after a reload, without a request');
 
     // A day later the filter is ignored for versions, then Cardmarket asks to slow down.
-    for (const change of [{ obeys: false, status: 200 }, { obeys: true, status: 429 }]) {
+    for (const change of [{ obeys: false, status: 200 }, { obeys: true, status: 429 }, { obeys: true, status: 403 }]) {
       Object.assign(mode, change); asked.length = 0;
       await worker.evaluate(async () => { await chrome.storage.local.remove('kaikataCardPagesV1'); });
       await panel.reload();
@@ -125,13 +125,21 @@ function cardPage(url, { name, from, obeys = true, article }) {
       if (change.status === 429) {
         assert.match(alert, /Reading stopped early.*slow down/);
         assert.equal(asked.length, 1, 'no request after the first refusal');
+      } else if (change.status === 403) {
+        assert.match(alert, /Reading stopped early\. Cardmarket asked for a security check \(HTTP 403\)\. Open the page.*Open the page/);
+        assert.match(await cards.locator('.alert a').getAttribute('href'), /^https:\/\/www\.cardmarket\.com\/en\/Magic\//);
+        assert.doesNotMatch(await words(cards), /No cheaper plan|Not read/, 'nothing was read, so there is no result');
+        await shots(panel, 'cards-6-refused');
+        await cards.getByRole('button', { name: /^Check/ }).click();
+        await cards.locator('.alert-danger').waitFor();
+        assert.equal(asked.length, 1, 'pressed again at once: no second request');
       } else {
         assert.match(alert, /did not use the filter/);
         assert.equal(asked.filter(({ path: at }) => /Swamp/.test(at)).length, 1, 'no more pages of the kind that ignores it');
         await shots(panel, 'cards-5-filter');
       }
     }
-    console.log('✓ an ignored filter and a refusal are said, and end what they have to');
+    console.log('✓ an ignored filter, a security check and a refusal are said, and end what they have to');
     assert.deepEqual(errors, []);
     console.log('✓ no page errors');
   } finally {

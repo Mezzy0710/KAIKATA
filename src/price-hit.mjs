@@ -27,9 +27,9 @@ export function playable(guide, metacardId) {
 // of all printings the one with the lowest offer (productId says which). An offer above twice its
 // trend means the trend is stale: such a printing is only taken when no other has an offer.
 // The Watchlist row, the price view and the price alerts all choose through this.
-export function guidePrices(guide, { productId, metacardId } = {}, foil = false) {
+export function guidePrices(guide, { productId, metacardId, excluded = [] } = {}, foil = false) {
   const lookup = lookupFor(guide);
-  const ids = productId ? [productId] : metacardId && lookup ? playable(guide, metacardId).map(product => product.idProduct) : [];
+  const ids = productId ? [productId] : metacardId && lookup ? playable(guide, metacardId).map(product => product.idProduct).filter(id => !excluded.includes(String(id))) : [];
   const rows = lookup ? ids.map(idProduct => ({ idProduct, low: lookup.lowFor({ idProduct, foil }), trend: lookup.trendFor({ idProduct, foil }) })) : [];
   const plausible = rows.filter(row => row.low === null || row.trend === null || row.low <= MAX_LOW_TO_TREND * row.trend);
   const cheapest = (list, key) => list.filter(row => row[key] !== null).sort((a, b) => a[key] - b[key])[0];

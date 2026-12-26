@@ -53,7 +53,7 @@ The extension does not send data to a server. The side panel asks the open cart 
 
 ## Seller walk additions (2.3.0)
 
-On a seller's wants-filtered offers page, the extension marks planned articles `ADD ×N`.
+On a seller's wants-filtered offers page, the extension marks planned articles `Add ×N`.
 Click a mark to select its remaining copies, then use Cardmarket's own add button. After
 the targeted stock falls and the cart indicator rises, the mark shows `In cart ×N`; the
 side panel's Seller walk receives the count through local extension storage. The floating

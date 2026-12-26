@@ -41,6 +41,7 @@ try {
     "app/src/panel-captures.mjs",
     "cartforge-stock-capture.js",
     "cartforge-stock-sync.js",
+    "cartforge-access.js",
     "stock-capture-content.js",
     "stock-sync-content.js",
     "app/src/seller-stock-sync.mjs",

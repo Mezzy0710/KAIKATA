@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { state, suite } from "./helpers/december.mjs";
 import { cavernPage, order, readPages } from "./helpers/card-pages.mjs";
-import { host as appHost } from "../src/host.mjs?v=20261225p1";
-import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261225p1";
-import { cardStepModel, createCardStep, drawCardStep } from "../src/panel-step-cards.mjs?v=20261225p1";
+import { host as appHost } from "../src/host.mjs?v=20261227b1";
+import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261227b1";
+import { cardStepModel, createCardStep, drawCardStep } from "../src/panel-step-cards.mjs?v=20261227b1";
 
 const { Node } = fakeDocument();
 appHost.surface = "panel";
@@ -120,6 +120,7 @@ await test("a stop, a refusal or a page without the filter: what was read counts
   await slow.step.run("check-cards");
   assert.deepEqual([slow.sent.length, state.cardPages.length], [1, 0]);
   assert.match(slow.step.model().alerts[0].text, /slow down/);
+  assert.equal(slow.step.model().result, null, "no page was read, so there is nothing to say about cheaper plans");
   assert.equal(slow.step.model().action.label, "Check 1 card", "it can be tried again");
 
   const gone = controller({ run: async () => ({ ok: false, code: "no-script" }) });
