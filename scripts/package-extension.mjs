@@ -9,6 +9,8 @@
 // <out> defaults to dist/. The app has no build step; only its page is changed: the repo's
 // index.html becomes app/panel.html (the side panel page), with local Geist (extension pages
 // allow no remote CSS), ../cartforge-wants-flow.js for src/host.mjs and a surface marker.
+// _private/price-archive.txt (one line, "owner/name") goes into app/price-archive.json, so the
+// owner's build never asks for it. Leave the file out for a build meant for others.
 // Node built-ins + the system `zip` CLI only.
 import { spawnSync } from "node:child_process";
 import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
@@ -102,6 +104,10 @@ export async function packageExtension({ root = DEFAULT_ROOT, outDir = path.join
   }
   const page = transformPanelHtml(transformIndexHtml(await readFile(path.join(root, "index.html"), "utf8")));
   await writeFile(path.join(appDir, "panel.html"), page);
+
+  // The owner's price archive on GitHub ("owner/name"), if this checkout knows it. Never committed.
+  const archive = await readFile(path.join(root, "_private", "price-archive.txt"), "utf8").catch(() => "");
+  await writeFile(path.join(appDir, "price-archive.json"), `${JSON.stringify({ repo: archive.trim() })}\n`);
 
   const files = (await listFiles(buildDir)).map((file) => file.split(path.sep).join("/")).sort();
   const result = { version, buildDir, files, zipPath: null, zipBytes: 0 };
