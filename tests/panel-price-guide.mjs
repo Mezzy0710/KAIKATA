@@ -8,6 +8,7 @@ import { WATCHLIST_KEY } from '../src/watchlist.mjs';
 
 const { Node } = fakeDocument();
 const today = '2026-12-25';
+Date.now = () => Date.parse(`${today}T12:00:00Z`); // the prices below are "from today" on this day only
 const guide = compactPriceGuide({
   savedAt: Date.parse(today),
   priceGuide: { createdAt: `${today}T02:00:00+0100`, priceGuides: [{ idProduct: 1, trend: 20, low: 15.5 }, { idProduct: 2, trend: 30, low: 25 }] },
