@@ -7,7 +7,7 @@ import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261230a1'
 import { createBuyCheck } from './panel-plan-buy.mjs?v=20261230a1';
 import { createCardStep } from './panel-step-cards.mjs?v=20261230a1';
 import { createPlanSearch } from './panel-plan-search.mjs?v=20261230a1';
-import { restoreOpened } from './panel-box.mjs?v=20261230a1';
+import { isOpened, restoreOpened, setOpened } from './panel-box.mjs?v=20261230a1';
 import { MORE_CARDS } from './panel-step-lists.mjs?v=20261230a1';
 import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261230a1';
 import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261230a1';
@@ -135,6 +135,10 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     'show-again': () => show(offers.current?.index),
     'plan-without': () => controls.planWithout(offers.current.index, offers.current.state === 'sold' ? 'sold' : 'changed'),
     // The cart page, not the checkout: that step is the user's.
+    // The card stays out of the plan, what is in the cart stays there.
+    'buy-without': ({ index }) => controls.buyWithout(index),
+    'keep-shipping': ({ id }) => { lookedAt.add(id); toast('Shipping stays as it is in your cart'); redraw(); },
+    'by-self': ({ self }) => { setOpened('apply-self', self); redraw(); },
     'plan-real': () => controls.planWithRealCosts(),
     'check-out': () => { controls.planDone(); return open(controls.cartUrl()); },
     'check-cart': () => controls.checkCart(),
@@ -193,7 +197,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
   async function askPress(kind) {
     const { storedPlan: plan, progress } = context(), rows = pressRows(plan, progress, kind);
     if (asking || press.current || !rows.length) return;
-    const cards = rows.map(index => ({ name: plan.rows[index].cardName, seller: plan.rows[index].sellerIndex, quantity: progress.rows[index][kind === 'remove' ? 'remove' : 'missing'] }));
+    const cards = rows.map(index => ({ name: plan.rows[index].cardName, seller: progress.rows[index].sellerName, quantity: progress.rows[index][kind === 'remove' ? 'remove' : 'missing'] }));
     asking = true;
     const yes = await confirmPress(pressQuestion({ kind, cards, total: shownSummary?.total, estimate: shownSummary?.badge?.text === 'Estimate' }), q('#panelActions'));
     asking = false;
@@ -253,7 +257,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
   }
 
   function draw(open, reviewing) {
-    const { activePage, cartReadAt, offerGroups, accepted, planCurrent, storedPlan, progress, planBusy, planBlocked, finished, checked, declared, parcels } = context();
+    const { activePage, cartReadAt, offerGroups, accepted, planCurrent, storedPlan, progress, planBusy, planBlocked, finished, checked, declared, parcels, parcelsRead } = context();
     const common = { parsed: state.parsed, activePage, cartUrl: state.cardmarketCartUrl, editable: !reviewing };
     let model = null;
     planOpen = open === 'plan';
@@ -278,7 +282,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     } else if (open === 'apply') {
       const result = state.optimizationResult, current = offers.current?.sessionId === storedPlan?.optimizationSessionId ? offers.current : null;
       shownSummary = result && endOf(planStepModel({ parsed: state.parsed, result: lookedUp(result), check: stock.model(false) }));
-      model = applyStepModel({ ...common, parcels, press: press.current, plan: storedPlan, progress, checked, declared, finished, busy, notice: views.notice, search: current, countries: planCountries(storedPlan), summary: shownSummary });
+      model = applyStepModel({ ...common, self: isOpened('apply-self'), parcels: parcels.map(one => { const id = `shipping:${storedPlan?.optimizationSessionId}:${one.sellerName}:${one.real}`; return { ...one, id, kept: lookedAt.has(id) }; }), parcelsRead, press: press.current, plan: storedPlan, progress, checked, declared, finished, busy, notice: views.notice, search: current, countries: planCountries(storedPlan), summary: shownSummary });
       drawApplyStep(q('#panelApplyView'), model, run);
     }
     views.primary = model && !reviewing ? model.primary : null;

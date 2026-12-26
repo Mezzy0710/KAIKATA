@@ -31,7 +31,7 @@ import {
 } from "./panel-steps.mjs?v=20261230a1";
 import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261230a1";
 import { CLEARLY_DEARER, dearerParcels, realParcels } from "./plan-parcels.mjs?v=20261230a1";
-import { buildHold, planBase } from "./plan-hold.mjs?v=20261230a1";
+import { buildHold, lessWanted, planBase } from "./plan-hold.mjs?v=20261230a1";
 import { alertBox, button, cardmarketUrl, icon, panelMoney, showToast as toast } from "./panel-view.mjs?v=20261230a1";
 import { needBox, openedLines } from "./panel-box.mjs?v=20261230a1";
 import { initPanelTheme } from "./panel-theme.mjs?v=20261230a1";
@@ -164,7 +164,7 @@ const stepViews = createStepViews({
     const view = stepView(), missing = unresolvedOfferRows(state.parsed?.sellers || []);
     return {
       guide: guideMeta, activePage, cartReadAt, offerGroups: lastOfferGroups, accepted: flow.listsAccepted, confirmedPlan, storedPlan, progress: view.progress, planCurrent: isPlanCurrent(view),
-      finished: isPlanDone(view), declared: isWalkDone(view), checked: checkRecord?.status === "ok" && checkRecord.carried !== true, planBusy: preparing, stockLoaded, parcels: dearerParcels(realParcels(storedPlan, checkRecord)),
+      finished: isPlanDone(view), declared: isWalkDone(view), checked: checkRecord?.status === "ok" && checkRecord.carried !== true, planBusy: preparing, stockLoaded, parcels: dearerParcels(realParcels(storedPlan, checkRecord)), parcelsRead: realParcels(storedPlan, checkRecord).length,
       planBlocked: missing.length ? `The ${missing.map(row => `${row.field} of ${row.context}`).join(', ')} could not be read. Read your cart again.` : ''
     };
   },
@@ -180,7 +180,7 @@ const stepViews = createStepViews({
     makePlan: () => dispatchFlow({ type: 'accept-lists', cartKey: lastCartKey }),
     // Reading needs the cart page in front; on any other page the press does nothing.
     readCart: () => (activePage.type === 'cart' ? readCartFromActivePage() : null),
-    cartUrl: () => cartUrl(), settlePlan: async () => { if (!state.optimizationResult || state.optimizationStale) await preparePlan(); await choicesReady(); }, checkCart: () => checkCart(), tookCheck: progress => { checkRecord = progress; renderPanelSteps(); }, planOpenCart: () => planOpenCart(), planWithout: (row, why) => planWithout(row, why), planWithRealCosts: () => planWithRealCosts(), preparePlan: force => preparePlan(force),
+    cartUrl: () => cartUrl(), settlePlan: async () => { if (!state.optimizationResult || state.optimizationStale) await preparePlan(); await choicesReady(); }, checkCart: () => checkCart(), tookCheck: progress => { checkRecord = progress; renderPanelSteps(); }, planOpenCart: () => planOpenCart(), planWithout: (row, why) => planWithout(row, why), buyWithout: row => buyWithout(row), planWithRealCosts: () => planWithRealCosts(), preparePlan: force => preparePlan(force),
     edit: async (step, options) => {
       if (!isPlanCurrent(stepView())) openPanelStepForEditing(step);
       else if (!await clearPanelPlan(step)) return;
@@ -209,11 +209,12 @@ async function prepareNow(force = false) {
 }
 // ── planning again while part of a plan is in the cart (plan-hold.mjs) ──
 let boughtBase = null; // planBase() of the confirmed plan
+const baseOfPlan = () => (boughtBase?.sessionId === storedPlan?.optimizationSessionId ? boughtBase
+  : storedPlan && isPlanCurrent(stepView()) ? planBase(storedPlan.optimizationSessionId, state.optimizationResult, lastInputs()) : null);
 function holdFor(options) {
   const progress = applyProgress();
   if (progress?.state !== 'open' && progress?.state !== 'done') return null;
-  const base = boughtBase?.sessionId === storedPlan.optimizationSessionId ? boughtBase
-    : isPlanCurrent(stepView()) ? planBase(storedPlan.optimizationSessionId, state.optimizationResult, lastInputs()) : null;
+  const base = baseOfPlan();
   return base && buildHold({ plan: storedPlan, progress, base, previous: planHold(), ...options });
 }
 const planCopies = hold => Boolean(hold?.kept.length);
@@ -234,6 +235,17 @@ async function planWithout(row, why) {
   if (!await planAnew(hold)) return;
   const next = (state.optimizationResult?.selectedOffers || []).find(offer => offer.cardName === cardName && offer.sellerIndex !== sellerIndex);
   toast(next ? `${cardName} now comes from ${next.sellerName || 'another seller'}` : `${cardName} from ${sellerDisplayName} is left out`);
+}
+// The user no longer wants the copies of this plan row that are not in the cart yet: they leave the wanted copies,
+// everything in the cart stays. The new plan is shown before anything is added.
+async function buyWithout(row) {
+  const planned = storedPlan?.rows[row], open = applyProgress()?.rows[row]?.missing || 0, base = baseOfPlan(), before = { ...state.desiredQuantityByCard };
+  const changed = base && open ? lessWanted({ base, row: planned, copies: open, wanted: before, groups: lastOfferGroups }) : null;
+  if (!changed) { toast('This card could not be left out. Go back to Cart and set it to 0 there.'); return; }
+  const hold = holdFor({});
+  state.desiredQuantityByCard = changed;
+  if (!await planAnew(hold)) { state.desiredQuantityByCard = before; return; }
+  toast(`Your plan is now without ${planned.cardName}`);
 }
 // Gives up the confirmed plan for one with this hold. False when it could not be stored.
 async function planAnew(hold) {

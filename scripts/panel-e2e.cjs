@@ -365,7 +365,7 @@ const shots = createShots(check);
       check("row marks appear on the open cart tab", await cart.locator("[data-cartforge-mark]").count() > 0);
       const applyText = async () => (await applyView.innerText()).replace(/\s+/g, ' ');
       await applyView.getByText('Not needed any more').waitFor();
-      check('nothing to add: the removals are next, and the cart page is open', /^\d+ changes? left 0 done Not needed any more in your cart/.test(await applyText()) && /^Remove \d+ cards?$/.test(await panel.locator('#panelPrimary').innerText()), await applyText());
+      check('nothing to add: the removals are next, and the cart page is open', /^0 of \d+ old cards? removed .*you no longer need.*Not needed any more/.test(await applyText()) && /^Remove \d+ cards? for me$/.test(await panel.locator('#panelPrimary').innerText()), await applyText());
 
       // A stored plan that adds a card at Seller06 (added to the real plan, same cart fingerprint).
       await worker.evaluate(async () => {
@@ -376,10 +376,14 @@ const shots = createShots(check);
         await chrome.storage.local.set({ [key]: stored });
       });
       const goTo = (url) => panel.evaluate((next) => { window.__activeUrl = next; window.__fireActive(); }, url);
-      await primaryIs('Add 1 card');
-      const show = (name) => applyView.locator('.a-row', { hasText: name }).getByRole('button', { name: /^Show/ });
+      await primaryIs('Add 1 card for me');
+      check('first what KAIKATA would do, nothing to press at the cards', /0 of 1 new card in your cart .*KAIKATA can fill your cart for you Takes about 1 min.*It never pays/.test(await applyText()) && await applyView.locator('.c-row .btn').count() === 0, await applyText());
+      await shots(panel, 'step-3-apply-offer');
+      await panel.click('#panelSkip'); // "I add it myself"
+      await primaryIs('Check my cart');
+      const show = (name) => applyView.locator('.c-row', { hasText: name }).getByRole('button', { name: /^Show/ });
       const cutNames = confirmedPlan.rows.filter((row) => row.decision !== 'add' && row.selectedQuantity < row.quantity).map((row) => row.cardName);
-      check('removals wait for the new card', /New in your plan from the seller.*Not needed any more once the new ones are in/.test(await applyText()) && await applyView.locator('.a-row button:enabled').count() === 1, await applyText());
+      check('removals wait for the new card', /Add the cards yourself.*Your cards.*you no longer need They leave your cart once the new ones are in/.test(await applyText()) && await applyView.locator('.c-row .btn:enabled').count() === 1, await applyText());
       await shots(panel, 'step-3-apply-cart');
       const [own] = await Promise.all([context.waitForEvent('page'), show('Sol Ring').click()]);
       await applyView.getByText('Page open').waitFor();
@@ -394,9 +398,9 @@ const shots = createShots(check);
       await own.waitForTimeout(100);
       await own.locator('button[type=submit]').click();
       await applyView.getByText('In cart').waitFor({ state: 'attached' });
-      const removeLabel = (count) => (count ? `Remove ${count} ${count === 1 ? 'card' : 'cards'}` : 'Read cart again');
-      await primaryIs(removeLabel(cutNames.length));
-      check('all new cards are in: now the removals', await applyView.locator('.a-row button:enabled').count() === cutNames.length, await applyText());
+      const removeLabel = (count) => (count ? `Remove ${count} ${count === 1 ? 'card' : 'cards'} for me` : 'Read cart again');
+      await applyView.getByText('Not needed any more').waitFor();
+      check('all new cards are in: now the removals', await applyView.locator('.c-row .btn:enabled').count() === cutNames.length, await applyText());
       check('one tab was used again', market() === 2 && solRing.shown === 1, `${market()} ${solRing.shown}`);
 
       // The cart page: half of the removals and a card the plan does not know, then exactly the plan.
@@ -406,24 +410,26 @@ const shots = createShots(check);
       const cartIs = async (edit) => { await setCart(edit); await own.reload(); await cartReady(worker); };
       await setCart({ remove: cuts.remove.filter((id) => id === first), amount: first in cuts.amount ? { [first]: cuts.amount[first] } : {},
         add: [added, { seller: 'Seller01', from: '2226977109', id: '777', name: 'Black Lotus', price: 3 }] });
-      await panel.click('#panelSkip'); // "Open your cart, I remove them myself"
-      await applyView.getByText('Not in this plan').waitFor();
+      await panel.click('#panelPrimary'); // "Check my cart"
+      await applyView.getByText('1 card in your cart is not in this plan').waitFor();
       check('the cart opens in the same tab', own.url() === CART_URL && market() === 2);
       await goTo(CART_URL);
+      if (cutNames.length > 1) await applyView.getByText(`of ${cutNames.length}`).first().waitFor();
+      await panel.click('#panelSkip'); // "Let KAIKATA remove them instead"
       await primaryIs(removeLabel(cutNames.length - 1));
       const partial = await applyText();
-      check('an unknown card is named, and nothing matches yet', /Black Lotus/.test(partial) && !/Your cart matches the plan/.test(partial) && await applyView.getByRole('button', { name: 'Use this cart for a new plan' }).count() === 1, partial);
+      check('an unknown card is named, and nothing matches yet', /Black Lotus/.test(partial) && !/Your cart is ready/.test(partial) && await applyView.getByRole('button', { name: 'Use this cart for a new plan' }).count() === 1, partial);
       check('reading the cart kept the plan', (await storedPlan()).optimizationSessionId === confirmedPlan.optimizationSessionId);
       await shots(panel, 'step-3-apply-remove');
       const good = health;
       health = html.replace(/<section id="seller/g, '<section id="vendor'); await own.reload();
-      await applyView.getByText('The cart page could not be read.').waitFor();
-      check('an unreadable cart page is an error, not done', !/matches the plan/.test(await applyText()), await applyText());
+      await applyView.getByText('The cart page could not be read', { exact: true }).waitFor();
+      check('an unreadable cart page is an error, not done', !/Your cart is ready/.test(await applyText()), await applyText());
       health = good;
       await cartIs({ ...cuts, add: [added] });
-      await applyView.getByText('Your cart matches the plan').waitFor({ timeout: 10000 });
+      await applyView.getByText('Your cart is ready').waitFor({ timeout: 10000 });
       await primaryIs('Check out on Cardmarket');
-      check('exactly the planned cart is the end', /€\d+\.\d\d same as your cart/.test(await applyText()) && await panel.locator('#panelPrimaryNote').innerText() === 'You pay there, not here' && (await storedPlan()).optimizationSessionId === confirmedPlan.optimizationSessionId, await applyText());
+      check('exactly the planned cart is the end', /€\d+\.\d\d same as your cart/.test(await applyText()) && await panel.locator('#panelPrimaryNote').innerText() === 'You pay there. KAIKATA never does.' && (await storedPlan()).optimizationSessionId === confirmedPlan.optimizationSessionId, await applyText());
       await shots(panel, 'step-3-apply-done');
       await panel.click('#panelPrimary');
       await panel.waitForTimeout(500);
@@ -436,13 +442,13 @@ const shots = createShots(check);
       await panel.waitForFunction(() => /Plan done/.test(document.querySelector('.tile').textContent), null, { timeout: 15000 });
       check('the finished plan survives a reload', true);
       await panel.getByRole('button', { name: /Cart Optimizer/ }).click();
-      await applyView.getByText('Your cart matches the plan').waitFor();
+      await applyView.getByText('Your cart is ready').waitFor();
       check('quantities and plan are intact after the reload', await desiredNow() === desiredBefore && (await storedPlan()).optimizationSessionId === confirmedPlan.optimizationSessionId);
       health = html; await own.reload();
       await applyView.getByText('You finished this plan.').waitFor({ timeout: 10000 });
-      check('a cart that changes afterwards is not done any more', !/matches the plan/.test(await applyText()));
+      check('a cart that changes afterwards is not done any more', !/Your cart is ready/.test(await applyText()));
       await own.close();
-      await primaryIs('Add 1 card');
+      await primaryIs('Add 1 card for me');
       check('the cart page is newer than the seller page: the card is asked for again', (await panel.evaluate(async () => (await chrome.storage.local.get('cartforgeAddProgressV1')).cartforgeAddProgressV1.quantities['1'])) === 0);
 
       // KAIKATA adds the open card itself. First the question; "Not now" changes nothing and opens nothing.
@@ -451,7 +457,7 @@ const shots = createShots(check);
       changes.added.length = 0;
       await panel.click('#panelPrimary'); await ask.waitFor();
       const question = (await ask.innerText()).replace(/\s+/g, ' ');
-      check('before anything changes, the panel says what will happen', /This changes your real cart KAIKATA adds 1 card \(2 copies\) from 1 seller/.test(question) && /never checks out and never pays/.test(question) && /may suspend accounts/.test(question), question);
+      check('before anything changes, the panel says what will happen', /Put 1 card \(2 copies\) in your real cart\?/.test(question) && /buys nothing, you pay on Cardmarket yourself/.test(question) && /may suspend accounts/.test(question), question);
       check('the focus is on "Not now", and the other buttons are gone', await panel.evaluate(() => document.activeElement.textContent) === 'Not now' && !await panel.locator('#panelPrimary').isVisible());
       await shots(panel, 'step-3-apply-question');
       await panel.keyboard.press('Escape');
@@ -459,7 +465,7 @@ const shots = createShots(check);
       health = html;
       onAdd = async (copies) => { health = await editCart(cart, html, { add: [{ ...added, amount: copies }] }); };
       await panel.click('#panelPrimary'); await ask.waitFor();
-      const [fresh] = await Promise.all([context.waitForEvent('page'), ask.getByRole('button', { name: 'Add 1 card' }).click()]);
+      const [fresh] = await Promise.all([context.waitForEvent('page'), ask.getByRole('button', { name: 'Yes, add 1 card' }).click()]);
       await primaryIs('Stop');
       await shots(panel, 'step-3-apply-adding');
       await idle();
@@ -474,13 +480,13 @@ const shots = createShots(check);
       };
       await panel.click('#panelPrimary'); await ask.waitFor();
       check('removing names the cards first', (await ask.innerText()).includes(cutNames[0]), await ask.innerText());
-      await ask.getByRole('button', { name: removeLabel(cutNames.length) }).click();
+      await ask.getByRole('button', { name: /^Yes, remove/ }).click();
       await primaryIs('Stop');
       await idle();
-      check('exactly the planned cart, each article pressed once', /Your cart matches the plan/.test(await applyText()) && new Set(changes.removed).size === changes.removed.length
+      check('exactly the planned cart, each article pressed once', /Your cart is ready/.test(await applyText()) && new Set(changes.removed).size === changes.removed.length
         && JSON.stringify([...changes.removed].sort()) === JSON.stringify([...cuts.remove, ...Object.keys(cuts.amount)].sort()), JSON.stringify([changes.removed, await applyText()]));
       check('no page KAIKATA opened was a checkout', fresh.url() === CART_URL);
-      health = html; await fresh.reload(); await primaryIs('Add 1 card');
+      health = html; await fresh.reload(); await primaryIs('Add 1 card for me');
       await fresh.close();
 
       // Reopen the plan step, then go back to the flow: the stored plan is untouched.

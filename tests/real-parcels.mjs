@@ -187,11 +187,14 @@ await test("Apply names the parcel and offers one press, also when the cart is f
   const { Node } = fakeDocument(), calls = [];
   const drawn = (model) => { const root = new Node("div"); drawApplyStep(root, model, (action) => calls.push(action)); return root; };
   const root = drawn(applyStepModel({ plan, progress, checked: true, summary, parcels }));
-  assert.match(root.text, new RegExp(`matches the plan.*Shipping from ${name} is €1\\.20 dearer than planned\\. Your cart: €[\\d.]+ \\(Tracked Letter\\).*Plan again with the real price`, "s"));
-  await root.querySelectorAll("button").find((node) => /real price/.test(node.text)).fire("click");
+  assert.match(root.text, new RegExp(`Your cart is ready.*Shipping from ${name} is €1\\.20 dearer than planned.*Your cart: €[\\d.]+ \\(Tracked Letter\\).*Plan again with €[\\d.]+.*Keep it`, "s"));
+  await root.querySelectorAll("button").find((node) => /^Plan again/.test(node.text)).fire("click");
   assert.deepEqual(calls, ["plan-real"]);
-  assert.ok(!drawn(applyStepModel({ plan, progress, checked: true, summary, parcels, editable: false })).querySelectorAll("button").some((node) => /real price/.test(node.text)));
+  assert.ok(!drawn(applyStepModel({ plan, progress, checked: true, summary, parcels, editable: false })).querySelectorAll("button").some((node) => /^Plan again/.test(node.text)));
   assert.ok(!/dearer/.test(drawn(applyStepModel({ plan, progress, checked: true, summary })).text));
+  // "Keep it": no problem any more, but the difference is not forgotten.
+  const kept = drawn(applyStepModel({ plan, progress, checked: true, summary, parcels: parcels.map((one) => ({ ...one, kept: true })) }));
+  assert.ok(/Shipping, €1\.20 dearer than planned/.test(kept.text) && !kept.querySelectorAll("button").some((node) => /Plan again|Keep it/.test(node.text)));
 });
 
 setPlanHold(null);

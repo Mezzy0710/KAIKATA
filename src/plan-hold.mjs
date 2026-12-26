@@ -76,6 +76,21 @@ export function buildHold({ plan, progress, base: { allocations = [], groups = [
   };
 }
 
+// The wanted copies per demand without `copies` of what this plan row buys; null when the plan does not hold them.
+// groups: the demands of the cart now, for a demand that never had a count of its own.
+export function lessWanted({ base: { allocations = [], groups = [] }, row, copies, wanted, groups: demands = [] }) {
+  const next = { ...wanted };
+  let left = copies;
+  for (const { demandIndex, sellerIndex, itemIndex, quantity } of allocations) {
+    const offer = groups[demandIndex]?.offers.find(one => one.sellerIndex === sellerIndex && one.itemIndex === itemIndex);
+    if (!left || !offer || sellerIndex !== row.sellerIndex || !(row.decision === 'add' ? articleOf(offer) === String(row.articleId) : itemIndex === row.itemIndex)) continue;
+    const name = groups[demandIndex].cardName, now = whole(next[name] ?? demands.find(one => one.cardName === name)?.requiredQuantity ?? 1), less = Math.min(left, quantity, now);
+    next[name] = now - less;
+    left -= less;
+  }
+  return left ? null : next;
+}
+
 function entryOf(offer, sellers) {
   return {
     sellerIndex: offer.sellerIndex, sellerName: offer.sellerName || sellers[offer.sellerIndex]?.sellerName || offer.sellerDisplayName || '',

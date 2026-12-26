@@ -47,10 +47,11 @@ const press = `document.addEventListener('submit', event => {
   }, 50);
 });`;
 // The second dearest card is offered for less, too, until somebody else buys it.
-const second = { id: 556, card: 'Force of Will', sold: false };
+const second = { id: 556, card: 'Force of Will', sold: false, gone: false }; // gone: also at the seller of the Wizard result
 const stockPage = (seller, { copies = 0, only = '' } = {}) => {
   const rows = chosen(seller).map(article => ({ id: article.idArticle, set: article.expansion, card: article.cardName, price: article.unitPrice, count: article.quantity, product: article.idProduct }));
   if (seller === 'Seller01') rows.push({ id: 555, set: 'Ultimate Masters', card: 'Ancient Tomb', price: 70, count: 2 }, ...(second.sold ? [] : [{ id: second.id, set: second.set, card: second.card, price: second.price, count: 1 }]));
+  if (second.gone) rows.splice(0, rows.length, ...rows.filter(row => row.card !== second.card));
   if (seller === second.dearerAt) rows.push({ id: 557, set: second.set, card: second.card, price: second.dearer, count: 1 }); // never in the plan by itself
   if (only) rows.splice(0, rows.length, ...rows.filter(row => only.toLowerCase() === row.card.replace(/ \(V\.\d+\)$/, '').toLowerCase()));
   return `<html><body><a id="cart"><span class="main-nav-badge">${copies}</span><b>1,00 €</b></a><script>${press}</script><h1>${seller} Singles</h1><span>${rows.length} Hits</span><span>Page 1 of 1</span>${rows.map(stockRow).join('')}</body></html>`;
@@ -266,15 +267,18 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
 
     // First the Wizard result: which cards to untick, then its page in KAIKATA's one tab.
     const apply = panel.locator('#panelApplyView');
-    await primaryIs(panel, 'Check my cart'); // the Wizard result is in front
-    assert.match(await text(apply), /^\d+ cards to add 0 in your cart Untick 2 cards in the Wizard result first\./, 'by hand, two cards have to be unticked');
     await activate(panel, LIST);
-    await panel.waitForFunction(() => /^Add \d+ cards$/.test(document.querySelector('#panelPrimary').textContent));
-    assert.equal(await panel.locator('#panelSkip').innerText(), 'Open the Wizard result');
-    assert.match(await text(apply), /^\d+ cards to add 0 in your cart Unchanged from your Wizard result.*New in your plan from the seller.*Seller01 0 of 2/);
+    await panel.waitForFunction(() => /^Add \d+ cards for me$/.test(document.querySelector('#panelPrimary').textContent));
+    assert.match(await text(apply), /^0 of \d+ cards in your cart €\d+[.]\d\d expected total.*KAIKATA can fill your cart for you Takes about \d min.*From these sellers.*Seller01 0 of \d/);
+    await shots(panel, 'step-3-apply-start');
+    await panel.click('#panelSkip'); // "I add them myself"
+    await primaryIs(panel, 'Check my cart');
+    await apply.locator('[data-key="apply-wizard"] > summary').click();
+    assert.match(await text(apply), /Add the cards yourself.*\d+ cards at once from your Wizard result.*Untick these in the Wizard result first/);
+    assert.equal(await apply.locator('[data-key="apply-wizard"] .c-row').count(), 2, 'by hand, two cards have to be unticked');
     await shots(panel, 'step-3-apply-wizard');
     const market = () => context.pages().filter(one => one.url().startsWith(ORIGIN)).length, tabsBefore = market();
-    const [own] = await Promise.all([context.waitForEvent('page'), panel.click('#panelSkip')]);
+    const [own] = await Promise.all([context.waitForEvent('page'), apply.getByRole('button', { name: 'Open the Wizard result' }).click()]);
     await follow(panel, /ShoppingWizard/); await own.waitForURL(/ShoppingWizard/);
     assert.equal(market(), tabsBefore + 1, 'one tab of its own');
     await primaryIs(panel, 'Check my cart');
@@ -285,32 +289,34 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await inCart(cuts); copiesInCart = wanted() - 2;
     await panel.click('#panelPrimary');
     await follow(panel, /ShoppingCart$/);
-    await apply.locator('.s-row', { hasText: 'Wizard result' }).locator('.delta-add').waitFor();
-    assert.match(await text(apply), /^2 cards to add \d+ in your cart/);
+    await apply.locator('[data-key="apply-wizard"]').waitFor({ state: 'detached' });
+    const counts = (await text(apply)).match(/^(\d+) of (\d+) cards in your cart/);
+    assert.equal(counts[2] - counts[1], 2);
     console.log('✓ the Wizard result reached the cart, two new cards are left');
 
     // The first new card: the filtered page, Cardmarket's own button, and the list follows.
     const showCard = async name => {
-      await apply.locator('.a-row', { hasText: name }).getByRole('button').click();
+      await apply.locator('.c-row', { hasText: name }).getByRole('button', { name: /^Show .* seller's page$/ }).click();
       return follow(panel, /\/Users\/Seller01\/Offers\/Singles\?name=/);
     };
+    await apply.locator('.s-row', { hasText: 'Seller01' }).evaluate(node => { node.open = true; });
     await showCard('Ancient Tomb');
-    await apply.locator('.a-row', { hasText: 'Ancient Tomb' }).getByText('Page open').waitFor();
+    await apply.locator('.c-row', { hasText: 'Ancient Tomb' }).getByText('Page open').waitFor();
     assert.match(own.url(), /name=Ancient%20Tomb&.*idLanguages=1&condition=\d&isFoil=N/);
     assert.equal(await own.locator('#stockRow555').getByText('Add ×1').count(), 1, 'the row is marked without a wants list in the address');
     await shots(panel, 'step-3-apply-show');
     await own.locator('#stockRow555 button[type=submit]').click();
     copiesInCart += 1;
-    await apply.locator('.a-row.done', { hasText: 'Ancient Tomb' }).getByText('In cart').waitFor();
+    await apply.locator('.c-row.in', { hasText: 'Ancient Tomb' }).getByText('In cart').waitFor();
     assert.equal((await stored('cartforgeAddProgressV1')).quantities['555'], 1);
 
     // The second one was sold: two addresses are tried, then the plan changes and nothing else.
     second.sold = true; opened.length = 0;
     await showCard(second.card.replace(/ \(V\.\d+\)$/, ''));
-    await primaryIs(panel, 'Plan without this offer');
+    await primaryIs(panel, 'Find another seller');
     await follow(panel, /Singles\?name=[^&]+&sortBy/);
     assert.equal(opened.length, 2, 'the filtered page, then the name alone');
-    assert.match(await panel.locator('#panelPrimaryNote').innerText(), /was sold since the check$/);
+    assert.match(await text(apply), /was sold The seller has no copy left\. The \d+ cards already in your cart stay there\..*Open the page Buy without this card/);
     await shots(panel, 'step-3-apply-sold');
     await panel.click('#panelPrimary');
     await primaryIs(panel, 'Use this plan');
@@ -322,12 +328,12 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await primaryIs(panel, 'Use this plan');
     await panel.click('#panelPrimary');
     const again = panel.locator('#panelApplyView');
-    await again.locator('.a-row.done', { hasText: 'Ancient Tomb' }).waitFor({ state: 'attached' });
+    await again.locator('.c-row.in', { hasText: 'Ancient Tomb' }).waitFor({ state: 'attached' });
     confirmed = (await stored('cartforgeConfirmedPlanV3')).plan;
     assert.notEqual(confirmed.optimizationSessionId, first);
     assert.equal(addsOf(confirmed), '555');
     assert.equal((await stored('cartforgeAddProgressV1')).quantities['555'], 1, 'the new plan knows what was added');
-    assert.match(await text(again), /^1 card to add \d+ in your cart/, 'only the card that was unticked before');
+    assert.match(await text(again), /^\d+ of \d+ cards in your cart/);
     await shots(panel, 'step-3-apply-new-plan');
     console.log('✓ a sold card: everything in the cart stays, the open card is planned again, also after a reload');
 
@@ -350,7 +356,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await primaryIs(panel, 'Use this plan');
     const chosenTotal = await planTotal();
     await panel.click('#panelPrimary');
-    await again.locator('.a-row.done', { hasText: 'Ancient Tomb' }).waitFor({ state: 'attached' });
+    await again.locator('.c-row.in', { hasText: 'Ancient Tomb' }).waitFor({ state: 'attached' });
     const chosenPlan = (await stored('cartforgeConfirmedPlanV3')).plan;
     assert.equal(`€${chosenPlan.totals.selectedTotal.toFixed(2)}`, chosenTotal, 'the chosen plan is confirmed as shown');
     assert.ok(addsOf(chosenPlan).split(',').includes('555'));
@@ -363,23 +369,42 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await panel.waitForFunction(total => document.querySelector('#panelPlanView .p-key').textContent.includes(total) && !document.querySelector('#panelPlanView .p-own'), totalBefore);
     await primaryIs(panel, 'Use this plan');
     await panel.click('#panelPrimary');
-    await again.locator('.a-row.done', { hasText: 'Ancient Tomb' }).waitFor({ state: 'attached' });
+    await again.locator('.c-row.in', { hasText: 'Ancient Tomb' }).waitFor({ state: 'attached' });
     confirmed = (await stored('cartforgeConfirmedPlanV3')).plan;
     assert.equal(addsOf(confirmed), '555');
     console.log('✓ a swap with cards in the cart: they stay, the chosen plan reaches Apply as shown, and it can be undone');
+
+    // The card that is still open is not on its seller's page any more: the user buys without it, the cart stays.
+    const openRow = confirmed.rows.find(row => row.selectedQuantity && row.decision !== 'add' && cuts.remove.includes(row.articleId));
+    if (openRow) {
+      second.gone = true;
+      await again.getByRole('button', { name: `Show ${openRow.cardName} on the seller's page` }).evaluate(node => { node.closest('details').open = true; node.click(); });
+      await again.getByRole('button', { name: 'Buy without this card' }).click();
+      await primaryIs(panel, 'Use this plan');
+      assert.equal(await panel.locator('#panelToast').innerText(), `Your plan is now without ${openRow.cardName}`);
+      await panel.waitForTimeout(600);
+      await panel.click('#panelPrimary');
+      confirmed = (await stored('cartforgeConfirmedPlanV3')).plan;
+      assert.ok(confirmed.rows.every(row => row.cardName !== openRow.cardName || !row.selectedQuantity), 'that card is not bought any more');
+      assert.equal(addsOf(confirmed), '555', 'what was added stays in the plan');
+      console.log('✓ Buy without this card: the plan drops it, the cart stays');
+    } else console.log('(no open Wizard card to buy without)');
 
     // The cart now has exactly the new plan.
     await inCart({ ...plannedCuts(confirmed), add: [{ seller: 'Seller01', from: '2226977109', id: '555', price: 70 }] });
     // Every shipment costs what the plan said, but the one of Seller01.
     cartHtml = await pricedCart(panel, cartHtml, confirmed, { Seller01: 1.2 });
     await worker.evaluate(async () => { const id = (await chrome.storage.session.get('kaikataCardmarketTabV1')).kaikataCardmarketTabV1; await chrome.tabs.update(id, { url: 'https://www.cardmarket.com/en/Magic/ShoppingCart' }); });
-    await again.getByText('Your cart matches the plan').waitFor();
+    await again.getByText('Your cart is ready').waitFor();
     await primaryIs(panel, 'Check out on Cardmarket');
-    assert.equal(await panel.locator('#panelPrimaryNote').innerText(), 'You pay there, not here');
+    assert.equal(await panel.locator('#panelPrimaryNote').innerText(), 'You pay there. KAIKATA never does.');
     assert.match(await text(again), /€\d+\.\d\d €\d+\.\d\d less than the Wizard estimate/);
     assert.deepEqual((await text(again)).match(/Shipping from \S+ is €[\d.]+ dearer than planned/g), ['Shipping from Seller01 is €1.20 dearer than planned']);
-    assert.equal(await again.getByRole('button', { name: 'Plan again with the real price' }).count(), 1);
+    assert.equal(await again.getByRole('button', { name: /^Plan again with €/ }).count(), 1);
     await shots(panel, 'step-3-apply-done-wizard');
+    await again.getByRole('button', { name: 'Keep it' }).click();
+    await again.locator('.x-need').waitFor({ state: 'detached' });
+    assert.match(await text(again), /Shipping, €1[.]20 dearer than planned/, 'accepted, but not forgotten');
     await panel.click('#panelPrimary');
     await follow(panel, /ShoppingCart$/);
     assert.equal(market(), tabsBefore + 1, 'still the one tab');
@@ -388,7 +413,8 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     panel = await openPanel();
     await panel.waitForFunction(() => /Plan done · €/.test(document.querySelector('.tile').textContent));
     await enter(panel);
-    await panel.locator('#panelApplyView').getByText('Your cart matches the plan').waitFor();
+    await panel.locator('#panelApplyView').getByText('Your cart is ready').waitFor();
+    assert.equal(await panel.locator('#panelApplyView .x-need').count(), 0, '"Keep it" is remembered');
     console.log('✓ Wizard plan: finished, one Cardmarket tab in total, and still finished after a reload');
 
     assert.deepEqual(errors, []);

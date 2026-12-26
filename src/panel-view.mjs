@@ -123,7 +123,7 @@ export const fold = (key, { glyph = '', label, note = '', open = false }, body) 
 export function keyNumber({ value, label = '', side = '', sideLabel = '', sideIcon = 'package' }) {
   const parts = content => (Array.isArray(content) ? content : [content]);
   // In reading order: each number, then its words. The columns come from the style sheet.
-  return el('div', 'p-key', el('div', 'p-key-value', value), el('div', 'p-key-label', ...parts(label)),
+  return el('div', 'p-key', el('div', 'p-key-value', ...parts(value)), el('div', 'p-key-label', ...parts(label)),
     side !== '' && el('div', 'p-key-side', svgIcon(sideIcon), String(side)), side !== '' && el('div', 'p-key-label p-key-end', ...parts(sideLabel)));
 }
 
