@@ -1,5 +1,5 @@
 // Shared DOM helpers of the panel views. Text goes in through textContent only.
-import { flag, svgIcon } from './panel-icons.mjs?v=20261225n1';
+import { flag, svgIcon } from './panel-icons.mjs?v=20261225p1';
 import { announce, announceNew, focusHeading, focusLost, keepFocus, wordsIn } from './panel-a11y.mjs';
 
 export function el(tag, className = '', ...children) {
@@ -53,6 +53,19 @@ export function pageLink(className, text, href, about = '') {
   const node = el('a', className, words, glyph, srText(`${about && ` ${about}`} (new tab)`));
   node.href = href; node.target = '_blank'; node.rel = 'noopener noreferrer';
   return node;
+}
+
+// A run that reads pages: what is read now, how far it is, and the button that ends it.
+export function readingStatus({ name, text, percent, stop }, label, onStop, key) {
+  const spinner = el('span', 'icon spin', svgIcon('loader')), fill = el('span'), bar = el('div', 'progress', fill);
+  spinner.setAttribute('aria-hidden', 'true');
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-label', label);
+  bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100'); bar.setAttribute('aria-valuenow', String(percent));
+  fill.style.width = `${percent}%`;
+  const end = button('link-btn p-end', stop.label, onStop, key);
+  end.disabled = stop.disabled;
+  return [el('div', 'p-status', spinner, name && el('span', 'p-check-name', name), el('span', name ? 'p-check-count' : 'p-min', text), end), bar];
 }
 
 export function select(options, value, onChange, { key = '', label = '' } = {}) {

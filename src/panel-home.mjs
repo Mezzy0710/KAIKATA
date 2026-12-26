@@ -1,10 +1,11 @@
 import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
-import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225n1';
+import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261225p1';
 import { createdAtMs } from './price-files.mjs';
-import { priceHit } from './price-hit.mjs';
-import { svgIcon } from './panel-icons.mjs?v=20261225n1';
-import { isCardmarketUrl } from './page-type.mjs?v=20261225n1';
+import { freshReadings } from './card-offers.mjs?v=20261225p1';
+import { checkedHit, DEFAULT_HOME, HOME_COUNTRIES, HOME_KEY, WATCH_PAGES_KEY } from './watch-check.mjs?v=20261225p1';
+import { svgIcon } from './panel-icons.mjs?v=20261225p1';
+import { isCardmarketUrl } from './page-type.mjs?v=20261225p1';
 
 export function suggestedTile(page) {
   const type = typeof page === 'string' ? page : page?.type;
@@ -71,13 +72,14 @@ export function renderPanelHome(root, state, watchSummary, onOpen) {
   if (focused) [...tiles.children].find(tile => tile.dataset.tile === focused)?.focus({ preventScroll: true });
 }
 
-export const HOME_STORAGE_KEYS = [WATCHLIST_KEY, ALERTS_KEY];
-// guide: today's stored prices, already in memory. The number is that of the rows that show a price hit.
-export async function loadHomeData(storage, guide = null, now = Date.now()) {
+export const HOME_STORAGE_KEYS = [WATCHLIST_KEY, ALERTS_KEY, WATCH_PAGES_KEY, HOME_KEY];
+// guide: today's stored prices, already in memory. records: the shipping table. The number is that of the rows that show a price hit.
+export async function loadHomeData(storage, guide = null, now = Date.now(), records = null) {
   const entries = await createWatchlistStore({ storage }).load();
-  const alerts = (await storage.get([ALERTS_KEY]))[ALERTS_KEY] || null;
+  const stored = await storage.get([ALERTS_KEY, WATCH_PAGES_KEY, HOME_KEY]), alerts = stored[ALERTS_KEY] || null;
+  const readings = freshReadings(stored[WATCH_PAGES_KEY], now), home = HOME_COUNTRIES.includes(stored[HOME_KEY]) ? stored[HOME_KEY] : DEFAULT_HOME;
   return {
-    watchSummary: { watches: entries.length, hits: entries.filter(entry => priceHit(entry, { guide, alerts, now })).length },
-    entries, alerts
+    watchSummary: { watches: entries.length, hits: entries.filter(entry => checkedHit(entry, { guide, alerts, readings, records, home, now }).hit).length },
+    entries, alerts, readings, home
   };
 }

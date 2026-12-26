@@ -6,17 +6,19 @@ import { hasCardNames } from './price-guide.mjs';
 import { createGuideStore } from './guide-store.mjs';
 import { describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { createdAtMs } from './price-files.mjs';
-import { GUIDE_MAX_AGE_MS, priceHit } from './price-hit.mjs';
-import { dataAge } from './panel-home.mjs?v=20261225n1';
-import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225n1';
+import { GUIDE_MAX_AGE_MS } from './price-hit.mjs';
+import { checkedHit, DEFAULT_HOME, nextPage } from './watch-check.mjs?v=20261225p1';
+import { checkBoxModel, checkBoxNodes, costNodes, costsModel, createWatchCheck } from './panel-watch-check.mjs?v=20261225p1';
+import { dataAge } from './panel-home.mjs?v=20261225p1';
+import { alertBox, button, disclosure, el, icon, mountView, pageLink, panelMoney, select, conditionText } from './panel-view.mjs?v=20261225p1';
 import { announce, announceTyped } from './panel-a11y.mjs';
 import { initShockEmails } from './panel-shock-emails.mjs';
-import { conditionPill } from './panel-icons.mjs?v=20261225n1';
-import { productPageAddress } from './seller-page-address.mjs?v=20261225n1';
+import { conditionPill } from './panel-icons.mjs?v=20261225p1';
+import { productPageAddress } from './seller-page-address.mjs?v=20261225p1';
 import { editionName } from './edition-names.mjs';
-import { cameraButton } from './panel-card-picture.mjs?v=20261225n1';
-import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261225n1';
-import { chartNode } from './panel-price-view.mjs?v=20261225n1';
+import { cameraButton } from './panel-card-picture.mjs?v=20261225p1';
+import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261225p1';
+import { chartNode } from './panel-price-view.mjs?v=20261225p1';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.
 const CONDITIONS = ['M', 'NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, `${code === 'M' ? 'MT' : code} · ${conditionText(code)}`]).concat([['PO', 'PO · Poor or better']]);
@@ -155,22 +157,27 @@ export function priceHistoryLine({ state, share, firstDay, lastDay, missing, pro
     : { text: `Price history from ${shortDay(firstDay)} to ${shortDay(lastDay)}`, icon: 'check', tone: 'good', action: '', daily };
 }
 
-export function watchlistModel({ guide = null, entries = [], alerts = null, loading = false, error = '', deleting = '', formOpen = false, editing = '', history = null, now = Date.now() } = {}) {
+export function watchlistModel({ guide = null, entries = [], alerts = null, loading = false, error = '', deleting = '', formOpen = false, editing = '', history = null, readings = [], records = null, home = DEFAULT_HOME, run = null, now = Date.now() } = {}) {
   const info = describePriceGuide(guide, now);
-  const order = { hit: 0, watching: 1, paused: 2 };
+  const order = { hit: 0, dear: 1, watching: 2, paused: 3 };
+  const hits = [];
   // Prices from an older day are still shown, but they are no price hit any more.
   const old = now - createdAtMs(guide?.priceGuideCreatedAt) >= GUIDE_MAX_AGE_MS;
   const watches = entries.map(entry => {
     const { low, trend, productId } = guidePrices(guide, entry.printing, entry.finish === 'foil');
     const target = entry.targetCents / 100, any = !entry.printing.productId, delivered = entry.targetBasis === 'delivered';
-    const hit = priceHit(entry, { guide, alerts, now });
-    const price = hit ? hit.unitCents / 100 : low;
-    const state = entry.paused ? 'paused' : hit ? 'hit' : 'watching';
+    // What the card's own pages showed stands above the guide, which knows neither country nor condition.
+    const { raw, hit, check } = checkedHit(entry, { guide, alerts, readings, records, home, now });
+    if (raw) hits.push({ entry, check: check && { ...check, verdict: check.verdict === 'dear' && hit ? 'open' : check.verdict } });
+    const newer = hit?.seen && check?.verdict === 'dear'; // an offer that was read after the check
+    const costs = check && !newer ? costsModel(entry, check, home) : null;
+    const price = costs?.shown ?? (hit ? hit.unitCents / 100 : low);
+    const state = entry.paused ? 'paused' : hit ? 'hit' : raw ? 'dear' : 'watching';
     const latest = hit?.seen && (alerts?.history || []).filter(item => item.ruleId === entry.id && item.kind === 'offer').sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0) || b.observedAt - a.observedAt)[0];
     const gap = delivered || price === null ? '' : priceGap(price, entry.targetCents);
     const status = state === 'paused' ? ['Paused', gap].filter(Boolean).join(' · ')
-      : hit ? (hit.seen ? `Offer seen: ${gap}` : `${gap.replace(/^at/, 'At')}, any condition`)
-        : gap && old ? `Was ${gap}` : gap.replace(/^at/, 'At');
+      : costs?.status || (hit ? (hit.seen ? `Offer seen: ${gap}` : `${gap.replace(/^at/, 'At')}, any condition`)
+        : gap && old ? `Was ${gap}` : gap.replace(/^at/, 'At'));
     const printed = setName(lookupFor(guide)?.productFor(productId)?.idExpansion);
     const set = !any && (printed || entry.printing.expansion);
     const limit = delivered ? `${panelMoney(target)} delivered for ${entry.quantity}` : panelMoney(target);
@@ -181,7 +188,7 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
         any ? 'Any printing' : set || 'One printing', entry.finish === 'foil' && 'Foil'].filter(Boolean).join(' · '),
       low: panelMoney(low), trend: panelMoney(trend), apart: trendNote(low, trend), shown: panelMoney(price), seen: Boolean(hit?.seen),
       tone: hit ? 'good' : '',
-      status,
+      status, costs,
       limit: `your price ${limit}`,
       bar: delivered || price === null ? null : Math.min(100, Math.round(price / target * MARK_AT)),
       hit: latest ? alertText(latest) : '', any, deleting: deleting === entry.id,
@@ -190,7 +197,9 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
       chart: watchChart(guide, entry, history)
     };
   }).sort((a, b) => order[a.state] - order[b.state] || b.seen - a.seen);
+  const pending = hits.filter(({ entry }) => nextPage(entry, { readings, records, home, guide, now }));
   return {
+    box: records ? checkBoxModel({ hits, pending, home, run }) : null, hits, pending,
     guide: {
       loaded: info.loaded, stale: info.stale, loading, names: hasCardNames(guide),
       text: loading ? 'Loading prices' : info.loaded ? `Prices from ${dataAge(createdAtMs(guide.priceGuideCreatedAt), now)}${now - createdAtMs(guide.productListCreatedAt) > NEW_CARDS_AFTER_MS ? ' · refresh to find new cards' : ''}` : 'No daily prices yet'
@@ -201,7 +210,7 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
   };
 }
 
-const STATES = { hit: ['bell', 'Price hit'], watching: ['eye', 'Watching'], paused: ['pause', 'Paused'] };
+const STATES = { hit: ['bell', 'Price hit'], dear: ['package', 'Price hit, but not worth it delivered'], watching: ['eye', 'Watching'], paused: ['pause', 'Paused'] };
 
 // Price against your own price. The words under the bar say the same, so the bar is decoration.
 function gauge(watch) {
@@ -238,6 +247,7 @@ function watchNode(watch, act, width) {
       el('span', `w-low${tone}`, el('span', 'sr-only', watch.seen ? 'Seen offer ' : 'Lowest price '), watch.shown),
       el('span', 'w-under', watch.bar === null ? null : gauge(watch), el('span', 'w-meta', el('span', `w-gap${tone}`, watch.status), el('span', '', watch.limit)))],
     [el('div', 'p-pad p-stack',
+      watch.costs && costNodes(watch.costs),
       watch.chart && chartNode(watch.chart, width, `watch-chart-${watch.id}`),
       watch.chart?.lead && el('p', 'p-hint', 'This printing is new in the price history. The line shows the cheapest of the others.'),
       el('p', 'p-hint w-sub', watch.condition ? conditionPill(watch.condition) : null,
@@ -245,8 +255,8 @@ function watchNode(watch, act, width) {
       el('div', 'p-grid2', price('Lowest in price guide', watch.low), price('Trend price', watch.trend)),
       watch.apart && el('p', 'p-hint', watch.apart),
       !watch.seen && el('p', 'p-hint', watch.any
-        ? `Both prices are of the cheapest printing${watch.cheapestIn ? `, ${watch.cheapestIn}` : ''}. They cover any condition and language. KAIKATA cannot check the offers of single sellers for a watch on any printing yet.`
-        : 'The daily guide shows the lowest price in any condition and language. When you read a seller who has it as you want it, this row says "Offer seen".'),
+        ? `Both prices are of the cheapest printing${watch.cheapestIn ? `, ${watch.cheapestIn}` : ''}. They cover any country, condition and language.`
+        : 'The daily guide shows the lowest price in any country, condition and language. When you read a seller who has it as you want it, this row says "Offer seen".'),
       watch.hit && alertBox('success', '', watch.hit), el('div', 'p-row', ...actions))]);
   node.className += ' w-row';
   node.dataset.panelWatch = watch.id;
@@ -259,13 +269,15 @@ function pricesButton(watch, act) {
   return node;
 }
 
-export function initPanelWatchlist({ host, view, toast, pictures, captures = () => null, refresh = async () => {}, prices = null, openPrices = () => false, onHistory = () => {} }) {
+export function initPanelWatchlist({ host, view, toast, pictures, captures = () => null, refresh = async () => {}, prices = null, openPrices = () => false, onHistory = () => {}, records = () => null, ...running }) {
   const store = createWatchlistStore({ storage: host.storage });
-  const data = { guide: null, entries: [], alerts: null, loading: false, error: '', deleting: '', formOpen: false, editing: '', history: null };
+  const data = { guide: null, entries: [], alerts: null, loading: false, error: '', deleting: '', formOpen: false, editing: '', history: null, readings: [], home: DEFAULT_HOME };
+  const shown = () => watchlistModel({ ...data, records: records(), run: check.run() });
+  const check = createWatchCheck({ host, records, refresh, redraw: () => draw(), read: () => ({ ...shown(), home: data.home, guide: data.guide }), ...running });
   let done = null, historyKey = '', given = null; // the card a page or screen filled in
   let form = { ...WATCH_FORM_DEFAULTS };
 
-  const guideBox = el('div'), historyBox = el('div'), formBox = el('div'), listBox = el('div', 'w-list'), errorBox = el('div', 'p-pad');
+  const guideBox = el('div'), historyBox = el('div'), formBox = el('div'), listBox = el('div', 'w-list'), checkBox = el('div', 'w-check'), errorBox = el('div', 'p-pad');
   const shocks = initShockEmails({ storage: host.storage, toast, captures });
   const title = el('h2', 'step-title', 'Watchlist');
   title.dataset.screen = '';
@@ -273,13 +285,14 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
   back.append(icon('left'), 'Back');
   const primary = button('btn btn-primary btn-block', '', () => act(watchlistModel(data).primary.action));
   primary.id = 'panelWatchPrimary';
-  const listScreen = el('div', 'w-screen', listBox, guideBox, historyBox, el('div', 'w-shocks', shocks.root));
+  const listScreen = el('div', 'w-screen', checkBox, listBox, guideBox, historyBox, el('div', 'w-shocks', shocks.root));
   const root = el('section', 'p-watch', title, errorBox, listScreen, formBox, el('footer', 'panel-actions', back, primary));
   root.id = 'panelWatchlist';
   root.setAttribute('aria-label', 'Watchlist');
   view.append(root);
 
   async function act(action, id) {
+    if (check.handles(action)) { await check.act(action, id); return; }
     const asked = data.deleting;
     data.error = '';
     try {
@@ -424,7 +437,7 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
   }
 
   function draw() {
-    const model = watchlistModel(data);
+    const model = shown();
     title.textContent = model.title;
     listScreen.hidden = model.formOpen;
     formBox.hidden = !model.formOpen;
@@ -441,6 +454,8 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
       return [el('div', 'w-guide', el('span', `w-glyph${tone}`, icon(glyph)), el('span', '', guide.text), load)];
     });
     drawHistory();
+    checkBox.hidden = !model.box;
+    mountView(checkBox, model.box, box => checkBoxNodes(box, act));
     const width = view.clientWidth - 58;
     mountView(listBox, model.watches, watches => (watches.length
       ? [el('h3', 'sr-only', 'Your watches'), ...watches.map(watch => watchNode(watch, act, width))]
@@ -490,8 +505,8 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
     // Home or the Price Guide is opened while a form from another screen is up: it is dropped.
     dropForm() { if (done) { done = null; closeForm(); } },
     // Called with fresh storage data; an open form keeps what the user typed.
-    update({ guide = null, entries, alerts = null, error = '' }) {
-      Object.assign(data, { guide, alerts, ...(entries ? { entries } : {}), ...(error ? { error } : {}) });
+    update({ guide = null, entries, alerts = null, readings, home, error = '' }) {
+      Object.assign(data, { guide, alerts, ...(entries ? { entries } : {}), ...(readings ? { readings } : {}), ...(home ? { home } : {}), ...(error ? { error } : {}) });
       draw();
       loadHistory();
     }

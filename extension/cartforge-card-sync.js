@@ -2,8 +2,10 @@
 // the user's press in the panel; network, waiting and storage are injected by stock-sync-content.js.
 // One page per card: the 50 cheapest offers under the filter in the address. Stored apart from the sellers'
 // stock (cartforgeCandidatesV1), because a card's page says nothing about what a seller has besides.
+// Pages read for the Watchlist (target.store "watch") have a place of their own: no plan is made from them.
 (() => {
   const KEY = "kaikataCardPagesV1";
+  const WATCH_KEY = "kaikataWatchPagesV1";
   const FRESH_MS = 24 * 60 * 60 * 1000;
   const MAX_PAGES = 100;
   const BASE_URL = "https://www.cardmarket.com";
@@ -26,19 +28,23 @@
 
   // Did the page use the filter that was asked for? target: countries [{ id, name }], languages [{ id, name }],
   // conditions [codes]; an empty list asks for nothing. Only the page's own words count.
+  // The Watchlist also draws conclusions from what a page does not show: a filter nobody asked for counts as ignored.
   function filterApplied(target, filter) {
     if (!filter) return false;
-    const same = (asked, used) => !asked?.length || (asked.length === used.length && asked.every((value) => used.includes(value)));
+    const same = (asked, used) => (!asked?.length && !(target.store === "watch" && used.length)) || (asked?.length === used.length && asked.every((value) => used.includes(value)));
     return same(target.countries.map(({ id }) => id), filter.countries)
       && same((target.languages || []).map(({ id }) => id), filter.languages)
       && same(target.conditions, filter.conditions);
   }
 
+  const SHORT_NAMES = { "S-Chinese": "Simplified Chinese", "T-Chinese": "Traditional Chinese" };
+  const language = (name) => SHORT_NAMES[name] || name;
+
   // Offers that are what was asked for, whether or not the page used its filter.
   function fits(target, offer) {
     const among = (list, value) => !list?.length || list.includes(value);
     return among(target.countries.map(({ name }) => name), offer.sellerCountry)
-      && among((target.languages || []).map(({ name }) => name), offer.language)
+      && among((target.languages || []).map(({ name }) => language(name)), language(offer.language))
       && among(target.conditions, offer.conditionCode);
   }
 
@@ -101,8 +107,9 @@
         countries: target.countries.map(({ name }) => name), filterApplied: applied, shown: read.meta.shown, more: read.meta.more, lastPrice: read.meta.lastPrice,
         otherOffers: read.offers.length - matching.length, offers
       };
-      const stored = (await storage.get(KEY))?.[KEY] || {};
-      await storage.set({ [KEY]: { ...Object.fromEntries(Object.entries(stored).filter(([, entry]) => isFresh(entry, readAt))), [target.key]: record } });
+      const place = target.store === "watch" ? WATCH_KEY : KEY;
+      const stored = (await storage.get(place))?.[place] || {};
+      await storage.set({ [place]: { ...Object.fromEntries(Object.entries(stored).filter(([, entry]) => isFresh(entry, readAt))), [target.key]: record } });
       offersSaved += offers.length;
       cards.push({ key: target.key, cardName: target.cardName, state: applied ? "read" : "filter-ignored", offers: offers.length });
       onProgress({ phase: "card-complete", ...at, pagesFetched, offersSaved });

@@ -1,9 +1,9 @@
 // The buying facts under a card's price: a new version that is announced, what a copy costs delivered,
 // the lowest and highest price of 90 days, and foil beside non-foil. Pure; facts only, no advice.
-import { guidePrices, printingNames, shortDay } from './panel-price-model.mjs?v=20261225n1';
-import { calculateShippingCost, calculateTrusteeFee } from './shipping.mjs?v=20261225n1';
+import { guidePrices, printingNames, shortDay } from './panel-price-model.mjs?v=20261225p1';
+import { calculateShippingCost, calculateTrusteeFee } from './shipping.mjs?v=20261225p1';
 import { createUpcomingLookup } from './upcoming-printings.mjs';
-import { panelMoney } from './panel-view.mjs?v=20261225n1';
+import { panelMoney } from './panel-view.mjs?v=20261225p1';
 
 const RANGE_DAYS = 90;
 const SELLER_COUNTRY = 'Germany';

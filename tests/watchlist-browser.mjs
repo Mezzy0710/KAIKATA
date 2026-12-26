@@ -84,7 +84,7 @@ try {
   const product = await evaluate(`(async () => {
     history.replaceState(null, '', '/en/Magic/Products/Singles/Test/Card');
     window.__watchStored = null;
-    document.body.innerHTML = '<main><h1>Fixture Phoenix</h1><form><input type="hidden" name="idProduct" value="445566"></form></main>';
+    document.body.innerHTML = '<main><h1>Fixture Phoenix<span class="h4"> Invented Set - Singles</span></h1><form><input type="hidden" name="idProduct" value="445566"></form></main>';
     for (let i = 0; i < 50 && !document.querySelector('.kaikata-watch-button'); i++) await new Promise(r => setTimeout(r, 30));
     document.querySelector('.kaikata-watch-button')?.click();
     await new Promise(r => setTimeout(r, 30));

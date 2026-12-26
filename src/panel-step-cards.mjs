@@ -1,17 +1,17 @@
 // "Look for cheaper copies" on the Plan screen: which cards of the plan are worth a look at their page on
 // Cardmarket, the one press that reads those pages and then the stock of the best new sellers, and what came of
 // it. Pure model + DOM + run control. What to look at: dear-cards.mjs. The requests: extension/cartforge-card-sync.js.
-import { state } from './app-context.mjs?v=20261225n1';
-import { currentPlanChoices, planCosts, planHold, usableCardOffers } from './candidates-flow.mjs?v=20261225n1';
-import { normalizeSellerName } from './candidates.mjs?v=20261225n1';
-import { CARD_PAGES_KEY, freshReadings } from './card-offers.mjs?v=20261225n1';
-import { dearCards, sellersWorthReading, usualPriceFrom } from './dear-cards.mjs?v=20261225n1';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225n1';
-import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261225n1';
-import { isCardmarketUrl, minutes } from './panel-step-stock.mjs?v=20261225n1';
+import { state } from './app-context.mjs?v=20261225p1';
+import { currentPlanChoices, planCosts, planHold, usableCardOffers } from './candidates-flow.mjs?v=20261225p1';
+import { normalizeSellerName } from './candidates.mjs?v=20261225p1';
+import { CARD_PAGES_KEY, freshReadings } from './card-offers.mjs?v=20261225p1';
+import { dearCards, sellersWorthReading, usualPriceFrom } from './dear-cards.mjs?v=20261225p1';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261225p1';
+import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261225p1';
+import { isCardmarketUrl, minutes } from './panel-step-stock.mjs?v=20261225p1';
 import { announce } from './panel-a11y.mjs';
-import { svgIcon } from './panel-icons.mjs?v=20261225n1';
-import { alertBox, button, count, el, fold, icon, mountView, panelMoney } from './panel-view.mjs?v=20261225n1';
+import { WATCH_RUN } from './panel-watch-check.mjs?v=20261225p1';
+import { alertBox, button, count, el, fold, icon, mountView, panelMoney, readingStatus } from './panel-view.mjs?v=20261225p1';
 
 export const PAGE_BUDGET = 100; // for one press: the card pages and the sellers after them
 const MAX_CARD_PAGES = 80;
@@ -82,17 +82,7 @@ export function drawCardStep(root, model, run) {
   mountView(root, model && { ...model, targets: undefined, cards: undefined }, () => {
     if (!model) return [];
     const { status, result } = model;
-    if (status) {
-      const spinner = el('span', 'icon spin', svgIcon('loader')), fill = el('span'), bar = el('div', 'progress', fill);
-      spinner.setAttribute('aria-hidden', 'true');
-      bar.setAttribute('role', 'progressbar');
-      bar.setAttribute('aria-label', 'Card pages read');
-      bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100'); bar.setAttribute('aria-valuenow', String(status.percent));
-      fill.style.width = `${status.percent}%`;
-      const stop = button('link-btn p-end', status.stop.label, () => run('cancel-cards'), 'cancel-cards');
-      stop.disabled = status.stop.disabled;
-      return [el('div', 'p-status', spinner, status.name && el('span', 'p-check-name', status.name), el('span', status.name ? 'p-check-count' : 'p-min', status.text), stop), bar];
-    }
+    if (status) return readingStatus(status, 'Card pages read', () => run('cancel-cards'), 'cancel-cards');
     const check = model.action && Object.assign(button('btn btn-sm btn-outline', model.action.label, () => run('check-cards'), 'check-cards'), { disabled: model.action.disabled, title: model.action.title });
     const line = ({ name, cost = '', note = '', text = '', tone = '' }) => {
       const title = el('span', 'o-name', name);
@@ -218,7 +208,7 @@ export function createCardStep({
     async init() {
       use(await readings());
       onProgress(message => {
-        if (message?.type !== CARD_PAGES_PROGRESS_MESSAGE) return false;
+        if (message?.type !== CARD_PAGES_PROGRESS_MESSAGE || String(message.runId).startsWith(WATCH_RUN)) return false; // the Watchlist's check
         const { runId, tabId, progress = {} } = message;
         // A run that this panel did not start, because it was closed in between: follow it to its end.
         if (!run?.active && !starting && progress.phase !== 'finished') run = { active: true, adopted: true, runId, tabId, current: '', done: 0, cardCount: 0, reached: true, seller: false, cancelling: false, ended: null };

@@ -1,10 +1,10 @@
 // The order of a run that changes the cart (src/cart-press.mjs), against a small Cardmarket: it starts only
 // after the question, reads the cart first, does one card at a time and stops at anything unexpected.
 import assert from "node:assert/strict";
-import { createCartPress, pressMinutes, pressRows, PAUSE_MS } from "../src/cart-press.mjs?v=20261225n1";
-import { confirmPress, pressQuestion } from "../src/panel-press-confirm.mjs?v=20261225n1";
-import { createOfferSearch } from "../src/offer-search.mjs?v=20261225n1";
-import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261225n1";
+import { createCartPress, pressMinutes, pressRows, PAUSE_MS } from "../src/cart-press.mjs?v=20261225p1";
+import { confirmPress, pressQuestion } from "../src/panel-press-confirm.mjs?v=20261225p1";
+import { createOfferSearch } from "../src/offer-search.mjs?v=20261225p1";
+import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261225p1";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const sellers = [0, 1, 2].map((sellerIndex) => ({ sellerIndex, sellerDisplayName: `Seller0${sellerIndex}`, decision: sellerIndex === 2 ? "drop" : "keep" }));

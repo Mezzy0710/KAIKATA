@@ -1,17 +1,17 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
-import { state, elements, ui } from "./app-context.mjs?v=20261225n1";
-import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225n1";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261225n1";
-import { createSaver, createStore } from "./store.mjs?v=20261225n1";
-import { detectPageType, englishUrl } from "./page-type.mjs?v=20261225n1";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225n1";
-import { runPlan } from "./optimize-run.mjs?v=20261225n1";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225n1";
-import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225n1";
-import { captureNotes } from "./candidate-impact.mjs?v=20261225n1";
-import { createStockStep } from "./panel-step-stock.mjs?v=20261225n1";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225n1";
+import { state, elements, ui } from "./app-context.mjs?v=20261225p1";
+import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261225p1";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261225p1";
+import { createSaver, createStore } from "./store.mjs?v=20261225p1";
+import { detectPageType, englishUrl } from "./page-type.mjs?v=20261225p1";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261225p1";
+import { runPlan } from "./optimize-run.mjs?v=20261225p1";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261225p1";
+import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261225p1";
+import { captureNotes } from "./candidate-impact.mjs?v=20261225p1";
+import { createStockStep } from "./panel-step-stock.mjs?v=20261225p1";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261225p1";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -28,26 +28,26 @@ import {
   sellerFromOffersUrl,
   summarizeConfirmedPlan,
   walkKeyOf
-} from "./panel-steps.mjs?v=20261225n1";
-import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225n1";
-import { CLEARLY_DEARER, dearerParcels, realParcels } from "./plan-parcels.mjs?v=20261225n1";
-import { buildHold, planBase } from "./plan-hold.mjs?v=20261225n1";
-import { alertBox, button, cardmarketUrl, icon, panelMoney, showToast as toast } from "./panel-view.mjs?v=20261225n1";
-import { initPanelTheme } from "./panel-theme.mjs?v=20261225n1";
-import { initCardPictures } from "./panel-card-picture.mjs?v=20261225n1";
-import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225n1";
+} from "./panel-steps.mjs?v=20261225p1";
+import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261225p1";
+import { CLEARLY_DEARER, dearerParcels, realParcels } from "./plan-parcels.mjs?v=20261225p1";
+import { buildHold, planBase } from "./plan-hold.mjs?v=20261225p1";
+import { alertBox, button, cardmarketUrl, icon, panelMoney, showToast as toast } from "./panel-view.mjs?v=20261225p1";
+import { initPanelTheme } from "./panel-theme.mjs?v=20261225p1";
+import { initCardPictures } from "./panel-card-picture.mjs?v=20261225p1";
+import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261225p1";
 import { announce, focusHeading, initAnnouncer, leaveHidden } from "./panel-a11y.mjs";
-import { createStepViews } from "./panel-step-views.mjs?v=20261225n1";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225n1";
-import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261225n1";
-import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225n1";
-import { lookupFor } from "./panel-price-model.mjs?v=20261225n1";
+import { createStepViews } from "./panel-step-views.mjs?v=20261225p1";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261225p1";
+import { buildShippingIndex } from "./parser.mjs?v=20261225p1";
+import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261225p1";
+import { initPriceGuide } from "./panel-price-guide.mjs?v=20261225p1";
+import { lookupFor } from "./panel-price-model.mjs?v=20261225p1";
 import { GUIDE_CHANGED_KEY, createGuideStore } from "./guide-store.mjs";
 import { createPriceHistory } from "./price-history.mjs";
-import { buildShippingIndex } from "./parser.mjs?v=20261225n1";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225n1";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261225p1";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225n1";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261225p1";
 
 let stockLoaded = false; // the stock and the wants list are back after the start
 let homeVisible = true, watchSummary = {}, guideMeta, cartReadAt = null, restoringCart = false;
@@ -121,12 +121,15 @@ function readGuide() {
     error => { guideMeta ??= null; console.warn("[KAIKATA] The stored prices could not be read.", error?.message); });
   return mine;
 }
+// The shipping table is loaded before the panel starts.
+let shippingIndex = null;
+const shippingTable = () => (shippingIndex ||= state.shippingData && buildShippingIndex(state.shippingData));
 async function refreshHomeData() {
   await (guideRead || readGuide());
   try {
-    const data = await loadHomeData(host.storage, guideMeta);
+    const data = await loadHomeData(host.storage, guideMeta, Date.now(), shippingTable());
     ({ watchSummary } = data);
-    watchlist?.update({ guide: guideMeta, entries: data.entries, alerts: data.alerts });
+    watchlist?.update({ guide: guideMeta, entries: data.entries, alerts: data.alerts, readings: data.readings, home: data.home });
     priceGuide?.update({ guide: guideMeta, entries: data.entries });
   } catch (error) {
     watchSummary = { failed: true };
@@ -387,8 +390,8 @@ export async function initPanel() {
   refreshConfirmedPlan();
   prices = createPriceHistory({ storage: host.storage });
   const pictures = initCardPictures({ storage: host.storage });
-  watchlist = initPanelWatchlist({ host, prices, view: q('#watchlistView'), toast, pictures, captures: () => stepViews.captures?.view, refresh: refreshHomeData, openPrices: openPricesFromWatch, onHistory: () => { if (homeVisible) renderPanelSteps(); } });
-  priceGuide = initPriceGuide({ host, prices, view: q('#guideView'), toast, pictures, setNames: seenSetNames, cartNames: cartCardNames, shippingRecords: () => buildShippingIndex(state.shippingData), openWatch: openWatchForm, leave: back => back(), show: showGuideView });
+  watchlist = initPanelWatchlist({ host, prices, view: q('#watchlistView'), toast, pictures, captures: () => stepViews.captures?.view, refresh: refreshHomeData, openPrices: openPricesFromWatch, records: shippingTable, onHistory: () => { if (homeVisible) renderPanelSteps(); } });
+  priceGuide = initPriceGuide({ host, prices, view: q('#guideView'), toast, pictures, setNames: seenSetNames, cartNames: cartCardNames, shippingRecords: shippingTable, openWatch: openWatchForm, leave: back => back(), show: showGuideView });
   await initPanelCaptures(host, { saved: savedWants, mayUseList: () => !flow.listsAccepted, onChange: api => { stepViews.captures = api; watchlist?.redraw(); renderPanelSteps(); schedulePanelPersist(); } });
   await refreshHomeData();
   await stock.refresh();

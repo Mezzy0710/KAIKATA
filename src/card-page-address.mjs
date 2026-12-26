@@ -2,9 +2,9 @@
 // Seen to work (25 Dec 2026, page saved while logged in): /Cards/<name> with sellerCountry, language and
 // minCondition. The filters of a single version's page were not tried; extension/cartforge-card-sync.js
 // compares what each page says about its filter and never trusts the address.
-import { conditionRank } from './offer-check.mjs?v=20261225n1';
-import { languageId } from './seller-page-address.mjs?v=20261225n1';
-import { cardmarketUrl } from './panel-view.mjs?v=20261225n1';
+import { conditionRank } from './offer-check.mjs?v=20261225p1';
+import { languageId } from './seller-page-address.mjs?v=20261225p1';
+import { cardmarketUrl } from './panel-view.mjs?v=20261225p1';
 
 // Cardmarket's numbers, from the page's own filter form.
 const COUNTRY_IDS = {
@@ -20,16 +20,16 @@ const slug = name => String(name || '').replace(/\s*\(V\.\d+\)\s*$/i, '').replac
   .replace(/['’.,:!?"()]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 // rule: { cardName, version (product ID or ''), pagePath (as the wants list links it), languages (names, [] = any),
-// minCondition ('' = any) }. countries: names. Null without a usable address.
+// minCondition ('' = any) }. countries: names, or null for offers from everywhere. Null without a usable address.
 export function cardPageTarget({ cardName, version = '', pagePath = '', languages = [], minCondition = '' }, countries, ...known) {
   const linked = /^(Cards\/[^/]+|Products\/Singles\/[^/]+\/[^/]+)$/.test(pagePath || '') && /^Cards/.test(pagePath) === !version ? pagePath : '';
   const path = linked || (version ? (/^\d+$/.test(version) ? 'Products' : '') : slug(cardName) && `Cards/${slug(cardName)}`);
-  const from = countries.filter(name => COUNTRY_IDS[name]).map(name => ({ id: COUNTRY_IDS[name], name }));
-  if (!path || !from.length) return null;
+  const from = (countries || []).filter(name => COUNTRY_IDS[name]).map(name => ({ id: COUNTRY_IDS[name], name }));
+  if (!path || (countries && !from.length)) return null;
   // A language without a known number: no language filter, the offers are checked anyway.
   const spoken = languages.map(name => ({ id: languageId(name), name })), all = spoken.length && spoken.every(({ id }) => id) ? spoken : [];
   const rank = minCondition ? conditionRank(minCondition) : -1, conditions = rank > 0 ? CODES.slice(0, 7 - rank) : [];
-  const place = ['sellerCountry', from.map(({ id }) => id).join(',')];
+  const place = from.length ? ['sellerCountry', from.map(({ id }) => id).join(',')] : null;
   const filters = [path === 'Products' && ['idProduct', version], place, all.length && ['language', all.map(({ id }) => id).join(',')],
     conditions.length && ['minCondition', conditions.length]].filter(Boolean);
   const query = list => list.map(([key, value]) => `${key}=${value}`).join('&'), url = cardmarketUrl(`${path}?${query(filters)}`, ...known);

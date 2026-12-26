@@ -235,7 +235,9 @@
     if (!isSingleProductPage(location.pathname)) return;
     const heading = document.querySelector("main h1, h1");
     const productId = productIdFromPage(document.querySelector("main") || document);
-    const cardName = heading?.textContent.trim().replace(/\s+/g, " ") || "Cardmarket product";
+    // The name of the set stands in a span inside the heading.
+    const ownText = [...(heading?.childNodes || [])].filter((node) => node.nodeType === 3).map((node) => node.textContent).join(" ");
+    const cardName = clean(ownText) || clean(heading?.textContent) || "Cardmarket product";
     if (!productId) {
       reasonFor(heading?.parentElement || document.querySelector("main") || document.body, "Watch unavailable: Cardmarket product ID was not found on this page. Reload the product page, or add this card manually in KAIKATA using a verified product ID.");
       return;

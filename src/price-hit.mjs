@@ -50,26 +50,30 @@ export function guideOffer(entry, guide, now) {
   return unitCents > 0 ? { unitCents, observedAt } : null;
 }
 
-// The cheapest offer read on a seller's page in the last 24 hours that meets the watch, in cents.
-function seenOffer(entry, alerts, now) {
+// The cheapest offer read on a seller's page in the last 24 hours that meets the watch, or null.
+function seenOffer(entry, alerts, now, after) {
   const prices = Object.entries(alerts?.crossings || {}).flatMap(([key, item]) => {
-    if (item.ruleId !== entry.id || !item.below || item.observedAt > now || now - item.observedAt >= OFFER_MAX_AGE_MS) return [];
+    if (item.ruleId !== entry.id || !item.below || item.observedAt > now || item.observedAt <= after || now - item.observedAt >= OFFER_MAX_AGE_MS) return [];
     let kind;
     try { [, kind] = JSON.parse(key); } catch { return []; }
     // The price of the watch may have been changed after this offer was compared.
-    return kind === "offer" && item.unitCents <= entry.targetCents ? [item.unitCents] : [];
+    return kind === "offer" && item.unitCents <= entry.targetCents ? [item] : [];
   });
-  return prices.length ? Math.min(...prices) : null;
+  return prices.sort((a, b) => a.unitCents - b.unitCents)[0] || null;
 }
 
 /**
  * The price hit of a watch, or null. `seen`: an offer in the wanted condition and language was read on a
  * seller's page; otherwise the lowest offer of the daily guide is low enough.
+ * check: what the card's own pages showed (watch-check.mjs). "dear": no copy is worth it with its delivery,
+ * which ends the hit, unless a seller's page read later has one at the price.
  */
-export function priceHit(entry, { guide = null, alerts = null, now = Date.now() } = {}) {
+export function priceHit(entry, { guide = null, alerts = null, now = Date.now(), check = null } = {}) {
   if (!comparable(entry)) return null;
-  const seen = seenOffer(entry, alerts, now);
-  if (seen !== null) return { unitCents: seen, seen: true };
+  const dearSince = check?.verdict === "dear" ? check.at : -1;
+  const seen = seenOffer(entry, alerts, now, dearSince);
+  if (seen) return { unitCents: seen.unitCents, seen: true };
+  if (dearSince >= 0) return null;
   const offer = guideOffer(entry, guide, now);
   return offer && offer.unitCents <= entry.targetCents ? { unitCents: offer.unitCents, seen: false } : null;
 }
