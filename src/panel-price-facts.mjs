@@ -103,9 +103,9 @@ const TILE_WITHOUT = {
 };
 
 /** The four answers under the price: [strong, small] for each section. */
-export function tilesFor({ model, cost, card, state, play, news, rotation }) {
+export function tilesFor({ model, cost, german = null, card, state, play, news, rotation }) {
   const price = model.label ? [model.label, 'over 90 days'] : model.lead ? ['New here', 'no older prices'] : ['loading', 'reading'].includes(model.state) ? ['Loading…', 'price history'] : ['Unclear', 'too little to compare'];
-  const pay = cost ? [cost.total, 'estimate with shipping'] : ['No price', 'for this printing'];
+  const pay = german?.proven && german.offer ? [panelMoney(german.offer.total), 'lowest German copy'] : cost ? [cost.total, 'estimate with shipping'] : ['No price', 'for this printing'];
   if (state !== 'ready') return { price, pay, why: TILE_WITHOUT[state], next: state === 'basic' ? ['Every set', 'brings new ones'] : TILE_WITHOUT[state] };
   const best = play?.rows[0];
   const why = best && !(card.rank && card.rank <= FAMILIAR_RANK) ? [best.value, `${best.name} decks`] : [ranked(card.rank), 'in Commander'];
@@ -114,10 +114,11 @@ export function tilesFor({ model, cost, card, state, play, news, rotation }) {
 }
 
 /**
+ * german: germanOffer() of the same card or null.
  * model: priceViewModel() of the same card. card: its stored answer from Scryfall or null; asking, error and
  * allowed (the switch) say why there is none. play: the stored play.json or null.
  */
-export function priceFacts({ guide, model, shippingRecords = null, card = null, asking = false, error = '', allowed = true, play = null, now = Date.now() }) {
+export function priceFacts({ guide, model, german = null, shippingRecords = null, card = null, asking = false, error = '', allowed = true, play = null, now = Date.now() }) {
   const price = guidePrices(guide, model.scope === 'any' ? { metacardId: model.metacardId } : { productId: model.scope }, model.finish === 'foil').trend;
   const today = new Date(now).toISOString().slice(0, 10), cost = costFact(price, shippingRecords);
   const state = !hasCardFacts(model.name) ? 'basic' : card ? (card.found ? 'ready' : 'none') : error ? 'error' : asking || allowed ? 'asking' : 'off';
@@ -136,5 +137,5 @@ export function priceFacts({ guide, model, shippingRecords = null, card = null, 
     };
     facts.next = [rotationFact(rotation), news].filter(Boolean);
   }
-  return { ...facts, tiles: tilesFor({ model, cost, card, state, play: played, news, rotation }) };
+  return { ...facts, tiles: tilesFor({ model, cost, german, card, state, play: played, news, rotation }) };
 }

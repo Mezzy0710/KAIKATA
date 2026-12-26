@@ -6,7 +6,7 @@ import { suite } from "./helpers/december.mjs";
 import { cavernPage, readPages } from "./helpers/card-pages.mjs";
 import { buildShippingIndex } from "../src/parser.mjs?v=20261227b1";
 import { deliveryCost } from "../src/card-offers.mjs?v=20261227b1";
-import { nextPage, watchCheck, WATCH_PAGES_KEY } from "../src/watch-check.mjs?v=20261227b1";
+import { nextPage, watchCheck, WATCH_PAGES_KEY } from "../src/watch-check.mjs?v=20261227c1";
 import { priceHit } from "../src/price-hit.mjs";
 
 const { test, finish } = suite("watch-check");

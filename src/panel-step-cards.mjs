@@ -10,7 +10,7 @@ import { buildOfferGroups } from './offer-groups.mjs?v=20261227b1';
 import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261227b1';
 import { isCardmarketUrl, minutes } from './panel-step-stock.mjs?v=20261227b1';
 import { announce } from './panel-a11y.mjs';
-import { WATCH_RUN } from './panel-watch-check.mjs?v=20261227b1';
+import { GUIDE_RUN, WATCH_RUN } from './panel-watch-check.mjs?v=20261227c1';
 import { button, count, el, fold, icon, linkedAlert, mountView, panelMoney, readingStatus, refusedLink } from './panel-view.mjs?v=20261227b1';
 
 export const PAGE_BUDGET = 100; // for one press: the card pages and the sellers after them
@@ -210,7 +210,7 @@ export function createCardStep({
     async init() {
       use(await readings());
       onProgress(message => {
-        if (message?.type !== CARD_PAGES_PROGRESS_MESSAGE || String(message.runId).startsWith(WATCH_RUN)) return false; // the Watchlist's check
+        if (message?.type !== CARD_PAGES_PROGRESS_MESSAGE || [WATCH_RUN, GUIDE_RUN].some(start => String(message.runId).startsWith(start))) return false; // the checks of the Watchlist and the Price Guide
         const { runId, tabId, progress = {} } = message;
         // A run that this panel did not start, because it was closed in between: follow it to its end.
         if (!run?.active && !starting && progress.phase !== 'finished') run = { active: true, adopted: true, runId, tabId, current: '', done: 0, cardCount: 0, reached: true, seller: false, cancelling: false, ended: null };

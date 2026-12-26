@@ -1,7 +1,7 @@
 // The facts under a card's price: cost delivered, 90 days, foil, new versions, printings, tournaments, tiles.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { costFact, finishFact, newsFact, playFact, priceFacts, printedFact, rangeFact, rotationFact, tilesFor } from '../src/panel-price-facts.mjs?v=20261227b1';
+import { costFact, finishFact, newsFact, playFact, priceFacts, printedFact, rangeFact, rotationFact, tilesFor } from '../src/panel-price-facts.mjs?v=20261227c1';
 import { buildShippingIndex } from '../src/parser.mjs?v=20261227b1';
 import { rotationOf } from '../src/price-play.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';

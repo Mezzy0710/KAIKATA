@@ -5,7 +5,7 @@ import { createWatchlistStore, validateWatchEntry } from "../src/watchlist.mjs";
 import { guidePrices, priceHit } from "../src/price-hit.mjs";
 import { matchWatchOffers } from "../src/watchlist-offers.mjs";
 import { updateAlerts, alertText } from "../src/watchlist-alerts.mjs";
-import { watchCheck } from "../src/watch-check.mjs?v=20261227b1";
+import { watchCheck } from "../src/watch-check.mjs?v=20261227c1";
 import { countablePrintings, formFromWatch, watchEdits, watchFromForm, watchlistModel, WATCH_FORM_DEFAULTS } from "../src/panel-watchlist.mjs?v=20261227b1";
 import { shockListText, shockTargets } from "../src/shock-email-list.mjs";
 import { buildShippingIndex } from "../src/parser.mjs?v=20261227b1";
