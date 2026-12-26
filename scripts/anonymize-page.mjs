@@ -182,6 +182,8 @@ function anonymize(text) {
   result = replaceTextInsideDivs(result, "shipping-address", "REDACTED");
   result = replaceTextInsideDivs(result, "product-comments", "comment")
     .replace(/(\sdata-comment=")[^"]+(")/gi, "$1comment$2")
+    // A card's page repeats the seller's comment in the tooltip of its shortened text.
+    .replace(/(<span class="[^"]*text-truncate[^"]*fst-italic[^"]*"[^>]*?data-bs-original-title=")[^"]+(")/gi, "$1comment$2")
     .replace(/(<p\b[^>]*class="(?:[^"]*\s)?comment(?:\s[^"]*)?"[^>]*>)[^<]+/gi, "$1comment")
     .replace(/(name="__cmtkn"\s+value=")[^"]*(")/gi, "$1TOKEN$2")
     .replace(/(name="idCalculation"\s+value=")[^"]*(")/gi, "$1fixture$2")

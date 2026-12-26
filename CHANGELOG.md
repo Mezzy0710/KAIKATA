@@ -12,6 +12,18 @@ Price emails in one press, and for your watch prices.
 - The address of your price archive is asked once, then the field is gone. A build made for the archive's owner does not ask at all.
 - The Watchlist can now be left out, to get emails for wants lists only.
 
+## 3.13.0
+
+Possible reasons for sudden price moves.
+
+- A sudden move without a ban or a new printing behind it can now show a possible reason from an article, for example "Possibly: Star Wars announced, players expect Rebels".
+- In the list of sudden moves, a press on a row opens the details in place: the reason, the article with its link, and the figures. From there one more press opens the card.
+- Price changes in the Price Guide show + or − and the percent. Green is up, red is down.
+- Each sudden move has the camera that shows the card's picture.
+- An opened card also names the site and the day of the article, with a link. If the article is much older than the move, it says so.
+- It is always a possible reason, never proof. If no article fits, it still says "No known reason".
+- The reasons come with the daily price files, the same file for everyone. KAIKATA itself searches nothing.
+
 ## 3.12.1
 
 Fixes from the live test of 3.12.0.

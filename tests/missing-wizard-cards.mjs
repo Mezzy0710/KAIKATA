@@ -2,11 +2,11 @@
 // and cannot be confirmed, until a seller's page shows a copy or the user leaves the row out.
 import assert from "node:assert/strict";
 import { state, start, plain, wizardData, listData, capture, withStock, cartResult, LIST } from "./helpers/december.mjs";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261227c2";
-import { wizardCaptureToCartPayload, NOT_IN_RESULT } from "../src/offer-demand-adapter.mjs?v=20261227c2";
-import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261227c2";
-import { listsStepModel } from "../src/panel-step-lists.mjs?v=20261227c2";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261227c2";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261228a2";
+import { wizardCaptureToCartPayload, NOT_IN_RESULT } from "../src/offer-demand-adapter.mjs?v=20261228a2";
+import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261228a2";
+import { listsStepModel } from "../src/panel-step-lists.mjs?v=20261228a2";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261228a2";
 
 const CARD = "Ancient Tomb";
 const row = listData.wants.find(want => want.cardName === CARD);

@@ -4,15 +4,15 @@ import { createWatchlistStore } from './watchlist.mjs';
 import { hasCardNames } from './price-guide.mjs';
 import { createGuideStore } from './guide-store.mjs';
 import { downloadPriceGuide } from './price-guide-loader.mjs';
-import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261227c2';
+import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261228a2';
 import { announce, announceTyped, focusHeading } from './panel-a11y.mjs';
-import { pictureAddress } from './panel-card-picture.mjs?v=20261227c2';
-import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261227c2';
-import { priceFacts } from './panel-price-facts.mjs?v=20261227c2';
+import { pictureAddress } from './panel-card-picture.mjs?v=20261228a2';
+import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261228a2';
+import { priceFacts } from './panel-price-facts.mjs?v=20261228a2';
 import { createCardFacts, hasCardFacts } from './card-facts.mjs';
-import { buildPriceView } from './panel-price-view.mjs?v=20261227c2';
-import { buildGuideStart } from './panel-price-start.mjs?v=20261227c2';
-import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261227c2';
+import { buildPriceView } from './panel-price-view.mjs?v=20261228a2';
+import { buildGuideStart } from './panel-price-start.mjs?v=20261228a2';
+import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261228a2';
 
 /**
  * openWatch(prefill, done): shows the watch form filled in; done() comes back here.
@@ -28,6 +28,8 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   } });
   const known = { card: null, asking: false, error: '' }; // what Scryfall says about the open card
   let picture = { productId: '', node: null };
+  const unfolded = new Set(); // sudden moves whose details are open
+  let left = { history: null, key: '' }; // the start as it was when a card was opened, for Back
   let screen = 'guide', card = null, origin = null, allPrintings = false, whyOpen = false, guideScroll = 0, historyKey = '', token = 0, visible = false;
 
   const title = el('h2', 'step-title', 'Price Guide');
@@ -162,7 +164,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
 
   // A card from the lists, the search or a watch; `from` is where Back returns to.
   function openCard({ metacardId, name, scope = 'any', finish = 'nonfoil' }, from = null) {
-    if (screen === 'guide' && visible) guideScroll = win()?.scrollY || 0;
+    if (screen === 'guide' && visible) { guideScroll = win()?.scrollY || 0; left = { history: data.history, key: view.ownerDocument?.activeElement?.dataset?.key || '' }; }
     const fallback = finish === 'foil' && !hasFoil(data.guide, metacardId, scope) ? 'nonfoil' : finish;
     card = { metacardId: String(metacardId), name, scope, opened: scope, finish: fallback };
     screen = 'price'; origin = from; allPrintings = false; whyOpen = false; data.history = null; historyKey = '';
@@ -176,12 +178,13 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   }
 
   function goBack() {
-    const from = card && [`card-${card.metacardId}`, `move-${card.metacardId}`];
+    const keys = card ? [left.key, `card-${card.metacardId}`] : [];
     screen = 'guide'; card = null; historyKey = '';
     if (origin) { const done = origin; origin = null; visible = false; leave(done); return; }
+    data.history = left.history; // at once, or the sudden moves are missing for a moment and the place on the page is lost
     load(); draw();
     win()?.scrollTo(0, guideScroll);
-    const pressed = [...listBox.querySelectorAll('[data-key]')].find(node => from?.includes(node.dataset.key));
+    const nodes = [...listBox.querySelectorAll('[data-key]')], pressed = keys.map(key => key && nodes.find(node => node.dataset.key === key)).find(Boolean);
     if (pressed) pressed.focus({ preventScroll: true }); else focusHeading(title);
   }
 
@@ -226,7 +229,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     found = model.searching ? model.results.length : null;
     mountView(listBox, { model, loading: data.loading }, () => {
       if (!model.names) return [el('div', 'p-pad p-stack', alertBox('info', '', 'Load daily prices to search cards by name.'), load())];
-      return buildGuideStart(model, openCard);
+      return buildGuideStart(model, openCard, unfolded);
     });
     const age = watchlistModel({ guide: data.guide, loading: data.loading }).guide;
     mountView(guideFoot, { age, line, daily: status.daily, pictures: pictures.enabled, names }, () => {

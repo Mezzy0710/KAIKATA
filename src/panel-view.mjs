@@ -1,5 +1,5 @@
 // Shared DOM helpers of the panel views. Text goes in through textContent only.
-import { flag, svgIcon } from './panel-icons.mjs?v=20261227c2';
+import { flag, svgIcon } from './panel-icons.mjs?v=20261228a2';
 import { announce, announceNew, focusHeading, focusLost, keepFocus, wordsIn } from './panel-a11y.mjs';
 
 export function el(tag, className = '', ...children) {
