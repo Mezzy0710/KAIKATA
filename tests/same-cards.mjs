@@ -1,9 +1,9 @@
 // A saving compares the same cards: copies the user no longer wants leave the plan and the price it is compared with.
 import assert from "node:assert/strict";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261229p1";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261230a1";
 import { state, cartResult, wizardResult, wizardData, listData, capture, stockRow, itemsOf, withStock, start, read, buildOfferGroups, plain, round, groupsNow, suite } from "./helpers/december.mjs";
-import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261229p1";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261229p1";
+import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261230a1";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261230a1";
 
 const { test, finish } = suite("same-cards");
 const model = result => planStepModel({ parsed: state.parsed, result, countries: new Map() });
@@ -23,7 +23,7 @@ await test("cards set to 0 are no saving, nor are the shipments only they needed
     assert.equal(result.comparisonShipments, state.parsed.sellers.length - 1);
     assert.equal(result.unwantedCopies, gone.items.reduce((sum, item) => sum + item.quantity, 0));
     assert.equal(model(result).shipmentsLabel.fewer, "");
-    assert.match(model(result).totalNote, /^Compared without the \d+ cop(y|ies) you left out: €\d+\.\d\d for the same cards in your (Wizard result|cart)\.$/);
+    assert.match(model(result).sums[1].map(row => row[0]).join("; "), /^Your (Wizard result|cart now); without the \d+ cop(y|ies) you left out; Same cards there$/);
   }
 });
 
@@ -36,7 +36,7 @@ await test("a cheaper copy still saves, but only for the cards that are wanted",
   for (const item of gone.items) want(item, 0);
   const { result } = withStock(cheap());
   assert.equal(round(result.savings), round(before.savings));
-  assert.match(model(result).saving.text, /saved$/);
+  assert.match(model(result).saving.text, / less than the Wizard$/);
 });
 
 await test("fewer copies of one card: the parcel is compared with its smaller content", () => {

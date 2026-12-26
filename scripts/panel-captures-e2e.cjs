@@ -232,18 +232,18 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
 
     // Seller stock, then the plan with an estimated total.
     await panel.click('#panelPrimary');
-    await primaryIs(panel, 'Look for better offers');
+    await primaryIs(panel, 'Find a cheaper way');
     const plan = panel.locator('#panelPlanView');
-    assert.match(await text(plan), /^€336[.]28 your Wizard result 10 shipments More sellers On your wants list page, press “Load sellers with most cards” .* Your 10 shipments/);
+    assert.match(await text(plan), /^€336[.]28 your Wizard result details 10 shipments Can this order get cheaper\?.*Sellers with many of your cards .*press “Load sellers with most cards” there.* Your Wizard result shipping total/);
     await panel.click('#panelPrimary');
     await panel.waitForFunction(() => { const node = document.querySelector('#panelPrimary'); return node.textContent === 'Use this plan' && !node.disabled; }, null, { timeout: 90000 });
     const planText = await text(plan);
-    assert.match(planText, /^€\d+\.\d\d €\d+\.\d\d saved estimate \d+ shipments/);
-    assert.match(planText, /All 10 sellers of your Wizard result read/);
+    assert.match(planText, /^€\d+\.\d\d €\d+\.\d\d less[^.]* estimate \d+ shipments/);
+    assert.match(planText, /1\d sellers compared/);
     const inPlan = await checkCameras(panel, '#panelPlanView');
     assert(inPlan >= 14, `cameras in Plan: ${inPlan}`); // every offer, also the ones read from seller pages
     console.log(`✓ ${inPlan} card pictures from the Plan offers fit at 360 px`);
-    assert.match(planText, /Your \d+ shipments \+2/);
+    assert.match(planText, /Buy from \d+ sellers/);
     await shots(panel, 'step-2-plan-wizard');
     const sellerRow = plan.locator('.s-row').first();
     await sellerRow.locator('summary').click();
@@ -253,7 +253,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     // Scrolled down, the numbers stay in sight in one line.
     await panel.evaluate(() => scrollTo(0, 400));
     await panel.locator('.p-mini.on').waitFor();
-    assert.match(await text(panel.locator('.p-mini')), /^€\d+\.\d\d €\d+\.\d\d saved \d+ shipments?$/);
+    assert.match(await text(panel.locator('.p-mini')), /^€\d+\.\d\d €\d+\.\d\d less(, not certain)? \d+ shipments?$/);
     if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, 'step-2-plan-mini.png') });
     await panel.evaluate(() => scrollTo(0, 0));
     await sellerRow.locator('summary').click();
@@ -378,7 +378,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await again.getByText('Your cart matches the plan').waitFor();
     await primaryIs(panel, 'Check out on Cardmarket');
     assert.equal(await panel.locator('#panelPrimaryNote').innerText(), 'You pay there, not here');
-    assert.match(await text(again), /€\d+\.\d\d €\d+\.\d\d saved estimate/);
+    assert.match(await text(again), /€\d+\.\d\d €\d+\.\d\d less than the Wizard estimate/);
     assert.deepEqual((await text(again)).match(/Shipping from \S+ is €[\d.]+ dearer than planned/g), ['Shipping from Seller01 is €1.20 dearer than planned']);
     assert.equal(await again.getByRole('button', { name: 'Plan again with the real price' }).count(), 1);
     await shots(panel, 'step-3-apply-done-wizard');

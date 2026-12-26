@@ -6,9 +6,9 @@ import '../extension/cartforge-stock-capture.js';
 import '../extension/cartforge-card-sync.js';
 import fs from 'node:fs';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { germanOffer, germanTarget } from '../src/german-offer.mjs?v=20261229p1';
-import { createGermanCheck, germanModel, germanNodes } from '../src/panel-german-offer.mjs?v=20261229p1';
-import { WATCH_PAGES_KEY } from '../src/watch-check.mjs?v=20261229p1';
+import { germanOffer, germanTarget } from '../src/german-offer.mjs?v=20261230a1';
+import { createGermanCheck, germanModel, germanNodes } from '../src/panel-german-offer.mjs?v=20261230a1';
+import { WATCH_PAGES_KEY } from '../src/watch-check.mjs?v=20261230a1';
 
 fakeDocument();
 const now = Date.now(), records = [{ country: 'Germany', method: 'Letter', price: 1.25, tracked: false }, { country: 'Germany', method: 'Registered', price: 3.95, tracked: true }];

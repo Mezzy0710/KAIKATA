@@ -3,8 +3,8 @@
 // The archive's address is asked once. A build of its owner can bring it (../price-archive.json,
 // written by scripts/package-extension.mjs), and then it is never asked. It is not in this repo.
 import { SHOCK_EMAILS_KEY, parseRepo, priceTargets, restoreShockEmails, shockIssue, shockListText, shockTargets } from './shock-email-list.mjs';
-import { captureAge } from './page-captures.mjs?v=20261229p1';
-import { alertBox, badge, button, count, disclosure, el, mountView, pageLink } from './panel-view.mjs?v=20261229p1';
+import { captureAge } from './page-captures.mjs?v=20261230a1';
+import { alertBox, badge, button, count, disclosure, el, mountView, pageLink } from './panel-view.mjs?v=20261230a1';
 
 const day = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 

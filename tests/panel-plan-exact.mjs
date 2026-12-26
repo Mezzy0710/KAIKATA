@@ -1,8 +1,8 @@
 // The exact calculation on the Plan screen: a cheaper plan takes the place of the search's one, the screen says
 // when it is proven, choices and confirmed plans are respected, and without a worker everything stays as it was.
 import assert from "node:assert/strict";
-import { createExactRunner } from "../src/exact-runner.mjs?v=20261229p1";
-import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261229p1";
+import { createExactRunner } from "../src/exact-runner.mjs?v=20261230a1";
+import { drawPlanStep, planStepModel } from "../src/panel-step-plan.mjs?v=20261230a1";
 import { state, suite } from "./helpers/december.mjs";
 import { exactInPage, missed } from "./helpers/exact.mjs";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
@@ -95,12 +95,14 @@ await test("the screen: checking, proven, nothing", async () => {
   fakeDocument();
   missed();
   const exact = exactInPage(), one = panel({ exact });
+  const root = document.createElement("div");
   const text = () => {
-    const root = document.createElement("div");
     drawPlanStep(root, planStepModel({ parsed: state.parsed, result: state.optimizationResult, choices: one.choices.view() }), () => {});
     return root.text;
   };
   one.settle();
+  text(); // "estimate" opens the sums and what was checked
+  await root.querySelectorAll("button").find((node) => node.dataset.key === "plan-sums").fire("click");
   assert.match(text(), /Checking whether a cheaper plan exists…/);
   exact.drain(); one.settle();
   assert.match(text(), /Checked: no cheaper plan with these offers/);

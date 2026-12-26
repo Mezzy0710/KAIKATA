@@ -1,17 +1,17 @@
 // Panel surface controller: derives the existing flow, routes app controls, and persists
 // cart choices. Shell navigation is UI-only; reopened steps cannot mutate a confirmed plan.
-import { state, elements, ui } from "./app-context.mjs?v=20261229p1";
-import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261229p1";
-import { initPanelCaptures } from "./panel-captures.mjs?v=20261229p1";
-import { createSaver, createStore } from "./store.mjs?v=20261229p1";
-import { detectPageType, englishUrl } from "./page-type.mjs?v=20261229p1";
-import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261229p1";
-import { runPlan } from "./optimize-run.mjs?v=20261229p1";
-import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261229p1";
-import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261229p1";
-import { captureNotes } from "./candidate-impact.mjs?v=20261229p1";
-import { createStockStep } from "./panel-step-stock.mjs?v=20261229p1";
-import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261229p1";
+import { state, elements, ui } from "./app-context.mjs?v=20261230a1";
+import { host, ADD_PROGRESS_KEY, CONFIRMED_PLAN_KEY, CHECK_PROGRESS_KEY } from "./host.mjs?v=20261230a1";
+import { initPanelCaptures } from "./panel-captures.mjs?v=20261230a1";
+import { createSaver, createStore } from "./store.mjs?v=20261230a1";
+import { detectPageType, englishUrl } from "./page-type.mjs?v=20261230a1";
+import { clearInput, importCartPayload, parseCurrentInput } from "./input-flow.mjs?v=20261230a1";
+import { runPlan } from "./optimize-run.mjs?v=20261230a1";
+import { buildOfferGroups, unresolvedOfferRows } from "./offer-groups.mjs?v=20261230a1";
+import { lastInputs, loadCandidatesFromExtension, planHold, setPlanCartOnly, setPlanHold, stockCaptures } from "./candidates-flow.mjs?v=20261230a1";
+import { captureNotes } from "./candidate-impact.mjs?v=20261230a1";
+import { createStockStep } from "./panel-step-stock.mjs?v=20261230a1";
+import { buildCanonicalCartSnapshot, createCartFingerprint, stableStringify } from "./confirmed-plan.mjs?v=20261230a1";
 import {
   STEP_IDS,
   INITIAL_FLOW,
@@ -28,26 +28,27 @@ import {
   sellerFromOffersUrl,
   summarizeConfirmedPlan,
   walkKeyOf
-} from "./panel-steps.mjs?v=20261229p1";
-import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261229p1";
-import { CLEARLY_DEARER, dearerParcels, realParcels } from "./plan-parcels.mjs?v=20261229p1";
-import { buildHold, planBase } from "./plan-hold.mjs?v=20261229p1";
-import { alertBox, button, cardmarketUrl, icon, panelMoney, showToast as toast } from "./panel-view.mjs?v=20261229p1";
-import { initPanelTheme } from "./panel-theme.mjs?v=20261229p1";
-import { initCardPictures } from "./panel-card-picture.mjs?v=20261229p1";
-import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261229p1";
+} from "./panel-steps.mjs?v=20261230a1";
+import { cartRecord, correctedAdditions, planProgress } from "./plan-progress.mjs?v=20261230a1";
+import { CLEARLY_DEARER, dearerParcels, realParcels } from "./plan-parcels.mjs?v=20261230a1";
+import { buildHold, planBase } from "./plan-hold.mjs?v=20261230a1";
+import { alertBox, button, cardmarketUrl, icon, panelMoney, showToast as toast } from "./panel-view.mjs?v=20261230a1";
+import { openedLines } from "./panel-box.mjs?v=20261230a1";
+import { initPanelTheme } from "./panel-theme.mjs?v=20261230a1";
+import { initCardPictures } from "./panel-card-picture.mjs?v=20261230a1";
+import { initPanelTooltip } from "./panel-tooltip.mjs?v=20261230a1";
 import { announce, focusHeading, initAnnouncer, leaveHidden } from "./panel-a11y.mjs";
-import { createStepViews } from "./panel-step-views.mjs?v=20261229p1";
-import { classifyCartRead } from "./panel-step-cart.mjs?v=20261229p1";
-import { buildShippingIndex } from "./parser.mjs?v=20261229p1";
-import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261229p1";
-import { initPriceGuide } from "./panel-price-guide.mjs?v=20261229p1";
-import { lookupFor } from "./panel-price-model.mjs?v=20261229p1";
+import { createStepViews } from "./panel-step-views.mjs?v=20261230a1";
+import { classifyCartRead } from "./panel-step-cart.mjs?v=20261230a1";
+import { buildShippingIndex } from "./parser.mjs?v=20261230a1";
+import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20261230a1";
+import { initPriceGuide } from "./panel-price-guide.mjs?v=20261230a1";
+import { lookupFor } from "./panel-price-model.mjs?v=20261230a1";
 import { GUIDE_CHANGED_KEY, createGuideStore } from "./guide-store.mjs";
 import { createPriceHistory } from "./price-history.mjs";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261229p1";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20261230a1";
 
-import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261229p1";
+import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20261230a1";
 
 let stockLoaded = false; // the stock and the wants list are back after the start
 let homeVisible = true, watchSummary = {}, guideMeta, cartReadAt = null, restoringCart = false;
@@ -179,7 +180,7 @@ const stepViews = createStepViews({
     makePlan: () => dispatchFlow({ type: 'accept-lists', cartKey: lastCartKey }),
     // Reading needs the cart page in front; on any other page the press does nothing.
     readCart: () => (activePage.type === 'cart' ? readCartFromActivePage() : null),
-    cartUrl: () => cartUrl(), checkCart: () => checkCart(), tookCheck: progress => { checkRecord = progress; renderPanelSteps(); }, planOpenCart: () => planOpenCart(), planWithout: (row, why) => planWithout(row, why), planWithRealCosts: () => planWithRealCosts(), preparePlan: force => preparePlan(force),
+    cartUrl: () => cartUrl(), settlePlan: async () => { if (!state.optimizationResult || state.optimizationStale) await preparePlan(); await choicesReady(); }, checkCart: () => checkCart(), tookCheck: progress => { checkRecord = progress; renderPanelSteps(); }, planOpenCart: () => planOpenCart(), planWithout: (row, why) => planWithout(row, why), planWithRealCosts: () => planWithRealCosts(), preparePlan: force => preparePlan(force),
     edit: async (step, options) => {
       if (!isPlanCurrent(stepView())) openPanelStepForEditing(step);
       else if (!await clearPanelPlan(step)) return;
@@ -705,7 +706,9 @@ export function buildPanelSnapshot() {
     planHold: planHold() || undefined,
     planBase: boughtBase || undefined,
     wantsApplied: wantsApplied(),
-    planChoices: stepViews.choices.saved()
+    planChoices: stepViews.choices.saved(),
+    openLines: openedLines(),
+    stillThere: stepViews.stillThere()
   };
 }
 
@@ -745,6 +748,7 @@ async function restorePanelState() {
   } catch {
     saved = null;
   }
+  stepViews.restoreScreens(saved?.state || {}, schedulePanelPersist);
   if (!saved) return false;
   const data = saved.state;
   cartReadAt = data.cartReadAt || null;
