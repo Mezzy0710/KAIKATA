@@ -5,12 +5,13 @@ import vm from "node:vm";
 const extension = new URL("../extension/", import.meta.url);
 const fixture = await readFile(new URL("./fixtures/wants-page-sample.html", import.meta.url), "utf8");
 const sandbox = { URL };
-for (const file of ["cartforge-wants-parser.js", "cartforge-stock-capture.js", "cartforge-stock-sync.js"]) {
+for (const file of ["cartforge-wants-parser.js", "cartforge-stock-capture.js", "cartforge-stock-sync.js", "cartforge-access.js"]) {
   vm.runInNewContext(await readFile(new URL(file, extension), "utf8"), sandbox);
 }
 const parser = sandbox.CartforgeWantsParser;
 const capture = sandbox.CartforgeStockCapture;
 const sync = sandbox.CartforgeStockSync;
+const access = sandbox.CartforgeAccess;
 const now = Date.parse("2026-12-21T18:00:00Z");
 
 function makeHtml(page, totalPages, ids, hits = 10) {
@@ -250,7 +251,7 @@ assert.equal(validated.rejected, 3);
     URL, AbortController, setTimeout, clearTimeout,
     CartforgeWantsParser: parser,
     CartforgeStockCapture: capture,
-    CartforgeStockSync: sync,
+    CartforgeStockSync: sync, CartforgeAccess: access, document: { querySelector: () => null },
     chrome: {
       storage: { local: store },
       runtime: {
@@ -282,7 +283,7 @@ assert.equal(validated.rejected, 3);
   let fetches = 0;
   const content = {
     URL, AbortController, setTimeout, clearTimeout,
-    CartforgeWantsParser: parser, CartforgeStockCapture: capture, CartforgeStockSync: sync,
+    CartforgeWantsParser: parser, CartforgeStockCapture: capture, CartforgeStockSync: sync, CartforgeAccess: access, document: { querySelector: () => null },
     chrome: {
       storage: { local: store },
       runtime: { onMessage: { addListener: fn => { listener = fn; } }, sendMessage: async () => {} }
@@ -309,7 +310,7 @@ assert.equal(validated.rejected, 3);
     let fetches = 0;
     const content = {
       URL, AbortController, setTimeout, clearTimeout,
-      CartforgeWantsParser: parser, CartforgeStockCapture: capture, CartforgeStockSync: sync,
+      CartforgeWantsParser: parser, CartforgeStockCapture: capture, CartforgeStockSync: sync, CartforgeAccess: access, document: { querySelector: () => null },
       chrome: {
         storage: { local: store },
         runtime: { onMessage: { addListener: fn => { listener = fn; } }, sendMessage: async () => {} }
@@ -338,7 +339,7 @@ assert.equal(validated.rejected, 3);
   const store = storageWith({ cartforgeSellerStockSyncLockV1: { runId: "active", tabId: 88, startedAt: Date.now(), heartbeatAt: Date.now() } });
   let listener;
   const content = {
-    CartforgeWantsParser: parser, CartforgeStockCapture: capture,
+    CartforgeWantsParser: parser, CartforgeStockCapture: capture, CartforgeAccess: access,
     chrome: { storage: { local: store }, runtime: { onMessage: { addListener: fn => { listener = fn; } } } },
     location: { href: "https://www.cardmarket.com/en/Magic/Users/Seller01/Offers/Singles?idWantslist=90000001" },
     document: { documentElement: { outerHTML: "" } },

@@ -1,15 +1,15 @@
 // Which stock offers exist: one article is one listing, only offers that were really read count,
 // a page read replaces what it covers, and a small cheap lot never hides a bigger one.
 import assert from "node:assert/strict";
-import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261226p1";
-import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261226p1";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261226p1";
-import { describeCandidateImpact } from "../src/candidate-impact.mjs?v=20261226p1";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261226p1";
-import { planProgress } from "../src/plan-progress.mjs?v=20261226p1";
-import { withEstimatedTrustee } from "../src/seller-cost.mjs?v=20261226p1";
-import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261226p1";
-import { applyWantsCapture, mergeStock, stockOutcomes } from "../src/candidates-flow.mjs?v=20261226p1";
+import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261226b1";
+import { mergeCandidateOffers } from "../src/candidates.mjs?v=20261226b1";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261226b1";
+import { describeCandidateImpact } from "../src/candidate-impact.mjs?v=20261226b1";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261226b1";
+import { planProgress } from "../src/plan-progress.mjs?v=20261226b1";
+import { withEstimatedTrustee } from "../src/seller-cost.mjs?v=20261226b1";
+import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261226b1";
+import { applyWantsCapture, mergeStock, stockOutcomes } from "../src/candidates-flow.mjs?v=20261226b1";
 import {
   LIST, SOURCES, addsOf, capture, cartResult, copiesOf, extension, findItem, fullStock, groupsNow, itemsOf, listData, merge, optimizeCart,
   plain, round, state, stockRow, suite, wizardResult, withStock
@@ -178,8 +178,8 @@ for (const [source, prepare] of SOURCES) {
 
 // The real lists on both sides use different words for the same copy ("NM", "Near Mint").
 await test("a new price does not change a Wizard shipment, unless the value needs a dearer method", async () => {
-  const { estimateSellerCost } = await import("../src/seller-cost.mjs?v=20261226p1");
-  const { buildShippingIndex } = await import("../src/parser.mjs?v=20261226p1");
+  const { estimateSellerCost } = await import("../src/seller-cost.mjs?v=20261226b1");
+  const { buildShippingIndex } = await import("../src/parser.mjs?v=20261226b1");
   const rows = buildShippingIndex(state.shippingData);
   wizardResult();
   const cost = (name, price) => {
@@ -339,7 +339,7 @@ await test("a page read again also replaces that page of an unfinished walk", as
 });
 
 await test("the check in the app and in the extension accept the same offers", async () => {
-  const { isReadableOffer } = await import("../src/offer-check.mjs?v=20261226p1");
+  const { isReadableOffer } = await import("../src/offer-check.mjs?v=20261226b1");
   const base = { idArticle: "1", cardName: "Card", price: 1, available: 1 };
   const values = { idArticle: ["1", 1, "", null, "0", "x1", undefined], cardName: ["Card", "", " ", null], price: [0, 1, -1, null, "1", Number.NaN, Infinity, undefined], available: [1, 30, 0, -1, 1.5, null, "2", undefined], stockUnknown: [true, false, undefined] };
   for (const [field, options] of Object.entries(values)) for (const value of options) {

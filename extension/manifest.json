@@ -61,6 +61,7 @@
         "cartforge-wants-parser.js",
         "cartforge-card-parser.js",
         "cartforge-stock-capture.js",
+        "cartforge-access.js",
         "cartforge-stock-sync.js",
         "cartforge-card-sync.js",
         "stock-capture-content.js",

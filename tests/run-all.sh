@@ -32,6 +32,8 @@ TEST_FILES=(
   "tests/app-split.mjs"
   "tests/panel-price-facts.mjs"
   "tests/candidate-impact.mjs"
+  "tests/same-cards.mjs"
+  "tests/page-refused.mjs"
   "tests/cost-baselines.mjs"
   "tests/demand-model.mjs"
   "tests/optimizer-exhaustive.mjs"

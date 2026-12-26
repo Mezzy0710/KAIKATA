@@ -1,10 +1,10 @@
 // Confirmed plan building and sending, plan text.
-import { state } from "./app-context.mjs?v=20261226p1";
-import { anyPrintingListings, buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261226p1";
-import { host } from "./host.mjs?v=20261226p1";
-import { carryProgress, planBase } from "./plan-hold.mjs?v=20261226p1";
-import { lastInputs, planHold } from "./candidates-flow.mjs?v=20261226p1";
-import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261226p1";
+import { state } from "./app-context.mjs?v=20261226b1";
+import { anyPrintingListings, buildConfirmedPlan } from "./confirmed-plan.mjs?v=20261226b1";
+import { host } from "./host.mjs?v=20261226b1";
+import { carryProgress, planBase } from "./plan-hold.mjs?v=20261226b1";
+import { lastInputs, planHold } from "./candidates-flow.mjs?v=20261226b1";
+import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261226b1";
 
 export async function buildCurrentConfirmedPlan() {
   const unresolved = unresolvedOfferRows(state.parsed.sellers || []);

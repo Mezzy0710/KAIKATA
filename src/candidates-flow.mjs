@@ -1,19 +1,21 @@
 // Wants-stock candidates: build the optimizer context, run, load from the extension.
-import { state, ui } from "./app-context.mjs?v=20261226p1";
-import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261226p1";
-import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261226p1";
-import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261226p1";
-import { preferenceFilter } from "./demand-fill.mjs?v=20261226p1";
-import { createPlanChoices } from "./plan-choices.mjs?v=20261226p1";
-import { optimizeCart } from "./cart-optimizer.mjs?v=20261226p1";
-import { isBetterScore } from "./optimizer-search.mjs?v=20261226p1";
-import { host } from "./host.mjs?v=20261226p1";
-import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261226p1";
-import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261226p1";
-import { withCardOffers, withoutDominated } from "./card-offers.mjs?v=20261226p1";
-import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261226p1";
-import { buildShippingIndex } from "./parser.mjs?v=20261226p1";
-import { adaptSelectedWants, candidateOfferEligible, wantMayShow, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261226p1";
+import { state, ui } from "./app-context.mjs?v=20261226b1";
+import { buildOfferGroups, normalizeOfferKey, makeVariantKey } from "./offer-groups.mjs?v=20261226b1";
+import { mergeCandidateOffers, normalizeSellerName } from "./candidates.mjs?v=20261226b1";
+import { optimizeWithCandidates } from "./candidate-impact.mjs?v=20261226b1";
+import { preferenceFilter } from "./demand-fill.mjs?v=20261226b1";
+import { createPlanChoices } from "./plan-choices.mjs?v=20261226b1";
+import { optimizeCart } from "./cart-optimizer.mjs?v=20261226b1";
+import { isBetterScore } from "./optimizer-search.mjs?v=20261226b1";
+import { host } from "./host.mjs?v=20261226b1";
+import { bestSingleResult, importedResult, otherResults, unshownCopies, withResultOffers } from "./wizard-results.mjs?v=20261226b1";
+import { copiesFor, costOfOthers, wantedCopies } from "./same-cards.mjs?v=20261226b1";
+import { estimateCurrentTotal } from "./seller-cost.mjs?v=20261226b1";
+import { applyHold, joinHeld, splitHeld } from "./plan-hold.mjs?v=20261226b1";
+import { withCardOffers, withoutDominated } from "./card-offers.mjs?v=20261226b1";
+import { buildSellerShippingRecords } from "./shipping-calibration.mjs?v=20261226b1";
+import { buildShippingIndex } from "./parser.mjs?v=20261226b1";
+import { adaptSelectedWants, candidateOfferEligible, wantMayShow, wizardOfferEligible } from "./offer-demand-adapter.mjs?v=20261226b1";
 
 // "Skip, plan with the cart only" in the side panel: saved captures stay out of the plan.
 // Returns whether it changed.
@@ -165,13 +167,50 @@ const articlesOf = (entries) => new Set(entries.flatMap((seller) => (seller.arti
 // The saving of a Wizard plan compares with the best single result that can still be ordered today: not
 // with one whose cards were sold since, and not with a dearer one than necessary.
 function compareWithResults(result) {
-  const { total, soldOut } = bestSingleResult(importedResult(state.parsed), wizardOffers(), cartOnly ? [] : stockCaptures(), stockCovers, buildShippingIndex(state.shippingData));
+  const { total, soldOut } = bestSingleResult(importedResult(state.parsed), wizardOffers(), cartOnly ? [] : stockCaptures(), stockCovers, buildShippingIndex(state.shippingData), costOfWantedIn());
   if (soldOut) result.costNotes.push("Cards of the imported Wizard result were sold since.");
   if (soldOut && total === null) result.savings = null;
   else if (result.savings !== null && total !== null && (soldOut || total < result.comparisonTotal)) {
     result.savings += total - result.comparisonTotal;
     result.comparisonTotal = total;
   }
+}
+
+// The copies of the cart or imported result the user still wants, null when that is all of them. Once per run.
+function wantedNow() {
+  if (!lastRun) return null;
+  if (lastRun.wantedNow === undefined) lastRun.wantedNow = wantedCopies(state.parsed.sellers, state.activeDemandGroups || buildOfferGroups(state.parsed.sellers), state.desiredQuantityByCard);
+  return lastRun.wantedNow;
+}
+// A saving is never a card that was given up: the copies nobody wants leave the comparison, and so do their parcels.
+function compareWanted(result) {
+  const wanted = wantedNow();
+  if (!wanted) return;
+  const { sellers } = state.parsed, { kept } = wanted;
+  result.unwantedCopies = wanted.left;
+  result.comparisonShipments = new Set([...kept.keys()].map((key) => key.split(":")[0])).size;
+  if (!Number.isFinite(result.comparisonTotal)) return;
+  const prices = new Map(result.priceChanges.map((change) => [`${change.sellerIndex}:${change.itemIndex}`, change.unitPrice]));
+  const cartCardCountBySeller = new Map(sellers.map((seller, index) => [index, seller.items.reduce((sum, item) => sum + Number(item.quantity || 1), 0)]));
+  const { recordsBySellerIndex } = buildSellerShippingRecords({ shippingRecords: buildShippingIndex(state.shippingData), sellers, cartCardCountBySeller });
+  const others = costOfOthers(sellers, kept, { priceOf: (seller, item) => prices.get(`${seller}:${item}`), recordsOf: (index) => recordsBySellerIndex.get(index) });
+  result.comparisonTotal = Number.isFinite(others) ? roundCents(result.comparisonTotal - others) : null;
+  if (result.savings !== null) result.savings = result.comparisonTotal === null ? null : roundCents(result.comparisonTotal - result.selectedTotal);
+}
+// The same for one Wizard result at today's prices (bestSingleResult).
+function costOfWantedIn() {
+  const wanted = wantedNow();
+  if (!wanted) return null;
+  const wished = [...wanted.kept].map(([key, quantity]) => {
+    const [seller, item] = key.split(":"), { cardName, productId } = state.parsed.sellers[seller].items[item];
+    return { cardName, productId, quantity };
+  });
+  return (sellers, available, recordsOf, isImported) => {
+    const kept = isImported && [...wanted.kept].every(([key, quantity]) => available.get(key) >= quantity) ? wanted.kept : isImported ? null : copiesFor(sellers, wished, available);
+    if (!kept) return null;
+    const total = estimateCurrentTotal(sellers), others = costOfOthers(sellers, kept, { recordsOf });
+    return total !== null && Number.isFinite(others) ? roundCents(total - others) : NaN;
+  };
 }
 
 // What only the app knows about a plan: the saving against the best Wizard result, copies the newest
@@ -184,6 +223,7 @@ export function finishPlan(plan) {
   if (finishedPlans.has(plan)) return finishedPlans.get(plan);
   const result = lastRun?.split ? { ...plan, warnings: [...plan.warnings], costNotes: [...plan.costNotes], allocations: joinHeld(plan.allocations, lastRun.split.origin) } : plan;
   finishedPlans.set(plan, result).set(result, result);
+  compareWanted(result);
   if (isWizard()) {
     compareWithResults(result);
     result.unshownCopies = unshownCopies(withoutHeld(result.selectedOffers), [importedResult(state.parsed), ...wizardOffers()], cartOnly ? [] : stockCaptures(), stockMayCover);
@@ -210,7 +250,7 @@ function separateNewCards(result, plan) {
   result.addedCost = roundCents(plan.selectedTotal - cost);
   if (result.savings !== null) result.savings = roundCents(result.savings + result.addedCost);
 }
-const roundCents = (value) => Math.round(value * 100) / 100;
+const roundCents = (value) => Math.round(value * 100) / 100 + 0; // never -0
 const runGroups = (run) => run.split?.groups || run.inputs.offerGroups;
 const runWanted = (run) => run.split?.wanted || state.desiredQuantityByCard;
 const newDemands = (run) => runGroups(run).filter((group) => group.newCard && runWanted(run)[group.cardName] > 0).map((group) => group.cardName);
