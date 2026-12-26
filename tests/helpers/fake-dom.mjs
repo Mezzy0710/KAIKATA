@@ -15,6 +15,7 @@ class Node {
   contains(node) { return this === node || this.all().includes(node); }
   focus() { document.activeElement = this; }
   requestSubmit() { this.submitted = this.fire('submit'); }
+  get lastElementChild() { return this.children.findLast(child => child instanceof Node) ?? null; }
   get text() { return this.children.map(child => child instanceof Node ? child.text : String(child)).join(''); }
   set textContent(value) { this.children = [String(value)]; }
   get textContent() { return this.text; }

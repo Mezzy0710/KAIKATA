@@ -3,6 +3,14 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.14.0
+
+The lowest German copy in the Price Guide.
+
+- "Find the lowest German copy" under "What would I really pay?" reads one page of offers on Cardmarket, for the card, printing and finish on screen. It shows the lowest German price with condition, language, seller and the estimated price delivered, and the lowest in Near Mint or better where that is another copy.
+- It is only called the lowest when the page proves it. If Cardmarket did not use the filter for Germany, it says "seen" and why a cheaper copy can be missing.
+- A result counts for 24 hours. Nothing is read without your press.
+
 ## 3.13.0
 
 Possible reasons for sudden price moves.
