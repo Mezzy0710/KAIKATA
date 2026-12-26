@@ -3,6 +3,14 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.10.1
+
+Fixes from the live test of 3.10.0.
+
+- The saving counts only cards you still want. Cards you set to 0, fewer copies of a card, and cards the wants list gives up leave the plan and the price it is compared with, together with the shipments only they needed. Before, their price was shown as saved. A line under the total says so. The same holds for a cart with a card at several sellers of which you want one: the cheapest of them is what the plan is compared with.
+- When Cardmarket refuses a page (HTTP 403), KAIKATA says whether it was a security check or a block, with a link to the page. It sends nothing more until a Cardmarket page opened normally in a tab. If it is refused again after that, it waits an hour. It never tries to get past a check.
+- "Look for cheaper copies" no longer says "No cheaper plan with what was found" when no page could be read.
+
 ## 3.10.0
 
 Price hits with their delivery.

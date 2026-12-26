@@ -1,7 +1,7 @@
 // The card picture behind a camera: one button per row and one controller for the whole panel.
 // Pictures come from Scryfall as plain images, only for a camera the user rests on, clicks or
 // reaches with the keyboard. Nothing is loaded ahead and nothing is stored.
-import { el, icon } from './panel-view.mjs?v=20261225p1';
+import { el, icon } from './panel-view.mjs?v=20261226a1';
 
 export const CARD_PICTURES_KEY = 'kaikataCardPicturesV1';
 const WAIT_MS = 120;

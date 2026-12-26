@@ -14,14 +14,14 @@
 // never proves that fewer are left. A stock page does, and a complete one also proves that an article is
 // gone. A Wizard page also shows what shipping costs for exactly those articles: `wizardShipments`,
 // used by seller-cost.mjs.
-import { isReadableOffer, shipsTrackedOnly } from "./offer-check.mjs?v=20261225p1";
-import { normalizeOfferKey } from "./offer-groups.mjs?v=20261225p1";
-import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261225p1";
-import { resultKey } from "./page-captures.mjs?v=20261225p1";
-import { recordIsTracked } from "./shipping.mjs?v=20261225p1";
-import { listFits } from "./wizard-list-match.mjs?v=20261225p1";
-import { roundMoney } from "./format.mjs?v=20261225p1";
-import { estimateCurrentTotal, estimateSellerCost, observedShippingOf } from "./seller-cost.mjs?v=20261225p1";
+import { isReadableOffer, shipsTrackedOnly } from "./offer-check.mjs?v=20261226a1";
+import { normalizeOfferKey } from "./offer-groups.mjs?v=20261226a1";
+import { wizardCaptureToCartPayload } from "./offer-demand-adapter.mjs?v=20261226a1";
+import { resultKey } from "./page-captures.mjs?v=20261226a1";
+import { recordIsTracked } from "./shipping.mjs?v=20261226a1";
+import { listFits } from "./wizard-list-match.mjs?v=20261226a1";
+import { roundMoney } from "./format.mjs?v=20261226a1";
+import { estimateCurrentTotal, estimateSellerCost, observedShippingOf } from "./seller-cost.mjs?v=20261226a1";
 
 const FRESH_MS = 24 * 60 * 60 * 1000;
 
@@ -107,10 +107,25 @@ function chargeToday(seller, parcel, articles, records) {
 // What the best single result costs today: one that can still be ordered completely and holds the same
 // cards and copies as `imported`. total: null when there is none. soldOut: `imported` itself can't be.
 // shippingRecords: the shipping table (buildShippingIndex).
-export function bestSingleResult(imported, results, stock = [], covers, shippingRecords = []) {
+// costOfWanted(sellers, available, recordsOf): what a result costs without the copies the user no longer wants, null
+// when it lacks one of the others (same-cards.mjs). Without it every copy of `imported` counts.
+export function bestSingleResult(imported, results, stock = [], covers, shippingRecords = [], costOfWanted = null) {
   const known = replay([imported, ...results], stock, covers);
   const tracked = new Set(stock.filter(shipsTrackedOnly).map((capture) => nameKey(capture.sellerName)));
   const recordsOf = (sellerName) => (tracked.has(nameKey(sellerName)) ? shippingRecords.filter(recordIsTracked) : shippingRecords);
+  if (costOfWanted) {
+    const costs = new Map([imported, ...results].map((capture) => {
+      const today = resultToday(capture, known, recordsOf), available = new Map();
+      today.data.sellers.forEach((seller, sellerIndex) => seller.articles.forEach((article, itemIndex) => available.set(`${sellerIndex}:${itemIndex}`, article.quantity)));
+      // The charge is the one for the whole parcel, also where a copy of it was sold since.
+      const whole = { ...today, data: { ...today.data, sellers: today.data.sellers.map((seller, index) => ({ ...seller,
+        articles: seller.articles.map((article, itemIndex) => ({ ...article, quantity: capture.data.sellers[index].articles[itemIndex].quantity })) })) } };
+      const { sellers } = wizardCaptureToCartPayload(whole);
+      return [capture, costOfWanted(sellers, available, (index) => recordsOf(sellers[index].sellerName), capture === imported)];
+    }));
+    const totals = [...costs.values()].filter(Number.isFinite);
+    return { total: totals.length ? Math.min(...totals) : null, soldOut: costs.get(imported) === null };
+  }
   const complete = [imported, ...results].filter((capture) => sameCopies(capture, imported) && sameCopies(resultToday(capture, known), imported));
   const totals = complete.map((capture) => totalOf(resultToday(capture, known, recordsOf))).filter(Number.isFinite);
   return { total: totals.length ? Math.min(...totals) : null, soldOut: !complete.includes(imported) };

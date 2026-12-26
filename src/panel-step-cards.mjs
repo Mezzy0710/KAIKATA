@@ -1,17 +1,17 @@
 // "Look for cheaper copies" on the Plan screen: which cards of the plan are worth a look at their page on
 // Cardmarket, the one press that reads those pages and then the stock of the best new sellers, and what came of
 // it. Pure model + DOM + run control. What to look at: dear-cards.mjs. The requests: extension/cartforge-card-sync.js.
-import { state } from './app-context.mjs?v=20261225p1';
-import { currentPlanChoices, planCosts, planHold, usableCardOffers } from './candidates-flow.mjs?v=20261225p1';
-import { normalizeSellerName } from './candidates.mjs?v=20261225p1';
-import { CARD_PAGES_KEY, freshReadings } from './card-offers.mjs?v=20261225p1';
-import { dearCards, sellersWorthReading, usualPriceFrom } from './dear-cards.mjs?v=20261225p1';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261225p1';
-import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261225p1';
-import { isCardmarketUrl, minutes } from './panel-step-stock.mjs?v=20261225p1';
+import { state } from './app-context.mjs?v=20261226a1';
+import { currentPlanChoices, planCosts, planHold, usableCardOffers } from './candidates-flow.mjs?v=20261226a1';
+import { normalizeSellerName } from './candidates.mjs?v=20261226a1';
+import { CARD_PAGES_KEY, freshReadings } from './card-offers.mjs?v=20261226a1';
+import { dearCards, sellersWorthReading, usualPriceFrom } from './dear-cards.mjs?v=20261226a1';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261226a1';
+import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261226a1';
+import { isCardmarketUrl, minutes } from './panel-step-stock.mjs?v=20261226a1';
 import { announce } from './panel-a11y.mjs';
-import { WATCH_RUN } from './panel-watch-check.mjs?v=20261225p1';
-import { alertBox, button, count, el, fold, icon, mountView, panelMoney, readingStatus } from './panel-view.mjs?v=20261225p1';
+import { WATCH_RUN } from './panel-watch-check.mjs?v=20261226a1';
+import { button, count, el, fold, icon, linkedAlert, mountView, panelMoney, readingStatus, refusedLink } from './panel-view.mjs?v=20261226a1';
 
 export const PAGE_BUDGET = 100; // for one press: the card pages and the sellers after them
 const MAX_CARD_PAGES = 80;
@@ -50,10 +50,12 @@ export function cardStepModel({ cards = [], readings = [], run = null, result = 
   const open = cards.filter(card => !readingOf.has(card.target.key) && !run?.failed?.includes(card.target.key)), targets = open.slice(0, MAX_CARD_PAGES), ended = run?.ended || null;
   if (!targets.length && !ended) return null;
   const sellerPages = Math.min(PAGE_BUDGET - targets.length, MAX_SELLERS * 3), pageOk = isCardmarketUrl(activePage.url);
+  // Stopped before the first page was read: there is no result to talk about.
+  const nothing = Boolean(ended && (ended.error || ended.reason) && !Object.values(ended.states || {}).some(state => state !== 'skipped'));
   const alerts = [];
-  if (ended?.error) alerts.push({ tone: 'danger', strong: '', text: ended.error });
+  if (ended?.error) alerts.push({ tone: 'danger', strong: '', text: ended.error, link: refusedLink(ended.refused) });
   else if (ended?.cancelled) alerts.push({ tone: 'info', strong: 'You stopped.', text: 'The plan uses every card page read so far.' });
-  else if (ended?.reason) alerts.push({ tone: 'warning', strong: 'Reading stopped early.', text: `${ended.reason} The plan uses every card page read so far.` });
+  else if (ended?.reason) alerts.push({ tone: 'warning', strong: 'Reading stopped early.', text: `${ended.reason}${nothing ? '' : ' The plan uses every card page read so far.'}`, link: refusedLink(ended.refused) });
   if (ended?.ignored) alerts.push({ tone: 'warning', strong: 'Cardmarket did not use the filter.', text: 'KAIKATA left out offers from other countries, languages and conditions, so a cheaper copy can be missing.' });
   const row = card => ({
     key: card.target.key, name: card.cardName, cost: panelMoney(card.inPlan),
@@ -67,7 +69,7 @@ export function cardStepModel({ cards = [], readings = [], run = null, result = 
       minutes({ minWaitSeconds: targets.length * 2, maxWaitSeconds: (targets.length + sellerPages) * 4 })}.` : '',
     rows: targets.map(row), targets: targets.map(card => card.target), cards: targets,
     action: targets.length ? { label: `Check ${count(targets.length, 'card')}`, disabled: !pageOk || settling, title: pageOk ? '' : 'Open any Cardmarket tab first' } : null,
-    result: ended && {
+    result: !ended || nothing ? null : {
       settling, saved: saved > EPSILON, tone: saved > EPSILON && !result.unshownCopies?.length ? 'good' : '',
       text: settling ? 'Working out the plan with these offers…' : saved === null ? '' : saved > EPSILON ? `${panelMoney(saved)} saved with what was found, shipping estimated` : 'No cheaper plan with what was found',
       side: ended.offers ? `${count(ended.offers, 'offer')} read` : '',
@@ -90,7 +92,7 @@ export function drawCardStep(root, model, run) {
       return el('div', 'o-row c-row', title, cost && el('span', 'o-price', cost), el('span', `c-note${tone ? ` ${tone}` : ''}`, note || text));
     };
     return [
-      ...model.alerts.map(({ tone, strong, text }) => alertBox(tone, strong, text)),
+      ...model.alerts.map(linkedAlert),
       result && el('div', 'p-status', icon(result.settling ? 'loader' : result.saved ? 'check' : 'info'), el('span', result.tone ? 'p-min p-save' : 'p-min', result.text || 'Card pages read'), result.side && el('span', 'p-check-count p-end', result.side)),
       result?.rows.length > 0 && fold('card-results', { glyph: 'list', label: `${count(result.rows.length, 'card')} checked`, open: result.rows.length <= 5 }, result.rows.map(line)),
       check && el('div', 'p-option', el('span', '', el('h3', 'p-title', model.title), el('span', 'p-hint', model.text)), check),
@@ -162,7 +164,7 @@ export function createCardStep({
       catch { answer = lost(); }
       Object.assign(ended, {
         states: Object.fromEntries((answer.cards || []).map(card => [card.key, card.state])), offers: answer.offersSaved || 0,
-        cancelled: answer.cancelled === true, reason: answer.stoppedReason || '', error: answer.error || '', ignored: (answer.cards || []).some(card => card.state === 'filter-ignored')
+        cancelled: answer.cancelled === true, reason: answer.stoppedReason || '', error: answer.error || '', refused: answer.refused || null, ignored: (answer.cards || []).some(card => card.state === 'filter-ignored')
       });
       if (!answer.error && !answer.read && !answer.stoppedReason) ended.reason = '';
       const list = await readings();
