@@ -5,12 +5,12 @@
 // Worth it: a copy at or below the price of the watch that costs no more delivered than a copy from the user's
 // country (home) at that price would. A page shows the 50 cheapest offers, so every offer it does not show costs
 // at least as much as its last one; with that, "not worth it" can be proven country by country.
-import { cardPageTarget, COUNTRIES } from './card-page-address.mjs?v=20261228a2';
+import { cardPageTarget, COUNTRIES } from './card-page-address.mjs?v=20261229p1';
 import { lookupFor, priceHit } from './price-hit.mjs';
-import { deliveryCost, freshReadings } from './card-offers.mjs?v=20261228a2';
+import { deliveryCost, freshReadings } from './card-offers.mjs?v=20261229p1';
 import { isPlayableVersion } from './edition-names.mjs';
-import { roundMoney } from './format.mjs?v=20261228a2';
-import { recordIsTracked } from './shipping.mjs?v=20261228a2';
+import { roundMoney } from './format.mjs?v=20261229p1';
+import { recordIsTracked } from './shipping.mjs?v=20261229p1';
 
 export const WATCH_PAGES_KEY = 'kaikataWatchPagesV1'; // written by cartforge-card-sync.js
 export const HOME_KEY = 'kaikataHomeCountryV1';
@@ -23,7 +23,7 @@ export const HOME_COUNTRIES = COUNTRIES.filter(country => !OUTSIDE_EU.has(countr
 const NOT_COMPARABLE = /^(signed|altered|playset)$/i; // a playset has the price of four
 
 // countries: names, or null for all.
-function targetFor(entry, countries, ...known) {
+export function targetFor(entry, countries, ...known) {
   const { condition = '', language = '' } = entry.filters, foil = entry.finish === 'foil';
   const target = cardPageTarget({ cardName: entry.cardName, version: entry.printing.productId || '', languages: language ? [language] : [], minCondition: condition }, countries, ...known);
   if (!target) return null;
@@ -39,9 +39,14 @@ function pagesOf(entry, readings, now) {
   return first ? [first, ...fresh.filter(reading => reading !== first && reading.key.startsWith(base) && Date.parse(reading.capturedAt) >= Date.parse(first.capturedAt))] : [];
 }
 
-const delivered = (country, value, records, { trackedOnly = false, sales = null } = {}) =>
+export const delivered = (country, value, records, { trackedOnly = false, sales = null } = {}) =>
   deliveryCost({ country, copies: 1, value, records: trackedOnly ? records.filter(recordIsTracked) : records, sales });
 const least = (offers, key) => offers.reduce((best, offer) => (!best || offer[key] < best[key] ? offer : best), null);
+
+// Is this offer a copy of what the watch, or the card on screen, stands for?
+export const wantedOffer = entry => offer => offer.foil === (entry.finish === 'foil') && offer.price > 0 && !(offer.extras || []).some(extra => NOT_COMPARABLE.test(extra))
+  && (entry.printing.productId ? String(offer.productId) === String(entry.printing.productId) : isPlayableVersion({ idProduct: offer.productId, idExpansion: offer.idExpansion })
+    && !entry.printing.excluded?.includes(String(offer.productId)));
 
 /**
  * null: no page of the last 24 hours. Otherwise { at, verdict, ignored, limit, offer, home, homeKnown, cheapest, shown, open }.
@@ -55,10 +60,7 @@ export function watchCheck(entry, { readings = [], records, home = DEFAULT_HOME,
   const atHome = pages.length && records ? delivered(home, target, records) : null;
   if (atHome === null) return null;
   const limit = roundMoney(target + atHome), byId = new Map(pages.flatMap(page => page.offers).map(offer => [String(offer.idArticle), offer]));
-  const wanted = offer => offer.foil === (entry.finish === 'foil') && offer.price > 0 && !(offer.extras || []).some(extra => NOT_COMPARABLE.test(extra))
-    && (entry.printing.productId ? String(offer.productId) === entry.printing.productId : isPlayableVersion({ idProduct: offer.productId, idExpansion: offer.idExpansion })
-      && !entry.printing.excluded?.includes(String(offer.productId)));
-  const offers = [...byId.values()].filter(wanted).flatMap(offer => {
+  const offers = [...byId.values()].filter(wantedOffer(entry)).flatMap(offer => {
     const delivery = delivered(offer.sellerCountry, offer.price, records, { trackedOnly: offer.trackedOnly === true, sales: offer.sellerSales ?? null });
     return delivery === null ? [] : [{ country: offer.sellerCountry, seller: offer.sellerName, price: offer.price, delivery, total: roundMoney(offer.price + delivery), importTax: OUTSIDE_EU.has(offer.sellerCountry) }];
   });

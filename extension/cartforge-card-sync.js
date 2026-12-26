@@ -29,6 +29,7 @@
   // Did the page use the filter that was asked for? target: countries [{ id, name }], languages [{ id, name }],
   // conditions [codes]; an empty list asks for nothing. Only the page's own words count.
   // The Watchlist also draws conclusions from what a page does not show: a filter nobody asked for counts as ignored.
+  const conditionsOf = (filter) => (new Set(filter.conditions).size === 7 ? [] : filter.conditions); // all seven: no wish
   function filterApplied(target, filter) {
     if (!filter) return false;
     // Only foils, or none, although nobody asked for that.
@@ -36,7 +37,7 @@
     const same = (asked, used) => (!asked?.length && !(target.store === "watch" && used.length)) || (asked?.length === used.length && asked.every((value) => used.includes(value)));
     return same(target.countries.map(({ id }) => id), filter.countries)
       && same((target.languages || []).map(({ id }) => id), filter.languages)
-      && same(target.conditions, filter.conditions);
+      && same(target.conditions, conditionsOf(filter));
   }
 
   const SHORT_NAMES = { "S-Chinese": "Simplified Chinese", "T-Chinese": "Traditional Chinese" };
@@ -107,7 +108,10 @@
       const record = {
         key: target.key, cardName: target.cardName, url: target.url, capturedAt: new Date(readAt).toISOString(),
         countries: target.countries.map(({ name }) => name), filterApplied: applied, shown: read.meta.shown, more: read.meta.more, lastPrice: read.meta.lastPrice,
-        otherOffers: read.offers.length - matching.length, offers
+        otherOffers: read.offers.length - matching.length, offers,
+        // For a page that ignored its filter: did it use none at all? Then it shows the cheapest offers of everyone.
+        unfiltered: Boolean(read.meta.filter) && !read.meta.filter.foil && ![read.meta.filter.countries, read.meta.filter.languages, conditionsOf(read.meta.filter)].some((list) => list.length),
+        unread: matching.filter((offer) => offer.unavailable !== true && !(offer.sellerName && isReadableOffer(offer))).length
       };
       const place = target.store === "watch" ? WATCH_KEY : KEY;
       const stored = (await storage.get(place))?.[place] || {};

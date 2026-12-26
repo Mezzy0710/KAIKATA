@@ -4,15 +4,17 @@ import { createWatchlistStore } from './watchlist.mjs';
 import { hasCardNames } from './price-guide.mjs';
 import { createGuideStore } from './guide-store.mjs';
 import { downloadPriceGuide } from './price-guide-loader.mjs';
-import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261228a2';
+import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261229p1';
 import { announce, announceTyped, focusHeading } from './panel-a11y.mjs';
-import { pictureAddress } from './panel-card-picture.mjs?v=20261228a2';
-import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261228a2';
-import { priceFacts } from './panel-price-facts.mjs?v=20261228a2';
+import { pictureAddress } from './panel-card-picture.mjs?v=20261229p1';
+import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261229p1';
+import { priceFacts } from './panel-price-facts.mjs?v=20261229p1';
 import { createCardFacts, hasCardFacts } from './card-facts.mjs';
-import { buildPriceView } from './panel-price-view.mjs?v=20261228a2';
-import { buildGuideStart } from './panel-price-start.mjs?v=20261228a2';
-import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261228a2';
+import { buildPriceView } from './panel-price-view.mjs?v=20261229p1';
+import { createGermanCheck, germanModel } from './panel-german-offer.mjs?v=20261229p1';
+import { germanOffer } from './german-offer.mjs?v=20261229p1';
+import { buildGuideStart } from './panel-price-start.mjs?v=20261229p1';
+import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261229p1';
 
 /**
  * openWatch(prefill, done): shows the watch form filled in; done() comes back here.
@@ -27,10 +29,11 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     set: (key, value) => host.storage.set({ [key]: value })
   } });
   const known = { card: null, asking: false, error: '' }; // what Scryfall says about the open card
+  const german = createGermanCheck({ host, redraw: () => draw() });
   let picture = { productId: '', node: null };
   const unfolded = new Set(); // sudden moves whose details are open
   let left = { history: null, key: '' }; // the start as it was when a card was opened, for Back
-  let screen = 'guide', card = null, origin = null, allPrintings = false, whyOpen = false, guideScroll = 0, historyKey = '', token = 0, visible = false;
+  let screen = 'guide', card = null, shownFinish = 'nonfoil', origin = null, allPrintings = false, whyOpen = false, guideScroll = 0, historyKey = '', token = 0, visible = false;
 
   const title = el('h2', 'step-title', 'Price Guide');
   title.dataset.screen = '';
@@ -128,6 +131,8 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   function act(action, value) {
     if (action === 'facts') { learnCard(true); return; }
     if (action === 'section') { showSection(value); return; }
+    if (action === 'german') { german.check(asked()); return; }
+    if (action === 'german-stop') { german.cancel(); return; }
     if (action === 'history') { prices.update({ force: true }); return; }
     if (action === 'more') allPrintings = !allPrintings;
     if (action === 'why') whyOpen = !whyOpen;
@@ -150,13 +155,19 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     });
   }
 
+  // The card, printing and finish on screen, as a watch without any wish for condition or language.
+  const asked = () => ({ cardName: data.guide?.names?.[card.metacardId] || card.name, printing: { productId: card.scope === 'any' ? '' : card.scope }, finish: shownFinish, filters: {} });
+
   function priceModelNow() {
     const model = priceViewModel({
       guide: data.guide, metacardId: card.metacardId, name: card.name, scope: card.scope, opened: card.opened, finish: card.finish,
       history: data.history, status: prices.status(), entries: data.entries, setNames: setNames()
     });
+    shownFinish = model.finish;
+    const lowest = germanOffer(asked(), { readings: german.readings(), records: shippingRecords() });
+    model.german = germanModel(asked(), lowest, german.run());
     model.facts = priceFacts({
-      guide: data.guide, model, shippingRecords: shippingRecords(), play: data.history?.play ?? null,
+      guide: data.guide, model, german: lowest, shippingRecords: shippingRecords(), play: data.history?.play ?? null,
       card: known.card, asking: known.asking, error: known.error, allowed: pictures.enabled
     });
     return model;
@@ -171,7 +182,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     visible = true;
     show();
     Object.assign(known, { card: null, asking: false, error: '' });
-    load(); draw(); learnCard();
+    load(); draw(); learnCard(); german.load();
     win()?.scrollTo(0, 0);
     focusHeading(title);
     prices.open({ view: true, guide: data.guide });
@@ -219,7 +230,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
       const missing = status.lastDay && line.tone === 'warn' ? line : null;
       const width = view.clientWidth - 32;
       const shown = pictureOf(model.camera.productId);
-      mountView(priceBox, { model, allPrintings, whyOpen, missing, width, picture: Boolean(shown) }, () => buildPriceView(model, { act, width, allPrintings, whyOpen, missing, picture: shown }));
+      mountView(priceBox, { model, allPrintings, whyOpen, missing, width, picture: Boolean(shown) }, () => buildPriceView(model, { act, german: model.german, width, allPrintings, whyOpen, missing, picture: shown }));
       watchButton.replaceChildren(icon(model.watched ? 'bell' : 'plus'), model.watched ? 'Change my price' : 'Watch this card');
       return;
     }

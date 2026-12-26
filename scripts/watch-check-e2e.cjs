@@ -17,7 +17,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
 // The real page, saying it used the filter of its address. All countries: the French sellers are Spanish, the cheapest for 38 €.
 function cardPage(url, { name, germans = true }) {
   const list = key => (url.searchParams.get(key) || '').split(',').filter(Boolean).map(Number), countries = list('sellerCountry');
-  let html = cavern.replace(/(name="filterSettings"[^>]*value=")[^"]*(")/, (_, before, after) => `${before}${JSON.stringify({ idCountries: countries, idLanguage: list('language'), condition: ['MT', 'NM', 'EX'] }).replaceAll('"', '&quot;')}${after}`).replaceAll('Cavern of Souls', name);
+  let html = cavern.replace(/(name="filterSettings"[^>]*value=")[^"]*(")/, (_, before, after) => `${before}${JSON.stringify({ idCountries: countries, idLanguage: list('language'), condition: ['MT', 'NM', 'EX', 'GD', 'LP', 'PL', 'PO'].slice(0, Number(url.searchParams.get('minCondition')) || 7) }).replaceAll('"', '&quot;')}${after}`).replaceAll('Cavern of Souls', name);
   if (countries.length) return html;
   html = html.replaceAll('Item location: France', 'Item location: Spain');
   if (!germans) html = html.replaceAll('Item location: Germany', 'Item location: Spain');
@@ -91,6 +91,21 @@ function cardPage(url, { name, germans = true }) {
     await panel.getByRole('button', { name: /^Watchlist/ }).click();
     assert.equal(await view.getByLabel('Compare with offers from').inputValue(), 'France');
     console.log('✓ the country is kept, without a request');
+    // The Price Guide: one press, one page of German offers, whatever the condition.
+    await panel.locator('#panelGoHome').click();
+    await panel.getByRole('button', { name: /^Price Guide/ }).click();
+    const guideView = panel.locator('#panelGuide'), pay = guideView.locator('[data-section=pay]');
+    await guideView.getByRole('button', { name: /^Cavern of Souls/ }).click();
+    await pay.getByRole('button', { name: 'Find the lowest German copy' }).waitFor();
+    assert.equal(asked.length, 3, 'opening a card reads nothing on Cardmarket');
+    await pay.getByRole('button', { name: 'Find the lowest German copy' }).click();
+    await pay.getByRole('button', { name: 'Read again' }).waitFor({ timeout: 20000 });
+    assert.deepEqual(asked.slice(3).map(({ url }) => url.search), ['?sellerCountry=7']);
+    assert.match(await words(pay), /Lowest German copy €\d+\.\d\d .*delivered.*Read at/);
+    await pay.scrollIntoViewIfNeeded();
+    await shots(panel, 'watch-check-4-price-guide');
+    assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'the Price Guide fits 360 px');
+    console.log('✓ Price Guide: one page for the lowest German copy');
     assert.deepEqual(errors, []);
     console.log('✓ no page errors');
   } finally {

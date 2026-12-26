@@ -1,7 +1,7 @@
 // The exact calculation in tests: the solver itself, small orders, and every plan of an order tried one by one.
 import loadHighs from "../../vendor/highs/highs.mjs";
-import { estimateSellerCost } from "../../src/seller-cost.mjs?v=20261228a2";
-import { exactFigures, exactRows } from "../../src/exact-plan.mjs?v=20261228a2";
+import { estimateSellerCost } from "../../src/seller-cost.mjs?v=20261229p1";
+import { exactFigures, exactRows } from "../../src/exact-plan.mjs?v=20261229p1";
 import { start, state } from "./december.mjs";
 
 // Cardmarket: more than 8 copies of one product only from one seller. chosen: [[offer, copies], …].

@@ -1,7 +1,8 @@
 // The price of a card and the small price line: DOM only, the model comes from panel-price-model.mjs.
-import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261228a2';
+import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261229p1';
+import { germanNodes } from './panel-german-offer.mjs?v=20261229p1';
 import { PLAY_CREDIT } from './price-play.mjs';
-import { shortDay } from './panel-price-model.mjs?v=20261228a2';
+import { shortDay } from './panel-price-model.mjs?v=20261229p1';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HEIGHT = 140, RIGHT = 44, TOP = 12, BOTTOM = 22;
@@ -192,12 +193,14 @@ function priceSection(model, facts, { act, width, missing, whyOpen }) {
     model.verdict && small('The past says nothing about tomorrow: in our test, prices marked low, normal or high all came close to a coin flip afterwards.')));
 }
 
-function paySection({ cost }) {
-  if (!cost) return section('pay', 'teal', 'truck', 'What would I really pay?', body(lead('There is no usual price for this printing.')));
+function paySection({ cost }, { german, act }) {
+  const found = german && germanNodes(german, act);
+  if (!cost) return section('pay', 'teal', 'truck', 'What would I really pay?', body(lead('There is no usual price for this printing.'), found));
   const bar = el('div', 'pg-stack', ...cost.rows.map(row => { const node = el('i'); node.style.flex = String(row.amount); return node; }));
   bar.setAttribute('aria-hidden', 'true');
   return section('pay', 'teal', 'truck', 'What would I really pay?', body(
-    lead('One copy alone from a German seller:'),
+    found,
+    lead('One copy alone from a German seller who asks the usual price:'),
     el('div', 'pg-cost', bar, ...cost.rows.map(row => el('div', 'pg-r', el('i', 'pg-key'), el('span', '', row.label), el('span', '', row.value))),
       el('div', 'pg-r pg-sum', el('span', '', 'Together'), el('span', 'pg-badge', 'Estimate'), el('span', '', cost.total))),
     small(cost.caveat)));
@@ -290,6 +293,7 @@ function hero(model, facts, { act, picture }) {
     model.foil && el('div', 'pg-finish', finish('nonfoil', 'Non-foil'), finish('foil', 'Foil'))));
 }
 
+// german: the model of the lowest German copy (panel-german-offer.mjs).
 // missing: the history line of the Watchlist when days could not be loaded, or null.
 // whyOpen: all details of the sudden move are shown. picture: the node with the card picture, or null.
 export function buildPriceView(model, options) {
@@ -297,5 +301,5 @@ export function buildPriceView(model, options) {
   return [hero(model, facts, options),
     model.note && el('p', 'pg-note', model.note),
     tileRow(facts.tiles, act),
-    priceSection(model, facts, options), paySection(facts), whySection(facts, act), nextSection(facts), printingSection(model, options)];
+    priceSection(model, facts, options), paySection(facts, options), whySection(facts, act), nextSection(facts), printingSection(model, options)];
 }
