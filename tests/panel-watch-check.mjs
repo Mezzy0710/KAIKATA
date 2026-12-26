@@ -42,6 +42,7 @@ await test("a hit that is not worth it delivered says so, with both copies and t
   assert.match(row.costs.rows[0].url, /\/Cards\/Cavern-of-Souls\?sellerCountry=7&language=1&minCondition=3$/);
   assert.match(row.costs.hint, /estimate/i);
   assert.deepEqual([box.title, box.button, box.asked], ["Your card is too dear with shipping", "Check again", 0]);
+  assert.match(box.sub, /^Checked at \d\d:\d\d$/);
 });
 
 await test("a hit that is worth it stays one, with its delivered price", () => {

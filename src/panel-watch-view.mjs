@@ -39,7 +39,7 @@ function watchNode(watch, act, width) {
   el('div', 'w-body',
     watch.hit && alertBox('success', '', watch.hit),
     watch.costs && costNodes(watch.costs),
-    watch.chart && el('div', '', el('div', 'x-hd', el('h3', 'w-q', 'Usual price, last 90 days'), watch.chart.change && move(watch.chart.change, 'w-by')), chartNode(watch.chart, width, `watch-chart-${watch.id}`)),
+    watch.chart && el('div', '', el('div', 'x-hd', el('h3', 'w-q', 'Usual price, last 90 days'), watch.chart.change && move(watch.chart.change.tone ? watch.chart.change : { ...watch.chart.change, text: 'no change' }, 'w-by')), chartNode(watch.chart, width, `watch-chart-${watch.id}`)),
     watch.chart?.lead && el('p', 'x-small', 'This printing is new in the price history. The line shows the cheapest of the others.'),
     el('div', 'p-grid2', price('Cheapest copy now', watch.low), price('Usual price', watch.trend)), why,
     el('p', '', `You accept: ${watch.sub}`),
@@ -63,6 +63,6 @@ export function sourceNode({ guide, history }, act, loadHistory) {
   const again = history?.action && button('link-btn', history.action, loadHistory, 'load-history');
   const names = Object.assign(button('link-btn', guide.loading ? 'Loading…' : guide.names ? 'Load the names again' : 'Load them', () => act('load-guide'), 'load-guide'), { disabled: guide.loading, id: 'panelGuideLoad' });
   return boxFold(guide.names ? 'watch-prices' : 'watch-no-prices', { glyph: 'chart', color: 'slate', title: guide.text, sub: guide.names ? 'Updated every day by itself' : 'Load the card names and prices once', open: !guide.names }, [
-    history && boxRow({ glyph: history.icon, tone: history.tone, title: 'Price history', text: history.text }, again),
+    history && boxRow({ glyph: history.icon, tone: history.tone, title: 'Price history', text: history.short || history.text }, again),
     boxRow({ glyph: 'search', title: 'Card names and sets', value: guide.namesFrom, text: guide.names ? 'A brand-new card does not show up in the search? Load the names again, about 47 MB.' : 'Needed once for the search and today’s prices, about 47 MB from Cardmarket.' }, names)].filter(Boolean));
 }

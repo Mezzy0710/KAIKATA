@@ -1451,3 +1451,11 @@ body.surface-panel .x-seg [aria-pressed=true]{background:color-mix(in srgb,var(-
 body.surface-panel .w-by{font-size:var(--text-sm);font-weight:600;white-space:nowrap}
 body.surface-panel .x-sub .link-btn,body.surface-panel .x-body > .link-btn{justify-self:start;min-height:24px;padding:4px 0}
 body.surface-panel .x-acts + .x-small{padding-top:9px}
+/* The age of the prices in the Price Guide (panel-price-guide.mjs) */
+body.surface-panel .w-glyph{display:inline-flex;color:var(--muted-foreground)}
+body.surface-panel .w-guide{display:flex;align-items:center;gap:8px;padding:10px 16px;font-size:var(--text-sm);color:var(--muted-foreground)}
+body.surface-panel .w-refresh{display:inline-flex;align-items:center;gap:5px;margin-left:auto;min-height:32px;text-decoration:none;color:var(--foreground);font-weight:500}
+body.surface-panel .w-guide > :nth-child(2){min-width:0}
+body.surface-panel .w-guide .w-refresh{flex:none}
+body.surface-panel .w-glyph.good{color:color-mix(in srgb,var(--success) 85%,var(--foreground))}
+body.surface-panel .w-glyph.warn{color:color-mix(in srgb,var(--warning) 85%,var(--foreground))}

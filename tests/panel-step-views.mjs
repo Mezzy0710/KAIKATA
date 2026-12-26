@@ -325,11 +325,11 @@ assert.deepEqual((({ text, newNames }) => [text, newNames])(watchlistModel({ gui
 assert.equal(watchlistModel({ guide: { ...guide, savedAt: NOW }, now: NOW }).guide.text, 'Prices are from yesterday', 'The day of the prices counts, not when they were written');
 const historyLine = over => { const { text, tone, action } = priceHistoryLine({ state: 'ready', share: 0, firstDay: '2026-09-22', lastDay: '2026-12-20', missing: [], problem: '', daily: true, ...over }, true); return [text, tone, action]; };
 const nothing = { firstDay: '', lastDay: '' };
-assert.deepEqual(historyLine({ ...nothing, state: 'empty' }), ['Not loaded yet', '', 'Load']);
+assert.deepEqual(historyLine({ ...nothing, state: 'empty' }), ['No price history yet', '', 'Load']);
 assert.equal(priceHistoryLine({ ...nothing, state: 'empty', missing: [], daily: true }, false).action, '', 'the card names come first');
-assert.deepEqual(historyLine({ state: 'loading', share: 0.424 }), ['Loading, 42%', '', '']);
-assert.match(historyLine({}).join('|'), /^From 22 Sept? to 20 Dec\|good\|$/);
-assert.deepEqual(historyLine({ missing: ['2026-12-21'] }), ['Up to 20 Dec. 21 Dec is missing.', 'warn', 'Try again']);
+assert.deepEqual(historyLine({ state: 'loading', share: 0.424 }), ['Loading price history, 42%', '', '']);
+assert.match(historyLine({}).join('|'), /^Price history from 22 Sept? to 20 Dec\|good\|$/);
+assert.deepEqual(historyLine({ missing: ['2026-12-21'] }), ['Price history up to 20 Dec. 21 Dec is missing.', 'warn', 'Try again']);
 assert.deepEqual(historyLine({ state: 'failed', problem: 'offline', missing: ['2026-12-21', '2026-12-22', '2026-12-23'] }), ['Newer prices could not be loaded. 21 Dec to 23 Dec are missing.', 'warn', 'Try again']);
 assert.deepEqual(historyLine({ ...nothing, state: 'failed', problem: 'damaged' }), ['The price history could not be loaded.', 'warn', 'Try again']);
 assert.match(historyLine({ state: 'failed', problem: 'version' })[0], /KAIKATA needs an update/);

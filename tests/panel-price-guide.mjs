@@ -45,7 +45,7 @@ const byKey = key => find('button', node => node.dataset.key === key);
 guideScreens.update({ guide, entries: [] });
 await guideScreens.openStart();
 await settle();
-assert.match(view.text, /Price Guide.*In your last cart.*Invented Cavern Too few sales€20\.00 up €1\.00, 5\.3%\+€1\.00\+5\.3%.*Prices from today.*Card pictures and facts.*Update prices once a day.*MTGJSON/);
+assert.match(view.text, /Price Guide.*In your last cart.*Invented Cavern Too few sales€20\.00 up €1\.00, 5\.3%\+€1\.00\+5\.3%.*Prices are from today.*Card pictures and facts.*Update prices once a day.*MTGJSON/);
 const search = find('input', node => node.type === 'search');
 search.value = 'invent'; await search.fire('input'); await settle();
 assert.match(view.text, /1 card.*Invented Cavern.*€20\.00/);

@@ -51,7 +51,7 @@ export function checkBoxModel({ hits, pending, home, run = null }) {
   if (!hits.length) return { running: false, needs, home, hidden: true };
   const having = verdict => hits.filter(({ check }) => check?.verdict === verdict).length, worth = having('worth'), open = having('open'), all = hits.length, asked = pending.length;
   const unsure = open ? `${all === 1 ? 'Cardmarket' : `For ${count(open, 'card')} Cardmarket`} did not show enough offers to tell.` : '';
-  const last = hits.map(({ check }) => Date.parse(check?.at) || 0).reduce((one, two) => Math.max(one, two), 0);
+  const last = hits.map(({ check }) => check?.at || 0).reduce((one, two) => Math.max(one, two), 0);
   return {
     running: false, needs, home, asked, stopped: ended?.cancelled ? `You stopped. ${kept}` : '',
     title: asked ? 'Still cheap with shipping?' : all === 1 ? (worth ? 'Your card is still cheap with shipping' : open ? 'Not clear if it is cheap with shipping' : 'Your card is too dear with shipping') : `${worth || 'None'} of ${all} ${worth > 1 ? 'are' : 'is'} still cheap with shipping`,

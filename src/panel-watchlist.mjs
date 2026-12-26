@@ -42,17 +42,17 @@ const upper = text => text.replace(/^at/, 'At');
 const NEW_CARDS_AFTER_MS = 14 * 86400000;
 const shortDay = day => new Date(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 
-// One line about the price history, from the status in price-history.mjs.
+// One line about the price history, from the status in price-history.mjs. short: where "Price history" already stands.
 export function priceHistoryLine({ state, share, firstDay, lastDay, missing, problem, daily }, names) {
   const gap = !missing.length ? '' : missing.length === 1 ? ` ${shortDay(missing[0])} is missing.` : ` ${shortDay(missing[0])} to ${shortDay(missing.at(-1))} are missing.`;
   const problems = {
     version: 'KAIKATA needs an update to read newer prices.', storage: 'Chrome could not save the price history.'
   };
-  if (state === 'loading') return { text: `Loading, ${Math.round(share * 100)}%`, icon: 'loader', tone: '', action: '', daily };
-  if (state === 'empty') return { text: 'Not loaded yet', icon: 'clock', tone: '', action: names ? 'Load' : '', daily };
+  if (state === 'loading') return { text: `Loading price history, ${Math.round(share * 100)}%`, short: `Loading, ${Math.round(share * 100)}%`, icon: 'loader', tone: '', action: '', daily };
+  if (state === 'empty') return { text: 'No price history yet', short: 'Not loaded yet', icon: 'clock', tone: '', action: names ? 'Load' : '', daily };
   if (state === 'failed') return { text: (problems[problem] || (lastDay ? 'Newer prices could not be loaded.' : 'The price history could not be loaded.')) + gap, icon: 'clock', tone: 'warn', action: 'Try again', daily };
-  return gap ? { text: `Up to ${shortDay(lastDay)}.${gap}`, icon: 'clock', tone: 'warn', action: 'Try again', daily }
-    : { text: `From ${shortDay(firstDay)} to ${shortDay(lastDay)}`, icon: 'check', tone: 'good', action: '', daily };
+  return gap ? { text: `Price history up to ${shortDay(lastDay)}.${gap}`, short: `Up to ${shortDay(lastDay)}.${gap}`, icon: 'clock', tone: 'warn', action: 'Try again', daily }
+    : { text: `Price history from ${shortDay(firstDay)} to ${shortDay(lastDay)}`, short: `From ${shortDay(firstDay)} to ${shortDay(lastDay)}`, icon: 'check', tone: 'good', action: '', daily };
 }
 
 export function watchlistModel({ guide = null, entries = [], alerts = null, loading = false, error = '', deleting = '', formOpen = false, editing = '', history = null, readings = [], records = null, home = DEFAULT_HOME, run = null, now = Date.now() } = {}) {

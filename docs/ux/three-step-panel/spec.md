@@ -2,13 +2,21 @@
 
 Approved by the owner on 24 December 2026. The clickable version is `prototypes/three-step-panel.html`; open it in a browser. It replaces the six-step design in `docs/ux/side-panel-design-spec.md`. Seller names and prices in the prototype are invented.
 
+**Changed with 3.16.0** (owner, 26 and 27 December 2026): sections 1, 4, 5, 6 and the new section 10. The goal: someone who never used KAIKATA knows exactly what is happening. Where the prototype differs from these sections, the text decides.
+
 If this text and the prototype disagree, the prototype decides how something looks and this text decides what it does. The gray "Later:" lines in the prototype are placeholders and are not built.
 
 ## 1. Principles
 1. **Three steps: Cart, Plan, Apply.** What do I want, what should I do, do it.
 2. **One key number per screen**, with the number of shipments on its right. Everything else is smaller.
 3. **Same information, same place.** Every seller row has the same columns on every screen.
-4. **Say it once, in few words.** No subtitles that repeat the title. Explanations sit behind an info button or a fold.
+4. **Say it once, in few words.** No subtitles that repeat the title. An explanation opens at the figure it explains.
+   - A line says the result ("14 sellers compared"), not the process ("Search finished").
+   - Before a press the screen says what happens, how long it takes and that nothing is bought. After it a sentence says how it ended.
+   - No button reads something again that cannot change the result.
+   - Problems stand in one amber box at the top, one line each, every title visible, the first one open. A limit of the search is no problem: it stands at its card.
+   - Lines the user opened stay open, also after a restart.
+   - Every row of a card has the camera with its exact printing.
 5. **The plan is free to change, the cart is not.** Plan never touches Cardmarket. Apply does, after a warning.
 6. **An uncertain figure looks uncertain.** Estimates, partly read sellers and possibly sold cards are marked where the figure stands.
 
@@ -30,59 +38,50 @@ Widths 360 to 420 px. Contrast at least 4.5:1 in light and dark. Everything work
 
 ## 3. Header and Home
 - Header: K logo, Home, Start over (once something was read), the open Cardmarket page, light/dark. Below it three labeled segments: done with a check mark, current in Vermilion, later ones gray and not clickable.
-- Home: Cart Optimizer (status "Step 2 of 3"), Watchlist (price hits), Price Guide ("Prices from today", "Prices from yesterday" (worded as on the Watchlist) or "No prices yet"; with a sudden move in the last 14 days: "1 card moved suddenly"). Footer: "Never buys. Changes your cart only when you press Add."
+- Home: Cart Optimizer (status "Step 2 of 3"), Watchlist ("2 cards reached your price"), Price Guide ("Prices from today", "Prices from yesterday" (worded as on the Watchlist) or "No prices yet"; with a sudden move in the last 14 days: "1 card moved suddenly"). Footer: "Never buys. Changes your cart only when you press Add."
 - The panel opens on Home, as today.
 
 ## 4. Cart
-- **Nothing read:** two sources, "Shopping Wizard result" and "Cardmarket cart". The one open in the tab says "Open", the other has a button that opens it. Footer: "Read this Wizard result" or "Read my cart".
+- **Nothing read:** what KAIKATA does in three numbered lines, then "Where are your cards now?" with the Shopping Wizard and the Cardmarket cart. The one open in the tab can be read, the other has a button that opens it.
 - **Read:** key number = total now, "your Wizard result" or "your cart now", with "estimate" when a trustee fee is estimated. This total is the one the plan compares with.
-- **Wizard results:** "1 Wizard result read" with "Add another".
-- **Questions:** only cards that KAIKATA cannot read for certain, each with the question ("Foil or not?") and "Any is fine". No questions, no group.
-- **Folds:** the wants list ("11 of 11 cards ready") and the sellers.
+- **Questions:** only what KAIKATA cannot read for certain, each with its own question ("which condition is still fine?") and "Any is fine". If the wants list is unknown or several fit, that is a question too.
+- **Lines that open:** the cards to buy (camera, condition, price, number of copies to change), the sellers the cart buys from, the wants list.
 - Footer: "Make a plan". It waits until the questions are answered.
-- If the wants list is unknown or several fit, the choice stands where the questions stand.
 
 ## 5. Plan
 From top to bottom:
-1. **Key number:** total of the plan, saving against now, estimate mark, number of shipments and "2 fewer".
-2. **Price against shipments** (only with more than one possibility): up to four choices, each with the number of shipments and the extra cost, "cheapest" or "+€3.00". Never a second total.
-3. **Your own choices** (only if there are any): "2 choices of yours, €1.20 above the cheapest" with Undo.
-4. **Seller check:** seller being read and "4 of 9 read" with Stop; afterwards "13 of 14 sellers of your cart fully read" with "Read the last one". Other sellers whose stock is used are counted on a line of their own ("All 5 extra sellers read"). A seller whose pages were all read, but not every offer, is named with the reason and gets no button.
-5. **Your 8 shipments +4 −4 | shipping | total:** the sellers to buy from. The total includes shipping and fee. Shipping is that of the planned cards and is marked if it is an estimate.
-6. **Could save a shipment:** sellers outside the plan where one swap makes a shipment unnecessary, with the change to the total.
-7. **Not needed any more** (Wizard) or **Leaving your cart** (cart): with the cost of keeping them.
-8. **Folds:** "5 sellers without a better offer", "What the total includes".
+1. **Key number:** total of the plan, what it saves, estimate mark, number of shipments. The sums behind it open at the figure.
+2. **The amber box**, only with a problem: missing cards, copies that are no longer shown, a refused page, unknown shipping.
+3. **The search.** Before: "Can this order get cheaper?" with the three things "Find a cheaper way" does, in this order: the sellers of the cart or Wizard result, the cards that cost the most, sellers with many of the cards. While it runs: what it is looking for, by name, the time left and "Stop". After: "14 sellers compared", with the names behind it. All three parts share 100 pages. "Skip" keeps the cart as it is.
+4. **How many shipments** (only with more than one possibility): up to four choices, each with the extra cost. Never a second total.
+5. **Your own choices** (only if there are any), with Undo.
+6. **Buy from 8 sellers:** the total of a row includes shipping and fee.
+7. **Lines that open:** "Save one more shipment", "Sellers leaving your cart" or "Wizard sellers left out", "Other sellers compared", "Other versions of your cards".
 
-**An opened seller:** first "In your plan" (Kept or New), a dashed line, then "Other offers, against your plan's price": cheapest printing per card, difference, mark for a saved shipment, "Swap". More printings sit behind "3 more printings". Unused cards from the cart have "Keep" instead of "Swap". A swapped card has "Undo".
+**An opened seller:** the cards of the plan (kept or new), then its other offers against the plan's price with "Swap". Unused cards from the cart have "Keep". A swapped card has "Undo".
 
 **Swap** changes the plan only. The rest is planned again around it and the toast says what happened: "Total +€0.80, 7 shipments instead of 8".
 
-**Before the seller check** the screen shows the cart as it is. Footer: "Look for better offers" ("Reads your 9 sellers' pages, about 1 min") and below it "Skip, take it as it is".
-**After it:** "Use this plan", with the note "Your cart does not change until the next step".
-When the key number scrolls away, a thin bar with total, saving and shipments stays on top.
+Footer: "Use this plan", with the note that the next step puts the cards in the cart. When the key number scrolls away, a thin bar with total, saving and shipments stays on top.
 
 ## 6. Apply
 - Key number: changes left; on its right what is done; a progress bar.
-- **From a Wizard result:** "Unchanged" (the kept cards), then "New in your plan" by seller. Nothing has to be removed.
-- **From a cart:** "New in your plan" by seller, then "Not needed any more". Removing starts only when all new cards are in.
-- **Card states:** Add, Opening, Adding, In cart or Sold; Remove, Removing, Removed.
-- Footer: "Add 11 cards", with the note "First says what will happen. Buys nothing". Below it the way by hand: "Show" for one card, or the Wizard result. While KAIKATA works: "Stop" and "Adding 3 of 11".
-- **Sold or dearer than planned:** nothing is added. "Plan without this offer" keeps what is already in the cart and plans only that card again.
-- **Finished:** "Your cart matches the plan", total and saving, and "Check out on Cardmarket" with the note "You pay there, not here". The button only opens the cart page.
+- **KAIKATA adds the cards** is the first offer, with the time it takes. "Add them yourself" is the second: then every card has "Show", and the Wizard result can be opened.
+- **From a cart:** first the cards to add, then "Remove". Removing starts only when all new cards are in.
+- **While KAIKATA works:** the card, the seller, "3 of 11", the time left and "Stop".
+- **Sold or dearer than planned:** nothing is added. "Find another seller" plans only that card again, "Buy without this card" plans without it. Cards in the cart stay either way.
+- **Shipping dearer than planned:** "Plan again with €4.35" or "Keep it". A kept price is not asked again.
+- **Finished:** total, saving and shipping compared with the plan, and "Check out on Cardmarket" with "You pay there. KAIKATA never does." The button only opens the cart page.
 - **One Cardmarket tab:** KAIKATA opens at most one tab of its own and uses it again for the next card and seller.
 
 ### The question
 Before every run that changes the cart, not only once per plan (owner, 25 December 2026). Nothing changes on Cardmarket before "yes".
 
-> **This changes your real cart**
-> KAIKATA adds 11 cards (12 copies) from 5 sellers to your Cardmarket cart.
-> - Your whole plan costs about €230.04 with shipping.
-> - One card at a time with pauses, about 2 min. Keep this panel open and leave the Cardmarket tab alone.
-> - It stops if a card is sold or dearer, or if a page looks different. You can stop it any time.
-> - It never checks out and never pays.
+> **Put 11 cards (12 copies) in your real cart?**
+> Your whole order costs about €230.04 with shipping. KAIKATA buys nothing, you pay on Cardmarket yourself. Leave the Cardmarket tab alone while it works. You can stop at any time.
 >
-> Only go on if you want to buy these cards. Cardmarket may suspend accounts that fill carts without buying, and tools like KAIKATA are used at your own risk.
-> [Not now] [Add 11 cards]
+> **Only go on if you want to buy these cards.** Cardmarket may suspend accounts that fill carts without buying. Tools like KAIKATA are used at your own risk.
+> [Not now] [Yes, add 11 cards]
 
 The focus starts on "Not now". Escape means "Not now". Removing asks with a question of its own that names the cards.
 
@@ -108,3 +107,10 @@ The filter only brings the offer onto the page; article ID, price and condition 
 
 ## 9. Not part of this build
 Suggested sellers, notes on cheaper versions, price jump emails in the new look, a pickup list, keep or avoid a seller. The calculations of the first three exist and must keep working.
+
+## 10. Watchlist (3.16.0)
+- **Groups by what they mean:** "2 cards reached your price", "Too dear with shipping", "Waiting for a better price", "Paused". A row: camera, card, worst accepted condition, price, a bar with the user's price as a mark, and how far apart both are in euros.
+- **Still cheap with shipping?** stands under the first group, because the price list knows neither shipping nor condition. It says what it reads and how long it takes. Afterwards it closes to one line ("1 of 2 is still cheap with shipping") and the rows show price and shipping.
+- **An opened row:** the copies with their shipping, 90 days of the usual price with the user's price as a dashed line, both prices of today with "What do these prices mean?", what the user accepts, and Prices, Edit, Pause, Delete. Delete asks first.
+- **Watch a card:** which card, which printing, which copies, which price. Only the search shows until a card is chosen. The hint under the price says whether it is already possible. The button waits for a card and a price and says which is missing.
+- **At the end:** emails about the cards, and where the prices come from.

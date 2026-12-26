@@ -116,6 +116,8 @@ for (const schemaVersion of [1, 2]) {
     flowCartKey: "c1x-10",
     wantsApplied: { listId: "7", overrides: { 1: ["offer language is unknown"] } },
     planChoices: { parcels: 12, swaps: [{ card: "swamp", seller: "seller01", article: "7", parcels: 0 }], plan: ["seller01|7"] },
+    openLines: { sellers: true },
+    stillThere: ["s1:7"],
     optimizationResult: { huge: "derived data must not be stored" },
     priceReferences: { a: 1 }
   });
