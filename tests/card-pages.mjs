@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { cavernPage, parsePage, readPages, box } from "./helpers/card-pages.mjs";
 import { plain, suite, read, extension } from "./helpers/december.mjs";
-import { cardPageTarget } from "../src/card-page-address.mjs?v=20261228a1";
+import { cardPageTarget } from "../src/card-page-address.mjs?v=20261228a2";
 
 const { test, finish } = suite("card-pages");
 const page = parsePage(cavernPage, "https://www.cardmarket.com/en/Magic/Cards/Cavern-of-Souls", "2026-12-25T20:49:00.000Z");
@@ -94,8 +94,30 @@ await test("a page that ignores the filter is noticed: only offers that were ask
   assert.deepEqual(run.result.cards.map(({ state }) => state), ["filter-ignored", "skipped"]);
   assert.equal(run.asked.length, 1);
   // Without any word about its filter, a page is not trusted either.
-  const silent = await readPages([target()], () => ({ html: cavernPage.replace('name="filterSettings"', 'name="x"') }));
+  const silent = await readPages([target()], () => ({ html: cavernPage.replace('name="filterSettings"', 'name="x"').replace('id="FilterForm"', 'id="x"') }));
   assert.equal(silent.result.cards[0].state, "filter-ignored");
+});
+
+await test("the real page of one printing: no hidden field, the ticked filter form says what was used", async () => {
+  const html = await read("fixtures/pages-2026-12-25/card-hardened-scales.html");
+  const scales = parsePage(html, "", "2026-12-26T21:46:00.000Z");
+  assert.ok(!html.includes('name="filterSettings"') && !html.includes('id="loadMore"'));
+  assert.deepEqual([scales.meta.cardName, scales.meta.shown, scales.meta.more, scales.meta.loggedOut], ["Hardened Scales", 11, false, false]);
+  assert.deepEqual(scales.meta.filter, { countries: [7], languages: [1], conditions: ["MT", "NM", "EX"] });
+  // Its rows name no product: without the page's own number a watch on this printing would find "no copy".
+  assert.ok(scales.offers.every((one) => one.productId === "877388" && one.expansion === "Secret Lair Drop Series: Totally TubuLair Superdrop" && one.sellerCountry === "Germany"));
+  const asked = cardPageTarget({ cardName: "Hardened Scales", version: "877388", languages: ["English"], minCondition: "EX" }, ["Germany"]);
+  const run = await readPages([asked], () => ({ html }));
+  assert.deepEqual([run.result.cards[0].state, run.stored.kaikataCardPagesV1[asked.key].offers.length], ["read", 11]);
+  const filterOf = (from, to) => { assert.ok(html.includes(from), from); return parsePage(html.replace(from, to)).meta.filter; };
+  // A filter KAIKATA did not ask for hides offers, so the page proves nothing.
+  assert.equal(filterOf('<input type="checkbox" name="sellerType[1]"', '<input type="checkbox" checked="checked" name="sellerType[1]"'), null);
+  const foils = html.replace(/(id="extra\[isFoil\]".*?<option value="Y")/, '$1 selected="selected"');
+  assert.equal(parsePage(foils).meta.filter.foil, "Y");
+  assert.equal((await readPages([asked], () => ({ html: foils }))).result.cards[0].state, "filter-ignored");
+  assert.equal((await readPages([{ ...asked, url: `${asked.url}&isFoil=Y` }], () => ({ html: foils }))).result.cards[0].state, "read");
+  assert.equal(filterOf('name="amount" value="0"', 'name="amount" value="4"'), null);
+  assert.equal(filterOf('id="FilterForm"', 'id="x"'), null);
 });
 
 await test("language and condition are checked on every offer", async () => {

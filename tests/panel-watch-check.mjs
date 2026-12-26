@@ -5,10 +5,10 @@ import { readFile } from "node:fs/promises";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { suite } from "./helpers/december.mjs";
 import { cavernPage, readPages } from "./helpers/card-pages.mjs";
-import { buildShippingIndex } from "../src/parser.mjs?v=20261228a1";
-import { loadHomeData, HOME_STORAGE_KEYS } from "../src/panel-home.mjs?v=20261228a1";
-import { initPanelWatchlist, watchlistModel } from "../src/panel-watchlist.mjs?v=20261228a1";
-import { HOME_KEY, nextPage, WATCH_PAGES_KEY } from "../src/watch-check.mjs?v=20261228a1";
+import { buildShippingIndex } from "../src/parser.mjs?v=20261228a2";
+import { loadHomeData, HOME_STORAGE_KEYS } from "../src/panel-home.mjs?v=20261228a2";
+import { initPanelWatchlist, watchlistModel } from "../src/panel-watchlist.mjs?v=20261228a2";
+import { HOME_KEY, nextPage, WATCH_PAGES_KEY } from "../src/watch-check.mjs?v=20261228a2";
 
 const { Node } = fakeDocument();
 const { test, finish } = suite("panel-watch-check");
@@ -60,6 +60,11 @@ await test("what the pages do not prove is not claimed", () => {
   assert.match(modelOf([cavern], [page(cavern, [offer("Germany", 42, 2)], { filterApplied: false })]).box.text, /did not show enough offers/);
   const ignored = modelOf([cavern], [page(cavern, [offer("Germany", 42, 2)], { filterApplied: false })]).watches[0];
   assert.match(ignored.costs.text, /Cardmarket did not use the filter, so a better copy can be missing\.$/);
+  // The page is full of a printing the user left out: that is the reason, not Cardmarket's other offers.
+  const picky = { ...cavern, printing: { ...cavern.printing, excluded: ["9"] } };
+  const filled = [1, 2, 3].map(id => ({ ...offer("Germany", 30 + id, id), productId: "9" }));
+  const crowded = modelOf([picky], [page(picky, [...filled, offer("Spain", 35, 4)], { more: true, lastPrice: 36 })]).watches[0];
+  assert.match(crowded.costs.text, /3 of the 4 offers read are printings you left out, so Cardmarket did not show enough of the others\.$/);
   const none = modelOf([cavern], [page(cavern, [])]).watches[0];
   assert.deepEqual([none.state, none.status, none.costs.text], ["dear", "No copy in your condition and language", "Cardmarket shows no copy in your condition and language."]);
   const abroad = modelOf([cavern], [page(cavern, [offer("Spain", 38, 1)])]).watches[0];

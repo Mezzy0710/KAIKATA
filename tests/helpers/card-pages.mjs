@@ -2,9 +2,9 @@
 // shipping, and a page of that card with cheaper copies nearby (real page, anonymized).
 import vm from "node:vm";
 import { LIST, plain, read, start, state } from "./december.mjs";
-import { applyWantsCapture } from "../../src/candidates-flow.mjs?v=20261228a1";
-import { parseExtractedCartPayload } from "../../src/importer.mjs?v=20261228a1";
-import { wizardCaptureToCartPayload } from "../../src/offer-demand-adapter.mjs?v=20261228a1";
+import { applyWantsCapture } from "../../src/candidates-flow.mjs?v=20261228a2";
+import { parseExtractedCartPayload } from "../../src/importer.mjs?v=20261228a2";
+import { wizardCaptureToCartPayload } from "../../src/offer-demand-adapter.mjs?v=20261228a2";
 
 export const box = { URL };
 for (const name of ["wants-parser", "card-parser", "stock-capture", "card-sync"]) vm.runInNewContext(await read(`../extension/cartforge-${name}.js`), box);

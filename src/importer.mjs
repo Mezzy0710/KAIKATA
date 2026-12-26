@@ -1,5 +1,5 @@
-import { COUNTRY_OPTIONS, buildShippingIndex, formatMoney, parseMoney } from "./parser.mjs?v=20261228a1";
-import { parseObservedShipping } from "./shipping-calibration.mjs?v=20261228a1";
+import { COUNTRY_OPTIONS, buildShippingIndex, formatMoney, parseMoney } from "./parser.mjs?v=20261228a2";
+import { parseObservedShipping } from "./shipping-calibration.mjs?v=20261228a2";
 
 const CARTFORGE_PAYLOAD_PREFIX = "CARTFORGE_CART=";
 

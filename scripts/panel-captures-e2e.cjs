@@ -239,7 +239,7 @@ const shots = createShots((name, ok, detail) => { console.log(`${ok ? '✓' : '�
     await panel.waitForFunction(() => { const node = document.querySelector('#panelPrimary'); return node.textContent === 'Use this plan' && !node.disabled; }, null, { timeout: 90000 });
     const planText = await text(plan);
     assert.match(planText, /^€\d+\.\d\d €\d+\.\d\d saved estimate \d+ shipments/);
-    assert.match(planText, /All 10 sellers read/);
+    assert.match(planText, /All 10 sellers of your Wizard result read/);
     const inPlan = await checkCameras(panel, '#panelPlanView');
     assert(inPlan >= 14, `cameras in Plan: ${inPlan}`); // every offer, also the ones read from seller pages
     console.log(`✓ ${inPlan} card pictures from the Plan offers fit at 360 px`);

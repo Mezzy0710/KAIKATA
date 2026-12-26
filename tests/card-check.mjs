@@ -1,9 +1,9 @@
 // "Before you buy" (src/card-check.mjs): cheaper allowed versions and announced new ones, per plan card.
 import assert from "node:assert/strict";
-import { applyWantsCapture, currentPlanChoices } from "../src/candidates-flow.mjs?v=20261228a1";
+import { applyWantsCapture, currentPlanChoices } from "../src/candidates-flow.mjs?v=20261228a2";
 import { checkPlanCards } from "../src/card-check.mjs";
 import { editionName } from "../src/edition-names.mjs";
-import { host } from "../src/host.mjs?v=20261228a1";
+import { host } from "../src/host.mjs?v=20261228a2";
 import { groupsNow, LIST, listData, read, SOURCES, suite, withStock } from "./helpers/december.mjs";
 
 const { test, finish } = suite("card-check");

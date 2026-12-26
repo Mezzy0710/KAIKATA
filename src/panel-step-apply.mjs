@@ -2,10 +2,10 @@
 // next press. After a confirmation KAIKATA adds or removes the cards itself (cart-press.mjs); each card can
 // also be shown on its page, where the user presses Cardmarket's own button.
 // Pure model + DOM. What is in the cart comes from planProgress() alone, never from a press here.
-import { normalizeSellerName } from './candidates.mjs?v=20261228a1';
-import { conditionCode } from './panel-step-cart.mjs?v=20261228a1';
-import { conditionPill, svgIcon } from './panel-icons.mjs?v=20261228a1';
-import { alertBox, button, cardmarketUrl, count, el, keyNumber, mountView, panelMoney, sellerRow } from './panel-view.mjs?v=20261228a1';
+import { normalizeSellerName } from './candidates.mjs?v=20261228a2';
+import { conditionCode } from './panel-step-cart.mjs?v=20261228a2';
+import { conditionPill, svgIcon } from './panel-icons.mjs?v=20261228a2';
+import { alertBox, button, cardmarketUrl, count, el, keyNumber, mountView, panelMoney, sellerRow } from './panel-view.mjs?v=20261228a2';
 import { announceSummary } from './panel-a11y.mjs';
 
 const ASKS = 'First says what will happen. Buys nothing';

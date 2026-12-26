@@ -6,9 +6,9 @@
 // The same page opened without the extension (Node tests, local browser checks) gets an inert host.
 //
 // createHost() takes its transports as arguments so tests can pass a fake chrome.storage.
-import { CAPTURES_KEY } from "./page-captures.mjs?v=20261228a1";
+import { CAPTURES_KEY } from "./page-captures.mjs?v=20261228a2";
 
-import { englishUrl } from "./page-type.mjs?v=20261228a1";
+import { englishUrl, readsFrom } from "./page-type.mjs?v=20261228a2";
 
 export const INCOMING_CART_KEY = "cartforgeIncomingCartV1";
 export const WATCH_INTENT_KEY = "kaikataWatchIntentV1";
@@ -60,7 +60,8 @@ function isOwnPage(address) {
 
 export const SELLER_STOCK_SYNC_LOCK_STALE_MS = 60_000;
 
-export function sellerStockChannelError({ reached = false, savedSellerCount = 0 } = {}) {
+export function sellerStockChannelError({ reached = false, savedSellerCount = 0, url = "" } = {}) {
+  if (!reached && url && !readsFrom(url)) return "KAIKATA cannot read from this Cardmarket page. Open a Magic page in this tab, such as a card or your wants list, then press again.";
   if (!reached) return "Reload this Cardmarket tab once so KAIKATA can run the sync.";
   const count = Math.max(0, Number(savedSellerCount) || 0);
   return `The Cardmarket tab was navigated or closed. ${count} sellers were saved.`;

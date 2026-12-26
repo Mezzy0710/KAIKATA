@@ -29,6 +29,14 @@ export function isCardmarketUrl(url) {
   }
 }
 
+// Does the content script that reads sellers' and cards' pages run in this tab? Same as its entry in
+// extension/manifest.json: every page of Magic but the checkout. Elsewhere reloading the tab changes nothing.
+export function readsFrom(url) {
+  if (!isCardmarketUrl(url)) return false;
+  const { pathname } = new URL(url);
+  return /^\/[^/]+\/Magic(\/|$)/.test(pathname) && !/^\/[^/]+\/Magic\/(ShoppingCart\/)?Checkout/.test(pathname);
+}
+
 // The same Cardmarket page in English, or "" when it already is (or is not a Cardmarket page). KAIKATA reads
 // no other language (extension/cartforge-language.js).
 export function englishUrl(url) {

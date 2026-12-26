@@ -1,7 +1,7 @@
 // One optimizer run for the panel's Plan step.
-import { state, ui } from "./app-context.mjs?v=20261228a1";
-import { offerContext, runPlanOptimization } from "./candidates-flow.mjs?v=20261228a1";
-import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261228a1";
+import { state, ui } from "./app-context.mjs?v=20261228a2";
+import { offerContext, runPlanOptimization } from "./candidates-flow.mjs?v=20261228a2";
+import { unresolvedOfferRows } from "./offer-groups.mjs?v=20261228a2";
 
 let inProgress = false;
 
