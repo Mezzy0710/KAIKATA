@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { __testing } from '../src/app.mjs';
-import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261226b1';
-import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261226b1';
-import { createStockStep, drawStockStatus, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261226b1';
+import { offerContext, runPlanOptimization, setPlanCartOnly } from '../src/candidates-flow.mjs?v=20261227b1';
+import { parseExtractedCartPayload } from '../src/importer.mjs?v=20261227b1';
+import { createStockStep, drawStockStatus, reduceStockRun, stockStepModel } from '../src/panel-step-stock.mjs?v=20261227b1';
 
 const read = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8');
 const LIST = '90000001', NOW = Date.parse('2026-12-23T12:00:00Z');

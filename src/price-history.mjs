@@ -72,7 +72,7 @@ export function createPriceHistory({
     return {
       state: share !== null ? "loading" : problem ? "failed" : about?.lastDay ? "ready" : "empty",
       share: share ?? 0, firstDay: about?.firstDay || "", lastDay: about?.lastDay || "", missing: about?.lastDay ? missingDays() : [], problem, daily,
-      jumps: about?.jumps || "" // changes with the stored jumps
+      jumps: about?.jumps || "", play: about?.play || "" // change with what is stored
     };
   }
 
@@ -117,7 +117,7 @@ export function createPriceHistory({
     },
     async historyFor(productIds) {
       try { return await withDatabase((database) => readHistory(database, productIds)); }
-      catch { return { days: [], cards: {}, jumps: null }; }
+      catch { return { days: [], cards: {}, jumps: null, play: null }; }
     },
     async setDaily(value) {
       daily = value;

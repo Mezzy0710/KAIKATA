@@ -8,7 +8,7 @@ class Node {
   get parentElement() { return this.parent || null; }
   addEventListener(type, listener) { (this.listeners[type] ||= []).push(listener); }
   async fire(type) { for (const listener of this.listeners[type] || []) await listener({ preventDefault() {}, target: this }); }
-  matches(selector) { return selector.split(',').some(one => { const [, tag, data] = one.match(/^([a-z][a-z0-9]*|)(?:\[data-([a-z-]+)\])?$/); return (!tag || this.tagName === tag.toUpperCase()) && (!data || data.replace(/-(.)/g, (_, c) => c.toUpperCase()) in this.dataset); }); }
+  matches(selector) { return selector.split(',').some(one => { const [, tag, data, tab] = one.match(/^([a-z][a-z0-9]*|)(?:\[data-([a-z-]+)\]|(\[tabindex\]))?$/); return (!tag || this.tagName === tag.toUpperCase()) && (!tab || this.tabIndex !== undefined) && (!data || data.replace(/-(.)/g, (_, c) => c.toUpperCase()) in this.dataset); }); }
   all() { return this.children.filter(child => child instanceof Node).flatMap(child => [child, ...child.all()]); }
   querySelectorAll(selector) { return this.all().filter(node => node.matches(selector)); }
   querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }

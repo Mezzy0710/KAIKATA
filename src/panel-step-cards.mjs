@@ -1,17 +1,17 @@
 // "Look for cheaper copies" on the Plan screen: which cards of the plan are worth a look at their page on
 // Cardmarket, the one press that reads those pages and then the stock of the best new sellers, and what came of
 // it. Pure model + DOM + run control. What to look at: dear-cards.mjs. The requests: extension/cartforge-card-sync.js.
-import { state } from './app-context.mjs?v=20261226b1';
-import { currentPlanChoices, planCosts, planHold, usableCardOffers } from './candidates-flow.mjs?v=20261226b1';
-import { normalizeSellerName } from './candidates.mjs?v=20261226b1';
-import { CARD_PAGES_KEY, freshReadings } from './card-offers.mjs?v=20261226b1';
-import { dearCards, sellersWorthReading, usualPriceFrom } from './dear-cards.mjs?v=20261226b1';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261226b1';
-import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261226b1';
-import { isCardmarketUrl, minutes } from './panel-step-stock.mjs?v=20261226b1';
+import { state } from './app-context.mjs?v=20261227b1';
+import { currentPlanChoices, planCosts, planHold, usableCardOffers } from './candidates-flow.mjs?v=20261227b1';
+import { normalizeSellerName } from './candidates.mjs?v=20261227b1';
+import { CARD_PAGES_KEY, freshReadings } from './card-offers.mjs?v=20261227b1';
+import { dearCards, sellersWorthReading, usualPriceFrom } from './dear-cards.mjs?v=20261227b1';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261227b1';
+import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261227b1';
+import { isCardmarketUrl, minutes } from './panel-step-stock.mjs?v=20261227b1';
 import { announce } from './panel-a11y.mjs';
-import { WATCH_RUN } from './panel-watch-check.mjs?v=20261226b1';
-import { button, count, el, fold, icon, linkedAlert, mountView, panelMoney, readingStatus, refusedLink } from './panel-view.mjs?v=20261226b1';
+import { WATCH_RUN } from './panel-watch-check.mjs?v=20261227b1';
+import { button, count, el, fold, icon, linkedAlert, mountView, panelMoney, readingStatus, refusedLink } from './panel-view.mjs?v=20261227b1';
 
 export const PAGE_BUDGET = 100; // for one press: the card pages and the sellers after them
 const MAX_CARD_PAGES = 80;

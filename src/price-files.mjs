@@ -5,6 +5,7 @@
 //   months/YYYY-MM.bin.gz    all days of a finished month, complete in itself
 //   days/YYYY-MM-DD.bin.gz   the change to the day before (`after` in the index)
 //   jumps.json               sudden price jumps, replaced every day (price-jumps.mjs)
+//   play.json                tournament totals per card and the next Standard rotation (price-play.mjs)
 //
 // Months that were finished when the files were first published have no day files. A .bin.gz file is
 // gzip over, little endian: uint32 length of the header; the header as JSON { version, days, after,
@@ -15,7 +16,7 @@
 // The only address the price files are loaded from.
 export const PRICE_FILES_URL = "https://raw.githubusercontent.com/Mezzy0710/kaikata-prices/main/";
 export const FIELDS = Object.freeze(["trend", "trend-foil", "low", "low-foil"]);
-export const JUMPS_FILE = "jumps.json";
+export const JUMPS_FILE = "jumps.json", PLAY_FILE = "play.json";
 export const HISTORY_DAYS = 90; // this far back from the newest day
 
 const VERSION = 1;
@@ -61,8 +62,8 @@ export function readIndex(bytes) {
     previous = entry.day;
   }
   if (lastDay !== [months.at(-1)?.to, days.at(-1)?.day].filter(Boolean).sort().at(-1)) throw damaged("The last day has no file");
-  // Not checked here: a mistake in the entry of the jumps must not cost the prices.
-  return { firstDay, lastDay, months, days, ...(index.jumps ? { jumps: index.jumps } : {}) };
+  // Not checked here: a mistake in the entries of these two must not cost the prices.
+  return { firstDay, lastDay, months, days, ...(index.jumps ? { jumps: index.jumps } : {}), ...(index.play ? { play: index.play } : {}) };
 }
 
 /**

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { cavernPage, parsePage, readPages, box } from "./helpers/card-pages.mjs";
 import { plain, suite, read, extension } from "./helpers/december.mjs";
-import { cardPageTarget } from "../src/card-page-address.mjs?v=20261226b1";
+import { cardPageTarget } from "../src/card-page-address.mjs?v=20261227b1";
 
 const { test, finish } = suite("card-pages");
 const page = parsePage(cavernPage, "https://www.cardmarket.com/en/Magic/Cards/Cavern-of-Souls", "2026-12-25T20:49:00.000Z");
