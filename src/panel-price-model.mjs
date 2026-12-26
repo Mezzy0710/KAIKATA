@@ -7,7 +7,7 @@ import { scopeFacts } from './insights.mjs';
 import { cardStatistics } from './market-stats.mjs';
 import { withoutBlips } from './blips.mjs';
 import { RECENT_DAYS, jumpDetails, jumpHeadline, jumpIn } from './price-jumps.mjs';
-import { panelMoney } from './panel-view.mjs?v=20261226a1';
+import { panelMoney } from './panel-view.mjs?v=20261226b1';
 
 const MAX_RESULTS = 8;
 const HISTORY_WINDOW = 94;   // days in the line of the cheapest of several printings
@@ -98,12 +98,12 @@ const observed = series => series.filter(Number.isFinite).length;
 
 // The line and the numbers of one scope: 'any' (the printing with the lowest offer, as in the
 // Watchlist) or one product.
-export function scopeData(guide, metacardId, scope, finish, history) {
-  const ids = printingIds(guide, metacardId).map(String);
+export function scopeData(guide, metacardId, scope, finish, history, excluded = []) {
+  const ids = printingIds(guide, metacardId).map(String).filter(id => !excluded.includes(id));
   const { days, cards } = withToday(guide, history, printingIds(guide, metacardId, scope), finish), key = finishKey(finish);
   const facts = scopeFacts(days, cards, ids, key, { window: HISTORY_WINDOW });
   const priced = facts.ranking.map(row => ({ id: String(row.idProduct), trend: row.price }));
-  const productId = scope === 'any' ? guidePrices(guide, { metacardId }, finish === 'foil').productId : scope;
+  const productId = scope === 'any' ? guidePrices(guide, { metacardId, excluded }, finish === 'foil').productId : scope;
   const own = cards[productId]?.[key] || { trend: days.map(() => null), low: days.map(() => null) };
   let series = withoutBlips(own.trend).prices, lead = false;
   // That printing is new in the data: the line then shows the cheapest of the others.
@@ -235,7 +235,7 @@ export function watchChart(guide, entry, history) {
   const { productId = '' } = entry.printing;
   const metacardId = entry.printing.metacardId || lookupFor(guide)?.productFor(productId)?.idMetacard;
   if (!guide || !history || !metacardId) return null;
-  const { days, series, lead } = scopeData(guide, metacardId, productId ? String(productId) : 'any', entry.finish, history);
+  const { days, series, lead } = scopeData(guide, metacardId, productId ? String(productId) : 'any', entry.finish, history, entry.printing.excluded);
   if (observed(series) < MIN_LINE_DAYS) return null;
   const jump = lead ? null : jumpIn(history.jumps, metacardId, days, series);
   return { days, values: series, own: null, lead, jump: jump?.at ?? null, jumped: isRecent(jump) ? jumpHeadline(jump) : '' };

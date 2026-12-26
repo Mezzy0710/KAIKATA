@@ -1,11 +1,11 @@
 // The findings of the audit of 25 Dec 2026 that waited for a rule: printings of offers without a product ID,
 // two shipping prices in one country, the limit of three versions, and sales on a row with a chosen condition.
 import assert from "node:assert/strict";
-import { applyWantsCapture, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261226a1";
-import { host } from "../src/host.mjs?v=20261226a1";
-import { conditionChoice, wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261226a1";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261226a1";
-import { parseObservedShipping } from "../src/shipping-calibration.mjs?v=20261226a1";
+import { applyWantsCapture, runPlanOptimization } from "../src/candidates-flow.mjs?v=20261226b1";
+import { host } from "../src/host.mjs?v=20261226b1";
+import { conditionChoice, wizardCaptureToCartPayload } from "../src/offer-demand-adapter.mjs?v=20261226b1";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261226b1";
+import { parseObservedShipping } from "../src/shipping-calibration.mjs?v=20261226b1";
 import { addsOf, buildOfferGroups, capture, cartResult, copiesOf, findItem, listData, LIST, merge, optimizeCart, round, start, state, stockRow, suite, withStock } from "./helpers/december.mjs";
 
 const { test, finish } = suite("audit-open-findings");

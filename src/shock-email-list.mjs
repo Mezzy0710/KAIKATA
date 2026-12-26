@@ -35,7 +35,8 @@ const plain = name => String(name || '').replace(/\s+/g, ' ').trim().slice(0, 20
 function watchTarget(entry) {
   const { productId, metacardId } = entry.printing;
   const [kind, id] = productId ? ['product', productId] : ['card', metacardId];
-  return { kind: /^\d+$/.test(id) ? kind : 'name', id: Number(id), finish: entry.finish, name: plain(entry.cardName) };
+  const not = kind === 'card' ? (entry.printing.excluded || []).map(Number) : [];
+  return { kind: /^\d+$/.test(id) ? kind : 'name', id: Number(id), finish: entry.finish, ...(not.length ? { not } : {}), name: plain(entry.cardName) };
 }
 
 function wantTarget(want, lookup) {
@@ -56,13 +57,17 @@ export function shockTargets({ entries = [], lists = [], listIds = [], guide = n
     const key = finish => `${target.kind}|${target.kind === 'name' ? target.name.toLowerCase() : target.id}|${finish}`;
     if (found.has(key('any'))) continue;
     if (target.finish === 'any') { found.delete(key('foil')); found.delete(key('nonfoil')); }
-    found.set(key(target.finish), found.get(key(target.finish)) || target);
+    // A wants list that takes any printing wins over the printings a watch leaves out.
+    const held = found.get(key(target.finish));
+    if (held?.not && !target.not) delete held.not;
+    found.set(key(target.finish), held || target);
   }
   return [...found.values()];
 }
 
 export function shockListText(targets, { names = true } = {}) {
-  const lines = targets.map(({ kind, id, finish, name }) => kind === 'name' ? `name ${finish} ${name}` : `${kind} ${id} ${finish}${names && name ? ` ${name}` : ''}`);
+  const lines = targets.map(({ kind, id, finish, not, name }) => kind === 'name' ? `name ${finish} ${name}`
+    : `${kind} ${id} ${finish}${not ? ` not=${not.join(',')}` : ''}${names && name ? ` ${name}` : ''}`);
   return [`KAIKATA watchlist v1, ${lines.length} ${lines.length === 1 ? 'line' : 'lines'}`, ...lines].join('\n');
 }
 

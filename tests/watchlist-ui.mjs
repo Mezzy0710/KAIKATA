@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 import { WATCHLIST_KEY, createWatchlistStore } from "../src/watchlist.mjs";
-import { cardFor, watchFromForm, watchPrefill, WATCH_FORM_DEFAULTS } from "../src/panel-watchlist.mjs?v=20261226a1";
+import { cardFor, watchFromForm, watchPrefill, WATCH_FORM_DEFAULTS } from "../src/panel-watchlist.mjs?v=20261226b1";
 import { matchWatchOffers } from "../src/watchlist-offers.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -116,7 +116,7 @@ for (const broken of [null, {}, { cardName: "No ids", printing: {} }]) assert.eq
   const fresh = cellOf();
   placeInCell(fresh.cell, fresh.button, false);
   assert.deepEqual([cell.style, button.style], [fresh.cell.style, fresh.button.style], "a window made narrower leaves nothing behind");
-  assert.deepEqual([button.style.display, button.style.position, cell.style["padding-right"]], ["block", "", undefined]);
+  assert.deepEqual([button.style.display, button.style.position, cell.style["padding-right"]], ["flex", "", undefined]);
 }
 
 // Two "Any expansion" wants from the same expansion (image /1/19/...) get different watch keys.

@@ -908,6 +908,9 @@ body.surface-panel .p-input::placeholder{color:var(--muted-foreground);opacity:1
 body.surface-panel .p-input:focus-visible{border-color:var(--ring)}
 body.surface-panel .p-check{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px;min-height:24px;font-size:13px;overflow-wrap:anywhere}
 body.surface-panel .p-check input{width:16px;height:16px;margin:2px 0 0;accent-color:var(--primary)}
+body.surface-panel .w-count{min-height:24px;cursor:pointer;font-size:13px;font-weight:600}
+body.surface-panel .w-prints{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;max-height:264px;overflow-y:auto;margin-top:6px;padding:8px;border:1px solid var(--border);border-radius:var(--radius-lg)}
+body.surface-panel .w-print{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px}
 body.surface-panel .p-qty{width:56px;padding:0 6px;text-align:center}
 body.surface-panel .p-result{display:block;width:100%;padding:8px 12px;border:0;border-top:1px solid var(--border);background:var(--card);color:var(--foreground);text-align:left;font-size:13px}
 body.surface-panel .p-result:first-child{border-top:0}

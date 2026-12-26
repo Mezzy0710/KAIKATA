@@ -52,6 +52,8 @@ function evaluate(rule, offer, capturedAt, now, { checkUnitTarget = true, checkQ
   const product = identifier(offer.productId ?? offer.idProduct);
   const meta = identifier(offer.metacardId ?? offer.idMetacard);
   if (printing.productId) check("product", product, identifier(printing.productId));
+  // A printing the watch leaves out. An offer that does not say which it is cannot be told apart.
+  if (printing.excluded) check("printing", product, printing.excluded, (id, out) => !out.includes(id));
   if (printing.metacardId && (!printing.productId || meta)) {
     check("metacard", meta, identifier(printing.metacardId));
   }
