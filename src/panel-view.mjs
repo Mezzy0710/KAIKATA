@@ -1,6 +1,6 @@
 // Shared DOM helpers of the panel views. Text goes in through textContent only.
-import { flag, svgIcon } from './panel-icons.mjs?v=20261229p1';
-import { announce, announceNew, focusHeading, focusLost, keepFocus, wordsIn } from './panel-a11y.mjs';
+import { flag, svgIcon } from './panel-icons.mjs?v=20261230a1';
+import { announce, announceNew, focusHeading, focusLost, isShown, keepFocus, wordsIn } from './panel-a11y.mjs';
 
 export function el(tag, className = '', ...children) {
   const node = document.createElement(tag);
@@ -123,13 +123,13 @@ export const fold = (key, { glyph = '', label, note = '', open = false }, body) 
 export function keyNumber({ value, label = '', side = '', sideLabel = '', sideIcon = 'package' }) {
   const parts = content => (Array.isArray(content) ? content : [content]);
   // In reading order: each number, then its words. The columns come from the style sheet.
-  return el('div', 'p-key', el('div', 'p-key-value', value), el('div', 'p-key-label', ...parts(label)),
+  return el('div', 'p-key', el('div', 'p-key-value', ...parts(value)), el('div', 'p-key-label', ...parts(label)),
     side !== '' && el('div', 'p-key-side', svgIcon(sideIcon), String(side)), side !== '' && el('div', 'p-key-label p-key-end', ...parts(sideLabel)));
 }
 
 // What changes at a seller. The sign or the icon carries the meaning, the color only repeats it.
 const MARKS = {
-  new: amount => ['delta-add', [`+${amount}`], `${amount} new`],
+  new: amount => ['delta-add', [`${amount} new`], `${amount} new`],
   out: amount => ['delta-rem', [`−${amount}`], `${amount} out`],
   partial: () => ['mark-warn', [svgIcon('alert')], 'Partly read'],
   unread: () => ['mark-warn', [svgIcon('alert')], 'Could not be read'],
@@ -173,6 +173,9 @@ export function showToast(text, undo = null) {
   hideToast = () => { holdToast(); node.hidden = true; };
   node.replaceChildren(el('span', '', text), ...(undo ? [button('toast-undo', 'Undo', () => { hideToast(); undo(); if (focusLost()) focusHeading(); })] : []));
   node.hidden = false;
+  // Above the footer of the screen, whatever its height.
+  const footer = [...document.querySelectorAll('.panel-actions')].find(isShown);
+  node.style.bottom = `${(footer?.offsetHeight || 0) + 10}px`;
   announce(text);
   releaseToast();
 }

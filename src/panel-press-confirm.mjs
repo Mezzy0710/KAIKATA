@@ -1,26 +1,18 @@
 // Before KAIKATA changes the real cart it says what will happen, every time, and nothing starts without
 // "yes" (owner's decision, 25 Dec 2026). Pure text + dialog. The focus starts on "Not now"; Escape means it.
-import { button, count, el } from './panel-view.mjs?v=20261229p1';
-import { pressMinutes } from './cart-press.mjs?v=20261229p1';
+import { button, count, el } from './panel-view.mjs?v=20261230a1';
 
 // cards: [{ name, quantity, seller }] of the run. total: the plan's total as the Plan screen shows it.
 export function pressQuestion({ kind, cards, total = '', estimate = false }) {
-  const copies = cards.reduce((sum, card) => sum + card.quantity, 0), sellers = new Set(cards.map(card => card.seller)).size;
-  const many = `${count(cards.length, 'card')}${copies > cards.length ? ` (${copies} copies)` : ''}`, minutes = pressMinutes(cards.length);
-  const names = cards.slice(0, 4).map(card => card.name).join(', ') + (cards.length > 4 ? ` and ${cards.length - 4} more` : '');
-  const adding = kind === 'add';
+  const copies = cards.reduce((sum, card) => sum + card.quantity, 0), adding = kind === 'add', one = cards.length === 1;
+  const many = `${count(cards.length, 'card')}${copies > cards.length ? ` (${copies} copies)` : ''}`;
+  const names = cards.slice(0, 4).map(card => `${card.name} from ${card.seller}`).join(', ') + (cards.length > 4 ? ` and ${cards.length - 4} more` : '');
   return {
-    title: 'This changes your real cart',
-    lead: adding ? `KAIKATA adds ${many} from ${count(sellers, 'seller')} to your Cardmarket cart.` : `KAIKATA removes ${many} from your Cardmarket cart: ${names}.`,
-    points: [
-      adding && total && `Your whole plan costs ${estimate ? 'about ' : ''}${total} with shipping.`,
-      !adding && 'Every card your plan buys has to be in the cart, or nothing is removed.',
-      `One card at a time with pauses, about ${minutes} min. Keep this panel open and leave the Cardmarket tab alone.`,
-      `It stops ${adding ? 'if a card is sold or dearer, or if' : 'if'} a page looks different. You can stop it any time.`,
-      'It never checks out and never pays.'
-    ].filter(Boolean),
-    risk: adding ? 'Only go on if you want to buy these cards. Cardmarket may suspend accounts that fill carts without buying, and tools like KAIKATA are used at your own risk.' : '',
-    yes: `${adding ? 'Add' : 'Remove'} ${count(cards.length, 'card')}`
+    title: adding ? `Put ${many} in your real cart?` : `Remove ${many} from your real cart?`,
+    lead: [adding ? `${total ? `Your whole order costs ${estimate ? 'about ' : ''}${total} with shipping. ` : ''}KAIKATA buys nothing, you pay on Cardmarket yourself.`
+      : `${names}. If a card of your plan is missing from the cart, nothing is removed.`, 'Leave the Cardmarket tab alone while it works. You can stop at any time.'].join(' '),
+    risk: adding ? `Cardmarket may suspend accounts that fill carts without buying. Tools like KAIKATA are used at your own risk.` : '', only: adding ? `Only go on if you want to buy ${one ? 'this card' : 'these cards'}.` : '',
+    yes: `Yes, ${adding ? 'add' : 'remove'} ${count(cards.length, 'card')}`
   };
 }
 
@@ -38,7 +30,7 @@ export function confirmPress(question, footer) {
       resolve(approved);
     };
     const onKey = event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(false); } };
-    const title = el('strong', '', question.title), text = el('div', 'press-text', el('p', '', question.lead), el('ul', '', ...question.points.map(point => el('li', '', point))), question.risk && el('p', 'press-risk', question.risk));
+    const title = el('strong', '', question.title), text = el('div', 'press-text', el('p', '', question.lead), question.risk && el('p', 'press-risk', el('b', '', question.only), ' ', question.risk));
     title.id = 'pressTitle'; text.id = 'pressText';
     const no = button('btn btn-outline', 'Not now', () => finish(false), 'press-no'), yes = button('btn btn-primary', question.yes, () => finish(true), 'press-yes');
     const dialog = el('div', 'press-ask', title, text, el('div', 'press-buttons', no, yes));

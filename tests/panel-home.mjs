@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261229p1';
-import { stageNumber } from '../src/panel-steps.mjs?v=20261229p1';
+import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20261230a1';
+import { stageNumber } from '../src/panel-steps.mjs?v=20261230a1';
 const cart = { parsed: { sellers: [{}] }, activePage: 'cart' };
 const pastLists = { ...cart, panelFlow: { listsAccepted: true } };
 const pastStock = { ...cart, candidateSellers: [{}], panelFlow: { listsAccepted: true, syncDone: true } };
@@ -39,7 +39,7 @@ assert.equal(homeTileStatus({ activePage: 'other' }).optimizer, 'No cart yet');
   renderPanelHome(root, pastLists, { hits: 1, watches: 2 }, id => opened.push(id));
   const tiles = root.children[1].children;
   assert.match(tiles[0].text, /Cart Optimizer.*Step 2 of 3.*Fits this page/);
-  assert.match(tiles[1].text, /Watchlist.*1 price hit/);
+  assert.match(tiles[1].text, /Watchlist.*1 card reached your price/);
   assert.match(tiles[2].text, /Price Guide.*No prices yet/);
   assert.deepEqual([tiles[2].getAttribute('aria-disabled'), tiles[2].children.length], [null, 3], 'the tile opens');
   tiles[0].click(); tiles[2].click(); assert.deepEqual(opened, ['optimizer', 'guide']);
@@ -53,7 +53,7 @@ for (const file of ['captures', 'shell', 'flow', 'home', 'step-cart', 'step-list
   assert.doesNotMatch(readFileSync(new URL(`../src/panel-${file}.mjs`, import.meta.url), 'utf8'), /Send plan again|EX\+|Open in a tab|Start new cart|STEP 3|Wants lists and Wizard review/, file);
 }
 assert.match(css, /surface-panel \.tiles\{[^}]*grid-auto-rows:1fr/, 'all tiles are as high as the highest');
-for (const [hits, watches, text] of [[0, 0, 'No watches yet'], [0, 1, '1 watch, no price hit'], [0, 5, '5 watches, no price hit'], [1, 5, '1 price hit'], [4, 5, '4 price hits']]) assert.equal(homeTileStatus({}, { hits, watches }).watchlist, text);
+for (const [hits, watches, text] of [[0, 0, 'No cards yet'], [0, 1, '1 card, none at your price'], [0, 5, '5 cards, none at your price'], [1, 5, '1 card reached your price'], [4, 5, '4 cards reached your price']]) assert.equal(homeTileStatus({}, { hits, watches }).watchlist, text);
 assert.equal(homeTileStatus({}, { failed: true }).watchlist, 'Could not be read');
 const day = Date.parse('2026-12-25T08:00Z');
 for (const [createdAt, text] of [['2026-12-25T02:00:00+0100', 'Prices from today'], ['2026-12-24T02:00:00+0100', 'Prices from yesterday'], ['2026-12-22T02:00:00+0100', 'Prices from 3 days ago'], [undefined, 'No prices yet']]) {

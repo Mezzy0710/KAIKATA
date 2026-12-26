@@ -1,11 +1,11 @@
 import { createWatchlistStore, WATCHLIST_KEY } from './watchlist.mjs';
 import { ALERTS_KEY } from './watchlist-alerts.mjs';
-import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261229p1';
+import { deriveStep, stageNumber, STAGES } from './panel-steps.mjs?v=20261230a1';
 import { createdAtMs } from './price-files.mjs';
-import { freshReadings } from './card-offers.mjs?v=20261229p1';
-import { checkedHit, DEFAULT_HOME, HOME_COUNTRIES, HOME_KEY, WATCH_PAGES_KEY } from './watch-check.mjs?v=20261229p1';
-import { svgIcon } from './panel-icons.mjs?v=20261229p1';
-import { isCardmarketUrl } from './page-type.mjs?v=20261229p1';
+import { freshReadings } from './card-offers.mjs?v=20261230a1';
+import { checkedHit, DEFAULT_HOME, HOME_COUNTRIES, HOME_KEY, WATCH_PAGES_KEY } from './watch-check.mjs?v=20261230a1';
+import { svgIcon } from './panel-icons.mjs?v=20261230a1';
+import { isCardmarketUrl } from './page-type.mjs?v=20261230a1';
 
 export function suggestedTile(page) {
   const type = typeof page === 'string' ? page : page?.type;
@@ -37,7 +37,7 @@ export function homeTileStatus(state = {}, watchSummary = {}, now = Date.now()) 
   const jumped = Math.max(0, Number(watchSummary.jumped) || 0);
   return {
     optimizer, hits,
-    watchlist: watchSummary.failed ? 'Could not be read' : hits ? `${hits} price ${hits === 1 ? 'hit' : 'hits'}` : watches ? `${watches} ${watches === 1 ? 'watch' : 'watches'}, no price hit` : 'No watches yet',
+    watchlist: watchSummary.failed ? 'Could not be read' : hits ? `${hits} ${hits === 1 ? 'card' : 'cards'} reached your price` : watches ? `${watches} ${watches === 1 ? 'card' : 'cards'}, none at your price` : 'No cards yet',
     jumped,
     guide: jumped ? `${jumped} ${jumped === 1 ? 'card' : 'cards'} moved suddenly` : guideStatus(state.pricesCreatedAt, now)
   };

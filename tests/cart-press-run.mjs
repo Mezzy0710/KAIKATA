@@ -1,10 +1,10 @@
 // The order of a run that changes the cart (src/cart-press.mjs), against a small Cardmarket: it starts only
 // after the question, reads the cart first, does one card at a time and stops at anything unexpected.
 import assert from "node:assert/strict";
-import { createCartPress, pressMinutes, pressRows, PAUSE_MS } from "../src/cart-press.mjs?v=20261229p1";
-import { confirmPress, pressQuestion } from "../src/panel-press-confirm.mjs?v=20261229p1";
-import { createOfferSearch } from "../src/offer-search.mjs?v=20261229p1";
-import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261229p1";
+import { createCartPress, pressMinutes, pressRows, PAUSE_MS } from "../src/cart-press.mjs?v=20261230a1";
+import { confirmPress, pressQuestion } from "../src/panel-press-confirm.mjs?v=20261230a1";
+import { createOfferSearch } from "../src/offer-search.mjs?v=20261230a1";
+import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261230a1";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 
 const sellers = [0, 1, 2].map((sellerIndex) => ({ sellerIndex, sellerDisplayName: `Seller0${sellerIndex}`, decision: sellerIndex === 2 ? "drop" : "keep" }));
@@ -152,14 +152,15 @@ const presses = (one) => one.log.filter((line) => /^(add|remove) /.test(line));
   assert.equal(presses(unproven).filter((line) => /Command Tower/.test(line)).length, 1);
 }
 {
-  const cards = [{ name: "Arcane Signet", quantity: 2, seller: 1 }, { name: "Command Tower", quantity: 1, seller: 1 }, { name: "Island", quantity: 1, seller: 0 }];
+  const cards = [{ name: "Arcane Signet", quantity: 2, seller: "Seller02" }, { name: "Command Tower", quantity: 1, seller: "Seller02" }, { name: "Island", quantity: 1, seller: "Seller01" }];
   const adding = pressQuestion({ kind: "add", cards, total: "€230.04", estimate: true }), text = JSON.stringify(adding);
-  assert.equal(adding.lead, "KAIKATA adds 3 cards (4 copies) from 2 sellers to your Cardmarket cart.");
-  for (const part of [/about €230\.04 with shipping/, /One card at a time with pauses, about 1 min/, /stops if a card is sold or dearer/, /never checks out and never pays/, /may suspend accounts/, /own risk/]) assert.match(text, part);
-  assert.equal(adding.yes, "Add 3 cards");
+  assert.equal(adding.title, "Put 3 cards (4 copies) in your real cart?");
+  for (const part of [/about €230\.04 with shipping/, /buys nothing, you pay on Cardmarket yourself/, /Leave the Cardmarket tab alone/, /stop at any time/, /Only go on if you want to buy these cards/, /may suspend accounts/, /own risk/]) assert.match(text, part);
+  assert.equal(adding.yes, "Yes, add 3 cards");
   const removing = pressQuestion({ kind: "remove", cards: cards.slice(0, 1) });
-  assert.match(removing.lead, /removes 1 card \(2 copies\).*: Arcane Signet\./);
-  assert.deepEqual([removing.yes, removing.risk], ["Remove 1 card", ""]);
+  assert.equal(removing.title, "Remove 1 card (2 copies) from your real cart?");
+  assert.match(removing.lead, /^Arcane Signet from Seller02\. If a card of your plan is missing from the cart, nothing is removed\./);
+  assert.deepEqual([removing.yes, removing.risk], ["Yes, remove 1 card", ""]);
   assert.deepEqual([pressMinutes(1), pressMinutes(29)], [1, 5]);
 
   const { Node } = fakeDocument(), keys = [];
@@ -170,7 +171,7 @@ const presses = (one) => one.log.filter((line) => /^(add|remove) /.test(line));
   const buttons = () => footer.querySelectorAll("button");
   let answer = confirmPress(adding, footer);
   assert.equal(footer.children[0].getAttribute("role"), "alertdialog");
-  assert.deepEqual([buttons().map((one) => one.text), document.activeElement.text, classes.has("asking")], [["Not now", "Add 3 cards"], "Not now", true], "the focus is on the harmless button");
+  assert.deepEqual([buttons().map((one) => one.text), document.activeElement.text, classes.has("asking")], [["Not now", "Yes, add 3 cards"], "Not now", true], "the focus is on the harmless button");
   assert.equal(await confirmPress(adding, footer), false, "asked once at a time");
   await buttons()[0].fire("click");
   assert.deepEqual([await answer, footer.children.length, classes.size, keys.length], [false, 0, 0, 0]);

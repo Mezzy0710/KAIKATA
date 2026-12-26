@@ -1,14 +1,15 @@
 // "Check in Germany" on the Watchlist: the one press that reads the pages of the cards whose price was hit, and
 // what each copy costs delivered. Pure models + DOM + run control. What the pages prove, and which page comes
 // next: watch-check.mjs. The requests: extension/cartforge-card-sync.js.
-import { HOME_COUNTRIES, HOME_KEY, WATCH_PAGES_KEY, countryPage, nextPage } from './watch-check.mjs?v=20261229p1';
-import { freshReadings } from './card-offers.mjs?v=20261229p1';
-import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261229p1';
-import { isCardmarketUrl } from './page-type.mjs?v=20261229p1';
-import { minutes } from './panel-step-stock.mjs?v=20261229p1';
+import { HOME_COUNTRIES, HOME_KEY, WATCH_PAGES_KEY, countryPage, nextPage } from './watch-check.mjs?v=20261230a1';
+import { freshReadings } from './card-offers.mjs?v=20261230a1';
+import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261230a1';
+import { isCardmarketUrl } from './page-type.mjs?v=20261230a1';
+import { minutes } from './panel-step-stock.mjs?v=20261230a1';
+import { box, boxFold, boxHead } from './panel-box.mjs?v=20261230a1';
 import { announce } from './panel-a11y.mjs';
-import { flag } from './panel-icons.mjs?v=20261229p1';
-import { button, count, el, linkedAlert, pageLink, panelMoney, readingStatus, refusedLink, select } from './panel-view.mjs?v=20261229p1';
+import { flag } from './panel-icons.mjs?v=20261230a1';
+import { button, count, el, pageLink, panelMoney, refusedLink, select } from './panel-view.mjs?v=20261230a1';
 
 const PAGE_BUDGET = 100; // for one press
 const MAX_ROUNDS = 3; // pages per card, see watch-check.mjs
@@ -23,58 +24,69 @@ export function costsModel(entry, check, home) {
   const rows = [offer, check.home, cheapest].filter((one, index, list) => one && list.indexOf(one) === index).sort((a, b) => a.importTax - b.importTax || a.total - b.total);
   const more = check.leftOut && check.leftOut >= shown / 2 ? `${check.leftOut} of the ${shown} offers read are printings you left out, so Cardmarket did not show enough of the others.` : ignored ? 'Cardmarket did not use the filter, so a better copy can be missing.' : `None of the ${shown} offers read costs that little, but Cardmarket has more.`;
   const text = !rows.length && verdict === 'dear' ? 'Cardmarket shows no copy in your condition and language.'
-    : [`At your price, a copy from ${home} would cost ${at} delivered.`, verdict === 'worth' ? '' : verdict === 'open' ? more : 'No offer costs that little.',
+    : [`At your price, a copy from ${home} would cost ${at} with shipping.`, verdict === 'worth' ? '' : verdict === 'open' ? more : 'No offer costs that little.',
       check.homeKnown && !check.home ? `There is no copy from ${home}.` : ''].filter(Boolean).join(' ');
   return {
-    status: verdict === 'worth' ? `${panelMoney(offer.total)} delivered from ${offer.country}` : verdict === 'open' ? '' : offer ? `Not worth it: ${panelMoney(offer.total)} delivered` : 'No copy in your condition and language',
+    // null: the row says the figures itself, from `shown` and `shipping`.
+    status: verdict !== 'open' && !offer ? 'No copy in your condition and language' : null, shipping: verdict !== 'open' && offer ? panelMoney(offer.delivery) : '',
     shown: verdict !== 'open' && offer ? offer.price : null,
     rows: rows.map(({ country, seller, price, delivery, total, importTax }) => ({ country, seller, price: panelMoney(price), delivery: panelMoney(delivery), total: panelMoney(total), importTax, url: countryPage(entry, country) })),
-    text, hint: `Shipping and fee to Germany are estimates, for this one card in its own parcel. Checked at ${new Date(check.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`
+    text, hint: `Shipping is an estimate for this one card, with the fee. Checked at ${new Date(check.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.`
   };
 }
 
 // hits: [{ entry, check }] of every watch whose price was hit, by the guide or an offer. pending: those a page can still tell more about.
+// needs: what the user has to know about the last check, for the amber box of the screen.
 export function checkBoxModel({ hits, pending, home, run = null }) {
   if (run?.active) {
     const { current, done, cardCount, round, cancelling } = run;
-    return { running: true, status: { name: current, text: cardCount ? `card ${Math.min(done + 1, cardCount)} of ${cardCount}${round ? ', more offers' : ''}` : 'Reading card pages',
-      percent: cardCount ? Math.round((done / cardCount) * 100) : 0, stop: { label: cancelling ? 'Stopping…' : 'Stop', disabled: cancelling } } };
+    return { running: true, title: 'Checking prices with shipping', sub: cardCount ? `Card ${Math.min(done + 1, cardCount)} of ${cardCount}${round ? ', more offers' : ''}` : 'Reads the pages of these cards', text: current ? `Reading offers for ${current}` : 'Reading offers',
+      percent: cardCount ? Math.round((done / cardCount) * 100) : 0, stop: { label: cancelling ? 'Stopping…' : 'Stop', disabled: cancelling } };
   }
-  const ended = run?.ended, alerts = [];
+  const ended = run?.ended, needs = [], link = refusedLink(ended?.refused), kept = 'What was read so far counts.';
   if (!hits.length && !ended?.error) return null;
-  if (ended?.error) alerts.push({ tone: 'danger', strong: '', text: ended.error, link: refusedLink(ended.refused) });
-  else if (ended?.cancelled) alerts.push({ tone: 'info', strong: 'You stopped.', text: 'Every page read so far counts.' });
-  else if (ended?.reason) alerts.push({ tone: 'warning', strong: 'Reading stopped early.', text: `${ended.reason} Every page read so far counts.`, link: refusedLink(ended.refused) });
-  if (ended?.failed.length) alerts.push({ tone: 'warning', strong: '', text: `Not checked: ${ended.failed.map(({ name, why }) => `${name} (${why})`).join(', ')}.` });
+  const trouble = ended?.error || ended?.reason;
+  if (trouble) needs.push({ key: 'watch-check', title: ended.refused ? 'Cardmarket refused a page' : ended.error ? 'The check could not run' : 'The check stopped early', text: `${trouble}${ended.error ? '' : ` ${kept}`}`, actions: link ? [{ href: link.href, label: link.label }] : [] });
+  if (ended?.failed.length) needs.push({ key: 'watch-failed', title: `${count(ended.failed.length, 'card')} could not be checked`, text: `${ended.failed.map(({ name, why }) => `${name}: ${why}`).join('. ')}.` });
+  if (!hits.length) return { running: false, needs, home, hidden: true };
   const having = verdict => hits.filter(({ check }) => check?.verdict === verdict).length, worth = having('worth'), open = having('open'), all = hits.length, asked = pending.length;
-  const answer = all === 1 ? (open ? 'Cardmarket did not show enough offers to tell whether your price hit is worth it delivered.' : `Your price hit is ${worth ? '' : 'not '}worth it delivered.`)
-    : `${worth || 'None'} of ${all} price hits ${worth > 1 ? 'are' : 'is'} worth it delivered${open ? `, ${open} could not be settled` : ''}.`;
+  const unsure = open ? `${all === 1 ? 'Cardmarket' : `For ${count(open, 'card')} Cardmarket`} did not show enough offers to tell.` : '';
+  const last = hits.map(({ check }) => check?.at || 0).reduce((one, two) => Math.max(one, two), 0);
   return {
-    running: false, alerts, home, disabled: false, button: asked ? `Check in ${home}` : 'Check again',
-    text: !all ? '' : asked ? `${count(asked, 'price hit')} may be in ${asked === 1 ? 'a country' : 'countries'} with dear shipping. Reads 1 to 3 pages per card, ${minutes({ minWaitSeconds: asked * 2, maxWaitSeconds: Math.min(PAGE_BUDGET, asked * MAX_ROUNDS) * 4 })}.`
-      : answer
+    running: false, needs, home, asked, stopped: ended?.cancelled ? `You stopped. ${kept}` : '',
+    title: asked ? 'Still cheap with shipping?' : all === 1 ? (worth ? 'Your card is still cheap with shipping' : open ? 'Not clear if it is cheap with shipping' : 'Your card is too dear with shipping') : `${worth || 'None'} of ${all} ${worth > 1 ? 'are' : 'is'} still cheap with shipping`,
+    sub: asked ? `${count(asked, 'card')}${asked < all ? ' not checked yet' : ''}, ${minutes({ minWaitSeconds: asked * 2, maxWaitSeconds: Math.min(PAGE_BUDGET, asked * MAX_ROUNDS) * 4 })}` : last ? `Checked at ${new Date(last).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : '',
+    text: asked ? `The price list covers all of Europe and every condition, and a cheap copy can come with expensive shipping. KAIKATA can look at the offers for ${asked === 1 ? 'this card' : `these ${asked} cards`} and show what a copy costs you with shipping. It buys nothing.`
+      : ['KAIKATA read the offers in the condition and language you accept and added estimated shipping to Germany.', unsure].filter(Boolean).join(' '),
+    button: asked ? `Check ${count(asked, 'card')}` : 'Check again'
   };
 }
 
 // ── DOM ───────────────────────────────────────────────────────────────────────────────────
 export function checkBoxNodes(model, act) {
-  if (!model) return [];
-  if (model.running) return readingStatus(model.status, 'Card pages read', () => act('cancel-check'), 'cancel-check');
+  if (!model || model.hidden) return [];
+  if (model.running) {
+    const stop = Object.assign(button('btn btn-sm btn-outline', model.stop.label, () => act('cancel-check'), 'cancel-check'), { disabled: model.stop.disabled });
+    const fill = el('span'), bar = el('div', 'progress', fill);
+    fill.style.width = `${model.percent}%`;
+    bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', 'Card pages read'); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', '100'); bar.setAttribute('aria-valuenow', String(model.percent));
+    return [box(boxHead({ glyph: 'package', color: 'blue', title: model.title, sub: model.sub }, stop), bar, el('div', 'x-body', el('p', '', model.text)))];
+  }
   const check = button('btn btn-sm btn-outline', model.button, () => act('check-hits'), 'check-hits');
   const country = select(HOME_COUNTRIES.map(name => [name, name]), model.home, value => act('home', value), { key: 'home-country' });
-  return [...model.alerts.map(linkedAlert),
-    el('div', 'p-option', el('span', '', el('h3', 'p-title', 'Price hits delivered'), model.text && el('span', 'p-hint', model.text)), check,
-      el('label', 'w-home', el('span', 'p-hint', 'Compare with offers from'), country))];
+  const body = [model.stopped && el('p', 'x-lead', model.stopped), el('p', '', model.text), el('label', 'w-home', el('span', '', 'Compare with a copy from'), country), el('div', 'x-acts', check)];
+  const head = { glyph: 'package', color: 'blue', title: model.title, sub: model.sub };
+  return [box(...(model.asked ? [boxHead(head), el('div', 'x-body', ...body)] : [boxFold('watch-checked', head, body)]))];
 }
 
 export function costNodes(costs) {
   const line = ({ country, seller, price, delivery, total, importTax, url }) => {
     const place = url ? pageLink('w-link', country, url, 'offers for this card') : el('span', '', country), sent = el('span', 's-guess', delivery);
     place.title = `${seller}: open the offers from ${country}`;
-    sent.title = 'Estimated shipping and fee';
-    return el('div', 'w-cost', flag(country), place, el('span', 'w-parts', price, el('span', 'sr-only', ' and delivery '), ' + ', sent), el('strong', '', total), importTax && el('span', 'w-tax', 'Import tax comes on top'));
+    sent.title = 'Estimated shipping, with the fee';
+    return el('div', 'w-cost', flag(country), place, el('span', 'w-parts', price, el('span', 'sr-only', ' and shipping '), ' + ', sent), el('strong', '', total), importTax && el('span', 'w-tax', 'Import tax comes on top'));
   };
-  return el('div', 'w-costs', el('span', 'p-hint', 'What it costs delivered'), ...costs.rows.map(line), el('p', 'p-hint', costs.text), costs.rows.length > 0 && el('p', 'p-hint', costs.hint));
+  return el('div', 'w-costs', el('h3', 'w-q', 'With shipping to Germany'), ...costs.rows.map(line), el('p', 'x-small', costs.text), costs.rows.length > 0 && el('p', 'x-small', costs.hint));
 }
 
 // ── control ───────────────────────────────────────────────────────────────────────────────
@@ -98,7 +110,7 @@ export function createWatchCheck({
       // Checked before: every page is read anew, so older ones do not count.
       const since = pending.length ? 0 : Date.now(), dead = new Set();
       const page = await host.getActivePage();
-      if (!isCardmarketUrl(page?.url)) { run = { active: false, ended: { ...ended, error: `Open any Cardmarket tab, then check in ${home}.` } }; return; }
+      if (!isCardmarketUrl(page?.url)) { run = { active: false, ended: { ...ended, error: 'Open any Cardmarket page in this window, then press Check again.' } }; return; }
       run = { active: true, runId: '', tabId: page.tabId, round: 0, current: entries[0].cardName, done: 0, cardCount: 0, reached: false, cancelling: false, ended: null };
       redraw();
       let left = PAGE_BUDGET, readAny = 0;
@@ -114,7 +126,7 @@ export function createWatchCheck({
         if (run.cancelling) { ended.cancelled = true; break; }
         run = { ...run, runId: `${WATCH_RUN}${Date.now()}-${++sequence}`, round, done: 0, cardCount: targets.length, current: targets[0].cardName };
         redraw();
-        const lost = () => ({ ok: false, error: run.reached ? 'The Cardmarket tab was navigated or closed. Every page read so far counts.' : sellerStockChannelError({ url: page.url }) });
+        const lost = () => ({ ok: false, error: run.reached ? 'The Cardmarket tab was moved to another page or closed. What was read so far counts.' : sellerStockChannelError({ url: page.url }) });
         let answer;
         try { answer = await host.runCardPages({ page, runId: run.runId, targets, maxPages: left }); if (!answer || answer.code === 'no-script') answer = lost(); }
         catch { answer = lost(); }
@@ -127,7 +139,7 @@ export function createWatchCheck({
       announce(ended.error || (ended.reason ? 'Reading stopped early' : `${count(readAny, 'card page')} read`), { topic: 'watch-check' });
       run = { ...run, active: false, ended };
     } catch (error) {
-      run = { active: false, ended: { ...ended, error: error?.message || 'The price hits could not be checked.' } };
+      run = { active: false, ended: { ...ended, error: error?.message || 'The cards could not be checked.' } };
     } finally {
       starting = false;
       redraw();

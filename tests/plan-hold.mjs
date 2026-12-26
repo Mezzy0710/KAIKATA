@@ -2,11 +2,11 @@
 // cart and Wizard result: what is in the user's cart stays in the plan and is never asked for twice.
 import assert from "node:assert/strict";
 import { SOURCES, buildOfferGroups, capture, extension, itemsOf, plain, state, stockRow, suite, withStock } from "./helpers/december.mjs";
-import { lastInputs, planHold, setPlanHold } from "../src/candidates-flow.mjs?v=20261229p1";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261229p1";
-import { buildHold, carryProgress, planBase } from "../src/plan-hold.mjs?v=20261229p1";
-import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261229p1";
-import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261229p1";
+import { lastInputs, planHold, setPlanHold } from "../src/candidates-flow.mjs?v=20261230a1";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261230a1";
+import { buildHold, carryProgress, lessWanted, planBase } from "../src/plan-hold.mjs?v=20261230a1";
+import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261230a1";
+import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261230a1";
 
 const { test, finish } = suite("plan-hold");
 let seed = 7;
@@ -129,6 +129,18 @@ for (const [source, load] of SOURCES) {
     assert.ok(finished >= 40, `the finished cart was checked ${finished} times`);
   });
 }
+
+await test("buying without a card lowers the wanted copies by those that are not in the cart yet", () => {
+  const offer = { sellerIndex: 1, articleId: "7" }, cartOffer = { sellerIndex: 0, itemIndex: 2, articleId: "8" };
+  const base = { groups: [{ cardName: "a", offers: [offer] }, { cardName: "b", offers: [offer, cartOffer] }],
+    allocations: [{ demandIndex: 0, sellerIndex: 1, quantity: 1 }, { demandIndex: 1, sellerIndex: 1, quantity: 2 }, { demandIndex: 1, sellerIndex: 0, itemIndex: 2, quantity: 1 }].map((one) => ({ itemIndex: undefined, ...one })) };
+  const wanted = { a: 1, b: 3, c: 4 }, add = { decision: "add", sellerIndex: 1, articleId: "7" };
+  assert.deepEqual(lessWanted({ base, row: add, copies: 3, wanted }), { a: 0, b: 1, c: 4 }, "both demands the offer served");
+  assert.deepEqual(lessWanted({ base, row: add, copies: 1, wanted }), { a: 0, b: 3, c: 4 }, "a copy in the cart stays wanted");
+  assert.deepEqual(lessWanted({ base, row: { decision: "selected", sellerIndex: 0, itemIndex: 2 }, copies: 1, wanted: {}, groups: [{ cardName: "b", requiredQuantity: 3 }] }), { b: 2 });
+  assert.equal(lessWanted({ base, row: { ...add, articleId: "9" }, copies: 1, wanted }), null, "not of this plan: nothing changes");
+  assert.deepEqual(wanted, { a: 1, b: 3, c: 4 });
+});
 
 await test("changing a plan made from a cart keeps only what was added", async () => {
   SOURCES[0][1]();

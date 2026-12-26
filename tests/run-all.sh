@@ -102,6 +102,7 @@ TEST_FILES=(
   "tests/panel-steps.mjs"
   "tests/panel-step-views.mjs"
   "tests/panel-step-stock.mjs"
+  "tests/panel-plan-search.mjs"
   "tests/panel-step-cards.mjs"
   "tests/card-pages.mjs"
   "tests/dear-cards.mjs"

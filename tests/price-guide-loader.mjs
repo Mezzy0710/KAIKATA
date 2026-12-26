@@ -5,7 +5,7 @@ import { createPriceGuideLookup } from "../src/price-guide.mjs";
 import {
   compactPriceGuide, describePriceGuide, downloadPriceGuide
 } from "../src/price-guide-loader.mjs";
-import { cardFor, watchPrefill } from "../src/panel-watchlist.mjs?v=20261229p1";
+import { cardFor, watchPrefill } from "../src/panel-watchlist.mjs?v=20261230a1";
 import { guideOffer } from "../src/price-hit.mjs";
 import { updateAlerts } from "../src/watchlist-alerts.mjs";
 

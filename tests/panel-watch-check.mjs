@@ -5,10 +5,10 @@ import { readFile } from "node:fs/promises";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { suite } from "./helpers/december.mjs";
 import { cavernPage, readPages } from "./helpers/card-pages.mjs";
-import { buildShippingIndex } from "../src/parser.mjs?v=20261229p1";
-import { loadHomeData, HOME_STORAGE_KEYS } from "../src/panel-home.mjs?v=20261229p1";
-import { initPanelWatchlist, watchlistModel } from "../src/panel-watchlist.mjs?v=20261229p1";
-import { HOME_KEY, nextPage, WATCH_PAGES_KEY } from "../src/watch-check.mjs?v=20261229p1";
+import { buildShippingIndex } from "../src/parser.mjs?v=20261230a1";
+import { loadHomeData, HOME_STORAGE_KEYS } from "../src/panel-home.mjs?v=20261230a1";
+import { initPanelWatchlist, watchlistModel } from "../src/panel-watchlist.mjs?v=20261230a1";
+import { HOME_KEY, nextPage, WATCH_PAGES_KEY } from "../src/watch-check.mjs?v=20261230a1";
 
 const { Node } = fakeDocument();
 const { test, finish } = suite("panel-watch-check");
@@ -25,8 +25,9 @@ const spain = page(cavern, [offer("Spain", 38, 1), offer("Germany", 42, 2)]);
 
 await test("before the press: how many hits, what is read, and nothing without a hit", () => {
   const { box, watches } = modelOf([cavern, ring, mox]);
-  assert.deepEqual([box.button, box.disabled, box.home], ["Check in Germany", false, "Germany"]);
-  assert.match(box.text, /^2 price hits may be in countries with dear shipping\. Reads 1 to 3 pages per card, about .* min\.$/);
+  assert.deepEqual([box.button, box.asked, box.home, box.title], ["Check 2 cards", 2, "Germany", "Still cheap with shipping?"]);
+  assert.match(box.text, /offers for these 2 cards and show what a copy costs you with shipping\. It buys nothing\.$/);
+  assert.match(box.sub, /^2 cards, .* min/);
   assert.equal(watches.find(({ id }) => id === "a").costs, null);
   assert.equal(modelOf([mox]).box, null);
   assert.equal(modelOf([{ ...cavern, paused: true }]).box, null);
@@ -35,28 +36,29 @@ await test("before the press: how many hits, what is read, and nothing without a
 
 await test("a hit that is not worth it delivered says so, with both copies and their costs", () => {
   const { watches: [row], box } = modelOf([cavern], [spain]);
-  assert.deepEqual([row.state, row.tone, row.status, row.shown], ["dear", "", "Not worth it: €46.37 delivered", "€42.00"]);
+  assert.deepEqual([row.state, row.tone, row.status, row.shown], ["dear", "", "€2.00 above, €4.37 shipping", "€42.00"]);
   assert.deepEqual(row.costs.rows.map(({ country, price, delivery, total }) => [country, price, delivery, total]), [["Germany", "€42.00", "€4.37", "€46.37"], ["Spain", "€38.00", "€16.42", "€54.42"]]);
-  assert.equal(row.costs.text, "At your price, a copy from Germany would cost €44.35 delivered. No offer costs that little.");
+  assert.equal(row.costs.text, "At your price, a copy from Germany would cost €44.35 with shipping. No offer costs that little.");
   assert.match(row.costs.rows[0].url, /\/Cards\/Cavern-of-Souls\?sellerCountry=7&language=1&minCondition=3$/);
   assert.match(row.costs.hint, /estimate/i);
-  assert.deepEqual([box.text, box.button], ["Your price hit is not worth it delivered.", "Check again"]);
+  assert.deepEqual([box.title, box.button, box.asked], ["Your card is too dear with shipping", "Check again", 0]);
+  assert.match(box.sub, /^Checked at \d\d:\d\d$/);
 });
 
 await test("a hit that is worth it stays one, with its delivered price", () => {
   const { watches: [row], box } = modelOf([cavern], [page(cavern, [offer("Spain", 38, 1), offer("Germany", 39.5, 2)])]);
-  assert.deepEqual([row.state, row.tone, row.status, row.shown], ["hit", "good", "€43.85 delivered from Germany", "€39.50"]);
-  assert.equal(box.text, "Your price hit is worth it delivered.");
-  assert.match(modelOf([cavern, ring], [spain]).box.text, /^1 price hit may be/, "only what is not checked yet is offered");
+  assert.deepEqual([row.state, row.tone, row.status, row.shown], ["hit", "good", "€0.50 below, €4.35 shipping", "€39.50"]);
+  assert.equal(box.title, "Your card is still cheap with shipping");
+  assert.match(modelOf([cavern, ring], [spain]).box.sub, /^1 card not checked yet/, "only what is not checked yet is offered");
   const both = modelOf([cavern, ring], [spain, page(ring, [offer("Germany", 1.5, 7)])]);
-  assert.equal(both.box.text, "1 of 2 price hits is worth it delivered.");
+  assert.equal(both.box.title, "1 of 2 is still cheap with shipping");
 });
 
 await test("what the pages do not prove is not claimed", () => {
   const open = modelOf([cavern], [page(cavern, [offer("Spain", 35, 1), offer("Germany", 41, 2)], { more: true, lastPrice: 36, shown: 50 })]).watches[0];
   assert.deepEqual([open.state, open.tone], ["hit", "good"]);
   assert.match(open.costs.text, /None of the 50 offers read costs that little, but Cardmarket has more\.$/);
-  assert.match(modelOf([cavern, ring], [page(cavern, [offer("Germany", 42, 2)], { filterApplied: false }), page(ring, [offer("Germany", 1, 3)])]).box.text, /^1 of 2 price hits is worth it delivered, 1 could not be settled\.$/);
+  assert.match(modelOf([cavern, ring], [page(cavern, [offer("Germany", 42, 2)], { filterApplied: false }), page(ring, [offer("Germany", 1, 3)])]).box.text, /For 1 card Cardmarket did not show enough offers to tell\.$/);
   assert.match(modelOf([cavern], [page(cavern, [offer("Germany", 42, 2)], { filterApplied: false })]).box.text, /did not show enough offers/);
   const ignored = modelOf([cavern], [page(cavern, [offer("Germany", 42, 2)], { filterApplied: false })]).watches[0];
   assert.match(ignored.costs.text, /Cardmarket did not use the filter, so a better copy can be missing\.$/);
@@ -108,12 +110,12 @@ async function screen({ entries = [cavern], answer = obedient, url = "https://ww
 await test("one press reads the card's page and the row has the answer; nothing is read before", async () => {
   const { root, sent, stored, press } = await screen({ entries: [cavern, mox] });
   assert.equal(sent.length, 0);
-  await press("Check in Germany");
+  await press("Check 1 card");
   assert.equal(sent.length, 1, "the page has a German copy and the 50 cheapest offers reach over the price");
   assert.deepEqual([sent[0].targets.map(({ cardName }) => cardName), sent[0].maxPages], [["Cavern of Souls"], 100]);
   assert.match(sent[0].runId, /^watch-/);
   assert.deepEqual(Object.keys(stored).filter((key) => /Pages/.test(key)), [WATCH_PAGES_KEY]);
-  assert.match(root.text, /Not worth it: €46\.37 delivered/);
+  assert.match(root.text, /€2\.00 above, €4\.37 shipping/);
   // Again: every page is read anew.
   await press("Check again");
   assert.equal(sent.length, 2);
@@ -121,7 +123,7 @@ await test("one press reads the card's page and the row has the answer; nothing 
 
 await test("a card without a German copy on its first page gets the German page after a pause", async () => {
   const { sent, press } = await screen({ answer: (url) => (/sellerCountry/.test(url) ? obedient(url) : { html: obedient(url).html.replaceAll("Item location: Germany", "Item location: Spain") }) });
-  await press("Check in Germany");
+  await press("Check 1 card");
   assert.deepEqual(sent.map(({ targets }) => targets.map(({ countries }) => countries.map(({ name }) => name).join()).join("|")), ["", "Germany"]);
   assert.equal(sent[1].maxPages, 99, "one press reads at most 100 pages");
 });
@@ -132,25 +134,25 @@ await test("another country is a setting that is kept", async () => {
   assert.equal(choice.value, "Germany");
   choice.value = "France"; await choice.fire("change");
   assert.equal(stored[HOME_KEY], "France");
-  await press("Check in France");
+  await press("Check 1 card");
   assert.match(root.text, /At your price, a copy from France would cost/);
 });
 
 await test("every way it can end is said, and what was read stays", async () => {
   const closed = await screen({ url: "https://example.com" });
-  await closed.press("Check in Germany");
-  assert.match(closed.root.text, /Open any Cardmarket tab/);
+  await closed.press("Check 1 card");
+  assert.match(closed.root.text, /Open any Cardmarket page in this window/);
   assert.equal(closed.sent.length, 0);
   const slow = await screen({ entries: [cavern, ring], answer: (url, index) => (index === 1 ? obedient(url) : { status: 429 }) });
-  await slow.press("Check in Germany");
-  assert.match(slow.root.text, /Reading stopped early\..*429/);
-  assert.match(slow.root.text, /Not worth it/);
+  await slow.press("Check 2 cards");
+  assert.match(slow.root.text, /The check stopped early.*429/);
+  assert.match(slow.root.text, /€2\.00 above, €4\.37 shipping/);
   assert.equal(slow.sent.length, 1, "nothing more is asked after a stop");
   const missing = await screen({ entries: [ring], answer: () => ({ status: 404 }) });
-  await missing.press("Check in Germany");
-  assert.match(missing.root.text, /Not checked: Sol Ring \(page not found\)/);
+  await missing.press("Check 1 card");
+  assert.match(missing.root.text, /1 card could not be checked.*Sol Ring: page not found/);
   const gone = await screen({ run: () => { throw new Error("tab closed"); } });
-  await gone.press("Check in Germany");
+  await gone.press("Check 1 card");
   assert.match(gone.root.text, /Reload this Cardmarket tab/);
 });
 
@@ -158,11 +160,11 @@ await test("Stop ends the check, and the plan's own card check is not taken for 
   let release;
   const { root, sent, press, progress } = await screen({ run: () => new Promise((resolve) => { release = resolve; }) });
   progress({ runId: "cards-1", tabId: 7, progress: { phase: "page", cardName: "Other", cardIndex: 1, cardCount: 3 } });
-  assert.doesNotMatch(root.text, /card 1 of 3/);
-  const running = press("Check in Germany");
+  assert.doesNotMatch(root.text, /Card 1 of 3/);
+  const running = press("Check 1 card");
   await new Promise((resolve) => setTimeout(resolve, 5));
   progress({ runId: sent[0].runId, tabId: 7, progress: { phase: "page", cardName: "Cavern of Souls", cardIndex: 1, cardCount: 1 } });
-  assert.match(root.text, /Cavern of Soulscard 1 of 1Stop/);
+  assert.match(root.text, /Card 1 of 1.*Stop.*Reading offers for Cavern of Souls/);
   await press("Stop");
   assert.equal(sent.at(-1).cancel.runId, sent[0].runId);
   release({ ok: false, cards: [], read: 0, pagesFetched: 1, cancelled: true, stoppedReason: "Stopped by you." });

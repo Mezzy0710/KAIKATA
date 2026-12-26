@@ -1,15 +1,15 @@
 // What the cart shows against what the plan counted: sellers who only ship tracked (the sign on their offers) and
 // parcels that cost more than planned (src/plan-parcels.mjs), on the December cart and Wizard result.
 import assert from "node:assert/strict";
-import { applyStepModel, drawApplyStep } from "../src/panel-step-apply.mjs?v=20261229p1";
-import { lastInputs, planChoicesInput, planHold, runPlanOptimization, setPlanHold } from "../src/candidates-flow.mjs?v=20261229p1";
-import { planProblem } from "../src/cart-optimizer.mjs?v=20261229p1";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261229p1";
-import { exactRows } from "../src/exact-plan.mjs?v=20261229p1";
-import { buildHold, carryProgress, planBase } from "../src/plan-hold.mjs?v=20261229p1";
-import { dearerParcels, realParcels, withRealParcels } from "../src/plan-parcels.mjs?v=20261229p1";
-import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261229p1";
-import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs?v=20261229p1";
+import { applyStepModel, drawApplyStep } from "../src/panel-step-apply.mjs?v=20261230a1";
+import { lastInputs, planChoicesInput, planHold, runPlanOptimization, setPlanHold } from "../src/candidates-flow.mjs?v=20261230a1";
+import { planProblem } from "../src/cart-optimizer.mjs?v=20261230a1";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261230a1";
+import { exactRows } from "../src/exact-plan.mjs?v=20261230a1";
+import { buildHold, carryProgress, planBase } from "../src/plan-hold.mjs?v=20261230a1";
+import { dearerParcels, realParcels, withRealParcels } from "../src/plan-parcels.mjs?v=20261230a1";
+import { cartRecord, planProgress } from "../src/plan-progress.mjs?v=20261230a1";
+import { buildSellerShippingRecords } from "../src/shipping-calibration.mjs?v=20261230a1";
 import { SOURCES, capture, extension, itemsOf, plain, read, round, state, stockRow, suite, withStock } from "./helpers/december.mjs";
 import { highs } from "./helpers/exact.mjs";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
@@ -37,7 +37,7 @@ await test("the signs about shipping are read as Cardmarket words them, and thei
   for (const text of ["Offers untracked shipping", "Only untracked shipping", "Tracked shipping"]) assert.deepEqual(offersWith(`<span title="${text}"></span>`), plainOffers, text);
 });
 await test("an offer of a seller who does not ship here reaches no plan", async () => {
-  const { stockCaptures } = await import("../src/candidates-flow.mjs?v=20261229p1"), before = state.candidateSellers;
+  const { stockCaptures } = await import("../src/candidates-flow.mjs?v=20261230a1"), before = state.candidateSellers;
   const own = { sellerName: "Fresh01", offers: [{ idArticle: "1" }, { idArticle: "2", unavailable: true }] }, other = { sellerName: "Fresh02", offers: [{ idArticle: "3" }] };
   state.candidateSellers = [own, other];
   const [first, second] = stockCaptures();
@@ -187,11 +187,14 @@ await test("Apply names the parcel and offers one press, also when the cart is f
   const { Node } = fakeDocument(), calls = [];
   const drawn = (model) => { const root = new Node("div"); drawApplyStep(root, model, (action) => calls.push(action)); return root; };
   const root = drawn(applyStepModel({ plan, progress, checked: true, summary, parcels }));
-  assert.match(root.text, new RegExp(`matches the plan.*Shipping from ${name} is €1\\.20 dearer than planned\\. Your cart: €[\\d.]+ \\(Tracked Letter\\).*Plan again with the real price`, "s"));
-  await root.querySelectorAll("button").find((node) => /real price/.test(node.text)).fire("click");
+  assert.match(root.text, new RegExp(`Your cart is ready.*Shipping from ${name} is €1\\.20 dearer than planned.*Your cart: €[\\d.]+ \\(Tracked Letter\\).*Plan again with €[\\d.]+.*Keep it`, "s"));
+  await root.querySelectorAll("button").find((node) => /^Plan again/.test(node.text)).fire("click");
   assert.deepEqual(calls, ["plan-real"]);
-  assert.ok(!drawn(applyStepModel({ plan, progress, checked: true, summary, parcels, editable: false })).querySelectorAll("button").some((node) => /real price/.test(node.text)));
+  assert.ok(!drawn(applyStepModel({ plan, progress, checked: true, summary, parcels, editable: false })).querySelectorAll("button").some((node) => /^Plan again/.test(node.text)));
   assert.ok(!/dearer/.test(drawn(applyStepModel({ plan, progress, checked: true, summary })).text));
+  // "Keep it": no problem any more, but the difference is not forgotten.
+  const kept = drawn(applyStepModel({ plan, progress, checked: true, summary, parcels: parcels.map((one) => ({ ...one, kept: true })) }));
+  assert.ok(/Shipping, €1\.20 dearer than planned/.test(kept.text) && !kept.querySelectorAll("button").some((node) => /Plan again|Keep it/.test(node.text)));
 });
 
 setPlanHold(null);

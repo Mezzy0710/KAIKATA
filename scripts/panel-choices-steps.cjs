@@ -32,13 +32,13 @@ module.exports = async function choiceSteps({ panel, openPanel, waitOpen, check,
   };
   // By its key: the exact calculation still puts in figures, and each of them draws the rows again.
   const pressSwap = ({ key }) => view.locator(`[data-key="${key}"]`).click();
-  const proven = () => view.getByText(/^Checked: no cheaper plan/).waitFor({ timeout: 30000 });
+  const proven = () => view.locator('.p-dial button[title^="Checked: no cheaper plan"]').waitFor({ timeout: 30000 });
   // After the plan the solver works out the swap figures, for at most a minute; then its worker is gone.
   const oneWorker = async () => { for (let left = 150; left && panel.workers().length !== 1; left -= 1) await panel.waitForTimeout(500); return panel.workers().length; };
 
   await panel.evaluate(async (payload) => chrome.storage.local.set({ cartforgeIncomingCartV1: { payload } }), JSON.parse(fs.readFileSync(FIXTURE, 'utf8').replace(/^\s*CARTFORGE_CART=/, '')));
   await panel.waitForFunction(() => /23 sellers/.test(document.querySelector('#panelCartView')?.textContent || ''), null, { timeout: 15000 });
-  await panel.getByRole('button', { name: 'Continue without a wants list' }).click();
+  await panel.getByRole('button', { name: 'Go on without a list' }).click();
   await waitOpen('plan');
   await panel.click('#panelSkip');
   await view.locator('.p-dial').waitFor({ timeout: 30000 });
@@ -54,7 +54,7 @@ module.exports = async function choiceSteps({ panel, openPanel, waitOpen, check,
 
   await view.locator('.p-dial button').nth(1).click();
   await totalIs(cheapest + 3);
-  check('12 shipments: the plan changes with it', /€3\.00 more than now .* 12 .*shipments, 1 fewer/.test(await text('.p-key')) && (await dial())[1] === '12 +€3.00 *', `${await text('.p-key')} ${await dial()}`);
+  check('12 shipments: the plan changes with it', /€3\.00 more than your cart .* 12 .*shipments, 1 fewer/.test(await text('.p-key')) && (await dial())[1] === '12 +€3.00 *', `${await text('.p-key')} ${await dial()}`);
   const toast = await panel.locator('#panelToast').innerText();
   check('the message says what changed', /Total \+€3\.00, 12 shipments instead of 13/.test(toast.replace(/\s+/g, ' ')), toast);
 

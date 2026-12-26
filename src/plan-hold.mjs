@@ -8,8 +8,8 @@
 //   applyHold()      the offers of a run with those facts; splitHeld() turns them into demands for the optimizer:
 //                    one that can only be filled by the held listing, and one for the copies still open
 //   carryProgress()  the two progress records of the new plan, so that nothing is asked for twice
-import { normalizeSellerName as nameKey } from './candidates.mjs?v=20261229p1';
-import { sameArticles, withRealParcels } from './plan-parcels.mjs?v=20261229p1';
+import { normalizeSellerName as nameKey } from './candidates.mjs?v=20261230a1';
+import { sameArticles, withRealParcels } from './plan-parcels.mjs?v=20261230a1';
 
 const whole = value => Math.max(0, Math.trunc(Number(value)) || 0);
 const articleOf = offer => String(offer.articleId || offer.stockArticleId || '');
@@ -74,6 +74,21 @@ export function buildHold({ plan, progress, base: { allocations = [], groups = [
     // `row`: if the next plan drops the card again, that plan has to name it as one to remove.
     added: rows.filter(one => (one.add || one.row.leftOver) && one.cart).map(one => ({ sellerName: one.sellerName, articleId: String(one.row.articleId || ''), quantity: one.cart, row: one.row }))
   };
+}
+
+// The wanted copies per demand without `copies` of what this plan row buys; null when the plan does not hold them.
+// groups: the demands of the cart now, for a demand that never had a count of its own.
+export function lessWanted({ base: { allocations = [], groups = [] }, row, copies, wanted, groups: demands = [] }) {
+  const next = { ...wanted };
+  let left = copies;
+  for (const { demandIndex, sellerIndex, itemIndex, quantity } of allocations) {
+    const offer = groups[demandIndex]?.offers.find(one => one.sellerIndex === sellerIndex && one.itemIndex === itemIndex);
+    if (!left || !offer || sellerIndex !== row.sellerIndex || !(row.decision === 'add' ? articleOf(offer) === String(row.articleId) : itemIndex === row.itemIndex)) continue;
+    const name = groups[demandIndex].cardName, now = whole(next[name] ?? demands.find(one => one.cardName === name)?.requiredQuantity ?? 1), less = Math.min(left, quantity, now);
+    next[name] = now - less;
+    left -= less;
+  }
+  return left ? null : next;
 }
 
 function entryOf(offer, sellers) {

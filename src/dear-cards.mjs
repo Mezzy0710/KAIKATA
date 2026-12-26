@@ -5,11 +5,11 @@
 // with the usual price plus the cheapest delivery of a new parcel. So a cheap card with a dear parcel counts
 // like a dear card. A dear parcel shared by a few cards is looked at as a whole, because without only one of
 // them it would cost the same.
-import { estimateSellerCost } from './seller-cost.mjs?v=20261229p1';
-import { deliveryCost } from './card-offers.mjs?v=20261229p1';
-import { cardPageTarget, COUNTRIES } from './card-page-address.mjs?v=20261229p1';
-import { normalizeSellerName } from './candidates.mjs?v=20261229p1';
-import { roundMoney } from './format.mjs?v=20261229p1';
+import { estimateSellerCost } from './seller-cost.mjs?v=20261230a1';
+import { deliveryCost } from './card-offers.mjs?v=20261230a1';
+import { cardPageTarget, COUNTRIES } from './card-page-address.mjs?v=20261230a1';
+import { normalizeSellerName } from './candidates.mjs?v=20261230a1';
+import { roundMoney } from './format.mjs?v=20261230a1';
 import { lookupFor } from './price-hit.mjs';
 import { isPlayableVersion } from './edition-names.mjs';
 
@@ -60,7 +60,7 @@ export function usualPriceFrom(guide) {
 
 // rows: cards() of the plan choices. result: the plan. sellers, sellerRecords: what it was made with (planCosts() in
 // candidates-flow.mjs). records: the shipping table. usualPrice(group, current) → € per copy or null.
-// Returns the cards, best chance per page first: { demandIndex, cardName, copies, price, usual, inPlan, gain, shared, target }.
+// Returns the cards, best chance per page first: { demandIndex, cardName, productId, set, copies, price, usual, inPlan, gain, shared, target }.
 export function dearCards({ rows, groups, result, sellers, sellerRecords, records, usualPrice = () => null, known = [] }) {
   const costOf = new Map(result.sellerCosts.map(cost => [cost.sellerIndex, cost.totalCost]));
   const bought = new Map();
@@ -86,7 +86,7 @@ export function dearCards({ rows, groups, result, sellers, sellerRecords, record
     const target = cheapest === null ? null : cardPageTarget(rule, countries, ...known);
     if (!target) return [];
     const inPlan = roundMoney(price + share), sellersOfCard = [...new Set(row.current.map(({ offer }) => offer.sellerIndex))];
-    return [{ demandIndex: row.demandIndex, cardName: row.cardName, copies: row.wanted, price: roundMoney(price), usual: usualEach === null ? null : roundMoney(usual), expected: usual,
+    return [{ demandIndex: row.demandIndex, cardName: row.cardName, productId: String(row.current[0].offer.productId || ''), set: row.current[0].offer.setName || '', copies: row.wanted, price: roundMoney(price), usual: usualEach === null ? null : roundMoney(usual), expected: usual,
       delivery: cheapest, inPlan, gain: roundMoney(inPlan - usual - cheapest), shared: null, target, sellerIndex: sellersOfCard.length === 1 ? sellersOfCard[0] : null }];
   });
 
