@@ -61,55 +61,54 @@ function cardPage(url, { name, from, obeys = true, article }) {
     await panel.waitForSelector('#panelHeader[aria-busy=false]');
     await panel.getByRole('button', { name: /Cart Optimizer/ }).click();
     const primaryIs = label => panel.waitForFunction(text => { const node = document.querySelector('#panelPrimary'); return node.textContent === text && !node.disabled; }, label, { timeout: 60000 });
-    const plan = panel.locator('#panelPlanView'), cards = plan.locator('.p-cards'), words = async one => (await one.innerText()).replace(/\s+/g, ' '), total = async () => Number((await words(plan.locator('.p-key'))).match(/€(\d+\.\d\d)/)[1]);
+    const plan = panel.locator('#panelPlanView'), search = plan.locator('.p-search'), needs = plan.locator('.x-need'), words = async one => (await one.innerText()).replace(/\s+/g, ' '), total = async () => Number((await words(plan.locator('.p-key'))).match(/€(\d+\.\d\d)/)[1]);
+    const isSeller = ({ path: at }) => /\/Users\//.test(at);
     await primaryIs('Read this Wizard result'); await panel.click('#panelPrimary');
     await primaryIs('Make a plan'); await panel.click('#panelPrimary');
-    await primaryIs('Look for better offers');
-    await panel.click('#panelPrimary'); // the sellers of the order first, as a user would
-    await primaryIs('Use this plan');
-    asked.length = 0;
-
-    await cards.getByRole('button', { name: /^Check \d+ cards$/ }).waitFor();
+    await primaryIs('Find a cheaper way');
     assert.equal(asked.length, 0, 'nothing is read before the press');
     const before = await total();
-    assert.match(await words(cards), /Look for cheaper copies 5 cards could cost less from another seller\. Reads their pages, then the stock of the best new sellers: about .* min\./);
-    await cards.locator('summary').first().click();
-    assert.match(await words(cards), /Nykthos, Shrine to Nyx €57\.83 Card €35\.00, parcel €22\.83/);
-    assert.match(await words(cards), /Swamp \(V\.1\) €3\.29 €3\.29, in a parcel that costs €\d+\.\d\d for 3 cards/);
+    assert.match(await words(search), /Buys nothing/i, 'what the press does is said before it');
     await shots(panel, 'cards-1-before');
 
-    await cards.getByRole('button', { name: /^Check/ }).click();
-    await cards.getByText('card 1 of 5').waitFor();
-    await cards.getByText('card 2 of 5').waitFor({ timeout: 10000 });
+    // One press: the sellers of the order, then the cards that cost a lot, then the best sellers found there.
+    await panel.click('#panelPrimary');
+    await search.getByText(/Looking for a cheaper copy of/).waitFor({ timeout: 120000 });
+    assert.match(await words(search), /Your Wizard’s sellers (\d+) of \1 Your most expensive cards \d of \d/);
     await shots(panel, 'cards-2-reading');
-    await panel.waitForFunction(() => /saved with what was found/.test(document.querySelector('#panelPlanView .p-cards').textContent), null, { timeout: 120000 });
     await primaryIs('Use this plan');
-    const pages = asked.filter(({ path: at }) => !/\/Users\//.test(at)), sellers = asked.filter(({ path: at }) => /\/Users\//.test(at));
-    assert.equal(pages.length, 5);
+    const pages = asked.filter(one => !isSeller(one)), firstCard = asked.indexOf(pages[0]), extra = asked.slice(firstCard).filter(isSeller), order = asked.slice(0, firstCard);
+    assert.ok(order.length >= 1 && order.every(isSeller), 'the sellers of the order come first');
+    assert.ok(pages.length >= 1 && pages.length <= 15, `${pages.length} card pages`);
     assert.match(pages[0].url.search, /^\?sellerCountry=7,[\d,]*&language=1&minCondition=3$/);
-    assert.ok(sellers.length >= 1 && sellers.length <= 10, `${sellers.length} seller pages`);
-    assert.ok(asked.indexOf(sellers[0]) >= 5, 'the sellers come after the cards');
+    assert.ok(extra.length >= 1 && extra.length <= 10, `${extra.length} new sellers`);
+    assert.ok(asked.length <= 100, `${asked.length} pages for one press`);
     for (const [index, one] of asked.entries()) if (index) assert.ok(one.at - asked[index - 1].at >= 1900, `pause before request ${index + 1}: ${one.at - asked[index - 1].at} ms`);
-    const after = await total(), text = await words(cards);
+    const after = await total(), toast = await panel.locator('#panelToast').innerText();
     assert.ok(after < before - 20, `${before} → ${after}`);
-    assert.ok(text.includes(`€${(before - after).toFixed(2)} saved with what was found`), text);
-    assert.match(text, /Cavern of Souls Now €2\d\.\d\d from Shop\d+/);
-    assert.match(text, /Swamp \(V\.1\) Nothing cheaper in 50 offers/);
+    assert.ok(toast.startsWith('Found a cheaper way: €') && toast.includes(`€${(before - after).toFixed(2)} less`), toast);
     await shots(panel, 'cards-3-after');
+    await search.locator('summary').first().click();
+    const text = await words(search);
+    assert.match(text, /Cavern of Souls/);
+    await shots(panel, 'cards-4-search');
     const found = plan.locator('.s-row', { hasText: 'Cavern of Souls' }).first();
     await found.locator('summary').first().click();
     assert.match(await words(found), /Found on the card's page\. Read just now\. ([^.]*, )?[\d,]+ sales/);
-    await shots(panel, 'cards-4-seller');
-    assert.equal(Object.keys(await stored('kaikataCardPagesV1')).length, 5);
-    console.log(`✓ one press: 5 card pages, ${sellers.length} sellers, ${before.toFixed(2)} → ${after.toFixed(2)} €`);
+    await shots(panel, 'cards-5-seller');
+    assert.equal(Object.keys(await stored('kaikataCardPagesV1')).length, pages.length);
+    console.log(`✓ one press: ${order.length} sellers of the order, ${pages.length} card pages, ${extra.length} new sellers, ${before.toFixed(2)} → ${after.toFixed(2)} €`);
 
-    // The panel is opened again: the plan and the pages are still there.
+    // The panel is opened again: the plan, the pages and the opened line are still there.
     await panel.waitForTimeout(600);
+    asked.length = 0;
     await panel.reload();
     await panel.waitForSelector('#panelHeader[aria-busy=false]');
     await panel.getByRole('button', { name: /Cart Optimizer/ }).click();
     await primaryIs('Use this plan');
     assert.equal(await total(), after);
+    assert.equal(await search.locator('details').first().evaluate(node => node.open), true, 'the opened line stays open');
+    assert.equal(asked.length, 0);
     console.log('✓ the same plan after a reload, without a request');
 
     // A day later the filter is ignored for versions, then Cardmarket asks to slow down.
@@ -119,24 +118,27 @@ function cardPage(url, { name, from, obeys = true, article }) {
       await panel.reload();
       await panel.waitForSelector('#panelHeader[aria-busy=false]');
       await panel.getByRole('button', { name: /Cart Optimizer/ }).click();
-      await cards.getByRole('button', { name: /^Check/ }).click();
-      await cards.locator('.alert').waitFor({ timeout: 120000 });
-      const alert = await words(cards.locator('.alert').first());
+      await search.locator('[data-key="search-search"]').click();
+      await search.locator('.progress').waitFor();
+      await search.locator('.progress').waitFor({ state: 'detached', timeout: 120000 });
+      if (change.status !== 200) await needs.getByText('Cardmarket').first().waitFor();
+      const alert = await words(needs);
       if (change.status === 429) {
-        assert.match(alert, /Reading stopped early.*slow down/);
+        assert.match(alert, /slow down/);
         assert.equal(asked.length, 1, 'no request after the first refusal');
       } else if (change.status === 403) {
-        assert.match(alert, /Reading stopped early\. Cardmarket asked for a security check \(HTTP 403\)\. Open the page.*Open the page/);
-        assert.match(await cards.locator('.alert a').getAttribute('href'), /^https:\/\/www\.cardmarket\.com\/en\/Magic\//);
-        assert.doesNotMatch(await words(cards), /No cheaper plan|Not read/, 'nothing was read, so there is no result');
-        await shots(panel, 'cards-6-refused');
-        await cards.getByRole('button', { name: /^Check/ }).click();
-        await cards.locator('.alert-danger').waitFor();
+        assert.match(alert, /security check/);
+        assert.match(await needs.locator('a').first().getAttribute('href'), /^https:\/\/www\.cardmarket\.com\/en\/Magic\//);
+        await shots(panel, 'cards-7-refused');
+        await search.locator('[data-key="search-search"]').click();
+        await panel.waitForTimeout(500);
         assert.equal(asked.length, 1, 'pressed again at once: no second request');
+        assert.equal(await needs.count(), 1);
       } else {
-        assert.match(alert, /did not use the filter/);
+        assert.match(await words(search), /not fully checked .*ignored the filter/, 'a limit stands at its card, not in the amber box');
+        assert.doesNotMatch(alert, /filter/);
         assert.equal(asked.filter(({ path: at }) => /Swamp/.test(at)).length, 1, 'no more pages of the kind that ignores it');
-        await shots(panel, 'cards-5-filter');
+        await shots(panel, 'cards-6-filter');
       }
     }
     console.log('✓ an ignored filter, a security check and a refusal are said, and end what they have to');

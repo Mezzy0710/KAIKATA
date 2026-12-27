@@ -1,7 +1,7 @@
 // The card picture behind a camera: one button per row and one controller for the whole panel.
 // Pictures come from Scryfall as plain images, only for a camera the user rests on, clicks or
 // reaches with the keyboard. Nothing is loaded ahead and nothing is stored.
-import { el, icon } from './panel-view.mjs?v=20261229p1';
+import { el, icon } from './panel-view.mjs?v=20261230a1';
 
 export const CARD_PICTURES_KEY = 'kaikataCardPicturesV1';
 const WAIT_MS = 120;
@@ -43,7 +43,7 @@ export function createCardPictures({ doc, storage, timer }) {
   let enabled = true, loaded = false, current = null, box = null, pending = 0, pinned = false, place = '';
 
   const cameraOf = event => event.target?.closest?.('[data-pic]') || null;
-  const rowOf = node => node.closest('.o-row, .item, summary') || node;
+  const rowOf = node => node.closest('.o-row, .c-row, .item, .x-card, summary') || node;
   const rects = node => ({ row: rowOf(node).getBoundingClientRect(), anchor: node.getBoundingClientRect() });
   const where = ({ row, anchor }) => [row.top, row.bottom, anchor.left, anchor.top].map(Math.round).join();
 

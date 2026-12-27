@@ -1,9 +1,9 @@
 // Cards of the applied wants list that the cart or Wizard result does not hold: which of them are in the plan,
 // which could be added, how many copies the loaded offers have, and the words for it on Cart and Plan. Pure.
 // The demands themselves are made by adaptSelectedWants (offer-demand-adapter.mjs, addMissing).
-import { isReadableOffer } from './offer-check.mjs?v=20261229p1';
-import { normalizeOfferKey } from './offer-groups.mjs?v=20261229p1';
-import { ABSENT, candidateOfferEligible, canLookFor, withChosenCondition } from './offer-demand-adapter.mjs?v=20261229p1';
+import { isReadableOffer } from './offer-check.mjs?v=20261230a1';
+import { normalizeOfferKey } from './offer-groups.mjs?v=20261230a1';
+import { ABSENT, candidateOfferEligible, canLookFor, withChosenCondition } from './offer-demand-adapter.mjs?v=20261230a1';
 
 const isAbsent = reason => ABSENT.includes(reason);
 const cards = number => `${number} ${number === 1 ? 'card' : 'cards'}`;
@@ -26,13 +26,15 @@ export function missingCards({ view, demandGroups, captures = [] }) {
 }
 
 const undo = { action: 'undo-missing', label: 'Undo' };
-const add = number => ({ action: 'add-missing', label: number === 1 ? 'Add it' : 'Add them' });
+const add = (number, verb = 'Add') => ({ action: 'add-missing', label: `${verb} ${number === 1 ? 'it' : 'them'}` });
 
-// The line on the Cart screen: the offers may not be loaded yet.
+// The words on the Cart screen, under "… is not in your cart": the offers may not be loaded yet.
 export function cartOffer(found, wizard) {
   if (!found) return null;
-  if (found.open.length) return { text: `${cards(found.open.length)} on your list ${found.open.length === 1 ? 'is' : 'are'} not in ${wizard ? 'your Wizard result' : 'this cart'}, so the plan leaves ${found.open.length === 1 ? 'it' : 'them'} out.`, ...add(found.open.length) };
-  return found.adding && found.added.length ? { text: `${cards(found.added.length)} from your list added. The plan looks for ${found.added.length === 1 ? 'it' : 'them'} in the loaded offers.`, ...undo } : null;
+  const one = found.open.length === 1;
+  if (found.open.length) return { text: `${wizard ? `The Wizard found no copy. ` : ''}The plan leaves ${one ? 'it' : 'them'} out unless KAIKATA looks for ${one ? 'it' : 'them'} too.`, ...add(found.open.length, 'Look for') };
+  const single = found.added.length === 1;
+  return found.adding && found.added.length ? { text: `KAIKATA looks for ${single ? 'it' : 'them'} too. Your total goes up, because ${single ? 'it is one more card' : `they are ${found.added.length} more cards`}.`, ...undo } : null;
 }
 
 // The line on the Plan screen. cost: what the added cards cost in this plan, null without a complete plan.

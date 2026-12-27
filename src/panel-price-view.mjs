@@ -1,8 +1,8 @@
 // The price of a card and the small price line: DOM only, the model comes from panel-price-model.mjs.
-import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261229p1';
-import { germanNodes } from './panel-german-offer.mjs?v=20261229p1';
+import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261230a1';
+import { germanNodes } from './panel-german-offer.mjs?v=20261230a1';
 import { PLAY_CREDIT } from './price-play.mjs';
-import { shortDay } from './panel-price-model.mjs?v=20261229p1';
+import { shortDay } from './panel-price-model.mjs?v=20261230a1';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HEIGHT = 140, RIGHT = 44, TOP = 12, BOTTOM = 22;

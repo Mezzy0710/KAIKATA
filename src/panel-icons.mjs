@@ -23,6 +23,7 @@ export const ICONS = {
   trophy: ['M10 14.66v1.626a2 2 0 0 1-.976 1.696A5 5 0 0 0 7 21.978', 'M14 14.66v1.626a2 2 0 0 0 .976 1.696A5 5 0 0 1 17 21.978', 'M18 9h1.5a1 1 0 0 0 0-5H18', 'M4 22h16', 'M6 9a6 6 0 0 0 12 0V3a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1z', 'M6 9H4.5a1 1 0 0 1 0-5H6'],
   calendar: ['M8 2v4', 'M16 2v4', ['rect', { x: '3', y: '4', width: '18', height: '18', rx: '2' }], 'M3 10h18'],
   lock: [['rect', { x: '3', y: '11', width: '18', height: '11', rx: '2' }], 'M7 11V7a5 5 0 0 1 10 0v4'],
+  mail: [['rect', { x: '2', y: '4', width: '20', height: '16', rx: '2' }], 'm22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7'],
   bell: ['M10.268 21a2 2 0 0 0 3.464 0', 'M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326'],
   wand: ['m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72', 'm14 7 3 3', 'M5 6v4', 'M19 14v4', 'M10 2v2', 'M7 8H3', 'M21 16h-4', 'M11 3H9'],
   ext: ['M15 3h6v6', 'M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
@@ -36,6 +37,7 @@ export const ICONS = {
   sparkles: ['M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z', 'M20 2v4', 'M22 4h-4', ['circle', { cx: '4', cy: '20', r: '2' }]],
   plus: ['M5 12h14', 'M12 5v14'],
   minus: ['M5 12h14'],
+  dot: [['circle', { cx: '12', cy: '12', r: '7' }]],
   x: ['M18 6 6 18', 'm6 6 12 12'],
   trash: ['M10 11v6', 'M14 11v6', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6', 'M3 6h18', 'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2'],
   refresh: ['M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8', 'M21 3v5h-5', 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16', 'M8 16H3v5'],
@@ -64,6 +66,8 @@ export function svgIcon(name, size = '') {
 }
 
 export const CONDITION_NAMES = { MT: 'Mint', NM: 'Near Mint', EX: 'Excellent', GD: 'Good', LP: 'Light Played', PL: 'Played', PO: 'Poor' };
+const CONDITION_CODES = { mint: 'MT', 'near mint': 'NM', excellent: 'EX', good: 'GD', 'light played': 'LP', played: 'PL', poor: 'PO' };
+export const conditionCode = item => item.conditionCode || CONDITION_CODES[String(item.condition || '').toLowerCase()] || item.condition;
 
 // Cardmarket's own condition colors. A code KAIKATA does not know gets a neutral pill.
 export function conditionPill(code) {

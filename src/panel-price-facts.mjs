@@ -1,11 +1,11 @@
 // The facts of the price view beside the price line: what a copy costs delivered, the lowest and highest
 // price of 90 days, why the card costs that much, what is coming up, and the four tiles. Pure; no advice.
-import { guidePrices, shortDay } from './panel-price-model.mjs?v=20261229p1';
-import { calculateShippingCost, calculateTrusteeFee } from './shipping.mjs?v=20261229p1';
+import { guidePrices, shortDay } from './panel-price-model.mjs?v=20261230a1';
+import { calculateShippingCost, calculateTrusteeFee } from './shipping.mjs?v=20261230a1';
 import { createUpcomingLookup } from './upcoming-printings.mjs';
 import { hasCardFacts } from './card-facts.mjs';
 import { playedIn, rotationOf } from './price-play.mjs';
-import { panelMoney } from './panel-view.mjs?v=20261229p1';
+import { panelMoney } from './panel-view.mjs?v=20261230a1';
 
 const RANGE_DAYS = 90;
 const SELLER_COUNTRY = 'Germany';

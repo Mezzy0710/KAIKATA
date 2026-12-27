@@ -1,6 +1,7 @@
 // The "before you buy" notes of the Plan screen: their wording, what was not checked, and the DOM.
 import assert from "node:assert/strict";
-import { buyBlock, buyModel, buyNote, createBuyCheck } from "../src/panel-plan-buy.mjs?v=20261229p1";
+import { buyBlock, buyModel, buyNote, createBuyCheck } from "../src/panel-plan-buy.mjs?v=20261230a1";
+import { el } from "../src/panel-view.mjs?v=20261230a1";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { suite } from "./helpers/december.mjs";
 
@@ -65,13 +66,12 @@ await test("one button for what is missing or old", () => {
 await test("the block counts cards, a note names its versions, and a press asks for one", () => {
   const out = model([card({ state: "found", versions: [version(3, 3)] }, { state: "coming", printings: [printing()] })]);
   const calls = [], run = (action, detail) => calls.push([action, detail]);
-  const block = buyBlock(out, run);
-  assert.match(block.text, /Before you buy.*1 card with a note.*Alpha/);
+  const block = el("div", "", ...buyBlock(out, run));
+  assert.match(block.text, /usual prices of all printings.*Alpha/);
   const note = buyNote(out.notes[0], run, "row");
   assert.match(note.text, /Set B€3\.00€3\.00 lessCardmarket/);
   note.querySelectorAll("button").find((node) => node.text === "Set B").fire("click");
   assert.deepEqual(calls, [["open-version", { idProduct: 101, foil: false, cardName: "Alpha" }]]);
-  assert.equal(buyBlock(null, run), null);
 });
 
 await test("the button stores the prices in the guide's own place and the announced cards in chrome.storage", async () => {

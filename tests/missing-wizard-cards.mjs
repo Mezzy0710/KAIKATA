@@ -2,11 +2,11 @@
 // and cannot be confirmed, until a seller's page shows a copy or the user leaves the row out.
 import assert from "node:assert/strict";
 import { state, start, plain, wizardData, listData, capture, withStock, cartResult, LIST } from "./helpers/december.mjs";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261229p1";
-import { wizardCaptureToCartPayload, NOT_IN_RESULT } from "../src/offer-demand-adapter.mjs?v=20261229p1";
-import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261229p1";
-import { listsStepModel } from "../src/panel-step-lists.mjs?v=20261229p1";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261229p1";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261230a1";
+import { wizardCaptureToCartPayload, NOT_IN_RESULT } from "../src/offer-demand-adapter.mjs?v=20261230a1";
+import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261230a1";
+import { listsStepModel } from "../src/panel-step-lists.mjs?v=20261230a1";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261230a1";
 
 const CARD = "Ancient Tomb";
 const row = listData.wants.find(want => want.cardName === CARD);
@@ -18,7 +18,7 @@ function without() {
   start(parseExtractedCartPayload(JSON.stringify(wizardCaptureToCartPayload({ data })), state.shippingData).parsed);
   state.wizardResults = [];
 }
-const plan = result => planStepModel({ parsed: state.parsed, result, check: { phase: "skipped" }, countries: [] });
+const plan = result => planStepModel({ parsed: state.parsed, result, check: null, countries: [] });
 
 // 1. Named and incomplete.
 without();
@@ -31,8 +31,8 @@ assert.equal(result.partialPlan, true, "the plan is incomplete");
 assert.equal(result.savings, null, "an incomplete plan shows no saving");
 let model = plan(result);
 assert.equal(model.primary.disabled, true, "and cannot be confirmed");
-assert.match(model.primary.note, /leave it out in Cart/);
-assert.ok(model.missing.some(text => text.startsWith(`${CARD}: not in your Wizard result`)), model.missing.join(" | "));
+assert.match(model.primary.note, /First decide about the missing cards?/);
+assert.ok(model.needs.some(need => need.title === `${CARD} was not found` && /^It is not in your Wizard result/.test(need.text)), JSON.stringify(model.needs));
 
 // 2. The Cart step shows it as waiting, with a way out.
 const view = entries => ({ applied: { capture: { data: plain(listData), capturedAt: new Date().toISOString() }, entries }, overrides: state.testOverrides || {} });

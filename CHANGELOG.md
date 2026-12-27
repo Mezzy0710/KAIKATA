@@ -3,6 +3,19 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.16.0
+
+Cart, Plan, Apply and the Watchlist are simpler. Every screen says before a press what happens, how long it takes and that nothing is bought. Details are in lines that open, and KAIKATA remembers which ones you opened. Problems stand in one amber box at the top.
+
+- Plan: one button, "Find a cheaper way", instead of three. It compares the sellers of your cart or Wizard result, looks for cheaper copies of the cards that cost the most, then asks sellers with many of your cards. All three share 100 pages. Afterwards one line says what was compared, by name.
+- Cart: every card with its picture, exact printing, condition, price and number of copies in one list. Questions stand above it.
+- Apply: KAIKATA offers to put the cards in your cart, or you add them yourself. The question before every change of your cart is shorter and still names the risk.
+- New in Apply: "Buy without this card" when a card is sold. The plan is made again without it, the cards in your cart stay. "Keep it" accepts shipping that is dearer than planned.
+- Watchlist: your cards are in groups: reached your price, too dear with shipping, waiting, paused. "Still cheap with shipping?" is the check that was called "Check in Germany"; it reads the same pages. The chart shows your price as a dashed line.
+- Watch a card: a form in four steps, with today's prices above the field for your price.
+- The camera with the card's picture stands beside every card in Cart, Plan, Apply and the Watchlist.
+- The plan's calculation, the pages KAIKATA reads and its pauses and stops are unchanged.
+
 ## 3.15.0
 
 Price emails in one press, and for your watch prices.

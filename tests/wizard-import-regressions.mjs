@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { wizardCaptureToCartPayload, adaptSelectedWants } from "../src/offer-demand-adapter.mjs?v=20261229p1";
-import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261229p1";
-import { buildOfferGroups, unresolvedOfferRows } from "../src/offer-groups.mjs?v=20261229p1";
-import { state } from "../src/app-context.mjs?v=20261229p1";
-import { buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20261229p1";
-import { __testing } from "../src/app.mjs?v=20261229p1";
+import { wizardCaptureToCartPayload, adaptSelectedWants } from "../src/offer-demand-adapter.mjs?v=20261230a1";
+import { parseExtractedCartPayload } from "../src/importer.mjs?v=20261230a1";
+import { buildOfferGroups, unresolvedOfferRows } from "../src/offer-groups.mjs?v=20261230a1";
+import { state } from "../src/app-context.mjs?v=20261230a1";
+import { buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20261230a1";
+import { __testing } from "../src/app.mjs?v=20261230a1";
 
 await import("../extension/cartforge-wants-parser.js");
 await import("../extension/cartforge-wizard-parser.js");

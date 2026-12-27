@@ -1,19 +1,20 @@
-// Plan screen of the side panel: the total, the seller check, every shipment with its shipping price,
-// and what the total includes. Before the check it shows the cart or Wizard result as it is.
+// Plan screen of the side panel: the total, how many shipments, what needs the user, the search
+// (panel-plan-search.mjs), who to buy from and three closed lines. Before the search it shows the cart or Wizard
+// result as it is.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { cartTotalNow } from './seller-cost.mjs?v=20261229p1';
-import { buyBlock } from './panel-plan-buy.mjs?v=20261229p1';
-import { drawCardStep } from './panel-step-cards.mjs?v=20261229p1';
-import { drawStockStatus } from './panel-step-stock.mjs?v=20261229p1';
-import { currentSellers, goneRows, planSellers, restFold, saveRows, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261229p1';
-import { alertBox, button, count, el, fold, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261229p1';
-import { planOffer } from './missing-cards.mjs?v=20261229p1';
-import { extraLine } from './panel-step-lists.mjs?v=20261229p1';
+import { cartTotalNow } from './seller-cost.mjs?v=20261230a1';
+import { buyBlock } from './panel-plan-buy.mjs?v=20261230a1';
+import { box, boxFold, isOpened, needBox, setOpened } from './panel-box.mjs?v=20261230a1';
+import { drawSearch, searchModel, searchTrouble } from './panel-plan-search.mjs?v=20261230a1';
+import { currentSellers, offerLine, planSellers, saveLines, sellerNode, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261230a1';
+import { alertBox, button, cardmarketUrl, count, el, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261230a1';
+import { planOffer } from './missing-cards.mjs?v=20261230a1';
+import { extraLine } from './panel-step-lists.mjs?v=20261230a1';
 import { announceSummary } from './panel-a11y.mjs';
 
 const EPSILON = 0.005;
 export const MAX_UNSHOWN = 10;
-const NOTE = 'Your cart does not change until the next step';
+const NOTE = 'Next: put these cards in your cart';
 const sum = (list, read) => list.reduce((total, item) => total + read(item), 0);
 const joined = parts => parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`;
 const feeEstimated = cost => cost.trusteeSource === 'estimated_rule' && cost.trusteeFeeValue > 0;
@@ -31,17 +32,12 @@ function badgeFor(result, costs, confirmed) {
   return !confirmed ? null : { text: 'Confirmed', tip: 'You confirmed this plan. Every cost was read from Cardmarket.' };
 }
 
-// Copies the newest reading does not show (unshownCopies in wizard-results.mjs): one visible warning.
+// Copies the newest reading does not show (unshownCopies in wizard-results.mjs): one problem per copy, until the user looked.
 function unshownModel(copies) {
-  if (!copies.length) return null;
-  const pages = copies.every(one => one.where !== 'wizard'), missing = sum(copies, one => one.quantity - one.shown);
-  const rows = copies.map(({ cardName, sellerName, quantity, shown, where }) => `${cardName} at ${sellerName}: ${where === 'wizard' ? `${shown} of ${count(quantity, 'copy', 'copies')} in your newest Wizard result`
-    : `${shown ? `${shown} of ${quantity} copies` : 'not'} on the page`}`);
   return {
-    copies: missing,
-    title: `${count(missing, 'copy is', 'copies are')} not ${pages ? "on the seller's newest page" : 'in the newest reading'}.`,
-    text: pages ? 'They may be sold or already in your Cardmarket cart. Check them before you order.' : 'They may be sold. Check them before you order.',
-    rows: rows.slice(0, MAX_UNSHOWN), more: Math.max(0, rows.length - MAX_UNSHOWN)
+    copies: sum(copies, one => one.quantity - one.shown),
+    rows: copies.map(({ cardName, sellerName, quantity, shown, where, id }) => ({ id, cardName, sellerName, title: `${cardName} may be sold`, short: `${sellerName} shows ${shown || 'none'} of ${quantity}`,
+      text: `${where === 'wizard' ? `Your newest Wizard result shows ${shown || 'none'} of ${count(quantity, 'copy', 'copies')} at ${sellerName}` : shown ? `${sellerName}’s newest page shows ${shown} of ${quantity} copies` : `${sellerName}’s newest page does not show it. It can also be in your Cardmarket cart already`}. Check it before you order.` }))
   };
 }
 
@@ -64,166 +60,197 @@ function howLines(result, costs, wizard) {
 }
 
 // tone: "good" only for a saving nobody has to doubt.
-function savingOf(result, unshown) {
+function savingOf(result, unshown, wizard) {
   if (!Number.isFinite(result.savings)) return { text: '', tone: '' };
-  const amount = panelMoney(Math.abs(result.savings));
-  if (Math.abs(result.savings) < EPSILON) return { text: 'same as now', tone: '' };
-  if (result.savings < 0) return { text: `${amount} more than now`, tone: '' };
-  return unshown ? { text: `${amount} saved, if ${count(unshown.copies, 'copy is', 'copies are')} still there`, tone: 'warn' } : { text: `${amount} saved`, tone: 'good' };
+  const amount = panelMoney(Math.abs(result.savings)), than = wizard ? 'the Wizard' : 'your cart';
+  if (Math.abs(result.savings) < EPSILON) return { text: `same as ${than}`, tone: '' };
+  if (result.savings < 0) return { text: `${amount} more than ${than}`, tone: '' };
+  return unshown.copies ? { text: `${amount} less, if ${count(unshown.copies, 'copy is', 'copies are')} still there`, tone: 'warn' } : { text: `${amount} less than ${than}`, tone: 'good' };
 }
 
 function shipmentsLabel(planned, now) {
   const words = planned === 1 ? 'shipment' : 'shipments';
-  return planned < now ? { text: `${words},`, fewer: `${now - planned} fewer` } : { text: planned > now ? `${words}, ${planned - now} more` : `${words}, as now`, fewer: '' };
+  return planned < now ? { text: `${words},`, fewer: `${now - planned} fewer` } : { text: planned > now ? `${words}, ${planned - now} more` : words, fewer: '' };
 }
 
-// The cart or Wizard result as it is: before the check, while the first one runs, and without a plan.
+// The cart or Wizard result as it is: before the search, while the first one runs, and without a plan.
 function currentModel(parsed, check, wizard) {
   const rows = currentSellers(parsed, check), total = rows.some(row => row.total === 'Unknown') ? null : cartTotalNow(parsed.sellers);
+  const cards = sum(parsed.sellers.flatMap(seller => seller.items || []), item => Number(item.price) * (Number(item.quantity) || 1));
   return {
     mode: 'now', total: panelMoney(total), shipments: rows.length, shipmentsLabel: { text: rows.length === 1 ? 'shipment' : 'shipments', fewer: '' },
-    label: wizard ? 'your Wizard result' : 'your cart now', saving: { text: '', tone: '' },
-    badge: null,
-    sellers: { buy: rows, gone: [], save: [], rest: [] }, totalNote: '', missing: [], unshown: null, unresolved: 0, costs: [], how: []
+    label: wizard ? 'your Wizard result' : 'your cart now', saving: { text: '', tone: '' }, badge: null, sellersTitle: wizard ? 'Your Wizard result' : 'Your cart now',
+    sellers: { buy: rows, gone: [], save: [], rest: [] }, savers: [], how: [],
+    sums: total === null || !Number.isFinite(cards) ? [] : [[['Cards', panelMoney(cards)], ['Shipping and fees', panelMoney(total - cards)], [wizard ? 'Your Wizard result' : 'Your cart now', panelMoney(total), 'sum']]]
   };
 }
 
-// result: the plan on screen (while a check runs, the one from before it). outcomes: what became of each
-// loaded offer (mergeCandidateOffers). check: stockStepModel, null when nobody can check here.
-// choices: what the user can choose instead (panel-plan-choices.mjs). busy: the plan is being worked out. blocked: why no plan can be made.
-export function planStepModel({ parsed, result, outcomes = [], check = null, countries, confirmed = false, choices = null, busy = false, confirming = false, blocked = '', error = '', editable = true, buy = null, cards = null, extra = null } = {}) {
-  const wizard = parsed?.source === 'wizard-capture';
-  const before = check?.phase === 'before' && !check.running && !check.ending, waiting = busy || check?.ending === true || Boolean(result && choices?.waiting);
-  const common = { error, blocked, editable, wizard, check, cards, secondary: editable ? { action: 'adjust', label: 'Adjust quantities or printings' } : null };
-  const later = label => ({ label, action: '', disabled: true, note: check?.running ? 'Keep this Cardmarket tab open. You can use another one' : '' });
+// The sums behind "estimate": what the plan costs, and what the same cards cost now.
+function sumsOf(result, costs, { wizard, review }) {
+  const now = wizard ? 'Your Wizard result' : 'Your cart now', same = result.comparisonTotal, before = result.currentTotal;
+  const plan = [['Cards', panelMoney(result.cardTotal)], ['Shipping', panelMoney(result.shippingTotal)], [`Trustee fees${costs.some(({ cost }) => feeEstimated(cost)) ? ', estimated' : ''}`, panelMoney(result.trusteeTotal)],
+    ['Your plan', panelMoney(result.selectedTotal), 'sum'], ...(Number.isFinite(result.addedCost) ? [['Of that, cards added from your list', panelMoney(result.addedCost)]] : [])];
+  if (review || !Number.isFinite(same ?? before)) return [plan];
+  const cut = result.unwantedCopies && Number.isFinite(before) && Number.isFinite(same) ? before - same : 0;
+  return [plan, cut > EPSILON ? [[now, panelMoney(before)], [`without the ${count(result.unwantedCopies, 'copy', 'copies')} you left out`, `−${panelMoney(cut)}`], ['Same cards there', panelMoney(same), 'sum']]
+    : [[result.unwantedCopies ? `${now}, same cards` : now, panelMoney(same ?? before), 'sum']]];
+}
+
+// Up to three such copies are problems of their own; more share one line, with a row for each.
+function unshownNeeds(rows, known) {
+  const actions = ({ id, sellerName }) => [{ label: 'Open the seller ↗', href: cardmarketUrl(`Users/${encodeURIComponent(sellerName)}/Offers/Singles`, known) }, id && { action: 'still-there', detail: { id }, key: `there-${id}`, label: 'It is still there' }].filter(Boolean);
+  if (rows.length <= 3) return rows.map((one, index) => ({ key: `unshown-${index}`, title: one.title, text: one.text, actions: actions(one) }));
+  const more = rows.length - MAX_UNSHOWN;
+  return [{ key: 'unshown', title: `${rows.length} cards may be sold`, text: 'The newest pages do not show enough copies of them. They can also be in your Cardmarket cart already. Check them before you order.',
+    list: [...rows.slice(0, MAX_UNSHOWN).map(one => ({ title: one.cardName, text: one.short, actions: actions(one) })), ...(more > 0 ? [{ title: `${more} more`, text: rows.slice(MAX_UNSHOWN).map(one => `${one.cardName} at ${one.sellerName}`).join(', '), actions: [] }] : [])] }];
+}
+
+// What has to be looked at before the plan can be trusted: the amber box, most important first.
+function needsOf({ result, blocked, failed, unshown, wizard, canDrop, known }) {
+  const change = { action: 'adjust', label: 'Change what I accept' };
+  const missing = (result?.insufficientGroups || []).map((group, index) => {
+    const name = group.displayCardName || group.cardName, none = !group.allocatedQuantity;
+    return {
+      key: `missing-${index}`, title: none ? `${name} was not found` : `Only ${group.allocatedQuantity} of ${group.desiredQuantity} copies of ${name} found`,
+      text: group.missingFromResult && none && !group.selectedWant?.minCondition ? 'Choose the lowest condition you accept in Cart. Without it no offer can be used.'
+        : `${group.missingFromResult && none && wizard && !group.replacesPrinting ? 'It is not in your Wizard result, and none' : 'None'} of the sellers compared has ${none ? 'a copy' : 'another copy'} that fits your list.`,
+      actions: [group.missingFromResult && canDrop && { action: 'drop-missing', detail: { group: index }, label: none ? 'Leave it out' : 'Buy only these' }, change].filter(Boolean)
+    };
+  });
+  return [
+    blocked && { key: 'blocked', title: 'Something could not be read', text: blocked },
+    failed && { key: 'failed', title: 'The plan could not be worked out', text: 'Press “Try again” below. If it happens again, read your cart or Wizard result again.' },
+    ...missing,
+    result?.overLimit && { key: 'limit', title: 'Too many copies of one printing', text: 'Cardmarket takes at most 8 copies of one printing from different sellers. More of it has to come from one seller.', actions: [change] },
+    result?.unresolvedSellers?.length && { key: 'shipping', title: `Shipping is unknown at ${count(result.unresolvedSellers.length, 'seller')}`, text: 'Enter the country or the shipping cost at the end of this page.' },
+    ...unshownNeeds(unshown.rows, known)
+  ].filter(Boolean);
+}
+
+// result: the plan on screen (while a search runs, the one from before it). outcomes: what became of each
+// loaded offer (mergeCandidateOffers). check: stockStepModel, null when nobody can search here. cards: cardStepModel. search: the run
+// of panel-plan-search.mjs. choices: what the user can choose instead (panel-plan-choices.mjs). busy: the plan is being worked out.
+// blocked: why no plan can be made. known: an address of Cardmarket, for links.
+export function planStepModel({ parsed, result, outcomes = [], check = null, countries, confirmed = false, choices = null, busy = false, confirming = false, blocked = '', error = '', editable = true, buy = null, cards = null, search: run = null, extra = null, known = '' } = {}) {
+  const wizard = parsed?.source === 'wizard-capture', running = Boolean(run?.active || check?.running || cards?.running);
+  const before = check?.phase === 'before' && !running && !check.ending, waiting = busy || check?.ending === true || Boolean(result && choices?.waiting);
+  const copies = result ? sum(result.selectedOffers || [], offer => Number(offer.requiredQuantity) || 1) : 0, missing = sum(result?.insufficientGroups || [], group => group.missingQuantity);
+  const proof = result?.partialPlan || choices?.waiting || !choices?.proof ? '' : proofText(choices);
+  const search = searchModel({ check, cards, run, wizard, waiting, proof, order: { copies, missing, choices: choices?.own?.count || 0, cards: parsed?.sellers.flatMap(seller => seller.items || []).length || 0 } });
+  const common = { error, editable, wizard, search, adjust: editable && !before && !running ? { action: 'adjust', label: 'Change quantities or printings' } : null, how: [], savers: [], extra: null, buy: null };
+  const later = label => ({ label, action: '', disabled: true, note: running ? 'Keep this Cardmarket tab open. You can use other tabs.' : '' });
+  const needs = more => [searchTrouble({ check, cards, model: search }), ...needsOf({ result: null, blocked, unshown: unshownModel([]), known, ...more })].filter(Boolean);
   if (before || !result) {
-    const now = currentModel(parsed, check, wizard);
-    if (check?.running) return { ...common, ...now, primary: later('Use this plan') };
-    if (before && check.start) {
-      const { primary, skip } = check.start;
-      return { ...common, ...now, primary: { ...primary, ...(blocked ? { disabled: true, note: '' } : {}), skip: { ...skip, disabled: Boolean(blocked) } } };
+    const now = { ...common, ...currentModel(parsed, check, wizard) };
+    if (running) return { ...now, needs: [], primary: later('Use this plan') };
+    if (before) {
+      const { start } = search;
+      return { ...now, needs: needs(), primary: { ...start, ...(blocked ? { disabled: true, note: '' } : {}), skip: { label: `Skip and keep ${wizard ? 'the Wizard result' : 'my cart'}`, action: 'skip-sync', disabled: Boolean(blocked) } } };
     }
-    return { ...common, ...now, failed: !blocked && !waiting, primary: blocked ? later('Use this plan') : waiting ? later('Preparing your plan…') : { label: 'Prepare plan again', action: 'optimize', disabled: false, note: '' } };
+    const failed = !blocked && !waiting;
+    return { ...now, needs: needs({ failed }), primary: blocked ? later('Use this plan') : waiting ? later('Working out the cheapest way…') : { label: 'Try again', action: 'optimize', disabled: false, note: '' } };
   }
 
   const costBy = new Map(result.sellerCosts.map(cost => [cost.sellerIndex, cost]));
   const costs = result.usedSellers.filter(({ sellerIndex }) => costBy.has(sellerIndex)).map(({ seller, sellerIndex }) => ({ seller, cost: costBy.get(sellerIndex) }));
   const badge = badgeFor(result, costs, confirmed), review = badge?.text === 'Needs review';
   const unshown = unshownModel(result.unshownCopies || []);
-  const missing = sum(result.insufficientGroups, group => group.missingQuantity);
-  const primary = check?.running ? later('Use this plan') : waiting ? later('Preparing your plan…')
-    : result.partialPlan ? { label: 'Use this plan', action: 'confirm', disabled: true, note: `${count(missing, 'copy is', 'copies are')} missing. ${result.insufficientGroups.some(group => group.missingFromResult) ? 'Check a seller for the card, or leave it out in Cart.' : 'Adjust your quantities or printings first.'}` }
+  const primary = running ? later('Use this plan') : waiting ? later('Working out the cheapest way…')
+    : result.partialPlan ? { label: 'Use this plan', action: 'confirm', disabled: true, note: missing ? `First decide about the missing ${missing === 1 ? 'card' : 'cards'}.` : 'First look at the box above.' }
       : confirmed ? { label: 'Open your cart on Cardmarket', action: 'open-cart', disabled: false, note: 'Plan confirmed. The marks are on your cart page.' }
         : { label: confirming ? 'Confirming…' : 'Use this plan', action: 'confirm', disabled: confirming, note: NOTE };
   const now = result.comparisonShipments ?? parsed.sellers.filter(seller => seller.items?.length).length;
+  const sellers = planSellers({ result, outcomes, check: check?.phase === 'skipped' ? null : check, countries, wizard, choices, notes: buy?.notes });
+  const canDrop = Boolean(extra?.adding && editable && !confirmed && !running && !waiting);
   return {
-    ...common, mode: 'plan', total: panelMoney(result.selectedTotal), badge, label: '', saving: review ? { text: '', tone: '' } : savingOf(result, unshown),
-    shipments: result.usedSellers.length, shipmentsLabel: shipmentsLabel(result.usedSellers.length, now),
-    totalNote: result.partialPlan ? 'Only the copies found so far.' : result.shippingIncomplete ? 'Without the unknown shipping.' : !review && result.unwantedCopies && Number.isFinite(result.savings) ? `Compared without the ${count(result.unwantedCopies, 'copy', 'copies')} you left out: ${panelMoney(result.comparisonTotal)} for the same cards in ${wizard ? 'your Wizard result' : 'your cart'}.` : '',
-    missing: result.insufficientGroups.map(group => group.missingFromResult && !group.allocatedQuantity ? `${group.displayCardName}: ${wizard && !group.replacesPrinting ? 'not in your Wizard result' : group.selectedWant?.minCondition ? 'no copy in the loaded offers' : 'choose its lowest condition in Cart'} (${count(group.desiredQuantity, 'copy', 'copies')} wanted)` : `${group.displayCardName || group.cardName}: ${group.allocatedQuantity} of ${group.desiredQuantity} copies found`)
-      .concat(result.overLimit ? ['Cardmarket takes at most 8 copies of one printing from different sellers. More of it has to come from one seller.'] : []),
-    dropMissing: Boolean(extra?.adding && editable && !confirmed && !check?.running && !waiting && result.insufficientGroups.some(group => group.missingFromResult)),
-    extra: check?.running || waiting ? null : planOffer(extra, { wizard, cost: result.addedCost, money: panelMoney, fixed: confirmed || !editable }),
-    unshown, unresolved: result.unresolvedSellers?.length || 0,
-    sellers: planSellers({ result, outcomes, check: check?.phase === 'skipped' ? null : check, countries, wizard, choices, notes: buy?.notes }),
-    buy,
-    dial: { rows: choices?.rows || [], searching: Boolean(choices?.searching && !choices.waiting && !result.partialPlan), proof: result.partialPlan || choices?.waiting || !choices?.proof ? '' : proofText(choices) }, own: choices?.own || null,
-    costs: [
-      ['Cards', panelMoney(result.cardTotal)], ['Shipping', panelMoney(result.shippingTotal)],
-      [`Trustee fees${costs.some(({ cost }) => feeEstimated(cost)) ? ', estimated' : ''}`, panelMoney(result.trusteeTotal)], ['Plan', panelMoney(result.selectedTotal)],
-      ...(Number.isFinite(result.addedCost) ? [['Of that, cards added from your list', panelMoney(result.addedCost)]] : []),
-      ...(review ? [] : [[`${wizard ? 'Your Wizard result' : 'Your cart now'}${result.unwantedCopies ? ', same cards' : ''}`, panelMoney(result.comparisonTotal ?? (result.unwantedCopies ? null : result.currentTotal))]])
-    ],
-    how: howLines(result, costs, wizard), primary
+    ...common, mode: 'plan', total: panelMoney(result.selectedTotal), badge, label: '',
+    saving: missing ? { text: `${count(missing, 'copy', 'copies')} missing`, tone: 'warn' } : review ? { text: 'not complete', tone: 'warn' } : savingOf(result, unshown, wizard),
+    shipments: result.usedSellers.length, shipmentsLabel: missing ? { text: result.usedSellers.length === 1 ? 'shipment' : 'shipments', fewer: '' } : shipmentsLabel(result.usedSellers.length, now),
+    needs: needs({ result, unshown, wizard, canDrop }), sellers, savers: saveLines(sellers), sellersTitle: `Buy from ${count(sellers.buy.length, 'seller')}`,
+    extra: running || waiting ? null : planOffer(extra, { wizard, cost: result.addedCost, money: panelMoney, fixed: confirmed || !editable }),
+    buy, dial: { rows: choices?.rows || [], searching: Boolean(choices?.searching && !choices.waiting && !result.partialPlan), proof }, own: choices?.own || null,
+    sums: sumsOf(result, costs, { wizard, review }), how: [...howLines(result, costs, wizard), proof && `${proof}.`.replace('….', '…')].filter(Boolean), primary
   };
 }
 
 // ── DOM ───────────────────────────────────────────────────────────────────────────────────
-function badgeNode(badge) {
-  if (!badge) return '';
-  const node = badge.text === 'Estimate' ? el('span', 'p-est', 'estimate', icon('info'))
-    : el('span', badge.text === 'Confirmed' ? 'p-est p-good' : 'p-est mark-warn', badge.text.toLowerCase(), icon(badge.text === 'Confirmed' ? 'check' : 'alert'));
-  node.tabIndex = 0;
-  node.dataset.tip = badge.tip;
+// "estimate" opens the sums it stands for.
+const SUMS = 'plan-sums';
+function sumsButton({ badge, mode }, open, flip) {
+  const text = badge ? badge.text === 'Needs review' ? 'details' : badge.text.toLowerCase() : mode === 'now' ? 'details' : 'the sum';
+  const node = button(`p-est${badge?.text === 'Confirmed' ? ' p-good' : ''}`, text, flip, SUMS);
+  node.append(icon(badge?.text === 'Confirmed' ? 'check' : 'info'));
+  node.setAttribute('aria-expanded', String(open));
   return node;
 }
-
-const warnings = (model, run) => [
-  model.error && alertBox('danger', '', model.error),
-  model.blocked && alertBox('warning', '', model.blocked),
-  model.failed && alertBox('warning', '', 'The plan could not be prepared.'),
-  model.missing.length > 0 && el('div', 'p-stack', alertBox('warning', 'This plan is incomplete.', ''), el('div', 'list', ...model.missing.map(text => el('p', 'p-note-row', text))),
-    model.dropMissing && button('btn btn-sm btn-outline p-start', 'Leave out what is missing', () => run('drop-missing'), 'drop-missing')),
-  model.unshown && el('div', 'p-stack', alertBox('warning', model.unshown.title, model.unshown.text),
-    el('div', 'list', ...model.unshown.rows.map(text => el('p', 'p-note-row', text)), model.unshown.more > 0 && el('p', 'p-note-row', `and ${model.unshown.more} more`))),
-  model.unresolved > 0 && alertBox('warning', `Shipping is unknown at ${count(model.unresolved, 'seller')}.`, 'Enter the country or the shipping cost below.')
-];
-
-function costFold({ costs, how }) {
-  return costs.length > 0 && fold('plan-costs', { glyph: 'list', label: 'What the total includes' }, [
-    el('div', 'p-costs', ...costs.map(([label, amount]) => el('p', label === 'Plan' ? 'sum' : '', el('span', '', label), el('span', 'p-price', amount)))),
-    ...how.map(text => el('p', 'p-note-row', text))]);
-}
+const sumsNode = ({ sums, badge, how }) => el('div', 'x-sums', ...sums.map(rows => el('div', '', ...rows.map(([label, amount, kind]) => el('p', kind || '', el('span', '', label), el('span', '', amount))))),
+  badge?.tip && el('span', 'x-small', badge.tip), ...how.map(text => el('span', 'x-small', text)));
 
 // Price against shipments: the plan on screen among the cheapest plans found for fewer shipments.
-function dialNode({ rows, searching }, run) {
+function dialNode({ rows, searching, proof }, run) {
   if (!rows.length) return searching && el('p', 'p-dial-wait', icon('loader'), 'Comparing price and shipments…');
   const node = el('div', 'p-dial', ...rows.map(({ parcels, text, selected }) => {
-    const choice = button('', '', () => { if (!selected) run('choose-shipments', { parcels }); }, `shipments-${parcels}`);
-    choice.append(el('b', '', icon('package'), String(parcels)), el('span', '', text));
+    const choice = button('', '', () => { if (!selected) run('choose-shipments', { parcels }); }, `shipments-${parcels}`), proven = selected && proof.startsWith('Checked');
+    choice.append(el('b', '', String(parcels)), el('span', '', proven && icon('check'), text));
     choice.setAttribute('aria-pressed', String(selected));
-    choice.setAttribute('aria-label', `${count(parcels, 'shipment')}, ${text === 'cheapest' ? 'cheapest found' : `${text.slice(1)} more than the cheapest found`}`);
+    choice.setAttribute('aria-label', `${count(parcels, 'shipment')}, ${text === 'cheapest' ? 'cheapest found' : `${text.slice(1)} more than the cheapest found`}${proven ? `. ${proof}` : ''}`);
+    if (proven) choice.title = proof;
     return choice;
   }));
   node.setAttribute('role', 'group');
-  node.setAttribute('aria-label', 'Price against shipments');
-  return node;
+  node.setAttribute('aria-label', 'How many shipments');
+  return el('div', 'p-ask-dial', el('p', '', el('b', '', 'How many shipments? '), el('span', 'x-small', 'Fewer parcels, higher price.')), node);
 }
 
 // What the exact calculation (exact-plan.mjs) says about the plan on screen.
 const proofText = ({ proof, limit }) => (proof === 'checking' ? 'Checking whether a cheaper plan exists…' : `Checked: no cheaper plan with ${limit === null ? 'these offers' : count(limit, 'shipment')}`);
-const proofNode = text => text && el('p', 'p-hint p-proof', icon(text.startsWith('Checking') ? 'loader' : 'check'), text);
 
 const ownNode = (own, run) => own && el('div', 'p-own', icon('hand'), el('span', '', `${count(own.count, 'choice')} of yours${own.above ? `, ${own.above}` : ''}`),
   button('link-btn', own.count > 1 ? 'Undo all' : 'Undo it', () => run('undo-swaps'), 'undo-swaps'));
 
+// The closed lines at the end: what they are for stands in them.
+function moreLines({ sellers, savers, buy, wizard, mode }, run) {
+  if (mode !== 'plan') return null;
+  const rows = list => list.map(seller => sellerNode(seller, run)), others = [...sellers.save, ...sellers.rest], noted = buy ? new Set(buy.notes.map(note => note.demand)).size : 0;
+  const lines = [
+    savers.length > 0 && boxFold('plan-save', { glyph: 'package', color: 'violet', title: 'Save one more shipment', sub: 'Buy a card elsewhere for a little more', value: savers.length }, savers.map(line => offerLine(line, run))),
+    sellers.gone.length > 0 && boxFold('plan-gone', { glyph: 'store', color: 'slate', title: wizard ? 'Wizard sellers left out' : 'Sellers leaving your cart', sub: wizard ? 'Your plan gets their cards elsewhere' : 'Your plan does not need them any more', value: sellers.gone.length, flush: true }, rows(sellers.gone)),
+    others.length > 0 && boxFold('plan-rest', { glyph: 'list', color: 'teal', title: 'Other sellers compared', sub: 'What they have, and why it is not in your plan', value: others.length, flush: true }, rows(others)),
+    buy && boxFold('plan-buy', { glyph: 'sparkles', color: 'rose', title: 'Other versions of your cards', sub: 'Cheaper printings and coming reprints', value: noted || '' }, buyBlock(buy, run))
+  ].filter(Boolean);
+  return lines.length > 0 && box(...lines);
+}
+
 const containers = new WeakMap();
 const spoken = ({ total, saving, shipments, shipmentsLabel: { text, fewer } }) => `Plan: ${[total, saving.text, `${shipments} ${text.replace(/,$/, '')}`, fewer].filter(Boolean).join(', ')}`;
-// Five parts that are redrawn on their own, so a running check leaves the list alone.
+// Parts that are redrawn on their own, so a running search leaves the list alone.
 export function drawPlanStep(root, model, run) {
   if (!containers.has(root)) {
-    const parts = { top: el('div', 'p-stack'), dial: el('div', 'p-choices'), status: el('div', 'p-reading'), cards: el('div', 'p-cards p-stack'), body: el('div', 'p-stack') };
+    const parts = { top: el('div', 'p-stack'), dial: el('div', 'p-choices'), needs: el('div', 'p-stack'), search: el('div', 'p-search'), body: el('div', 'p-stack') };
     containers.set(root, parts);
-    root.replaceChildren(parts.top, parts.dial, parts.status, parts.cards, parts.body);
+    root.replaceChildren(...Object.values(parts));
   }
-  const { top, dial, status, cards: pages, body } = containers.get(root), { check, cards = null, primary, dial: rows = { rows: [], searching: false, proof: '' }, own = null, extra = null, ...shown } = model;
-  const { total, label, saving, badge, shipments, shipmentsLabel: side, totalNote } = shown;
-  mountView(top, { total, label, saving, badge, shipments, side, totalNote }, () => {
-    const tone = { good: 'p-save', warn: 'p-doubt' }[saving.tone] || 'p-plain', estimate = badgeNode(badge);
+  const parts = containers.get(root), { search, primary, needs, dial: rows = { rows: [], searching: false, proof: '' }, own = null, extra = null, ...shown } = model;
+  const { total, label, saving, badge, shipments, shipmentsLabel: side, sums, how, mode, error } = shown, open = isOpened(SUMS);
+  mountView(parts.top, { total, label, saving, badge, shipments, side, sums, how, mode, open, error }, () => {
+    const tone = { good: 'p-save', warn: 'p-doubt' }[saving.tone] || 'p-plain';
+    const flip = () => { setOpened(SUMS, !isOpened(SUMS)); drawPlanStep(root, model, run); };
     return [keyNumber({
       value: total, side: shipments,
-      label: [label && `${label}${estimate ? ',' : ''}`, saving.text && el('strong', tone, saving.tone === 'warn' ? icon('alert') : '', el('span', '', saving.text)), estimate].filter(Boolean),
+      label: [label, saving.text && el('strong', tone, el('span', '', saving.text)), sums.length > 0 && sumsButton(shown, open, flip)].filter(Boolean),
       sideLabel: [side.text, side.fewer && el('strong', 'p-save', side.fewer)].filter(Boolean)
-    }), totalNote && el('p', 'p-hint', totalNote)];
+    }), open && sums.length > 0 && sumsNode(shown), error && alertBox('danger', '', error)];
   });
   // A plan that is ready, or another one the user chose, is said once; not while it is being worked out.
-  if (shown.mode !== 'plan') announceSummary(root, '');
+  if (mode !== 'plan') announceSummary(root, '');
   else if (!primary.label.endsWith('…')) announceSummary(root, spoken(shown));
-  dial.hidden = !rows.rows.length && !rows.searching && !rows.proof && !own && !extra;
-  mountView(dial, { rows, own, extra }, () => [dialNode(rows, run), !rows.searching && proofNode(rows.proof), ownNode(own, run), extraLine(extra, run)]);
-  status.hidden = !check;
-  // Nothing to say before the check: no gap, but the live region stays in the page.
-  const quiet = check && !check.status && !check.alerts.length && !check.hints.length && !check.actions.length && !check.more;
-  status.className = `p-reading${quiet ? ' quiet' : ''}`;
-  if (check) drawStockStatus(status, check, run);
-  drawCardStep(pages, cards, run);
-  mountView(body, shown, () => {
-    const folds = [restFold(shown.sellers, run), costFold(shown)].filter(Boolean);
-    return [
-      ...warnings(shown, run), shipmentRows(shown.sellers, run), saveRows(shown.sellers, run), goneRows(shown.sellers, shown.wizard, run),
-      buyBlock(shown.buy, run),
-      folds.length > 0 && el('div', 'p-folds', ...folds),
-      shown.secondary && button('link-btn p-start', shown.secondary.label, () => run(shown.secondary.action), 'plan-adjust')
-    ];
-  });
+  parts.dial.hidden = !rows.rows.length && !rows.searching && !own && !extra;
+  mountView(parts.dial, { rows, own, extra }, () => [dialNode(rows, run), ownNode(own, run), extraLine(extra, run)]);
+  parts.needs.hidden = !needs.length;
+  mountView(parts.needs, needs, () => [needBox(needs, run)]);
+  drawSearch(parts.search, search, run);
+  mountView(parts.body, shown, () => [
+    shipmentRows(shown.sellers, shown.sellersTitle, run), moreLines(shown, run),
+    shown.adjust && button('link-btn p-start', shown.adjust.label, () => run(shown.adjust.action), 'plan-adjust')
+  ]);
 }

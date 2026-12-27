@@ -1,15 +1,15 @@
 // "Before you buy" on the Plan screen: a short note under a planned card when another version usually
 // costs less or a new one is coming, and one block that says what could not be checked. The facts come
 // from card-check.mjs; this is their wording, their state and their DOM. Facts only, no advice.
-import { state } from './app-context.mjs?v=20261229p1';
+import { state } from './app-context.mjs?v=20261230a1';
 import { checkPlanCards } from './card-check.mjs';
-import { currentPlanChoices } from './candidates-flow.mjs?v=20261229p1';
+import { currentPlanChoices } from './candidates-flow.mjs?v=20261230a1';
 import { createGuideStore } from './guide-store.mjs';
 import { downloadPriceGuide } from './price-guide-loader.mjs';
 import { downloadUpcomingPrintings, UPCOMING_STORAGE_KEY } from './upcoming-printings.mjs';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261229p1';
-import { cameraButton } from './panel-card-picture.mjs?v=20261229p1';
-import { alertBox, button, cardmarketUrl, count, el, fold, icon, pageLink, panelMoney } from './panel-view.mjs?v=20261229p1';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261230a1';
+import { cameraButton } from './panel-card-picture.mjs?v=20261230a1';
+import { alertBox, button, cardmarketUrl, count, el, icon, pageLink, panelMoney } from './panel-view.mjs?v=20261230a1';
 
 const CAVEAT = 'Before shipping. Usual price for all conditions and languages.';
 const OLDER_CHEAPER = 'Older versions usually got a little cheaper when a new one came out (13 % in the one set measured).';
@@ -156,20 +156,20 @@ export function buyNote(note, run, place) {
   return node;
 }
 
-// The block for the whole plan: which cards have a note, what was not checked, and the one button.
+// The line "Other versions of your cards": which cards have a note, what was not checked, and the one button.
 export function buyBlock(model, run) {
-  if (!model) return null;
   const cards = [...new Set(model.notes.map(note => note.demand))];
-  const action = model.action && button('btn btn-outline', model.action.label, () => run('check-buy'), 'check-buy');
+  const action = model.action && button('btn btn-sm btn-outline', model.action.label, () => run('check-buy'), 'check-buy');
   if (action) action.disabled = model.action.disabled;
-  return el('section', 'b-block',
-    el('h3', 'b-title', 'Before you buy'),
-    cards.length > 0 && fold('buy-cards', { glyph: 'info', label: `${count(cards.length, 'card')} with a note` }, cards.map(demand => {
+  return [
+    el('p', 'x-lead', 'KAIKATA compares the usual prices of all printings and looks for announced reprints.'),
+    ...cards.map(demand => {
       const notes = model.notes.filter(note => note.demand === demand);
       return el('div', 'b-card', el('p', 'b-name', notes[0].card), ...notes.map(note => buyNote(note, run, 'all')));
-    })),
+    }),
     ...model.lines.map(text => el('p', 'b-line', text)),
     model.error && alertBox('danger', '', model.error),
-    action && el('div', 'p-stack b-action', action, el('p', 'p-hint', model.action.hint)),
-    model.dates && el('p', 'p-hint b-dates', model.dates));
+    action && el('div', 'x-acts', action), action && el('span', 'x-small', model.action.hint),
+    model.dates && el('span', 'x-small', model.dates)
+  ].filter(Boolean);
 }

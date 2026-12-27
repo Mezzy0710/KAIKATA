@@ -1,13 +1,13 @@
 // Seller stock in a confirmed plan, after the cart changed: extra copies of a cart article share
 // its row, Cardmarket may give them a new article ID, and a saving compares at today's prices.
 import assert from "node:assert/strict";
-import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261229p1";
-import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261229p1";
-import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261229p1";
-import { homeTileStatus } from "../src/panel-home.mjs?v=20261229p1";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261229p1";
-import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261229p1";
-import { planProgress } from "../src/plan-progress.mjs?v=20261229p1";
+import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20261230a1";
+import { onlyExpectedAdditions } from "../src/cart-change.mjs?v=20261230a1";
+import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20261230a1";
+import { homeTileStatus } from "../src/panel-home.mjs?v=20261230a1";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261230a1";
+import { summarizeConfirmedPlan } from "../src/panel-steps.mjs?v=20261230a1";
+import { planProgress } from "../src/plan-progress.mjs?v=20261230a1";
 import { SOURCES, cartResult, capture, extension, findItem, fullStock, groupsNow, itemsOf, merge, optimizeCart, plain, round, state, stockRow, suite } from "./helpers/december.mjs";
 
 const { test, finish } = suite("stock-after-merge");
@@ -136,8 +136,8 @@ await test("every place that shows the plan's saving shows the same one", async 
   const result = planned([capture(own.seller.sellerName, [stockRow(own, { price: 9 })]), capture("Seller08", [stockRow(own, { idArticle: "7400", price: 1 })])]);
   assert.ok(result.priceChanges.length === 1 && result.savings > 0);
   const euro = `€${result.savings.toFixed(2)}`, model = planStepModel({ parsed: state.parsed, result });
-  assert.equal(model.saving.text, `${euro} saved`);
-  assert.deepEqual(model.costs.at(-1), ["Your cart now", `€${result.comparisonTotal.toFixed(2)}`]);
+  assert.equal(model.saving.text, `${euro} less than your cart`);
+  assert.deepEqual(model.sums.at(-1).at(-1).slice(0, 2), ["Your cart now", `€${result.comparisonTotal.toFixed(2)}`]);
   assert.ok(homeTileStatus({ planDone: true, parsed: state.parsed, optimizationResult: result }).optimizer.includes(euro));
   const { totals } = await buildConfirmedPlan(state.parsed, result);
   assert.equal(round(totals.originalTotal - totals.selectedTotal), round(totals.savings));

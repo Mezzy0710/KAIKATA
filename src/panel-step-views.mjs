@@ -1,25 +1,28 @@
 // Controller of the step views: feeds their models from the app's state and sends each
 // action to the existing control. The flow itself stays in panel-flow.mjs.
-import { buildOfferGroups } from './offer-groups.mjs?v=20261229p1';
-import { englishUrl } from './page-type.mjs?v=20261229p1';
-import { state } from './app-context.mjs?v=20261229p1';
-import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261229p1';
-import { createBuyCheck } from './panel-plan-buy.mjs?v=20261229p1';
-import { createCardStep } from './panel-step-cards.mjs?v=20261229p1';
-import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261229p1';
-import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261229p1';
-import { createOfferSearch } from './offer-search.mjs?v=20261229p1';
-import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261229p1';
-import { normalizeSellerName } from './candidates.mjs?v=20261229p1';
-import { currentPlanChoices, currentRunPlan, finishPlan, planCaptures, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261229p1';
-import { missingCards } from './missing-cards.mjs?v=20261229p1';
-import { createCartPress, pressRows } from './cart-press.mjs?v=20261229p1';
-import { confirmPress, pressQuestion } from './panel-press-confirm.mjs?v=20261229p1';
-import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261229p1';
-import { createExactRunner } from './exact-runner.mjs?v=20261229p1';
-import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261229p1';
-import { svgIcon } from './panel-icons.mjs?v=20261229p1';
-import { button, el } from './panel-view.mjs?v=20261229p1';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261230a1';
+import { englishUrl } from './page-type.mjs?v=20261230a1';
+import { state } from './app-context.mjs?v=20261230a1';
+import { cartStepModel, drawCartStep } from './panel-step-cart.mjs?v=20261230a1';
+import { createBuyCheck } from './panel-plan-buy.mjs?v=20261230a1';
+import { createCardStep } from './panel-step-cards.mjs?v=20261230a1';
+import { createPlanSearch } from './panel-plan-search.mjs?v=20261230a1';
+import { isOpened, restoreOpened, setOpened } from './panel-box.mjs?v=20261230a1';
+import { MORE_CARDS } from './panel-step-lists.mjs?v=20261230a1';
+import { drawPlanStep, planStepModel } from './panel-step-plan.mjs?v=20261230a1';
+import { applyStepModel, drawApplyStep, wizardAddress } from './panel-step-apply.mjs?v=20261230a1';
+import { createOfferSearch } from './offer-search.mjs?v=20261230a1';
+import { sendCurrentConfirmedPlanToExtension } from './plan-confirm.mjs?v=20261230a1';
+import { normalizeSellerName } from './candidates.mjs?v=20261230a1';
+import { currentPlanChoices, currentRunPlan, finishPlan, planCaptures, planChoicesInput, stockCountries, stockOutcomes } from './candidates-flow.mjs?v=20261230a1';
+import { missingCards } from './missing-cards.mjs?v=20261230a1';
+import { createCartPress, pressRows } from './cart-press.mjs?v=20261230a1';
+import { confirmPress, pressQuestion } from './panel-press-confirm.mjs?v=20261230a1';
+import { createChoiceRunner } from './plan-choice-engine.mjs?v=20261230a1';
+import { createExactRunner } from './exact-runner.mjs?v=20261230a1';
+import { createPlanChoicesPanel } from './panel-plan-choices.mjs?v=20261230a1';
+import { svgIcon } from './panel-icons.mjs?v=20261230a1';
+import { button, count, el, panelMoney } from './panel-view.mjs?v=20261230a1';
 import { announce, isShown, setDisabled } from './panel-a11y.mjs';
 
 const q = selector => document.querySelector(selector);
@@ -28,13 +31,16 @@ const q = selector => document.querySelector(selector);
 // controls: what only the flow can do (open the cart, edit a step, clear the plan …).
 export function createStepViews({ context, dispatchFlow, redraw, toast, stock, host, controls }) {
   let busy = false, confirming = false, planError = { result: null, text: '' };
-  const search = createOfferSearch({ host, redraw });
+  const offers = createOfferSearch({ host, redraw });
   const press = createCartPress({
     host, redraw, read: () => ({ plan: context().storedPlan, progress: context().progress }), cartUrl: () => controls.cartUrl(), tookCheck: progress => controls.tookCheck(progress),
-    show: async index => ({ error: await find(index), state: search.current?.state, tabId: search.current?.tabId })
+    show: async index => ({ error: await find(index), state: offers.current?.state, tabId: offers.current?.tabId })
   });
   let shownSummary = null;
   let planOpen = false, pointerDown = false, waitingRedraw = false;
+  // Copies the newest page does not show, which the user looked up: they count as there until the seller is read again.
+  const lookedAt = new Set(), copyId = one => [one.sellerName, one.articleId, one.readAt].join('|');
+  const lookedUp = result => result && { ...result, unshownCopies: (result.unshownCopies || []).map(one => ({ ...one, id: copyId(one) })).filter(one => !lookedAt.has(one.id)) };
   // Figures arrive while the user works: a button is never replaced between press and release.
   const quietRedraw = () => { if (pointerDown) waitingRedraw = true; else redraw(); };
   const released = () => setTimeout(() => { pointerDown = false; if (waitingRedraw) { waitingRedraw = false; redraw(); } }, 0);
@@ -52,9 +58,12 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     const { activePage, guide, planCurrent, planBusy, stockLoaded } = context(), stale = !state.optimizationResult || state.optimizationStale;
     return { activePage, guide, phase: stockLoaded ? stock.model().phase : 'before', result: stale ? null : state.optimizationResult, busy: planBusy || stale, fixed: planCurrent || confirming };
   } });
-  const views = { choices, cards, captures: null, notice: null, primary: null, run, draw, mount, search, press, whileReading, openReadCart, openList };
+  const search = createPlanSearch({
+    stock, cards, redraw, read: () => ({ parsed: state.parsed, result: state.optimizationStale ? null : state.optimizationResult }), settled: () => controls.settlePlan(), finished: searchEnded
+  });
+  const views = { choices, cards, planSearch: search, stillThere: () => [...lookedAt], captures: null, notice: null, primary: null, run, draw, mount, search: offers, press, whileReading, openReadCart, openList, restoreScreens };
   let listWanted = false;
-  // "Adjust quantities or printings": the next Cart screen shows the list open.
+  // "Change quantities or printings": the next Cart screen shows every card.
   function openList() { listWanted = true; redraw(); }
 
   const actions = {
@@ -92,7 +101,10 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
       beforeAdding = null;
       toast('Taken out of your plan again');
     },
-    'drop-missing': () => views.captures?.dropMissing(state.optimizationResult?.insufficientGroups || []),
+    'drop-missing': ({ group }) => views.captures?.dropMissing([state.optimizationResult?.insufficientGroups?.[group]].filter(Boolean)),
+    'still-there': ({ id }) => { lookedAt.add(id); redraw(); },
+    search: () => search.start(),
+    'stop-search': () => search.stop(),
     retry: () => views.captures?.retry(),
     quantity: ({ cardName, value }) => changeWanted(() => { state.desiredQuantityByCard[cardName] = Math.max(0, Number.parseInt(value, 10) || 0); }),
     confirm: async () => {
@@ -120,9 +132,13 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     'press-ask': ({ kind }) => askPress(kind),
     'press-stop': () => press.stop(),
     show: ({ index }) => show(index),
-    'show-again': () => show(search.current?.index),
-    'plan-without': () => controls.planWithout(search.current.index, search.current.state === 'sold' ? 'sold' : 'changed'),
+    'show-again': () => show(offers.current?.index),
+    'plan-without': () => controls.planWithout(offers.current.index, offers.current.state === 'sold' ? 'sold' : 'changed'),
     // The cart page, not the checkout: that step is the user's.
+    // The card stays out of the plan, what is in the cart stays there.
+    'buy-without': ({ index }) => controls.buyWithout(index),
+    'keep-shipping': ({ id }) => { lookedAt.add(id); toast('Shipping stays as it is in your cart'); redraw(); },
+    'by-self': ({ self }) => { setOpened('apply-self', self); redraw(); },
     'plan-real': () => controls.planWithRealCosts(),
     'check-out': () => { controls.planDone(); return open(controls.cartUrl()); },
     'check-cart': () => controls.checkCart(),
@@ -144,7 +160,16 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     }
     redraw();
   }
-  function run(action, detail = {}) { return actions[action] ? actions[action](detail) : cards.handles(action) ? cards.run(action) : stock.run(action); }
+  function run(action, detail = {}) { return actions[action] ? actions[action](detail) : stock.run(action); }
+
+  // Every search ends with a sentence: what came of it, or that it was stopped. A problem says so on the screen.
+  function searchEnded(how, { before }) {
+    const result = lookedUp(state.optimizationResult), now = result?.selectedTotal, was = before?.selectedTotal ?? result?.comparisonTotal;
+    if (how === 'trouble' || !Number.isFinite(now)) return;
+    const less = Number.isFinite(was) ? was - now : 0, shipments = (before?.usedSellers.length ?? result.comparisonShipments ?? 0) - result.usedSellers.length;
+    const found = result.partialPlan ? 'Not every card was found' : less < 0.005 ? 'Nothing cheaper was found' : `Found a cheaper way: ${panelMoney(less)} less${shipments > 0 ? ` and ${count(shipments, 'shipment')} fewer` : ''}${result.unshownCopies.length ? ', if every copy is still there' : ''}`;
+    toast(how === 'stopped' ? `You stopped. ${found}${less < 0.005 ? ' so far' : ''}` : how === 'limit' ? `${found}. One search reads at most 100 pages` : found);
+  }
 
   // Opens a page in KAIKATA's one Cardmarket tab.
   async function open(address) {
@@ -161,7 +186,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
   async function find(index) {
     const { storedPlan, progress, activePage } = context(), row = storedPlan?.rows[index], seen = progress?.rows[index];
     if (!row || !seen) return 'This card is not in your plan any more.';
-    return search.show({ ...row, index }, {
+    return offers.show({ ...row, index }, {
       sessionId: storedPlan.optimizationSessionId, inCart: seen.cart, left: Math.max(0, seen.keep - seen.cart),
       copies: [...progress.rows, ...progress.unknown].reduce((sum, one) => sum + one.cart, 0), known: [activePage.url, state.cardmarketCartUrl]
     });
@@ -172,12 +197,12 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
   async function askPress(kind) {
     const { storedPlan: plan, progress } = context(), rows = pressRows(plan, progress, kind);
     if (asking || press.current || !rows.length) return;
-    const cards = rows.map(index => ({ name: plan.rows[index].cardName, seller: plan.rows[index].sellerIndex, quantity: progress.rows[index][kind === 'remove' ? 'remove' : 'missing'] }));
+    const cards = rows.map(index => ({ name: plan.rows[index].cardName, seller: progress.rows[index].sellerName, quantity: progress.rows[index][kind === 'remove' ? 'remove' : 'missing'] }));
     asking = true;
     const yes = await confirmPress(pressQuestion({ kind, cards, total: shownSummary?.total, estimate: shownSummary?.badge?.text === 'Estimate' }), q('#panelActions'));
     asking = false;
     if (!yes) return;
-    views.notice = null; search.clear();
+    views.notice = null; offers.clear();
     const { ended, error } = await press.start({ kind, sessionId: plan.optimizationSessionId, rows });
     // It stays when the Cardmarket tab moves on: the user may read it minutes later.
     if (ended === 'failed') views.notice = { tone: 'danger', text: error, stays: true };
@@ -200,6 +225,11 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
     const found = Boolean(state.parsed?.sellers?.length);
     if (!found) views.notice = { tone: 'danger', text: 'No cards were found on this page. Open your filled cart or a Wizard result and read it again.' };
     dispatchFlow(found ? { type: 'reopen', step: 'cart', editable: true } : { type: 'close-reopened' });
+  }
+
+  function restoreScreens({ openLines, stillThere }, onChange) {
+    restoreOpened(openLines, onChange);
+    for (const id of Array.isArray(stillThere) ? stillThere : []) lookedAt.add(String(id));
   }
 
   function mount(body) {
@@ -227,7 +257,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
   }
 
   function draw(open, reviewing) {
-    const { activePage, cartReadAt, offerGroups, accepted, planCurrent, storedPlan, progress, planBusy, planBlocked, finished, checked, declared, parcels } = context();
+    const { activePage, cartReadAt, offerGroups, accepted, planCurrent, storedPlan, progress, planBusy, planBlocked, finished, checked, declared, parcels, parcelsRead } = context();
     const common = { parsed: state.parsed, activePage, cartUrl: state.cardmarketCartUrl, editable: !reviewing };
     let model = null;
     planOpen = open === 'plan';
@@ -235,23 +265,24 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
       model = cartStepModel({ ...common, readAt: cartReadAt, wizardResults: state.wizardResults, busy, notice: views.notice, storageError: views.captures?.view.saveError,
         accepted, offerGroups, captures: views.captures?.view, demandGroups: state.activeDemandGroups, desired: state.desiredQuantityByCard, preferences: state.variantPreferences });
       drawCartStep(q('#panelCartView'), model, run);
-      const list = q('#panelCartView [data-key="cart-list"]');
-      if (listWanted && list) { list.open = true; listWanted = false; }
+      const list = q(`#panelCartView [data-key="${MORE_CARDS}"]`);
+      if (listWanted && list) list.open = true;
+      listWanted = false;
     } else if (open === 'plan') {
-      const check = stock.model(!reviewing && !planCurrent), waiting = planBusy || check.running || check.ending;
+      const check = stock.model(!reviewing && !planCurrent), waiting = planBusy || check.running || check.ending || Boolean(search.run);
       choices.sync();
       // While something is being worked out, the plan from before stays on screen.
       const result = state.optimizationStale && !waiting ? null : state.optimizationResult;
       buyShown = buy.model(result);
-      model = planStepModel({ ...common, buy: buyShown, cards: reviewing ? null : cards.model(), extra: missingCards({ view: views.captures?.view, demandGroups: state.activeDemandGroups, captures: planCaptures }), result, outcomes: stockOutcomes(), check, countries: stockCountries(), choices: choices.view(), confirmed: planCurrent && check.phase !== 'before', busy: planBusy, confirming, blocked: planBlocked,
+      model = planStepModel({ ...common, buy: buyShown, cards: reviewing ? null : cards.model(), search: search.run && { ...search.run }, known: activePage.url, extra: missingCards({ view: views.captures?.view, demandGroups: state.activeDemandGroups, captures: planCaptures }), result: lookedUp(result), outcomes: stockOutcomes(), check, countries: stockCountries(), choices: choices.view(), confirmed: planCurrent && check.phase !== 'before', busy: planBusy, confirming, blocked: planBlocked,
         error: planError.result === state.optimizationResult ? planError.text : '' });
       drawPlanStep(q('#panelPlanView'), model, run);
       // The form that fixes a missing country or shipping price is the app's own.
-      q('#recommendationSection').hidden = reviewing || !model.unresolved || model.primary.action === '';
+      q('#recommendationSection').hidden = reviewing || !model.needs.some(one => one.key === 'shipping') || model.primary.action === '';
     } else if (open === 'apply') {
-      const result = state.optimizationResult, current = search.current?.sessionId === storedPlan?.optimizationSessionId ? search.current : null;
-      shownSummary = result && endOf(planStepModel({ parsed: state.parsed, result, check: stock.model(false) }));
-      model = applyStepModel({ ...common, parcels, press: press.current, plan: storedPlan, progress, checked, declared, finished, busy, notice: views.notice, search: current, countries: planCountries(storedPlan), summary: shownSummary });
+      const result = state.optimizationResult, current = offers.current?.sessionId === storedPlan?.optimizationSessionId ? offers.current : null;
+      shownSummary = result && endOf(planStepModel({ parsed: state.parsed, result: lookedUp(result), check: stock.model(false) }));
+      model = applyStepModel({ ...common, self: isOpened('apply-self'), parcels: parcels.map(one => { const id = `shipping:${storedPlan?.optimizationSessionId}:${one.sellerName}:${one.real}`; return { ...one, id, kept: lookedAt.has(id) }; }), parcelsRead, press: press.current, plan: storedPlan, progress, checked, declared, finished, busy, notice: views.notice, search: current, countries: planCountries(storedPlan), summary: shownSummary });
       drawApplyStep(q('#panelApplyView'), model, run);
     }
     views.primary = model && !reviewing ? model.primary : null;
@@ -296,7 +327,7 @@ export function createStepViews({ context, dispatchFlow, redraw, toast, stock, h
       window.addEventListener('scroll', placeMini, { passive: true });
     }
     mini.dataset.used = String(Boolean(model));
-    if (model) mini.replaceChildren(el('span', '', model.total), ...(model.saving.text ? [el('span', { good: 'p-save', warn: 'p-doubt' }[model.saving.tone] || 'p-hint', model.saving.text.replace(/, if .*/, ', not certain'))] : []),
+    if (model) mini.replaceChildren(el('span', '', model.total), ...(model.saving.text ? [el('span', { good: 'p-save', warn: 'p-doubt' }[model.saving.tone] || 'p-hint', model.saving.text.replace(/, if .*/, ', not certain').replace(/ than .*/, ''))] : []),
       el('span', 'p-mini-end', svgIcon('package'), `${model.shipments} ${model.shipments === 1 ? 'shipment' : 'shipments'}`));
     placeMini();
   }

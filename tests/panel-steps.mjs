@@ -2,11 +2,11 @@
 // page type, reopening and the stored-plan summary.
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
-import { createStore, PANEL_STATE_KEY } from "../src/store.mjs?v=20261229p1";
+import { createStore, PANEL_STATE_KEY } from "../src/store.mjs?v=20261230a1";
 import { parseExtractedCartPayload } from "../src/importer.mjs";
-import { isEditableReopen } from "../src/panel-shell.mjs?v=20261229p1";
+import { isEditableReopen } from "../src/panel-shell.mjs?v=20261230a1";
 import { buildOfferGroups } from "../src/offer-groups.mjs";
-import { cartTotalNow } from "../src/seller-cost.mjs?v=20261229p1";
+import { cartTotalNow } from "../src/seller-cost.mjs?v=20261230a1";
 import {
   STEP_IDS,
   STEP_COPY,
@@ -30,7 +30,7 @@ import {
   restoreFlow,
   isCartOnly,
   checkPhase
-} from "../src/panel-steps.mjs?v=20261229p1";
+} from "../src/panel-steps.mjs?v=20261230a1";
 
 const shippingData = JSON.parse(await readFile(new URL("../shipping_data.json", import.meta.url), "utf8"));
 const styles = await readFile(new URL("../styles.css", import.meta.url), "utf8");
@@ -295,15 +295,6 @@ assert.equal(isPlanCurrent(makeState({ confirmedPlan: null })), false);
   assert.deepEqual(flowForCart({ ...INITIAL_FLOW, open: 'cart', editable: true }, ''), INITIAL_FLOW);
 }
 assert.doesNotMatch(JSON.stringify(STEP_COPY), /cheaper copies/i);
-async function checkCopy(directory) {
-  for (const entry of await readdir(directory, { withFileTypes: true })) {
-    const file = new URL(entry.name + (entry.isDirectory() ? '/' : ''), directory);
-    if (entry.isDirectory()) await checkCopy(file);
-    // The check of single cards is called that, and nothing else.
-    else if (entry.name !== 'panel-step-cards.mjs') assert.doesNotMatch(await readFile(file, 'utf8'), /cheaper copies/i, file.pathname);
-  }
-}
-await checkCopy(new URL('../src/', import.meta.url));
 for (const name of ['../index.html', '../prototypes/side-panel-2.9.0.html']) {
   assert.doesNotMatch(await readFile(new URL(name, import.meta.url), 'utf8'), /cheaper copies/i, name);
 }

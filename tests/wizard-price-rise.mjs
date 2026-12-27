@@ -1,17 +1,17 @@
 // A Wizard order whose cards got dearer or cheaper since: the same order costs the same on both sides of the
 // comparison, because the trustee fee and the shipping method follow the price on both.
 import assert from "node:assert/strict";
-import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261229p1";
-import { buildShippingIndex } from "../src/parser.mjs?v=20261229p1";
-import { planStepModel } from "../src/panel-step-plan.mjs?v=20261229p1";
-import { estimateCurrentTotal } from "../src/seller-cost.mjs?v=20261229p1";
-import { bestSingleResult } from "../src/wizard-results.mjs?v=20261229p1";
+import { applyWantsCapture } from "../src/candidates-flow.mjs?v=20261230a1";
+import { buildShippingIndex } from "../src/parser.mjs?v=20261230a1";
+import { planStepModel } from "../src/panel-step-plan.mjs?v=20261230a1";
+import { estimateCurrentTotal } from "../src/seller-cost.mjs?v=20261230a1";
+import { bestSingleResult } from "../src/wizard-results.mjs?v=20261230a1";
 import { fullStock, listData, plain, round, state, suite, withStock, wizardData, wizardResult } from "./helpers/december.mjs";
 
 console.info = () => {};
 const { test, finish } = suite("wizard-price-rise");
 const order = (results = []) => { wizardResult(); state.wizardResults = results; applyWantsCapture({ data: plain(listData) }, {}, { addMissing: false }); };
-const saving = (result) => planStepModel({ parsed: state.parsed, result, check: { phase: "done", sellers: [] }, countries: new Map() }).saving.text;
+const saving = (result) => planStepModel({ parsed: state.parsed, result, check: null, countries: new Map() }).saving.text;
 
 await test("a card above €25 got dearer: the identical order is the same as now", () => {
   order();
@@ -20,7 +20,7 @@ await test("a card above €25 got dearer: the identical order is the same as no
   assert.equal(round(result.selectedTotal - before.selectedTotal), 17.86, "€17.77 for the card and €0.09 more trustee fee");
   assert.equal(round(result.comparisonTotal), round(result.selectedTotal));
   assert.ok(Math.abs(result.savings) < 0.005);
-  assert.equal(saving(result), "same as now");
+  assert.equal(saving(result), "same as the Wizard");
 });
 
 await test("any price changes: the identical order never shows a difference", () => {

@@ -1,14 +1,14 @@
 // The seller rows of the Plan screen: what each seller sends now or in the plan, what it costs and,
 // opened, every offer that was read there with the reason why it is not used. Pure model + DOM.
-import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261229p1';
-import { captureAge } from './page-captures.mjs?v=20261229p1';
-import { normalizeSellerName } from './candidates.mjs?v=20261229p1';
-import { conditionCode, sellerView } from './panel-step-cart.mjs?v=20261229p1';
-import { buyNote } from './panel-plan-buy.mjs?v=20261229p1';
-import { cameraButton } from './panel-card-picture.mjs?v=20261229p1';
-import { conditionPill } from './panel-icons.mjs?v=20261229p1';
-import { offerId, signedMoney } from './panel-plan-choices.mjs?v=20261229p1';
-import { heading3, button, count, el, fold, icon, panelMoney, rowMark, sellerRow } from './panel-view.mjs?v=20261229p1';
+import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261230a1';
+import { captureAge } from './page-captures.mjs?v=20261230a1';
+import { normalizeSellerName } from './candidates.mjs?v=20261230a1';
+import { sellerView } from './panel-step-cart.mjs?v=20261230a1';
+import { buyNote } from './panel-plan-buy.mjs?v=20261230a1';
+import { cameraButton } from './panel-card-picture.mjs?v=20261230a1';
+import { conditionCode, conditionPill } from './panel-icons.mjs?v=20261230a1';
+import { offerId, signedMoney } from './panel-plan-choices.mjs?v=20261230a1';
+import { heading3, button, count, el, icon, panelMoney, rowMark, sellerRow } from './panel-view.mjs?v=20261230a1';
 
 const nameKey = normalizeSellerName;
 const EPSILON = 0.005;
@@ -202,7 +202,7 @@ function offerNode(offer, run) {
 // Figures arrive in small groups (panel-plan-choices.mjs): a row that says the same as before is used
 // again, so a large order is not built anew for each of them. One set of rows per screen (`run`).
 const drawn = new WeakMap();
-function sellerNode(seller, run) {
+export function sellerNode(seller, run) {
   if (!drawn.has(run)) drawn.set(run, new Map());
   const rows = drawn.get(run), signature = JSON.stringify(seller), known = rows.get(seller.key);
   if (known?.signature === signature) return known.node;
@@ -212,7 +212,7 @@ function sellerNode(seller, run) {
 }
 
 function buildSeller(seller, run) {
-  const marks = [seller.saved > 0 && rowMark('saved', seller.saved), seller.mark && rowMark(seller.mark), seller.added > 0 && rowMark('new', seller.added), seller.removed > 0 && rowMark('out', seller.removed)].filter(Boolean);
+  const marks = [seller.saved > 0 && rowMark('saved', seller.saved), seller.mark && rowMark(seller.mark), seller.added > 0 && rowMark('new', seller.added)].filter(Boolean);
   const heading = (text, divided, side) => text && el('p', `o-head${divided ? ' divided' : ''}`, text, side && el('span', '', side));
   const choices = seller.swaps || [], first = seller.heading ? 'Other offers' : 'Not in your plan';
   return sellerRow({
@@ -229,19 +229,19 @@ function buildSeller(seller, run) {
   });
 }
 
-// "Your 8 shipments +4 −4 | shipping | total", in the columns of the rows below it.
-export function shipmentRows(sellers, run) {
-  const added = sum(sellers.buy.concat(sellers.gone), seller => seller.added), removed = sum(sellers.buy.concat(sellers.gone), seller => seller.removed);
-  return el('div', 'p-sellers',
-    el('div', 's-line s-head', heading3('s-title', `Your ${count(sellers.buy.length, 'shipment')}`, added > 0 && rowMark('new', added), removed > 0 && rowMark('out', removed)), el('span', 's-ship', 'shipping'), el('span', 's-total', 'total')),
-    ...sellers.buy.map(seller => sellerNode(seller, run)));
-}
+// "Buy from 6 sellers | shipping | total", in the columns of the rows below it.
+export const shipmentRows = (sellers, title, run) => el('section', 'x-box p-sellers',
+  el('div', 's-line s-head', heading3('s-title', title), el('span', 's-ship', 'shipping'), el('span', 's-total', 'total')), ...sellers.buy.map(seller => sellerNode(seller, run)));
 
-const group = (title, side, list, run) => list.length > 0 && el('div', 'p-sellers',
-  el('div', 's-line s-head s-wide', heading3('s-title', title), side && el('span', 's-total', side)), ...list.map(seller => sellerNode(seller, run)));
-export const saveRows = (sellers, run) => group('Could save a shipment', 'change to total', sellers.save || [], run);
-export const goneRows = (sellers, wizard, run) => group(wizard ? 'Not needed any more' : 'Leaving your cart', sellers.gone.some(seller => seller.total) ? 'cost of keeping' : '', sellers.gone, run);
-
-export function restFold(sellers, run) {
-  return sellers.rest.length > 0 && fold('plan-rest', { glyph: 'store', label: `${count(sellers.rest.length, 'seller')} without a better offer` }, sellers.rest.map(seller => sellerNode(seller, run)));
+// "Save one more shipment": for each card the cheapest swap that leaves a parcel out, at whichever seller, least extra first.
+export function saveLines(sellers) {
+  const best = new Map();
+  for (const seller of [...sellers.buy, ...sellers.save]) {
+    for (const offer of (seller.swaps || []).flatMap(one => [one, ...one.more])) {
+      if (!offer.saved || offer.action !== 'swap' || offer.inCart || !(offer.extra < (best.get(offer.demand)?.extra ?? Infinity))) continue;
+      best.set(offer.demand, { ...offer, key: `save-${offer.key}`, meta: `at ${seller.name}`, more: [] });
+    }
+  }
+  return [...best.values()].sort((a, b) => a.extra - b.extra);
 }
+export const offerLine = (offer, run) => offerNode(offer, run);
