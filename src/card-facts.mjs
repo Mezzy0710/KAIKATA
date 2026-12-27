@@ -20,6 +20,9 @@ function sameCard(cards, name) {
   return exact.length ? exact : cards.filter((card) => cardNameKey(card?.name).split(" / ")[0] === wanted);
 }
 
+// Can it be the commander of a deck? Such a card has its own page of decks at EDHREC.
+const canLead = (card) => /^Legendary\b.*\bCreature\b/.test(card.type_line || "") || /can be your commander/i.test([card.oracle_text, ...(card.card_faces || []).map((face) => face?.oracle_text)].join(" "));
+
 /** The answer in the few fields the screen needs. `found: false`: Scryfall has no such card (tokens, art cards). */
 export function compactFacts(cards, name, now = Date.now()) {
   const today = dayOf(now);
@@ -32,7 +35,8 @@ export function compactFacts(cards, name, now = Date.now()) {
   const [first] = printings;
   return {
     ...base, oracleId: first.oracle_id || "", rank: Number.isInteger(first.edhrec_rank) ? first.edhrec_rank : null,
-    reserved: first.reserved === true, standard: first.legalities?.standard === "legal", sets: [...sets.values()], upcoming: compactUpcoming(printings, { now })
+    reserved: first.reserved === true, standard: first.legalities?.standard === "legal",
+    banned: first.legalities?.commander === "banned", leads: canLead(first), sets: [...sets.values()], upcoming: compactUpcoming(printings, { now })
   };
 }
 

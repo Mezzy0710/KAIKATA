@@ -3,6 +3,18 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.17.0
+
+"Why does it cost this much?" in the Price Guide says why, for every card.
+
+- A short answer on top, in plain words. For example: only sold in two special products, and more Commander decks play it than any other card from there.
+- How it was sold: normal boosters, collector boosters, a Commander deck, a Secret Lair, a bundle. With the product's name and month.
+- Compared with similar cards: what the cards from the same boosters and rarity, or from the same product, cost. A card that was only sold in one Secret Lair is compared with all cards that only exist in Secret Lairs, by price and by how much Commander decks play them.
+- When these facts don't explain a price, it says so. There is no guess and no advice.
+- A card that can lead a Commander deck has a link to its decks at EDHREC. A card banned in Commander says so.
+- New daily file, loaded with the prices: which card was in which product, from MTGJSON (0.1 MB, only when it changed).
+- With "Card pictures and facts" on, Scryfall is also asked for the ranks of up to 75 similar cards, once a week.
+
 ## 3.16.0
 
 Cart, Plan, Apply and the Watchlist are simpler. Every screen says before a press what happens, how long it takes and that nothing is bought. Details are in lines that open, and KAIKATA remembers which ones you opened. Problems stand in one amber box at the top.

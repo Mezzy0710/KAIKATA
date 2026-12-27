@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict';
 import { fakeDocument } from './helpers/fake-dom.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
-import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20261230a1';
-import { buildGuideStart } from '../src/panel-price-start.mjs?v=20261230a1';
-import { buildPriceView, chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261230a1';
+import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20261231a1';
+import { buildGuideStart } from '../src/panel-price-start.mjs?v=20261231a1';
+import { buildPriceView, chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261231a1';
 import { WATCHLIST_KEY } from '../src/watchlist.mjs';
 
 const { Node } = fakeDocument();
@@ -21,7 +21,7 @@ const history = { days, play, jumps: { rulesSince: '', jumps: [{ card: 500, day:
 const calls = [], listeners = [];
 const prices = {
   status: () => ({ state: 'ready', share: 0, firstDay: days[0], lastDay: today, missing: [], problem: '', daily: true }),
-  historyFor: async () => history, update: async options => calls.push(['update', options]), open: async () => {},
+  historyFor: async () => history, soldFor: async ids => Object.fromEntries(ids.map(id => [id, { foil: null, nonfoil: { kind: 'booster', products: [], day: '2013-09-27', rarity: 'rare', special: false, only: false, peers: { scope: 'boosters', ids: [] } } }])), update: async options => calls.push(['update', options]), open: async () => {},
   setDaily: async value => calls.push(['daily', value]), onChange: listener => listeners.push(listener)
 };
 const pictures = { ready: Promise.resolve(), enabled: true, setEnabled: async value => { pictures.enabled = value; calls.push(['pictures', value]); } };
@@ -64,7 +64,7 @@ assert.deepEqual([asked.length, view.querySelectorAll('img').length], [0, 0]);
 await byKey('facts-retry').fire('click'); await settle();
 assert.equal(asked.length, 1);
 assert.match(asked[0], /q=%21%22Invented\+Cavern%22/);
-assert.match(view.text, /No\. 163 in Commander.*Legacy11 in 100.*TopDeck\.gg.*Only in 2013.*On the Reserved List\..*Leaves Standard.*Feb5A new version comes outInvented Set\./);
+assert.match(view.text, /No\. 163 in Commander.*It can never be printed again, and many players want it\..*Legacy11 in 100.*TopDeck\.gg.*Normal boosters.*Only in 2013.*On the Reserved List\..*Leaves Standard.*Feb5A new version comes outInvented Set\./);
 await byKey('tile-why').fire('click');
 assert.equal(document.activeElement.text, 'Why does it cost this much?', 'a tile leads to its section');
 // The finishes: no foil here, so no choice.

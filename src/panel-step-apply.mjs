@@ -2,12 +2,12 @@
 // next press. After a confirmation KAIKATA adds or removes the cards itself (cart-press.mjs); each card can
 // also be shown on its page, where the user presses Cardmarket's own button.
 // Pure model + DOM. What is in the cart comes from planProgress() alone, never from a press here.
-import { normalizeSellerName } from './candidates.mjs?v=20261230a1';
-import { conditionCode, svgIcon } from './panel-icons.mjs?v=20261230a1';
-import { box, boxFold, boxHead, boxRow, needBox } from './panel-box.mjs?v=20261230a1';
-import { cardRow } from './panel-card-row.mjs?v=20261230a1';
-import { pressMinutes } from './cart-press.mjs?v=20261230a1';
-import { alertBox, button, cardmarketUrl, count, el, keyNumber, mountView, panelMoney, sellerRow } from './panel-view.mjs?v=20261230a1';
+import { normalizeSellerName } from './candidates.mjs?v=20261231a1';
+import { conditionCode, svgIcon } from './panel-icons.mjs?v=20261231a1';
+import { box, boxFold, boxHead, boxRow, needBox } from './panel-box.mjs?v=20261231a1';
+import { cardRow } from './panel-card-row.mjs?v=20261231a1';
+import { pressMinutes } from './cart-press.mjs?v=20261231a1';
+import { alertBox, button, cardmarketUrl, count, el, keyNumber, mountView, panelMoney, sellerRow } from './panel-view.mjs?v=20261231a1';
 import { announceSummary } from './panel-a11y.mjs';
 
 // "Nykthos, Shrine to Nyx" → "Nykthos": a note has one line.

@@ -1,4 +1,4 @@
-import { parseMoney } from "./parser.mjs?v=20261230a1";
+import { parseMoney } from "./parser.mjs?v=20261231a1";
 
 export const DESTINATION_COUNTRY = "Germany";
 export const TRACKED_VALUE_THRESHOLD = 25;

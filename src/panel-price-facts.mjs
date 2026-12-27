@@ -1,11 +1,12 @@
 // The facts of the price view beside the price line: what a copy costs delivered, the lowest and highest
 // price of 90 days, why the card costs that much, what is coming up, and the four tiles. Pure; no advice.
-import { guidePrices, shortDay } from './panel-price-model.mjs?v=20261230a1';
-import { calculateShippingCost, calculateTrusteeFee } from './shipping.mjs?v=20261230a1';
+import { guidePrices, shortDay } from './panel-price-model.mjs?v=20261231a1';
+import { calculateShippingCost, calculateTrusteeFee } from './shipping.mjs?v=20261231a1';
 import { createUpcomingLookup } from './upcoming-printings.mjs';
 import { hasCardFacts } from './card-facts.mjs';
 import { playedIn, rotationOf } from './price-play.mjs';
-import { panelMoney } from './panel-view.mjs?v=20261230a1';
+import { panelMoney } from './panel-view.mjs?v=20261231a1';
+import { whyPrice } from './why-price.mjs';
 
 const RANGE_DAYS = 90;
 const SELLER_COUNTRY = 'Germany';
@@ -117,8 +118,9 @@ export function tilesFor({ model, cost, german = null, card, state, play, news, 
  * german: germanOffer() of the same card or null.
  * model: priceViewModel() of the same card. card: its stored answer from Scryfall or null; asking, error and
  * allowed (the switch) say why there is none. play: the stored play.json or null.
+ * sold: how its printings were sold (price-sold.mjs) or null. ranks: see why-price.mjs.
  */
-export function priceFacts({ guide, model, german = null, shippingRecords = null, card = null, asking = false, error = '', allowed = true, play = null, now = Date.now() }) {
+export function priceFacts({ guide, model, german = null, shippingRecords = null, card = null, asking = false, error = '', allowed = true, play = null, sold = null, ranks, now = Date.now() }) {
   const price = guidePrices(guide, model.scope === 'any' ? { metacardId: model.metacardId } : { productId: model.scope }, model.finish === 'foil').trend;
   const today = new Date(now).toISOString().slice(0, 10), cost = costFact(price, shippingRecords);
   const state = !hasCardFacts(model.name) ? 'basic' : card ? (card.found ? 'ready' : 'none') : error ? 'error' : asking || allowed ? 'asking' : 'off';
@@ -132,7 +134,9 @@ export function priceFacts({ guide, model, german = null, shippingRecords = null
     rotation = rotationOf(play, { standard: card.standard, sets: card.sets.map(set => set.code) }, today);
     played = playFact(play, card.oracleId);
     facts.why = {
-      rank: { value: ranked(card.rank), text: card.rank ? `of about ${RANKED_CARDS} cards by how many decks play it. Number 1 is played most.` : 'No Commander rank is known for it.' },
+      ...(sold && whyPrice({ guide, metacardId: model.metacardId, productId: model.camera.productId, finish: model.finish, price, card, played: playedIn(play, card.oracleId), sold, ranks, year: Number(today.slice(0, 4)) })),
+      leads: card.leads && !card.banned ? `https://edhrec.com/route/?cc=${encodeURIComponent(model.name)}` : '',
+      rank: card.banned ? { value: 'Banned', text: 'It may not be played in Commander.' } : { value: ranked(card.rank), text: card.rank ? `of about ${RANKED_CARDS} cards by how many decks play it. Number 1 is played most.` : 'No Commander rank is known for it.' },
       play: played, printed: printedFact(card.sets, Number(today.slice(0, 4))), reserved: card.reserved
     };
     facts.next = [rotationFact(rotation), news].filter(Boolean);

@@ -7,19 +7,19 @@ import { createGuideStore } from './guide-store.mjs';
 import { describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { createdAtMs } from './price-files.mjs';
 import { GUIDE_MAX_AGE_MS } from './price-hit.mjs';
-import { checkedHit, DEFAULT_HOME, nextPage } from './watch-check.mjs?v=20261230a1';
-import { checkBoxModel, checkBoxNodes, costsModel, createWatchCheck } from './panel-watch-check.mjs?v=20261230a1';
-import { dataAge } from './panel-home.mjs?v=20261230a1';
-import { button, count, el, icon, mountView, panelMoney, conditionText } from './panel-view.mjs?v=20261230a1';
-import { needBox } from './panel-box.mjs?v=20261230a1';
+import { checkedHit, DEFAULT_HOME, nextPage } from './watch-check.mjs?v=20261231a1';
+import { checkBoxModel, checkBoxNodes, costsModel, createWatchCheck } from './panel-watch-check.mjs?v=20261231a1';
+import { dataAge } from './panel-home.mjs?v=20261231a1';
+import { button, count, el, icon, mountView, panelMoney, conditionText } from './panel-view.mjs?v=20261231a1';
+import { needBox } from './panel-box.mjs?v=20261231a1';
 import { announce } from './panel-a11y.mjs';
 import { initShockEmails } from './panel-shock-emails.mjs';
-import { productPageAddress } from './seller-page-address.mjs?v=20261230a1';
-import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261230a1';
-import { WATCH_FORM_DEFAULTS, createWatchForm, formFromWatch, formState, setName, watchEdits, watchFromForm } from './panel-watch-form.mjs?v=20261230a1';
-import { MARK_AT, emptyNodes, groupNode, sourceNode } from './panel-watch-view.mjs?v=20261230a1';
+import { productPageAddress } from './seller-page-address.mjs?v=20261231a1';
+import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20261231a1';
+import { WATCH_FORM_DEFAULTS, createWatchForm, formFromWatch, formState, setName, watchEdits, watchFromForm } from './panel-watch-form.mjs?v=20261231a1';
+import { MARK_AT, emptyNodes, groupNode, sourceNode } from './panel-watch-view.mjs?v=20261231a1';
 
-export * from './panel-watch-form.mjs?v=20261230a1';
+export * from './panel-watch-form.mjs?v=20261231a1';
 export { searchCards, guidePrices };
 
 // Why the lowest offer and the trend can be far apart, as far as the daily guide lets us say.

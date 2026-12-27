@@ -1,8 +1,8 @@
 // The price of a card and the small price line: DOM only, the model comes from panel-price-model.mjs.
-import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261230a1';
-import { germanNodes } from './panel-german-offer.mjs?v=20261230a1';
+import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261231a1';
+import { germanNodes } from './panel-german-offer.mjs?v=20261231a1';
 import { PLAY_CREDIT } from './price-play.mjs';
-import { shortDay } from './panel-price-model.mjs?v=20261230a1';
+import { shortDay } from './panel-price-model.mjs?v=20261231a1';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HEIGHT = 140, RIGHT = 44, TOP = 12, BOTTOM = 22;
@@ -206,16 +206,24 @@ function paySection({ cost }, { german, act }) {
     small(cost.caveat)));
 }
 
+function barRow({ name, width, value }) {
+  const fill = el('i');
+  fill.style.width = `${width}%`;
+  return el('div', 'pg-bar', el('span', '', name), el('u', '', fill), el('span', '', value));
+}
+
 function playPart(play) {
   if (!play) return part(el('b', '', 'Tournament decks'), small('No tournament figures yet. They come with the daily prices.'));
   const credit = el('a', '', PLAY_CREDIT.name, el('span', 'sr-only', ' (new tab)'));
   credit.href = PLAY_CREDIT.url; credit.target = '_blank'; credit.rel = 'noopener noreferrer';
   return part(el('b', '', 'Tournament decks'), play.none && lead(play.none),
-    play.rows.length > 0 && el('div', '', ...play.rows.map(row => {
-      const fill = el('i');
-      fill.style.width = `${row.width}%`;
-      return el('div', 'pg-bar', el('span', '', row.name), el('u', '', fill), el('span', '', row.value));
-    })), el('p', 'pg-small', `${play.note} Data provided by `, credit));
+    play.rows.length > 0 && el('div', '', ...play.rows.map(barRow)), el('p', 'pg-small', `${play.note} Data provided by `, credit));
+}
+
+// What cards sold the same way cost, beside this one.
+function comparePart({ title, rows, text }) {
+  return part(el('b', '', 'Compared with similar cards'), small(`${title}. Half of them cost the typical price or less.`), el('div', '', ...rows.map(barRow)), lead(text),
+    small('Which card was in which product comes from MTGJSON. How many copies were printed is not public.'));
 }
 
 function yearsChart(years) {
@@ -246,8 +254,12 @@ function withoutFacts(facts, act) {
 function whySection(facts, act) {
   const { why } = facts;
   return section('why', 'violet', 'trophy', 'Why does it cost this much?', body(...(!why ? withoutFacts(facts, act) : [
+    why.answer ? lead(el('b', '', why.answer)) : why.ask?.length > 0 && lead('Comparing it with similar cards…'),
     fact('Commander', why.rank.value, why.rank.text),
+    why.leads && el('p', 'pg-small', 'It can also lead a Commander deck. ', pageLink('', 'How many decks it leads, at EDHREC', why.leads)),
     playPart(why.play),
+    why.sold && part(fact('How it was sold', why.sold.value, why.sold.text)),
+    why.compare && comparePart(why.compare),
     part(fact('Printed in', why.printed.value, why.printed.text), yearsChart(why.printed.years),
       why.reserved && line('lock', '', el('b', '', 'On the Reserved List.'), ' Wizards of the Coast has promised not to print this card again.'))
   ])));

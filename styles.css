@@ -1232,8 +1232,8 @@ body.surface-panel .pg-offer small:last-child{text-align:right}
 body.surface-panel .pg-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 body.surface-panel .pg-part{display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--border)}
 body.surface-panel .pg-part > b, body.surface-panel .pg-figure > b{font-size:var(--text-sm);font-weight:600}
-body.surface-panel .pg-figure{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:baseline}
-body.surface-panel .pg-n{font-size:18px;font-weight:600}
+body.surface-panel .pg-figure{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:2px 10px;align-items:baseline}
+body.surface-panel .pg-n{font-size:18px;font-weight:600;text-align:right}
 body.surface-panel .pg-figure > .pg-small{grid-column:1 / -1}
 body.surface-panel .pg-bar{display:grid;grid-template-columns:78px minmax(0,1fr) 66px;gap:8px;align-items:center;min-height:24px;font-size:var(--text-sm)}
 body.surface-panel .pg-bar u{height:8px;border-radius:9px;background:color-mix(in srgb,var(--c) 18%,var(--card))}
