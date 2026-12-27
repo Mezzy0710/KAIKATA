@@ -75,6 +75,7 @@ TEST_FILES=(
   "tests/panel-price-guide.mjs"
   "tests/price-jumps.mjs"
   "tests/price-play.mjs"
+  "tests/why-price.mjs"
   "tests/card-facts.mjs"
   "tests/cart-page-quiet.mjs"
   "tests/cart-press.mjs"

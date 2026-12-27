@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { suite } from "./helpers/december.mjs";
-import { needBox, openedLines, restoreOpened, setOpened } from "../src/panel-box.mjs?v=20261230a1";
-import { createPlanSearch, drawSearch, PAGE_BUDGET, searchModel, searchTrouble } from "../src/panel-plan-search.mjs?v=20261230a1";
+import { needBox, openedLines, restoreOpened, setOpened } from "../src/panel-box.mjs?v=20261231a1";
+import { createPlanSearch, drawSearch, PAGE_BUDGET, searchModel, searchTrouble } from "../src/panel-plan-search.mjs?v=20261231a1";
 
 const { Node } = fakeDocument();
 const { test, finish } = suite("panel-plan-search");

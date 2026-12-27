@@ -1,11 +1,11 @@
 // What the Watchlist shows: the watched cards in groups by what they mean for the user, and one line for the
 // prices behind them. DOM only; the models are in panel-watchlist.mjs and panel-watch-check.mjs.
-import { alertBox, button, el, icon, pageLink } from './panel-view.mjs?v=20261230a1';
-import { boxFold, boxRow, box, sign } from './panel-box.mjs?v=20261230a1';
-import { conditionPill } from './panel-icons.mjs?v=20261230a1';
-import { cameraButton } from './panel-card-picture.mjs?v=20261230a1';
-import { chartNode, move } from './panel-price-view.mjs?v=20261230a1';
-import { costNodes } from './panel-watch-check.mjs?v=20261230a1';
+import { alertBox, button, el, icon, pageLink } from './panel-view.mjs?v=20261231a1';
+import { boxFold, boxRow, box, sign } from './panel-box.mjs?v=20261231a1';
+import { conditionPill } from './panel-icons.mjs?v=20261231a1';
+import { cameraButton } from './panel-card-picture.mjs?v=20261231a1';
+import { chartNode, move } from './panel-price-view.mjs?v=20261231a1';
+import { costNodes } from './panel-watch-check.mjs?v=20261231a1';
 
 // Where your price stands on a row's bar, in percent: above it there is room for a dearer card.
 export const MARK_AT = 66;

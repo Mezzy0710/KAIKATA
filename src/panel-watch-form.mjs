@@ -1,12 +1,12 @@
 // The watch form: which card, which printing, which copies, and the price. What is stored comes from the pure
 // functions on top; the rules of a watch themselves are in watchlist.mjs.
 import { hasCardNames } from './price-guide.mjs';
-import { alertBox, button, el, icon, panelMoney, select } from './panel-view.mjs?v=20261230a1';
+import { alertBox, button, el, icon, panelMoney, select } from './panel-view.mjs?v=20261231a1';
 import { announce, announceTyped } from './panel-a11y.mjs';
-import { sign } from './panel-box.mjs?v=20261230a1';
+import { sign } from './panel-box.mjs?v=20261231a1';
 import { editionName, isPlayableVersion } from './edition-names.mjs';
-import { cameraButton } from './panel-card-picture.mjs?v=20261230a1';
-import { lookupFor, searchCards, guidePrices } from './panel-price-model.mjs?v=20261230a1';
+import { cameraButton } from './panel-card-picture.mjs?v=20261231a1';
+import { lookupFor, searchCards, guidePrices } from './panel-price-model.mjs?v=20261231a1';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.
 const CONDITIONS = [['M', 'MT, Mint'], ...['NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, `${code} or better`]), ['PO', 'Any condition']];

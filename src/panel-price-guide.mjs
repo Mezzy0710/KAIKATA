@@ -4,17 +4,19 @@ import { createWatchlistStore } from './watchlist.mjs';
 import { hasCardNames } from './price-guide.mjs';
 import { createGuideStore } from './guide-store.mjs';
 import { downloadPriceGuide } from './price-guide-loader.mjs';
-import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261230a1';
+import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261231a1';
 import { announce, announceTyped, focusHeading } from './panel-a11y.mjs';
-import { pictureAddress } from './panel-card-picture.mjs?v=20261230a1';
-import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261230a1';
-import { priceFacts } from './panel-price-facts.mjs?v=20261230a1';
+import { pictureAddress } from './panel-card-picture.mjs?v=20261231a1';
+import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261231a1';
+import { priceFacts } from './panel-price-facts.mjs?v=20261231a1';
 import { createCardFacts, hasCardFacts } from './card-facts.mjs';
-import { buildPriceView } from './panel-price-view.mjs?v=20261230a1';
-import { createGermanCheck, germanModel } from './panel-german-offer.mjs?v=20261230a1';
-import { germanOffer } from './german-offer.mjs?v=20261230a1';
-import { buildGuideStart } from './panel-price-start.mjs?v=20261230a1';
-import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261230a1';
+import { createGroupRanks } from './group-ranks.mjs';
+import { playable } from './price-hit.mjs';
+import { buildPriceView } from './panel-price-view.mjs?v=20261231a1';
+import { createGermanCheck, germanModel } from './panel-german-offer.mjs?v=20261231a1';
+import { germanOffer } from './german-offer.mjs?v=20261231a1';
+import { buildGuideStart } from './panel-price-start.mjs?v=20261231a1';
+import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261231a1';
 
 /**
  * openWatch(prefill, done): shows the watch form filled in; done() comes back here.
@@ -24,11 +26,13 @@ import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=202612
 export function initPriceGuide({ host, view, toast, prices, pictures, setNames = () => null, cartNames = () => [], shippingRecords = () => null, openWatch, leave, show }) {
   const data = { guide: null, entries: [], history: null, error: '', loading: false, query: '' };
   let found = null; // cards of the current search, null without one
-  const cardFacts = createCardFacts({ storage: {
+  const store = {
     get: async key => (await host.storage.get(key))?.[key] ?? null,
     set: (key, value) => host.storage.set({ [key]: value })
-  } });
+  };
+  const cardFacts = createCardFacts({ storage: store }), ranksOf = createGroupRanks({ storage: store });
   const known = { card: null, asking: false, error: '' }; // what Scryfall says about the open card
+  let sold = null, peers = { key: '', ranks: undefined }; // how its printings were sold, and the ranks of the cards it is compared with
   const german = createGermanCheck({ host, redraw: () => draw() });
   let picture = { productId: '', node: null };
   const unfolded = new Set(); // sudden moves whose details are open
@@ -64,14 +68,15 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   // Reads the stored history again when the cards or the stored days changed.
   async function load() {
     const ids = wantedIds(), status = prices.status();
-    const key = JSON.stringify([ids, status.lastDay, status.firstDay, status.jumps, status.play, guideDay(data.guide)]);
+    const key = JSON.stringify([ids, status.lastDay, status.firstDay, status.jumps, status.play, status.sold, guideDay(data.guide)]);
     if (key === historyKey) return;
     historyKey = key;
     const mine = ++token;
     if (screen === 'price') data.history = null;
-    const history = await prices.historyFor(ids);
+    const all = screen === 'price' && playable(data.guide, card.metacardId).map(row => row.idProduct);
+    const [history, ways] = await Promise.all([prices.historyFor(ids), all ? prices.soldFor(all) : null]);
     if (mine !== token) return;
-    data.history = history;
+    data.history = history; sold = ways;
     draw();
     if (screen === 'guide') load(); // the jumps are known now: their cards need a history too
   }
@@ -98,6 +103,17 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     known.asking = false;
     if (result.ok) known.card = result.facts; else known.error = result.error;
     if (pressed && result.ok) announce('Scryfall answered');
+    draw();
+  }
+
+  // The cards that were sold like the open one: how much each is played says what sets this one apart.
+  async function learnPeers(ids) {
+    const before = peers.ranks, mine = { key: ids.join(), ranks: before };
+    if (mine.key === peers.key) return;
+    peers = mine;
+    const ranks = await ranksOf(Object.fromEntries(ids.map(id => [id, data.guide.names[id]]).filter(([, name]) => name)));
+    if (mine !== peers) return;
+    peers.ranks = ranks && { ...before, ...Object.fromEntries(ids.map(id => [id, 0])), ...ranks };
     draw();
   }
 
@@ -167,7 +183,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     const lowest = germanOffer(asked(), { readings: german.readings(), records: shippingRecords() });
     model.german = germanModel(asked(), lowest, german.run());
     model.facts = priceFacts({
-      guide: data.guide, model, german: lowest, shippingRecords: shippingRecords(), play: data.history?.play ?? null,
+      guide: data.guide, model, german: lowest, shippingRecords: shippingRecords(), play: data.history?.play ?? null, sold, ranks: peers.ranks,
       card: known.card, asking: known.asking, error: known.error, allowed: pictures.enabled
     });
     return model;
@@ -182,6 +198,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     visible = true;
     show();
     Object.assign(known, { card: null, asking: false, error: '' });
+    sold = null; peers = { key: '', ranks: undefined };
     load(); draw(); learnCard(); german.load();
     win()?.scrollTo(0, 0);
     focusHeading(title);
@@ -207,11 +224,11 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
       return el('label', 'p-check pg-setting', input, el('span', '', el('span', 'p-block', label), el('span', 'p-hint', hint)));
     };
     return fold('guide-settings', { label: 'Pictures and daily prices' }, [
-      check('Card pictures and facts', 'From Scryfall: pictures when you point at a camera; picture, Commander rank, printings and announced versions when you open a card here. Scryfall then sees which card, as with any website.', 'panelCardPictures', pictures.enabled,
+      check('Card pictures and facts', 'From Scryfall: pictures when you point at a camera; picture, Commander rank, printings and announced versions when you open a card here, and the ranks of similar cards. Scryfall then sees which cards, as with any website.', 'panelCardPictures', pictures.enabled,
         value => pictures.setEnabled(value).catch(() => toast('This setting could not be saved'))),
       check('Update prices once a day', 'When you open KAIKATA. It loads the same files for everyone, so nobody learns which cards you look at. About 0.1 MB a day, 7 MB the first time.', 'panelPricesDaily', daily,
         value => prices.setDaily(value).catch(() => toast('Your choice could not be saved. Try again.'))),
-      el('p', 'p-hint pg-source', 'Prices come from Cardmarket. The days before 21 December 2026 come from Cardmarket through MTGJSON.')]);
+      el('p', 'p-hint pg-source', 'Prices come from Cardmarket. The days before 21 December 2026 come from Cardmarket through MTGJSON, and so does which card was in which product.')]);
   }
 
   function draw() {
@@ -226,7 +243,8 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     errorBox.hidden = !data.error;
     mountView(errorBox, data.error, error => [error && alertBox('danger', '', error)]);
     if (screen === 'price') {
-      const model = priceModelNow();
+      const model = priceModelNow(), ask = model.facts.why?.ask;
+      if (ask?.length) learnPeers(ask);
       const missing = status.lastDay && line.tone === 'warn' ? line : null;
       const width = view.clientWidth - 32;
       const shown = pictureOf(model.camera.productId);

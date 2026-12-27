@@ -1,17 +1,17 @@
 // Cart screen of the side panel: what it shows (pure model) and its DOM. It joins the cart or Wizard
 // result with its wants list (panel-step-lists.mjs). Reading and importing stay with the app's own
 // controls; see STEP_ACTIONS in panel-flow.mjs.
-import { parseExtractedCartPayload } from './importer.mjs?v=20261230a1';
-import { onlyExpectedAdditions } from './cart-change.mjs?v=20261230a1';
-import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261230a1';
-import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261230a1';
-import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261230a1';
-import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261230a1';
-import { absentBox, listBox, listChoices, listNeeds, listNotes, listSource, listsStepModel, withAnswers } from './panel-step-lists.mjs?v=20261230a1';
-import { conditionCode } from './panel-icons.mjs?v=20261230a1';
-import { box, boxFold, boxRow, needBox, sign } from './panel-box.mjs?v=20261230a1';
-import { cardRow } from './panel-card-row.mjs?v=20261230a1';
-import { button, cardmarketUrl, count, el, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261230a1';
+import { parseExtractedCartPayload } from './importer.mjs?v=20261231a1';
+import { onlyExpectedAdditions } from './cart-change.mjs?v=20261231a1';
+import { buildCanonicalCartSnapshot, stableStringify } from './confirmed-plan.mjs?v=20261231a1';
+import { captureAge, resultKey, resultPage } from './page-captures.mjs?v=20261231a1';
+import { isFreshResult, otherResults } from './wizard-results.mjs?v=20261231a1';
+import { cartTotalNow, observedShippingOf } from './seller-cost.mjs?v=20261231a1';
+import { absentBox, listBox, listChoices, listNeeds, listNotes, listSource, listsStepModel, withAnswers } from './panel-step-lists.mjs?v=20261231a1';
+import { conditionCode } from './panel-icons.mjs?v=20261231a1';
+import { box, boxFold, boxRow, needBox, sign } from './panel-box.mjs?v=20261231a1';
+import { cardRow } from './panel-card-row.mjs?v=20261231a1';
+import { button, cardmarketUrl, count, el, icon, keyNumber, mountView, pageLink, panelMoney, sellerRow } from './panel-view.mjs?v=20261231a1';
 import { announceSummary } from './panel-a11y.mjs';
 
 const known = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));

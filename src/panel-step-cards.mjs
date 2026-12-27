@@ -1,17 +1,17 @@
 // The cards part of the search on the Plan screen (panel-plan-search.mjs): which cards of the plan are worth a look
 // at their page on Cardmarket, the run that reads those pages and then the stock of the best new sellers, and what
 // came of it. Pure model + run control. What to look at: dear-cards.mjs. The requests: extension/cartforge-card-sync.js.
-import { state } from './app-context.mjs?v=20261230a1';
-import { currentPlanChoices, planCosts, planHold, usableCardOffers } from './candidates-flow.mjs?v=20261230a1';
-import { normalizeSellerName } from './candidates.mjs?v=20261230a1';
-import { CARD_PAGES_KEY, freshReadings } from './card-offers.mjs?v=20261230a1';
-import { dearCards, sellersWorthReading, usualPriceFrom } from './dear-cards.mjs?v=20261230a1';
-import { buildOfferGroups } from './offer-groups.mjs?v=20261230a1';
-import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261230a1';
-import { isCardmarketUrl, troubleOf } from './panel-step-stock.mjs?v=20261230a1';
+import { state } from './app-context.mjs?v=20261231a1';
+import { currentPlanChoices, planCosts, planHold, usableCardOffers } from './candidates-flow.mjs?v=20261231a1';
+import { normalizeSellerName } from './candidates.mjs?v=20261231a1';
+import { CARD_PAGES_KEY, freshReadings } from './card-offers.mjs?v=20261231a1';
+import { dearCards, sellersWorthReading, usualPriceFrom } from './dear-cards.mjs?v=20261231a1';
+import { buildOfferGroups } from './offer-groups.mjs?v=20261231a1';
+import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20261231a1';
+import { isCardmarketUrl, troubleOf } from './panel-step-stock.mjs?v=20261231a1';
 import { announce } from './panel-a11y.mjs';
-import { GUIDE_RUN, WATCH_RUN } from './panel-watch-check.mjs?v=20261230a1';
-import { count, panelMoney } from './panel-view.mjs?v=20261230a1';
+import { GUIDE_RUN, WATCH_RUN } from './panel-watch-check.mjs?v=20261231a1';
+import { count, panelMoney } from './panel-view.mjs?v=20261231a1';
 
 const MAX_CARD_PAGES = 80;
 const MAX_SELLERS = 10;

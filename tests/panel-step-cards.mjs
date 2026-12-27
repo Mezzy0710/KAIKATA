@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { state, suite } from "./helpers/december.mjs";
 import { cavernPage, order, readPages } from "./helpers/card-pages.mjs";
-import { host as appHost } from "../src/host.mjs?v=20261230a1";
-import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261230a1";
-import { cardStepModel, createCardStep } from "../src/panel-step-cards.mjs?v=20261230a1";
+import { host as appHost } from "../src/host.mjs?v=20261231a1";
+import { runPlanOptimization } from "../src/candidates-flow.mjs?v=20261231a1";
+import { cardStepModel, createCardStep } from "../src/panel-step-cards.mjs?v=20261231a1";
 
 fakeDocument();
 appHost.surface = "panel";

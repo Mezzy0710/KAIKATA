@@ -3,7 +3,7 @@
 import { addDays, createdAtMs } from "./price-files.mjs";
 import { hasCardNames } from "./price-guide.mjs";
 import { openPriceDatabase } from "./price-database.mjs";
-import { isDue, readAbout, readHistory, runPriceUpdate, utcDay } from "./price-history-store.mjs";
+import { isDue, readAbout, readHistory, readSoldAbout, runPriceUpdate, utcDay } from "./price-history-store.mjs";
 
 // { schemaVersion: 1, daily }: may KAIKATA load the public price files by itself?
 export const PRICE_SETTINGS_KEY = "kaikataPriceFilesV1";
@@ -72,7 +72,7 @@ export function createPriceHistory({
     return {
       state: share !== null ? "loading" : problem ? "failed" : about?.lastDay ? "ready" : "empty",
       share: share ?? 0, firstDay: about?.firstDay || "", lastDay: about?.lastDay || "", missing: about?.lastDay ? missingDays() : [], problem, daily,
-      jumps: about?.jumps || "", play: about?.play || "" // change with what is stored
+      jumps: about?.jumps || "", play: about?.play || "", sold: about?.sold || "" // change with what is stored
     };
   }
 
@@ -118,6 +118,10 @@ export function createPriceHistory({
     async historyFor(productIds) {
       try { return await withDatabase((database) => readHistory(database, productIds)); }
       catch { return { days: [], cards: {}, jumps: null, play: null }; }
+    },
+    async soldFor(productIds) {
+      try { return await withDatabase((database) => readSoldAbout(database, productIds)); }
+      catch { return null; }
     },
     async setDaily(value) {
       daily = value;
