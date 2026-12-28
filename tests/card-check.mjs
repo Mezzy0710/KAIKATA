@@ -136,6 +136,14 @@ await test("cheap cards get no note about a new version; released ones neither",
   assert.deepEqual(upcomingFor(null), { state: "not-checked", reason: "no-news", printings: [] });
 });
 
+await test("the release day fact: only a new card from €5, not a foil", () => {
+  const fact = (price, more = {}, details) => upcomingFor(newsOf(printing({ firstPrinting: true, ...more })), { copy: bought(100, price, 1, details) }).releaseDay;
+  assert.match(fact(5), /new cards of €5 or more/);
+  assert.equal(fact(4.99), "");
+  assert.equal(fact(9, {}, { foil: true }), "");
+  assert.equal(upcomingFor(newsOf(printing({ idProduct: 100 })), { copy: bought(100, 9) }).releaseDay, "", "a new version of an older card");
+});
+
 await test("the planned copy itself is not out yet", () => {
   const state = (news, details) => upcomingFor(news, { copy: bought(100, 1, 1, details) }).state;
   assert.equal(state(newsOf(printing({ firstPrinting: true })), { setName: "Whatever" }), "not-released", "the card never existed before");

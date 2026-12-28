@@ -15,6 +15,14 @@ Prices by card language in the Price Guide and the Watchlist. "All" stays the ge
 - Fixed: "too dear with shipping" could hide a price hit for hours although a newer price list had a cheaper offer. It now counts until the next price list.
 - Fixed: an offer whose language or country could not be read was ignored when KAIKATA called another one the lowest.
 
+## 3.20.0
+
+The Price Guide warns about pre-order prices.
+
+- For a card that is not out yet and costs €5 or more, "What is coming up?" now says: in all three sets measured on Cardmarket, new cards of €5 or more together were 42 to 62 % cheaper on release day than a week before.
+- The Plan said "about 43 %", which was too narrow: one of the three sets fell 62 %. Both places now give the range.
+- The Plan no longer shows the sentence under €5, for foils, or for a new version of an older card. None of these were measured.
+
 ## 3.19.0
 
 "Why does it cost this much?" in the Price Guide says what the card does, where that usually costs more.

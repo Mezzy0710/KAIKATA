@@ -2,7 +2,7 @@
 // price of 90 days, why the card costs that much, what is coming up, and the four tiles. Pure; no advice.
 import { guidePrices, shortDay } from './panel-price-model.mjs?v=20270101c1';
 import { calculateShippingCost, calculateTrusteeFee } from './shipping.mjs?v=20270101a1';
-import { createUpcomingLookup } from './upcoming-printings.mjs';
+import { createUpcomingLookup, releaseDayFact } from './upcoming-printings.mjs';
 import { hasCardFacts } from './card-facts.mjs';
 import { playedIn, rotationOf } from './price-play.mjs';
 import { panelMoney } from './panel-view.mjs?v=20270101a1';
@@ -55,7 +55,7 @@ export function finishFact(guide, metacardId, scope) {
 }
 
 /** card: the answer of card-facts.mjs. `day` is the date of the event, '' when nothing is announced. */
-export function newsFact({ name, productId = '', price = null, card, now = Date.now() }) {
+export function newsFact({ name, productId = '', price = null, foil = false, card, now = Date.now() }) {
   const printings = createUpcomingLookup({ schemaVersion: 1, savedAt: card.savedAt, printings: card.upcoming }, { now }).printingsOf(name);
   const own = productId && printings.find(one => String(one.idProduct) === String(productId));
   // Each date and set once: languages and finishes are not other versions.
@@ -65,6 +65,7 @@ export function newsFact({ name, productId = '', price = null, card, now = Date.
   const first = notOut || own || events[0];
   const text = [first.setName && `${first.setName}.`, ...events.filter(one => !(one.releasedAt === first.releasedAt && one.setName === first.setName))
     .slice(0, 2).map(one => `Also on ${longDate(one.releasedAt)}${inSet(one)}.`)];
+  if (notOut) text.push(releaseDayFact(price, foil));
   if (!notOut && !own && price >= MIN_PRICE_FOR_EFFECT) text.push('Older versions got about 13 % cheaper in the one set measured.');
   return { day: first.releasedAt, title: `${notOut ? 'This card' : own ? 'This version' : 'A new version'} comes out`, text: text.filter(Boolean).join(' ') };
 }
@@ -130,7 +131,7 @@ export function priceFacts({ guide, model, german = null, language = '', shippin
   };
   let news = null, rotation = null, played = null;
   if (state === 'ready') {
-    news = newsFact({ name: model.name, productId: model.scope === 'any' ? '' : model.scope, price, card, now });
+    news = newsFact({ name: model.name, productId: model.scope === 'any' ? '' : model.scope, price, foil: model.finish === 'foil', card, now });
     rotation = rotationOf(play, { standard: card.standard, sets: card.sets.map(set => set.code) }, today);
     played = playFact(play, card.oracleId);
     facts.why = {

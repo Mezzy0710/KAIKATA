@@ -1,6 +1,6 @@
 // The "before you buy" notes of the Plan screen: their wording, what was not checked, and the DOM.
 import assert from "node:assert/strict";
-import { buyBlock, buyModel, buyNote, createBuyCheck } from "../src/panel-plan-buy.mjs?v=20270101a1";
+import { buyBlock, buyModel, buyNote, createBuyCheck } from "../src/panel-plan-buy.mjs?v=20270101b1";
 import { el } from "../src/panel-view.mjs?v=20270101a1";
 import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { suite } from "./helpers/december.mjs";
@@ -37,6 +37,8 @@ await test("a new version and a card that is not out yet, without advice to wait
   assert.equal(coming.line, "New version on 5 February 2027 (Nauctis Commander), not on your list.");
   const soon = model([card({}, { state: "not-released", printings: [printing()] })]).notes[0];
   assert.equal(soon.line, "This card comes out on 5 February 2027.");
+  assert.deepEqual(soon.why, [], "no fact where none was measured");
+  assert.deepEqual(model([card({}, { state: "not-released", printings: [printing()], releaseDay: "A fact." })]).notes[0].why, ["A fact."]);
   assert.doesNotMatch(JSON.stringify([coming, soon]), /\bwait\b/i);
 });
 
