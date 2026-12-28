@@ -86,6 +86,9 @@ assert.match(words(7).note, /cost more than half of this one: Animate Dead \(€
   await press(node => node.dataset.key === 'facts-retry');
   assert.deepEqual(posts, [['Wishclaw Talisman', 'Diabolic Tutor']], 'one question for the ranks');
   assert.match(view.text, /No\. 77 in Commander.*Demonic Tutor is No\. 20/);
+  const camera = view.querySelectorAll('button').find(node => node.dataset.pic === '2');
+  assert.match(camera.getAttribute('aria-label'), /Wishclaw Talisman/);
+  assert.ok(!view.querySelectorAll('button').find(node => node.dataset.key === 'swap-502').all().includes(camera), 'the camera is a press of its own');
   await press(node => node.dataset.key === 'swap-502');
   assert.equal(heading(), 'Wishclaw Talisman');
   assert.doesNotMatch(view.text, /Is there a cheaper card like it/);

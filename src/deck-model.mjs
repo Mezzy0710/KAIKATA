@@ -1,6 +1,5 @@
 // "My decks": what is stored, what a press changes, and what each screen says. Pure: no DOM, no storage, no requests.
 import { cheaperCards, priceOf } from './cheaper-cards.mjs';
-import { guidePrices } from './price-hit.mjs';
 import { isBasic } from './deck-list.mjs';
 
 // An own key: the panel's saved state is dropped without a cart, and a deck needs none.
@@ -65,12 +64,13 @@ const open = card => !card.own && !card.got;
 const copies = cards => cards.reduce((sum, card) => sum + card.qty, 0);
 
 const known = new WeakMap(); // guide → prices already asked: a deck asks for the same 100 with every press
-function priceIn(guide, id) {
+function cheapest(guide, id) {
   if (!known.has(guide)) known.set(guide, new Map());
   const prices = known.get(guide);
   if (!prices.has(id)) prices.set(id, priceOf(guide, id));
   return prices.get(id);
 }
+const priceIn = (guide, id) => cheapest(guide, id).price;
 const worth = (guide, card) => (priceIn(guide, card.id) ?? 0) * card.qty;
 const costNow = (guide, card) => (!toBuy(card) ? 0 : card.plan === 'try' ? (priceIn(guide, card.alt.id) ?? 0) * card.qty : worth(guide, card));
 const dearestFirst = (guide, deck) => [...deck.cards].sort((a, b) => worth(guide, b) - worth(guide, a) || a.name.localeCompare(b.name));
@@ -78,7 +78,7 @@ const totalOf = (guide, deck) => deck.cards.reduce((sum, card) => sum + costNow(
 const shown = price => (price === null ? 'No price' : money(price));
 
 /** The camera of a card: the version its price is from. */
-const cameraFor = (guide, { id, name }) => ({ name, productId: guidePrices(guide, { metacardId: id }).productId || guidePrices(guide, { metacardId: id }, true).productId });
+const cameraFor = (guide, { id, name }) => ({ name, productId: cheapest(guide, id).productId });
 
 // Colors the deck surely has, by its basic lands. The price list knows no colors.
 const LANDS = { W: 'Plains', U: 'Island', B: 'Swamp', R: 'Mountain', G: 'Forest' };
