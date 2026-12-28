@@ -37,6 +37,14 @@ assert.equal(asked.length, 1, "kept for a week, also after a restart");
 time += CARD_FACTS_MAX_AGE_MS;
 await source.ask("Invented Cavern");
 assert.equal(asked.length, 2);
+// An answer from a version that did not keep what the card does yet is asked again, not shown without it.
+const older = saved.get(CARD_FACTS_KEY);
+delete older.cards["invented cavern"].does;
+source = make();
+assert.equal(await source.read("Invented Cavern"), null);
+assert.equal((await source.ask("Invented Cavern")).facts.does, "", "a land has no role");
+assert.equal(asked.length, 3);
+assert.equal((await source.ask("Invented Cavern")).ok && asked.length, 3, "and then kept");
 // Quotes in a name do not end the question.
 await source.ask('Pang Tong, ""Young Phoenix""');
 assert.equal(new URL(asked.at(-1)[0]).searchParams.get("q"), '!"Pang Tong, Young Phoenix" game:paper');
