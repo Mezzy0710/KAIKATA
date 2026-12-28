@@ -20,8 +20,10 @@ export function createGroupRanks({ storage, fetchImpl = (...args) => globalThis.
     } catch { /* asked again */ }
     return {};
   }
+  let before = Promise.resolve(); // one question after the other, or two answers would overwrite each other's ranks
   /** names: { [id]: card name }. Resolves to { [id]: rank, 0 without one }, or null when Scryfall did not answer. Never throws. */
-  return async function ranksOf(names) {
+  return function ranksOf(names) { return (before = before.then(() => ask(names))); };
+  async function ask(names) {
     const ranks = await stored(), missing = [...new Set(Object.values(names).filter((name) => !ranks[keyOf(name)]).map(plainName))];
     if (missing.length > MAX_NAMES) return null;
     if (missing.length) {
@@ -46,5 +48,5 @@ export function createGroupRanks({ storage, fetchImpl = (...args) => globalThis.
       try { await storage.set(GROUP_RANKS_KEY, { schemaVersion: 1, ranks: Object.fromEntries(kept) }); } catch { /* used now, asked again next time */ }
     }
     return Object.fromEntries(Object.entries(names).map(([id, name]) => [id, ranks[keyOf(name)]?.rank || 0]));
-  };
+  }
 }

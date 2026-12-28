@@ -31,6 +31,7 @@ done
 TEST_FILES=(
   "tests/app-split.mjs"
   "tests/panel-price-facts.mjs"
+  "tests/cheaper-cards.mjs"
   "tests/candidate-impact.mjs"
   "tests/same-cards.mjs"
   "tests/page-refused.mjs"

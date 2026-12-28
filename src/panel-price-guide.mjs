@@ -12,7 +12,8 @@ import { priceFacts } from './panel-price-facts.mjs?v=20270101b1';
 import { createCardFacts, hasCardFacts } from './card-facts.mjs';
 import { createGroupRanks } from './group-ranks.mjs';
 import { playable } from './price-hit.mjs';
-import { buildPriceView } from './panel-price-view.mjs?v=20270101b1';
+import { buildPriceView } from './panel-price-view.mjs?v=20270101d1';
+import { swapModel } from './panel-price-swap.mjs?v=20270101d2';
 import { createGermanCheck, germanModel } from './panel-german-offer.mjs?v=20270101a1';
 import { germanOffer } from './german-offer.mjs?v=20270101a1';
 import { restoreGuideView } from './panel-price-memory.mjs?v=20270101a1';
@@ -41,6 +42,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   let picture = { productId: '', node: null };
   const unfolded = new Set(); // sudden moves whose details are open
   let left = { history: null, key: '' }; // the start as it was when a card was opened, for Back
+  let trail = []; // the cards Back returns to, when a cheaper card was opened from another card
   let screen = 'guide', card = null, shownFinish = 'nonfoil', origin = null, allPrintings = false, whyOpen = false, guideScroll = 0, historyKey = '', token = 0, visible = false;
 
   const title = el('h2', 'step-title', 'Price Guide');
@@ -152,6 +154,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   function act(action, value) {
     if (action === 'facts') { learnCard(true); return; }
     if (action === 'section') { showSection(value); return; }
+    if (action === 'swap') { trail.push({ ...card }); showCard({ metacardId: value.metacardId, name: value.name }); return; }
     if (action === 'german') { german.check(asked()); return; }
     if (action === 'german-stop') { german.cancel(); return; }
     if (action === 'history') { prices.update({ force: true }); return; }
@@ -191,15 +194,20 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
       guide: data.guide, model, german: lowest, shippingRecords: shippingRecords(), play: data.history?.play ?? null, sold, ranks: peers.ranks,
       card: known.card, asking: known.asking, error: known.error, allowed: pictures.enabled
     });
+    model.swap = swapModel(data.guide, card, { ranks: peers.ranks, rank: known.card?.rank });
     return model;
   }
 
   // A card from the lists, the search or a watch; `from` is where Back returns to.
-  function openCard({ metacardId, name, scope = 'any', finish = 'nonfoil' }, from = null) {
+  function openCard(one, from = null) {
     if (screen === 'guide' && visible) { guideScroll = win()?.scrollY || 0; left = { history: data.history, key: view.ownerDocument?.activeElement?.dataset?.key || '' }; }
+    origin = from; trail = [];
+    showCard(one);
+  }
+  function showCard({ metacardId, name, scope = 'any', opened = scope, finish = 'nonfoil' }) {
     const fallback = finish === 'foil' && !hasFoil(data.guide, metacardId, scope) ? 'nonfoil' : finish;
-    card = { metacardId: String(metacardId), name, scope, opened: scope, finish: fallback };
-    screen = 'price'; origin = from; allPrintings = false; whyOpen = false; data.history = null; historyKey = '';
+    card = { metacardId: String(metacardId), name, scope, opened, finish: fallback };
+    screen = 'price'; allPrintings = false; whyOpen = false; data.history = null; historyKey = '';
     visible = true;
     show();
     Object.assign(known, { card: null, asking: false, error: '' });
@@ -211,6 +219,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   }
 
   function goBack() {
+    if (trail.length) { showCard(trail.pop()); return; }
     const keys = card ? [left.key, `card-${card.metacardId}`] : [];
     screen = 'guide'; card = null; historyKey = '';
     if (origin) { const done = origin; origin = null; visible = false; leave(done); return; }
@@ -248,8 +257,11 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     errorBox.hidden = !data.error;
     mountView(errorBox, data.error, error => [error && alertBox('danger', '', error)]);
     if (screen === 'price') {
-      const model = priceModelNow(), ask = model.facts.why?.ask;
-      if (ask?.length) learnPeers(ask);
+      const model = priceModelNow(), wanted = model.facts.why?.ask ?? [];
+      // The ranks of the cheaper cards go into the same question, once the card itself was asked about.
+      const swaps = known.card && peers.ranks !== null ? (model.swap?.cards ?? []).map(one => one.metacardId).filter(id => peers.ranks?.[id] === undefined) : [];
+      const ask = [...new Set([...wanted, ...swaps])];
+      if (ask.length) learnPeers(ask);
       const missing = status.lastDay && line.tone === 'warn' ? line : null;
       const width = view.clientWidth - 32;
       const shown = pictureOf(model.camera.productId);

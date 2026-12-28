@@ -4,7 +4,7 @@ import { alertBox, button, el, icon, pageLink } from './panel-view.mjs?v=2027010
 import { boxFold, boxRow, box, sign } from './panel-box.mjs?v=20270101a1';
 import { conditionPill } from './panel-icons.mjs?v=20270101a1';
 import { cameraButton } from './panel-card-picture.mjs?v=20270101a1';
-import { chartNode, move } from './panel-price-view.mjs?v=20270101b1';
+import { chartNode, move } from './panel-price-view.mjs?v=20270101d1';
 import { costNodes } from './panel-watch-check.mjs?v=20270101a1';
 
 // Where your price stands on a row's bar, in percent: above it there is room for a dearer card.
