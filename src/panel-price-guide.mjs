@@ -225,9 +225,9 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     origin = from; beside = more; trail = [];
     showCard(one);
   }
-  function showCard({ metacardId, name, scope = 'any', opened = scope, finish = 'nonfoil' }) {
+  function showCard({ metacardId, name, scope = 'any', opened = scope, finish = 'nonfoil', language = '' }) {
     const fallback = finish === 'foil' && !hasFoil(data.guide, metacardId, scope) ? 'nonfoil' : finish;
-    card = { metacardId: String(metacardId), name, scope, opened, finish: fallback, language: '' };
+    card = { metacardId: String(metacardId), name, scope, opened, finish: fallback, language };
     screen = 'price'; allPrintings = false; whyOpen = false; data.history = null; historyKey = '';
     visible = true;
     show();

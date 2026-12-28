@@ -39,6 +39,11 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     const watchlist = () => panel.getByRole("button", { name: /^Watchlist/ }).click();
     const view = panel.locator("#panelWatchlist");
     const stored = (key) => panel.evaluate(async (name) => (await chrome.storage.local.get(name))[name], key);
+    // Not waitForFunction with an async function: it takes the promise itself as "yes" and waits for nothing.
+    const until = async (key, test) => {
+      for (const end = Date.now() + 8000; Date.now() < end; await panel.waitForTimeout(25)) if (test(await stored(key))) return;
+      assert.fail(`${key} was not stored as expected`);
+    };
     const guide = () => panel.evaluate(async () => (await import("./src/guide-store.mjs")).createGuideStore({ storage: chrome.storage.local }).load());
     const months = () => panel.evaluate(async () => { const database = await (await import("./src/price-database.mjs")).openPriceDatabase(); return database.keys("m/"); });
     const history = () => panel.evaluate(async () => (await import("./src/price-history.mjs")).createPriceHistory({ storage: chrome.storage.local }).historyFor([7, 2400]));
@@ -95,7 +100,7 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     await view.getByText(/^From \d/).waitFor({ state: "attached" });
     assert.equal(asked[0], "index.json");
     assert.deepEqual(asked.filter((file) => file.startsWith("months/")).concat(asked.slice(-2)), [`days/${today}.bin.gz`, "jumps.json"], "one day later: only what is new");
-    await panel.waitForFunction(async () => (await chrome.storage.local.get("kaikataWatchAlertsV1")).kaikataWatchAlertsV1?.history.length === 1);
+    await until("kaikataWatchAlertsV1", (value) => value?.history.length === 1);
     assert.equal((await guide()).priceGuideCreatedAt, lately);
     assert.ok(!(await months()).includes("m/2020-01/000000"), "the old month went with the new day");
     asked = [];
@@ -143,8 +148,7 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     await mine.getByText("KAIKATA has not read this list yet").waitFor();
     await mine.locator("summary").press("Enter");
     await mine.getByText("KAIKATA has not read this list yet").waitFor({ state: "hidden" });
-    // Not waitForFunction: the promise of an async function counts as true at once, and the page was reloaded before the choice was saved.
-    for (let tries = 0; tries < 40 && !(await stored("kaikataGuideViewV1"))?.closed.includes("wants"); tries += 1) await panel.waitForTimeout(50);
+    await until("kaikataGuideViewV1", (value) => value?.closed.includes("wants"));
     await open();
     await tile.click();
     assert.equal(await mine.evaluate((node) => node.open), false, "closed stays closed");
@@ -165,7 +169,7 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     console.log("✓ My wants list ranked, sections closed and opened, both choices kept");
     await panel.locator("#panelGuide").getByText("Pictures and daily prices").click();
     await panel.locator("#panelGuide").getByLabel("Update prices once a day").uncheck();
-    await panel.waitForFunction(async () => (await chrome.storage.local.get("kaikataPriceFilesV1")).kaikataPriceFilesV1?.daily === false);
+    await until("kaikataPriceFilesV1", (value) => value?.daily === false);
     assert.deepEqual(errors, []);
     console.log("✓ Next day: one small file, one price alert, switch saved");
   } finally { await context.close(); }
