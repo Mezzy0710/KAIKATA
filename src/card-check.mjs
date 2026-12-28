@@ -14,7 +14,7 @@
 //    A copy that is dear because it is mint would otherwise make every other version look cheap.
 import { createPriceGuideLookup } from "./price-guide.mjs";
 import { describePriceGuide } from "./price-guide-loader.mjs";
-import { createUpcomingLookup } from "./upcoming-printings.mjs";
+import { createUpcomingLookup, releaseDayFact } from "./upcoming-printings.mjs";
 import { editionName, isPlayableVersion } from "./edition-names.mjs";
 
 export const MIN_SAVING = 1; // € for all copies of the card together
@@ -123,8 +123,11 @@ function upcomingVersions({ cardName, current, wanted }, want, news) {
     : Boolean(offer.setName) && setKey(offer.setName) === setKey(printing.setName)));
   // A card without any earlier version is itself not out yet, whatever the set is called on Cardmarket.
   const notOut = found.filter((printing) => printing.firstPrinting || isPlanned(printing));
-  if (notOut.length) return { state: "not-released", reason: null, printings: summary(notOut, want) };
   const unitPrice = current.reduce((sum, { offer, quantity }) => sum + offer.unitPrice * quantity, 0) / wanted;
+  if (notOut.length) {
+    const releaseDay = notOut.some((printing) => printing.firstPrinting) ? releaseDayFact(unitPrice, current.some(({ offer }) => offer.foil === true)) : "";
+    return { state: "not-released", reason: null, printings: summary(notOut, want), releaseDay };
+  }
   if (found.length && unitPrice >= MIN_PRICE_FOR_UPCOMING) return { state: "coming", reason: null, printings: summary(found, want) };
   return { state: "none", reason: null, printings: [] };
 }
