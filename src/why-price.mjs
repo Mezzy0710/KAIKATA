@@ -3,7 +3,7 @@
 // the facts do not explain a price, that is what the answer says. No advice.
 import { lookupFor, guidePrices, playable } from './price-hit.mjs';
 import { roleFact } from './card-roles.mjs';
-import { panelMoney } from './panel-view.mjs?v=20261231a1';
+import { panelMoney } from './panel-view.mjs?v=20270101a1';
 
 const TOP_RANK = 500, STRONG_RANK = 3000, KNOWN_RANK = 8000; // Commander: one of the most played, played a lot, played
 const STRONG_SHARE = 5;         // of 100 tournament decks of a format

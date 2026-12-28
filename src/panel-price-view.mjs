@@ -1,8 +1,9 @@
 // The price of a card and the small price line: DOM only, the model comes from panel-price-model.mjs.
-import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20261231a1';
-import { germanNodes } from './panel-german-offer.mjs?v=20261231a1';
+import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20270101a1';
+import { isSectionOpen, setSectionOpen } from './panel-price-memory.mjs?v=20270101a1';
+import { germanNodes } from './panel-german-offer.mjs?v=20270101a1';
 import { PLAY_CREDIT } from './price-play.mjs';
-import { shortDay } from './panel-price-model.mjs?v=20261231a1';
+import { shortDay } from './panel-price-model.mjs?v=20270101a1';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HEIGHT = 140, RIGHT = 44, TOP = 12, BOTTOM = 22;
@@ -118,14 +119,21 @@ const line = (glyph, tone, ...content) => el('div', `pg-say ${tone}`.trim(), ico
 const part = (...content) => el('div', 'pg-part', ...content);
 const fact = (title, value, text) => el('div', 'pg-figure', el('b', '', title), value && el('span', 'pg-n', value), text && small(text));
 
-/** One question with its color and icon. key: where its tile leads. */
+const headOf = (glyph, title) => [el('span', 'pg-ic', icon(glyph)), heading3('pg-q', title)];
+
+/** One question with its color and icon. A press on its head closes or opens it, for every card and across restarts. key: where its tile leads. */
 export function section(key, tone, glyph, question, ...content) {
-  const title = heading3('pg-q', question);
-  title.tabIndex = -1;
-  const node = el('section', `pg-sec ${tone}`, el('div', 'pg-top', el('span', 'pg-ic', icon(glyph)), title), ...content);
+  const head = el('summary', 'pg-top', ...headOf(glyph, question), el('span', 'more', icon('down')));
+  const node = el('details', `pg-sec ${tone}`, head, ...content);
+  head.dataset.key = `section-${key}`;
   node.dataset.section = key;
+  node.open = isSectionOpen(key);
+  // Also fires for a section that is drawn open: then nothing changed.
+  node.addEventListener('toggle', () => { if (node.isConnected !== false) setSectionOpen(key, node.open); });
   return node;
 }
+/** The same look for what is always open. */
+export const plainSection = (tone, glyph, title, ...content) => el('section', `pg-sec ${tone}`, el('div', 'pg-top', ...headOf(glyph, title)), ...content);
 const body = (...content) => el('div', 'pg-body', ...content);
 
 const hidden = text => { const node = el('span', '', text); node.setAttribute('aria-hidden', 'true'); return node; };

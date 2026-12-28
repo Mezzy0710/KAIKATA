@@ -123,6 +123,45 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "price-jump.png") });
     await guideView.getByRole("button", { name: "Back" }).click();
     console.log("✓ Sudden move: Home, Price Guide and the price view with its likely reason");
+    // My wants list: read from Cardmarket earlier, ranked by the change in 30 days. Sections stay closed after a restart.
+    await guideView.getByText("Open one of your wants lists on Cardmarket").waitFor();
+    await panel.evaluate((capturedAt) => {
+      const want = (idProduct, cardName, row) => ({ row, idProduct, cardName, productPath: "any", foil: "no", warnings: [] });
+      return chrome.storage.local.set({ kaikataPageCapturesV1: { schemaVersion: 1, selectedListId: "11", wizard: null, wizards: [], lists: {
+        11: { id: "11", name: "Fixture deck", capture: { schemaVersion: 1, kind: "wants-list", capturedAt, sourceUrl: "https://www.cardmarket.com/en/Magic/Wants/11",
+          data: { id: "11", name: "Fixture deck", wantCount: 2, lists: [], warnings: [], wants: [want(7, "Fixture Cavern", 1), want(99, "Unknown Fixture", 2)] } } },
+        12: { id: "12", name: "Other deck", capture: null } } } });
+    }, lately);
+    await open();
+    await tile.click();
+    const mine = guideView.locator("[data-section=wants]");
+    await mine.getByRole("button", { name: /Fixture Cavern .* down €0[.]50, 25%/ }).waitFor();
+    await mine.getByRole("button", { name: "Show 1 card without a comparison" }).press("Enter");
+    await mine.getByText("Not in the price guide").waitFor();
+    if (process.env.E2E_SHOT) await panel.screenshot({ path: path.join(process.env.E2E_SHOT, "price-wants.png"), fullPage: true });
+    await mine.getByLabel("Wants list").selectOption("12");
+    await mine.getByText("KAIKATA has not read this list yet").waitFor();
+    await mine.locator("summary").press("Enter");
+    await mine.getByText("KAIKATA has not read this list yet").waitFor({ state: "hidden" });
+    await panel.waitForFunction(async () => (await chrome.storage.local.get("kaikataGuideViewV1")).kaikataGuideViewV1?.closed.includes("wants"));
+    await open();
+    await tile.click();
+    assert.equal(await mine.evaluate((node) => node.open), false, "closed stays closed");
+    await mine.locator("summary").click();
+    await mine.getByText("KAIKATA has not read this list yet").waitFor();
+    assert.equal(await mine.getByLabel("Wants list").inputValue(), "12", "the choice is kept");
+    assert.equal((await stored("kaikataPageCapturesV1")).selectedListId, "11", "the plan's list is another choice");
+    // At a card: closed on its head, opened again by its tile.
+    await guideView.getByLabel("Search any card").fill("Fixture");
+    await guideView.getByRole("button", { name: /^Fixture Cavern/ }).press("Enter");
+    const why = guideView.locator("[data-section=why]");
+    await why.locator("summary").click();
+    assert.equal(await why.evaluate((node) => node.open), false);
+    await guideView.locator("[data-key=tile-why]").click();
+    assert.deepEqual(await why.evaluate((node) => [node.open, document.activeElement === node.querySelector("summary")]), [true, true]);
+    await guideView.getByRole("button", { name: "Back" }).click();
+    await guideView.getByLabel("Search any card").fill("");
+    console.log("✓ My wants list ranked, sections closed and opened, both choices kept");
     await panel.locator("#panelGuide").getByText("Pictures and daily prices").click();
     await panel.locator("#panelGuide").getByLabel("Update prices once a day").uncheck();
     await panel.waitForFunction(async () => (await chrome.storage.local.get("kaikataPriceFilesV1")).kaikataPriceFilesV1?.daily === false);
