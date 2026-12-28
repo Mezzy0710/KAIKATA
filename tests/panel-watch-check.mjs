@@ -6,7 +6,7 @@ import { fakeDocument } from "./helpers/fake-dom.mjs";
 import { suite } from "./helpers/december.mjs";
 import { cavernPage, readPages } from "./helpers/card-pages.mjs";
 import { buildShippingIndex } from "../src/parser.mjs?v=20270101a1";
-import { loadHomeData, HOME_STORAGE_KEYS } from "../src/panel-home.mjs?v=20270101a1";
+import { loadHomeData, HOME_STORAGE_KEYS } from "../src/panel-home.mjs?v=20270101e1";
 import { initPanelWatchlist, watchlistModel } from "../src/panel-watchlist.mjs?v=20270101c1";
 import { HOME_KEY, nextPage, WATCH_PAGES_KEY } from "../src/watch-check.mjs?v=20270101c1";
 

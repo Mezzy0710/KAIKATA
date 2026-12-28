@@ -3,7 +3,7 @@
 // most cards of the list, at most 100 pages in all. Pure model + DOM + the order of the work. It sends nothing itself.
 import { announce } from './panel-a11y.mjs';
 import { boxFold, boxHead, boxRow, box } from './panel-box.mjs?v=20270101a1';
-import { cameraButton } from './panel-card-picture.mjs?v=20270101a1';
+import { cameraButton } from './panel-card-picture.mjs?v=20270101e1';
 import { minutes } from './panel-step-stock.mjs?v=20270101a1';
 import { button, count, el, mountView, pageLink } from './panel-view.mjs?v=20270101a1';
 

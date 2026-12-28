@@ -1,8 +1,8 @@
 // The start of the Price Guide: watched cards, the last cart, a wants list and the sudden moves, each with a small line.
 // DOM only; the rows come from guideModel() in panel-price-model.mjs and from panel-price-wants.mjs.
 import { alertBox, button, count, el, icon, pageLink, select } from './panel-view.mjs?v=20270101a1';
-import { cameraButton } from './panel-card-picture.mjs?v=20270101a1';
-import { jumpLines, move, plainSection, section } from './panel-price-view.mjs?v=20270101d1';
+import { cameraButton } from './panel-card-picture.mjs?v=20270101e1';
+import { jumpLines, move, plainSection, section } from './panel-price-view.mjs?v=20270101e1';
 import { LIST_END } from './panel-price-wants.mjs?v=20270101a1';
 
 const SVG = 'http://www.w3.org/2000/svg';

@@ -143,7 +143,7 @@ const shots = createShots(check);
       for (const width of [360, 420]) {
         await panel.setViewportSize({ width, height: 900 });
         const heights = await panel.locator('.tile').evaluateAll(tiles => tiles.map(tile => Math.round(tile.getBoundingClientRect().height)));
-        check(`three tiles of one height at ${width} px`, heights.length === 3 && new Set(heights).size === 1, JSON.stringify(heights));
+        check(`four tiles of one height at ${width} px`, heights.length === 4 && new Set(heights).size === 1, JSON.stringify(heights));
       }
       await shots(panel, 'home');
       // The seller row keeps its columns whatever the name, marks and amounts are.

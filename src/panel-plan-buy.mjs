@@ -8,7 +8,7 @@ import { createGuideStore } from './guide-store.mjs';
 import { downloadPriceGuide } from './price-guide-loader.mjs';
 import { downloadUpcomingPrintings, UPCOMING_STORAGE_KEY } from './upcoming-printings.mjs';
 import { buildOfferGroups } from './offer-groups.mjs?v=20270101a1';
-import { cameraButton } from './panel-card-picture.mjs?v=20270101a1';
+import { cameraButton } from './panel-card-picture.mjs?v=20270101e1';
 import { alertBox, button, cardmarketUrl, count, el, icon, pageLink, panelMoney } from './panel-view.mjs?v=20270101a1';
 
 const CAVEAT = 'Before shipping. Usual price for all conditions and languages.';

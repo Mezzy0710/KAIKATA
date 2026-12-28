@@ -4,9 +4,9 @@ import { fakeDocument } from './helpers/fake-dom.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { REPLACEMENTS, NOTHING, CHECKED_ON } from '../src/cheaper-cards-list.mjs';
 import { cheaperCards, replacementsOf } from '../src/cheaper-cards.mjs';
-import { swapModel } from '../src/panel-price-swap.mjs?v=20270101d1';
+import { swapModel } from '../src/panel-price-swap.mjs?v=20270101e1';
 import { createGroupRanks } from '../src/group-ranks.mjs';
-import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20270101d1';
+import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20270101e1';
 
 // The list: one or two cards each, never the card itself, a sentence for each, no card both listed and without one.
 for (const [name, picks] of Object.entries(REPLACEMENTS)) {

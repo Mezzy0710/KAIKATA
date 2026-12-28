@@ -1,6 +1,6 @@
 // One card, the same way on every screen: camera, name, condition, set, price and what can be done with it.
 // The camera shows exactly the version of the row (panel-card-picture.mjs). DOM only.
-import { cameraButton } from './panel-card-picture.mjs?v=20270101a1';
+import { cameraButton } from './panel-card-picture.mjs?v=20270101e1';
 import { conditionPill } from './panel-icons.mjs?v=20270101a1';
 import { el } from './panel-view.mjs?v=20270101a1';
 

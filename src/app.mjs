@@ -18,7 +18,7 @@ import { buildCurrentConfirmedPlan, sendCurrentConfirmedPlanToExtension } from "
 import { loadCandidatesFromExtension } from "./candidates-flow.mjs?v=20270101a1";
 import { loadShippingData, parseCurrentInput } from "./input-flow.mjs?v=20270101a1";
 import { drawUnresolved, applyUnresolved } from "./plan-unresolved.mjs?v=20270101a1";
-import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20270101a1";
+import { initPanel, renderPanelSteps, schedulePanelPersist } from "./panel-flow.mjs?v=20270101e1";
 
 ui.render = render;
 

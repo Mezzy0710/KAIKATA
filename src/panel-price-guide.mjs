@@ -6,28 +6,30 @@ import { createGuideStore } from './guide-store.mjs';
 import { downloadPriceGuide } from './price-guide-loader.mjs';
 import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20270101a1';
 import { announce, announceTyped, focusHeading } from './panel-a11y.mjs';
-import { pictureAddress } from './panel-card-picture.mjs?v=20270101a1';
+import { pictureAddress } from './panel-card-picture.mjs?v=20270101e1';
 import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20270101c1';
 import { priceFacts } from './panel-price-facts.mjs?v=20270101c1';
 import { createCardFacts, hasCardFacts } from './card-facts.mjs';
 import { createGroupRanks } from './group-ranks.mjs';
 import { playable } from './price-hit.mjs';
-import { buildPriceView } from './panel-price-view.mjs?v=20270101d1';
+import { buildPriceView } from './panel-price-view.mjs?v=20270101e1';
 import { germanModel } from './panel-german-offer.mjs?v=20270101c1';
 import { germanOffer, germanTarget } from './german-offer.mjs?v=20270101c1';
 import { createOfferCheck } from './panel-offer-check.mjs?v=20270101c1';
 import { targetFor } from './watch-check.mjs?v=20270101c1';
 import { languageOffer } from './language-offer.mjs?v=20270101c1';
 import { GUIDE_LANGUAGES, languageModel } from './panel-language-offer.mjs?v=20270101c1';
-import { swapModel } from './panel-price-swap.mjs?v=20270101d1';
+import { swapModel } from './panel-price-swap.mjs?v=20270101e1';
 import { restoreGuideView } from './panel-price-memory.mjs?v=20270101a1';
 import { createWantsMoves } from './panel-price-wants.mjs?v=20270101a1';
-import { buildGuideStart } from './panel-price-start.mjs?v=20270101a1';
+import { buildGuideStart } from './panel-price-start.mjs?v=20270101e1';
 import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20270101c1';
 
 /**
  * openWatch(prefill, done): shows the watch form filled in; done() comes back here.
  * leave(): the price view was opened elsewhere, give that screen back.
+ * openCard's `beside` puts nodes of that screen above the prices: { model(), nodes(model, watch), next() }; model() may be null,
+ * and its `next` names the card the footer leads to.
  * shippingRecords(): the shipping table, for what a copy costs delivered.
  * captures(), wantsAddress(): the wants lists KAIKATA read, and where they are (panel-price-wants.mjs).
  */
@@ -46,6 +48,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   let picture = { productId: '', node: null };
   const unfolded = new Set(); // sudden moves whose details are open
   let left = { history: null, key: '' }; // the start as it was when a card was opened, for Back
+  let beside = null; // what the screen that opened the card adds above its prices
   let trail = []; // the cards Back returns to, when a cheaper card was opened from another card
   let screen = 'guide', card = null, shownFinish = 'nonfoil', origin = null, allPrintings = false, whyOpen = false, guideScroll = 0, historyKey = '', token = 0, visible = false;
 
@@ -58,9 +61,11 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   const searchBox = el('div', 'pg-search', icon('search'), search), listBox = el('div'), guideFoot = el('div'), startBox = el('div', '', searchBox, listBox, guideFoot);
   const priceBox = el('div'), errorBox = el('div', 'p-pad');
   const back = button('btn btn-outline', '', () => goBack());
-  back.append(icon('left'), 'Back');
   const watchButton = button('btn btn-primary btn-block', '', () => watch());
-  const footer = el('footer', 'panel-actions', back, watchButton);
+  const nextWords = el('span', 'cut'), nextButton = button('btn btn-outline pg-next', '', () => beside.next(), 'next-card');
+  nextButton.append(nextWords, icon('right'));
+  back.append(icon('left'), 'Back');
+  const footer = el('footer', 'panel-actions', back, watchButton, nextButton);
   const root = el('section', 'p-watch pg', title, errorBox, el('div', 'w-screen', startBox, priceBox), footer);
   root.id = 'panelGuide';
   root.setAttribute('aria-label', 'Price Guide');
@@ -209,14 +214,15 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
       guide: data.guide, model, german: lowest, language: card.language, shippingRecords: shippingRecords(), play: data.history?.play ?? null, sold, ranks: peers.ranks,
       card: known.card, asking: known.asking, error: known.error, allowed: pictures.enabled
     });
-    model.swap = swapModel(data.guide, card, { ranks: peers.ranks, rank: known.card?.rank });
+    model.beside = (!trail.length && beside?.model()) || null; // names the cheaper cards itself
+    model.swap = model.beside ? null : swapModel(data.guide, card, { ranks: peers.ranks, rank: known.card?.rank });
     return model;
   }
 
   // A card from the lists, the search or a watch; `from` is where Back returns to.
-  function openCard(one, from = null) {
+  function openCard(one, from = null, more = null) {
     if (screen === 'guide' && visible) { guideScroll = win()?.scrollY || 0; left = { history: data.history, key: view.ownerDocument?.activeElement?.dataset?.key || '' }; }
-    origin = from; trail = [];
+    origin = from; beside = more; trail = [];
     showCard(one);
   }
   function showCard({ metacardId, name, scope = 'any', opened = scope, finish = 'nonfoil' }) {
@@ -280,7 +286,9 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
       const missing = status.lastDay && line.tone === 'warn' ? line : null;
       const width = view.clientWidth - 32;
       const shown = pictureOf(model.camera.productId);
-      mountView(priceBox, { model, allPrintings, whyOpen, missing, width, picture: Boolean(shown) }, () => buildPriceView(model, { act, german: model.german, language: model.language, width, allPrintings, whyOpen, missing, picture: shown }));
+      mountView(priceBox, { model, allPrintings, whyOpen, missing, width, picture: Boolean(shown) }, () => buildPriceView(model, { act, german: model.german, language: model.language, width, allPrintings, whyOpen, missing, picture: shown, beside: model.beside && beside.nodes(model.beside, watch) }));
+      nextButton.hidden = !model.beside?.next; watchButton.hidden = !nextButton.hidden;
+      nextWords.textContent = `Next: ${model.beside?.next}`;
       watchButton.replaceChildren(icon(model.watched ? 'bell' : 'plus'), model.watched ? 'Change my price' : 'Watch this card');
       return;
     }
@@ -318,7 +326,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   return {
     openCard,
     async openStart() {
-      screen = 'guide'; card = null; origin = null; historyKey = ''; visible = true;
+      screen = 'guide'; card = null; origin = null; beside = null; historyKey = ''; visible = true;
       show();
       // The stored watches may have changed on another screen.
       try { data.entries = await createWatchlistStore({ storage: host.storage }).load(); } catch { /* keeps what it had */ }

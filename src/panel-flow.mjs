@@ -35,18 +35,19 @@ import { buildHold, lessWanted, planBase } from "./plan-hold.mjs?v=20270101a1";
 import { alertBox, button, cardmarketUrl, icon, panelMoney, showToast as toast } from "./panel-view.mjs?v=20270101a1";
 import { needBox, openedLines } from "./panel-box.mjs?v=20270101a1";
 import { initPanelTheme } from "./panel-theme.mjs?v=20270101a1";
-import { initCardPictures } from "./panel-card-picture.mjs?v=20270101a1";
+import { initCardPictures } from "./panel-card-picture.mjs?v=20270101e1";
 import { initPanelTooltip } from "./panel-tooltip.mjs?v=20270101a1";
 import { announce, focusHeading, initAnnouncer, leaveHidden } from "./panel-a11y.mjs";
 import { createStepViews } from "./panel-step-views.mjs?v=20270101a1";
 import { classifyCartRead } from "./panel-step-cart.mjs?v=20270101a1";
 import { buildShippingIndex } from "./parser.mjs?v=20270101a1";
 import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20270101c1";
-import { initPriceGuide } from "./panel-price-guide.mjs?v=20270101d1";
+import { initPriceGuide } from "./panel-price-guide.mjs?v=20270101e1";
 import { lookupFor } from "./panel-price-model.mjs?v=20270101c1";
 import { GUIDE_CHANGED_KEY, createGuideStore } from "./guide-store.mjs";
 import { createPriceHistory } from "./price-history.mjs";
-import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20270101a1";
+import { initDecks } from "./panel-decks.mjs";
+import { renderPanelHome, loadHomeData, HOME_STORAGE_KEYS } from "./panel-home.mjs?v=20270101e1";
 
 import { drawStepBar, drawActions, isEditableReopen, confirmPanelPlanClear } from "./panel-shell.mjs?v=20270101a1";
 
@@ -56,6 +57,7 @@ function openFromHome(id) { showPanelView(id); focusHeading(); }
 function showPanelView(id) {
   if (id !== 'watchlist') watchlist?.dropForm();
   if (id === 'guide') { priceGuide?.openStart(); return; }
+  if (id === 'decks') { decks?.open(); return; }
   homeVisible = id === 'home';
   q('#panelHome').classList.toggle('hidden', !homeVisible);
   if (homeVisible) { q('#optimizerView').classList.add('hidden'); q('#watchlistView').classList.add('hidden'); hideGuide(); }
@@ -67,15 +69,16 @@ function showPanelView(id) {
   renderPanelSteps();
 }
 // The Price Guide is a view of its own; the other views hide while it is up.
-function showGuideView() {
+// So are the decks.
+function showOwnView(own) {
   homeVisible = false;
-  for (const id of ['#panelHome', '#optimizerView', '#watchlistView']) q(id).classList.add('hidden');
-  q('#guideView').classList.remove('hidden');
+  if (own !== '#guideView') priceGuide?.hide(); else decks?.hide();
+  for (const id of ['#panelHome', '#optimizerView', '#watchlistView', '#guideView', '#decksView']) q(id).classList.toggle('hidden', id !== own);
   drawHeader();
 }
 function hideGuide() {
-  q('#guideView').classList.add('hidden');
-  priceGuide?.hide();
+  for (const id of ['#guideView', '#decksView']) q(id).classList.add('hidden');
+  priceGuide?.hide(); decks?.hide();
 }
 function showWatchlistView() {
   hideGuide();
@@ -132,6 +135,7 @@ async function refreshHomeData() {
     ({ watchSummary } = data);
     watchlist?.update({ guide: guideMeta, entries: data.entries, alerts: data.alerts, readings: data.readings, home: data.home });
     priceGuide?.update({ guide: guideMeta, entries: data.entries });
+    decks?.update(guideMeta);
   } catch (error) {
     watchSummary = { failed: true };
     watchlist?.update({ guide: guideMeta, error: `Your saved watchlist could not be read: ${error.message}` });
@@ -141,8 +145,8 @@ async function refreshHomeData() {
 }
 // The public price files, the one thing that loads without a press (price-history.mjs decides what is due).
 let prices = null;
-const pricesOpened = () => prices?.open({ view: !q('#watchlistView').classList.contains('hidden') || !q('#guideView').classList.contains('hidden'), guide: guideMeta });
-let savedWants, watchlist = null, priceGuide = null;
+const pricesOpened = () => prices?.open({ view: ['#watchlistView', '#guideView', '#decksView'].some(id => !q(id).classList.contains('hidden')), guide: guideMeta });
+let savedWants, watchlist = null, priceGuide = null, decks = null;
 const stock = createStockStep({
   host, dispatchFlow: action => dispatchFlow(action), redraw: () => renderPanelSteps(),
   read: () => ({
@@ -404,7 +408,8 @@ export async function initPanel() {
   prices = createPriceHistory({ storage: host.storage });
   const pictures = initCardPictures({ storage: host.storage });
   watchlist = initPanelWatchlist({ host, prices, view: q('#watchlistView'), toast, pictures, captures: () => stepViews.captures?.view, refresh: refreshHomeData, openPrices: openPricesFromWatch, records: shippingTable, onHistory: () => { if (homeVisible) renderPanelSteps(); } });
-  priceGuide = initPriceGuide({ host, prices, view: q('#guideView'), toast, pictures, setNames: seenSetNames, cartNames: cartCardNames, shippingRecords: shippingTable, captures: () => stepViews.captures?.view, wantsAddress: id => cardmarketUrl(id ? `Wants/${id}` : 'Wants', activePage.url, state.cardmarketCartUrl), openWatch: openWatchForm, leave: back => back(), show: showGuideView });
+  priceGuide = initPriceGuide({ host, prices, view: q('#guideView'), toast, pictures, setNames: seenSetNames, cartNames: cartCardNames, shippingRecords: shippingTable, captures: () => stepViews.captures?.view, wantsAddress: id => cardmarketUrl(id ? `Wants/${id}` : 'Wants', activePage.url, state.cardmarketCartUrl), openWatch: openWatchForm, leave: back => back(), show: () => showOwnView('#guideView') });
+  decks = initDecks({ host, prices, view: q('#decksView'), toast, openCard: (...card) => priceGuide.openCard(...card), openWatch: openWatchForm, show: () => showOwnView('#decksView'), wantsAddress: () => cardmarketUrl('Wants', activePage.url, state.cardmarketCartUrl), changed: () => { if (homeVisible) renderPanelSteps(); }, redrawCard: () => priceGuide.redraw() });
   await initPanelCaptures(host, { saved: savedWants, mayUseList: () => !flow.listsAccepted, onChange: api => { stepViews.captures = api; watchlist?.redraw(); priceGuide?.redraw(); renderPanelSteps(); schedulePanelPersist(); } });
   await refreshHomeData();
   await stock.refresh();
@@ -637,7 +642,7 @@ export function renderPanelSteps() {
   lastRendered = open;
   if (STEP_IDS.indexOf(open) >= STEP_IDS.indexOf("plan") && (!state.optimizationResult || state.optimizationStale)) void preparePlan();
 
-  renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view), pricesCreatedAt: guideMeta?.priceGuideCreatedAt }, { ...watchSummary, jumped: watchlist?.jumped() }, openFromHome);
+  renderPanelHome(q('#panelHome'), { ...view, activePage, planDone: isPlanDone(view), pricesCreatedAt: guideMeta?.priceGuideCreatedAt }, { ...watchSummary, jumped: watchlist?.jumped(), decks: decks?.status() }, openFromHome);
   if (!stepViews.choices.pending()) for (const resolve of waitingForChoices.splice(0)) resolve();
   drawHeader();
   drawLanguage();

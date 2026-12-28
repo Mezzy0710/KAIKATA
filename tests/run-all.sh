@@ -75,6 +75,8 @@ TEST_FILES=(
   "tests/price-statistics.mjs"
   "tests/panel-price-model.mjs"
   "tests/panel-price-guide.mjs"
+  "tests/deck-list.mjs"
+  "tests/decks.mjs"
   "tests/panel-price-wants.mjs"
   "tests/price-jumps.mjs"
   "tests/price-play.mjs"

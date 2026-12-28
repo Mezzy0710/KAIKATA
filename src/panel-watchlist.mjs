@@ -12,7 +12,7 @@ import { checkBoxModel, checkBoxNodes, costsModel, createWatchCheck } from './pa
 import { languageOffer } from './language-offer.mjs?v=20270101c1';
 import { copyModel } from './panel-language-offer.mjs?v=20270101c1';
 import { createOfferCheck } from './panel-offer-check.mjs?v=20270101c1';
-import { dataAge } from './panel-home.mjs?v=20270101a1';
+import { dataAge } from './panel-home.mjs?v=20270101e1';
 import { button, count, el, icon, mountView, panelMoney, conditionText } from './panel-view.mjs?v=20270101a1';
 import { needBox } from './panel-box.mjs?v=20270101a1';
 import { announce } from './panel-a11y.mjs';
@@ -20,7 +20,7 @@ import { initShockEmails } from './panel-shock-emails.mjs';
 import { productPageAddress } from './seller-page-address.mjs?v=20270101c1';
 import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20270101c1';
 import { WATCH_FORM_DEFAULTS, createWatchForm, formFromWatch, formState, setName, watchEdits, watchFromForm } from './panel-watch-form.mjs?v=20270101c1';
-import { MARK_AT, emptyNodes, groupNode, sourceNode } from './panel-watch-view.mjs?v=20270101c1';
+import { MARK_AT, emptyNodes, groupNode, sourceNode } from './panel-watch-view.mjs?v=20270101e1';
 
 export * from './panel-watch-form.mjs?v=20270101c1';
 export { searchCards, guidePrices };

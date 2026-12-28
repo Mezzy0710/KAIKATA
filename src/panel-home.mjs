@@ -38,7 +38,7 @@ export function homeTileStatus(state = {}, watchSummary = {}, now = Date.now()) 
   return {
     optimizer, hits,
     watchlist: watchSummary.failed ? 'Could not be read' : hits ? `${hits} ${hits === 1 ? 'card' : 'cards'} reached your price` : watches ? `${watches} ${watches === 1 ? 'card' : 'cards'}, none at your price` : 'No cards yet',
-    jumped,
+    jumped, decks: watchSummary.decks || 'Paste a deck and see what it costs',
     guide: jumped ? `${jumped} ${jumped === 1 ? 'card' : 'cards'} moved suddenly` : guideStatus(state.pricesCreatedAt, now)
   };
 }
@@ -54,7 +54,7 @@ export function renderPanelHome(root, state, watchSummary, onOpen) {
   drawnHome.set(root, signature);
   const focused = root.contains?.(doc.activeElement) ? doc.activeElement.dataset.tile : '';
   const tiles = el('div', 'tiles');
-  for (const [id, name, icon] of [['optimizer', 'Cart Optimizer', 'cart'], ['watchlist', 'Watchlist', 'eye'], ['guide', 'Price Guide', 'chart']]) {
+  for (const [id, name, icon] of [['optimizer', 'Cart Optimizer', 'cart'], ['decks', 'My decks', 'layers'], ['watchlist', 'Watchlist', 'eye'], ['guide', 'Price Guide', 'chart']]) {
     const tile = el('button', `tile${suggested === id ? ' suggested' : ''}`); tile.type = 'button'; tile.dataset.tile = id;
     const status = el('span', 'tile-status', statuses[id]);
     if (id === 'watchlist' && statuses.hits) { status.className += ' p-save'; status.replaceChildren(svgIcon('bell', 'small'), statuses.watchlist); }
