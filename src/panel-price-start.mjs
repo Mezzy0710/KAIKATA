@@ -2,7 +2,7 @@
 // DOM only; the rows come from guideModel() in panel-price-model.mjs.
 import { button, el, icon } from './panel-view.mjs?v=20261231a1';
 import { cameraButton } from './panel-card-picture.mjs?v=20261231a1';
-import { jumpLines, move, section } from './panel-price-view.mjs?v=20261231a1';
+import { jumpLines, move, section } from './panel-price-view.mjs?v=20261231b1';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const WIDTH = 64, HEIGHT = 26, EDGE = 2;

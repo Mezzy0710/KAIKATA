@@ -4,7 +4,7 @@ import { fakeDocument } from './helpers/fake-dom.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20261231a1';
 import { buildGuideStart } from '../src/panel-price-start.mjs?v=20261231a1';
-import { buildPriceView, chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261231a1';
+import { buildPriceView, chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261231b1';
 import { WATCHLIST_KEY } from '../src/watchlist.mjs';
 
 const { Node } = fakeDocument();

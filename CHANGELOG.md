@@ -3,6 +3,15 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.19.0
+
+"Why does it cost this much?" in the Price Guide says what the card does, where that usually costs more.
+
+- For example: "Finds any card in your deck. Cards that do this cost about 2.8 times as much as similar cards." Similar means the same rarity, age, mana cost and number of sets.
+- Only for what clearly costs more on average: free spells, cards that search your deck, equipment that protects, extra turns, untapping many cards, cheap counterspells, cheaper spells, repeated Treasures, limits on players, lands from the deck. About 1 in 7 cards from €5 gets the line.
+- It is an average and part of the demand, not a reason of its own, and the screen says so. No line for cards under €5, lands and Reserved List cards.
+- KAIKATA reads this from the card's rules text, which already came with the answer from Scryfall. Cards opened with an older version are asked once again.
+
 ## 3.17.0
 
 "Why does it cost this much?" in the Price Guide says why, for every card.

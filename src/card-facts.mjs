@@ -3,6 +3,7 @@
 // when its price is opened (switch "Card pictures and facts") or on a press; the answer is kept for a week.
 // Scryfall's data stays in this browser: its rules do not allow passing it on, so it is not in the price files.
 import { UPCOMING_URL, cardNameKey, compactUpcoming, isPlayingCard } from "./upcoming-printings.mjs";
+import { roleOf } from "./card-roles.mjs";
 
 export const CARD_FACTS_KEY = "kaikataCardFactsV1";
 export const CARD_FACTS_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -36,7 +37,7 @@ export function compactFacts(cards, name, now = Date.now()) {
   return {
     ...base, oracleId: first.oracle_id || "", rank: Number.isInteger(first.edhrec_rank) ? first.edhrec_rank : null,
     reserved: first.reserved === true, standard: first.legalities?.standard === "legal",
-    banned: first.legalities?.commander === "banned", leads: canLead(first), sets: [...sets.values()], upcoming: compactUpcoming(printings, { now })
+    banned: first.legalities?.commander === "banned", leads: canLead(first), does: roleOf(first), sets: [...sets.values()], upcoming: compactUpcoming(printings, { now })
   };
 }
 
@@ -69,7 +70,8 @@ export function createCardFacts({ storage, fetchImpl = (...args) => globalThis.f
     try { saved = await storage.get(CARD_FACTS_KEY); } catch { /* asked again */ }
     return cards ||= saved?.schemaVersion === 1 && saved.cards && typeof saved.cards === "object" ? { ...saved.cards } : {};
   }
-  const fresh = (facts) => (facts && now() - facts.savedAt >= 0 && now() - facts.savedAt < CARD_FACTS_MAX_AGE_MS ? facts : null);
+  // An answer without `does` was stored before 3.19.0 and is asked again.
+  const fresh = (facts) => (facts && (!facts.found || typeof facts.does === "string") && now() - facts.savedAt >= 0 && now() - facts.savedAt < CARD_FACTS_MAX_AGE_MS ? facts : null);
   /** The stored answer of the last week, or null. */
   const read = async (name) => fresh((await stored())[cardNameKey(name)]);
 

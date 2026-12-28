@@ -12,7 +12,7 @@ import { priceFacts } from './panel-price-facts.mjs?v=20261231a1';
 import { createCardFacts, hasCardFacts } from './card-facts.mjs';
 import { createGroupRanks } from './group-ranks.mjs';
 import { playable } from './price-hit.mjs';
-import { buildPriceView } from './panel-price-view.mjs?v=20261231a1';
+import { buildPriceView } from './panel-price-view.mjs?v=20261231b1';
 import { createGermanCheck, germanModel } from './panel-german-offer.mjs?v=20261231a1';
 import { germanOffer } from './german-offer.mjs?v=20261231a1';
 import { buildGuideStart } from './panel-price-start.mjs?v=20261231a1';

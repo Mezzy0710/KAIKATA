@@ -2,6 +2,7 @@
 // cost. Pure. Print runs are not public, so a small supply is only ever concluded from how a card was sold, and when
 // the facts do not explain a price, that is what the answer says. No advice.
 import { lookupFor, guidePrices, playable } from './price-hit.mjs';
+import { roleFact } from './card-roles.mjs';
 import { panelMoney } from './panel-view.mjs?v=20261231a1';
 
 const TOP_RANK = 500, STRONG_RANK = 3000, KNOWN_RANK = 8000; // Commander: one of the most played, played a lot, played
@@ -145,16 +146,28 @@ function soldText(ways) {
   return { value: upper(placeOf(ways).replace(/^several /, '')), text: `${text} ${ways.every(way => way.only) ? 'Never in boosters.' : 'Other versions of this card were sold elsewhere.'}` };
 }
 
+// What the card does, only where such cards clearly cost more and this one is not cheap itself: on a cheap card the
+// line would read like advice to buy it. It is an average and part of the demand, never a reason of its own.
+function doesText(card, cheapest) {
+  const fact = cheapest >= CHEAP && Number.isFinite(cheapest) ? roleFact(card.does) : null;
+  return fact && {
+    value: upper(fact.text), text: `Cards that do this cost about ${fact.times} times as much as similar cards.`,
+    note: 'This is an average. Similar means the same rarity, age, mana cost and number of sets. Such cards are also played more, so it is part of the same demand, not an extra reason.'
+  };
+}
+
 /**
  * card: the answer of card-facts.mjs. played: playedIn() or null. sold: soldAbout() of all printings, or null while the
  * file is not there. ranks: { [metacardId]: Commander rank } of the cards in `ask`; null = Scryfall did not answer,
  * where one is missing, `ask` names them and there is no answer yet.
- * Returns { answer, sold: { value, text }, compare, ask }, or null without a price or without the file.
+ * Returns { answer, sold: { value, text }, does: { value, text, note } or null, compare, ask }, or null without a price or without the file.
  */
 export function whyPrice({ guide, metacardId, productId, finish, price, card, played, sold, ranks, year }) {
   if (!sold || !(price > 0)) return null;
   const own = Object.entries(sold[productId] || {}).filter(([, way]) => way).map(([key, way]) => ({ ...way, finish: key }));
-  const way = own.find(one => one.finish === finish) || null, about = { sold: soldText(own.some(inBoosters) && way ? [way] : own) };
+  const way = own.find(one => one.finish === finish) || null;
+  const cheapest = Math.min(...[false, true].map(foil => guidePrices(guide, { metacardId }, foil).trend).filter(one => one > 0));
+  const about = { sold: soldText(own.some(inBoosters) && way ? [way] : own), does: doesText(card, cheapest) };
   const needed = price >= CHEAP && card.rank && ranks !== null ? peersToRank(guide, sold, productId) : [];
   const ask = needed.every(id => ranks?.[id] !== undefined) ? [] : needed;
   if (ask.length) return { ...about, answer: '', compare: null, ask };
@@ -162,7 +175,6 @@ export function whyPrice({ guide, metacardId, productId, finish, price, card, pl
   const found = price >= CHEAP ? compare(way) : null, demand = demandOf(card, played);
   const mostPlayed = Boolean(found) && own.every(one => { const its = compare(one); return its?.ranked && its.more === 0; });
   const everywhere = playable(guide, metacardId).flatMap(row => Object.values(sold[row.idProduct] || {})).filter(Boolean);
-  const cheapest = Math.min(...[false, true].map(foil => guidePrices(guide, { metacardId }, foil).trend).filter(one => one > 0));
   const share = part => Math.max(1, Math.round(part / Math.max(price, found.typical) * 100));
   return {
     ...about, ask: [],

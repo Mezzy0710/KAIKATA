@@ -258,6 +258,7 @@ function whySection(facts, act) {
     fact('Commander', why.rank.value, why.rank.text),
     why.leads && el('p', 'pg-small', 'It can also lead a Commander deck. ', pageLink('', 'How many decks it leads, at EDHREC', why.leads)),
     playPart(why.play),
+    why.does && part(el('b', '', 'What it does'), lead(`${why.does.value}. ${why.does.text}`), small(why.does.note)),
     why.sold && part(fact('How it was sold', why.sold.value, why.sold.text)),
     why.compare && comparePart(why.compare),
     part(fact('Printed in', why.printed.value, why.printed.text), yearsChart(why.printed.years),

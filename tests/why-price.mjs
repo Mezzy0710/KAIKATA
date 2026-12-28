@@ -47,6 +47,13 @@ const why = (id, over = {}, ranks, more = {}) => whyPrice({
 });
 const allOf = (ids, rank) => Object.fromEntries(ids.map((id) => [1000 + id, rank]));
 
+// What the card does: also while the ranks are asked for, never on a card that is cheap in any printing.
+const does = (id, role) => why(id, { does: role }, null).does;
+assert.deepEqual([does(1, "tutorAny").value, does(1, "tutorAny").text], ["Finds any card in your deck", "Cards that do this cost about 2.8 times as much as similar cards."]);
+assert.match(does(1, "tutorAny").note, /average.*part of the same demand, not an extra reason/);
+assert.equal(why(1, { does: "tutorAny" }).does.value, "Finds any card in your deck");
+assert.deepEqual([does(1, ""), does(1, undefined), does(1, "unknown"), does(5, "tutorAny"), does(16, "tutorAny")], [null, null, null, null, null]);
+
 // A bundle: the ranks are asked for first.
 assert.deepEqual([why(1).answer, why(1).ask], ["", [1001, 1002, 1003, 1004, 1005, 1006].map(String)]);
 const bundle = why(1, {}, allOf([1, 2, 3, 4, 5, 6], 9000));
