@@ -97,16 +97,52 @@ function cardPage(url, { name, germans = true }) {
     await panel.getByRole('button', { name: /^Price Guide/ }).click();
     const guideView = panel.locator('#panelGuide'), pay = guideView.locator('[data-section=pay]');
     await guideView.locator('[data-section=watched]').getByRole('button', { name: /^Cavern of Souls/ }).click(); // also on the wants list
-    await pay.getByRole('button', { name: 'Find the lowest German copy' }).waitFor();
+    await pay.getByRole('button', { name: 'Find the lowest copy from Germany' }).waitFor();
     assert.equal(asked.length, 3, 'opening a card reads nothing on Cardmarket');
-    await pay.getByRole('button', { name: 'Find the lowest German copy' }).click();
+    await pay.getByRole('button', { name: 'Find the lowest copy from Germany' }).click();
     await pay.getByRole('button', { name: 'Read again' }).waitFor({ timeout: 20000 });
     assert.deepEqual(asked.slice(3).map(({ url }) => url.search), ['?sellerCountry=7']);
-    assert.match(await words(pay), /Lowest German copy €\d+\.\d\d .*delivered.*Read at/);
+    assert.match(await words(pay), /Lowest copy from Germany €\d+\.\d\d .*delivered.*Read at/);
     await pay.scrollIntoViewIfNeeded();
     await shots(panel, 'watch-check-4-price-guide');
     assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'the Price Guide fits 360 px');
-    console.log('✓ Price Guide: one page for the lowest German copy');
+    console.log('✓ Price Guide: one page for the lowest copy from Germany');
+    // One language: the press on it reads one page, "All" stays as it was, and going back and forth reads nothing more.
+    const hero = guideView.locator('.pg-hero'), language = guideView.locator('.pg-language'), usual = await words(hero);
+    await language.getByRole('button', { name: /^English/ }).click();
+    await language.getByRole('button', { name: 'Read again' }).waitFor({ timeout: 20000 });
+    assert.deepEqual(asked.slice(4).map(({ url }) => url.search), ['?language=1']);
+    assert.match(await words(hero), /€38\.00 Lowest English copy All languages: usually €45\.00, offers from €38\.00/);
+    assert.match(await words(language), /All from €38\.00 English from €38\.00 German not read.*Lowest English copy €38\.00 .*Spain.*delivered/);
+    await language.scrollIntoViewIfNeeded();
+    await shots(panel, 'language-1-english');
+    assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'one language fits 360 px');
+    await language.getByRole('button', { name: /^All/ }).click();
+    assert.equal(await words(hero), usual, 'the general view is back');
+    await shots(panel, 'language-2-all');
+    await language.getByRole('button', { name: /^English/ }).click();
+    assert.equal(asked.length, 5, 'read once, no second request');
+    await language.getByRole('button', { name: /^All/ }).click();
+    console.log('✓ Price Guide: one language on a press, all languages as before');
+    // A Watchlist row: the copies this watch accepts, whatever the price list says. English or German in one watch.
+    await panel.evaluate(value => chrome.storage.local.set(value), { kaikataWatchPagesV1: {}, kaikataWatchlistV1: { schemaVersion: 1, entries: [{ ...entries[0], targetCents: 1000, filters: { condition: 'EX', languages: ['English', 'German'] } }] } });
+    await panel.reload();
+    await panel.waitForSelector('#panelHeader[aria-busy=false]');
+    await panel.getByRole('button', { name: /^Watchlist/ }).click();
+    await row('Cavern of Souls').locator('> summary').click({ position: { x: 200, y: 45 } });
+    const copies = row('Cavern of Souls').locator('.w-copies');
+    assert.match(await words(copies), /Reads one page of offers on Cardmarket: .*English or German/);
+    await copies.getByRole('button', { name: 'Find the lowest copy you accept' }).click();
+    await copies.getByRole('button', { name: 'Read again' }).waitFor({ timeout: 20000 });
+    assert.deepEqual(asked.slice(5).map(({ url }) => url.search), ['?language=1,3&minCondition=3']);
+    assert.match(await words(copies), /Lowest copy you accept €38\.00/);
+    await copies.scrollIntoViewIfNeeded();
+    await shots(panel, 'language-3-watchlist');
+    await row('Cavern of Souls').getByRole('button', { name: 'Edit' }).click();
+    assert.equal(await view.getByLabel('Language', { exact: true }).inputValue(), 'English,German');
+    await shots(panel, 'language-4-form');
+    assert.equal(await panel.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true, 'the Watchlist fits 360 px');
+    console.log('✓ Watchlist: English or German together, one press for one card');
     assert.deepEqual(errors, []);
     console.log('✓ no page errors');
   } finally {

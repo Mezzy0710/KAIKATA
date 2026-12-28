@@ -7,19 +7,23 @@ import { downloadPriceGuide } from './price-guide-loader.mjs';
 import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20270101a1';
 import { announce, announceTyped, focusHeading } from './panel-a11y.mjs';
 import { pictureAddress } from './panel-card-picture.mjs?v=20270101a1';
-import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20270101a1';
-import { priceFacts } from './panel-price-facts.mjs?v=20270101b1';
+import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20270101c1';
+import { priceFacts } from './panel-price-facts.mjs?v=20270101c1';
 import { createCardFacts, hasCardFacts } from './card-facts.mjs';
 import { createGroupRanks } from './group-ranks.mjs';
 import { playable } from './price-hit.mjs';
-import { buildPriceView } from './panel-price-view.mjs?v=20270101d1';
+import { buildPriceView } from './panel-price-view.mjs?v=20270101e1';
 import { swapModel } from './panel-price-swap.mjs?v=20270101d2';
-import { createGermanCheck, germanModel } from './panel-german-offer.mjs?v=20270101a1';
-import { germanOffer } from './german-offer.mjs?v=20270101a1';
+import { germanModel } from './panel-german-offer.mjs?v=20270101c1';
+import { germanOffer, germanTarget } from './german-offer.mjs?v=20270101c1';
+import { createOfferCheck } from './panel-offer-check.mjs?v=20270101c1';
+import { targetFor } from './watch-check.mjs?v=20270101c1';
+import { languageOffer } from './language-offer.mjs?v=20270101c1';
+import { GUIDE_LANGUAGES, languageModel } from './panel-language-offer.mjs?v=20270101c1';
 import { restoreGuideView } from './panel-price-memory.mjs?v=20270101a1';
 import { createWantsMoves } from './panel-price-wants.mjs?v=20270101a1';
 import { buildGuideStart } from './panel-price-start.mjs?v=20270101a1';
-import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20270101a1';
+import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20270101c1';
 
 /**
  * openWatch(prefill, done): shows the watch form filled in; done() comes back here.
@@ -38,7 +42,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   const known = { card: null, asking: false, error: '' }; // what Scryfall says about the open card
   let sold = null, peers = { key: '', ranks: undefined }; // how its printings were sold, and the ranks of the cards it is compared with
   const wants = createWantsMoves({ prices, captures, address: wantsAddress, redraw: () => draw() });
-  const german = createGermanCheck({ host, redraw: () => draw() });
+  const offers = createOfferCheck({ host, redraw: () => draw() });
   let picture = { productId: '', node: null };
   const unfolded = new Set(); // sudden moves whose details are open
   let left = { history: null, key: '' }; // the start as it was when a card was opened, for Back
@@ -155,8 +159,11 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     if (action === 'facts') { learnCard(true); return; }
     if (action === 'section') { showSection(value); return; }
     if (action === 'swap') { trail.push({ ...card }); showCard({ metacardId: value.metacardId, name: value.name }); return; }
-    if (action === 'german') { german.check(asked()); return; }
-    if (action === 'german-stop') { german.cancel(); return; }
+    if (action === 'german') { const entry = asked(); offers.check((...known) => germanTarget(entry, ...known), 'Offers from Germany read'); return; }
+    if (action === 'offer-stop') { offers.cancel(); return; }
+    if (action === 'language-read') { readLanguage(); return; }
+    // The press on a language is the user's press for its page. What was read in the last 24 hours shows without a request.
+    if (action === 'language' && value !== card.language) { card.language = value; if (value && !inLanguage(value)) { readLanguage(); return; } }
     if (action === 'history') { prices.update({ force: true }); return; }
     if (action === 'more') allPrintings = !allPrintings;
     if (action === 'why') whyOpen = !whyOpen;
@@ -165,13 +172,19 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     draw();
   }
 
+  function readLanguage() {
+    const entry = asked(), { language } = card;
+    offers.check((...known) => targetFor(entry, null, ...known), `${language} offers read`);
+    draw();
+  }
+
   function watch() {
     const model = priceModelNow();
     const existing = model.watched && data.entries.find(entry => entry.id === model.watched);
     const productId = model.scope === 'any' ? '' : model.scope;
     const row = lookupFor(data.guide).productFor(model.camera.productId);
-    const low = Number(row?.[model.finish === 'foil' ? 'low-foil' : 'low']);
-    openWatch(existing ? { id: existing.id } : { metacardId: model.metacardId, name: model.name, productId, finish: model.finish, price: low >= 1 ? Math.floor(low).toFixed(2) : '' }, () => {
+    const low = card.language ? inLanguage(card.language)?.offer?.price : Number(row?.[model.finish === 'foil' ? 'low-foil' : 'low']);
+    openWatch(existing ? { id: existing.id } : { metacardId: model.metacardId, name: model.name, productId, finish: model.finish, price: low >= 1 ? Math.floor(low).toFixed(2) : '', ...(card.language ? { language: card.language } : {}) }, () => {
       show();
       visible = true;
       draw();
@@ -179,8 +192,9 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     });
   }
 
-  // The card, printing and finish on screen, as a watch without any wish for condition or language.
-  const asked = () => ({ cardName: data.guide?.names?.[card.metacardId] || card.name, printing: { productId: card.scope === 'any' ? '' : card.scope }, finish: shownFinish, filters: {} });
+  // The card, printing, finish and language on screen, as a watch without any wish for the condition.
+  const asked = (language = card.language) => ({ cardName: data.guide?.names?.[card.metacardId] || card.name, printing: { productId: card.scope === 'any' ? '' : card.scope }, finish: shownFinish, filters: language ? { language } : {} });
+  const inLanguage = language => languageOffer(asked(language), { readings: offers.readings(), records: shippingRecords() });
 
   function priceModelNow() {
     const model = priceViewModel({
@@ -188,10 +202,11 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
       history: data.history, status: prices.status(), entries: data.entries, setNames: setNames()
     });
     shownFinish = model.finish;
-    const lowest = germanOffer(asked(), { readings: german.readings(), records: shippingRecords() });
-    model.german = germanModel(asked(), lowest, german.run());
+    const lowest = germanOffer(asked(), { readings: offers.readings(), records: shippingRecords() });
+    model.german = germanModel(asked(), lowest, offers.run());
+    model.language = languageModel({ language: card.language, low: model.low, entryOf: asked, offers: Object.fromEntries(GUIDE_LANGUAGES.map(one => [one, inLanguage(one)])), run: offers.run() });
     model.facts = priceFacts({
-      guide: data.guide, model, german: lowest, shippingRecords: shippingRecords(), play: data.history?.play ?? null, sold, ranks: peers.ranks,
+      guide: data.guide, model, german: lowest, language: card.language, shippingRecords: shippingRecords(), play: data.history?.play ?? null, sold, ranks: peers.ranks,
       card: known.card, asking: known.asking, error: known.error, allowed: pictures.enabled
     });
     model.swap = swapModel(data.guide, card, { ranks: peers.ranks, rank: known.card?.rank });
@@ -204,15 +219,15 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     origin = from; trail = [];
     showCard(one);
   }
-  function showCard({ metacardId, name, scope = 'any', opened = scope, finish = 'nonfoil' }) {
+  function showCard({ metacardId, name, scope = 'any', opened = scope, finish = 'nonfoil', language = '' }) {
     const fallback = finish === 'foil' && !hasFoil(data.guide, metacardId, scope) ? 'nonfoil' : finish;
-    card = { metacardId: String(metacardId), name, scope, opened, finish: fallback };
+    card = { metacardId: String(metacardId), name, scope, opened, finish: fallback, language };
     screen = 'price'; allPrintings = false; whyOpen = false; data.history = null; historyKey = '';
     visible = true;
     show();
     Object.assign(known, { card: null, asking: false, error: '' });
     sold = null; peers = { key: '', ranks: undefined };
-    load(); draw(); learnCard(); german.load();
+    load(); draw(); learnCard(); offers.load();
     win()?.scrollTo(0, 0);
     focusHeading(title);
     prices.open({ view: true, guide: data.guide });
@@ -265,7 +280,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
       const missing = status.lastDay && line.tone === 'warn' ? line : null;
       const width = view.clientWidth - 32;
       const shown = pictureOf(model.camera.productId);
-      mountView(priceBox, { model, allPrintings, whyOpen, missing, width, picture: Boolean(shown) }, () => buildPriceView(model, { act, german: model.german, width, allPrintings, whyOpen, missing, picture: shown }));
+      mountView(priceBox, { model, allPrintings, whyOpen, missing, width, picture: Boolean(shown) }, () => buildPriceView(model, { act, german: model.german, language: model.language, width, allPrintings, whyOpen, missing, picture: shown }));
       watchButton.replaceChildren(icon(model.watched ? 'bell' : 'plus'), model.watched ? 'Change my price' : 'Watch this card');
       return;
     }

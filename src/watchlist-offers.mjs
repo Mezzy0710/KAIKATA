@@ -1,4 +1,4 @@
-import { validateWatchEntry } from "./watchlist.mjs";
+import { acceptedLanguages, validateWatchEntry } from "./watchlist.mjs";
 
 const DAY = 24 * 60 * 60 * 1000;
 const grades = ["M", "NM", "EX", "GD", "LP", "PL", "PO"];
@@ -61,7 +61,8 @@ function evaluate(rule, offer, capturedAt, now, { checkUnitTarget = true, checkQ
   if (printing.name) check("printing-name", text(offer.cardName), text(printing.name));
   check("foil", offer.foil === true || offer.foil === false ? offer.foil : null, rule.finish === "foil");
   if (filters.condition) check("condition", grade(offer.conditionCode || offer.condition), grade(filters.condition), (a, b) => a <= b);
-  if (filters.language) check("language", language(offer.language), language(filters.language));
+  const spoken = acceptedLanguages(filters);
+  if (spoken.length) check("language", language(offer.language), spoken.map(language), (one, list) => list.includes(one));
   if (filters.sellerCountry) check("country", country(offer.sellerCountry), country(filters.sellerCountry));
   if (filters.reputationMin !== undefined) {
     const score = offer.sellerReputation;

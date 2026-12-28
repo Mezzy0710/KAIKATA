@@ -1,25 +1,28 @@
 // Watchlist view of the side panel. Rules, storage, price hits and the download are the existing
 // watchlist, alert and price-guide modules; this file only shows them.
-import { createWatchlistStore } from './watchlist.mjs';
+import { acceptedLanguages, createWatchlistStore } from './watchlist.mjs';
 import { alertText } from './watchlist-alerts.mjs';
 import { hasCardNames } from './price-guide.mjs';
 import { createGuideStore } from './guide-store.mjs';
 import { describePriceGuide, downloadPriceGuide } from './price-guide-loader.mjs';
 import { createdAtMs } from './price-files.mjs';
 import { GUIDE_MAX_AGE_MS } from './price-hit.mjs';
-import { checkedHit, DEFAULT_HOME, nextPage } from './watch-check.mjs?v=20270101a1';
+import { checkedHit, DEFAULT_HOME, nextPage } from './watch-check.mjs?v=20270101c1';
 import { checkBoxModel, checkBoxNodes, costsModel, createWatchCheck } from './panel-watch-check.mjs?v=20270101a1';
+import { languageOffer } from './language-offer.mjs?v=20270101c1';
+import { copyModel } from './panel-language-offer.mjs?v=20270101c1';
+import { createOfferCheck } from './panel-offer-check.mjs?v=20270101c1';
 import { dataAge } from './panel-home.mjs?v=20270101a1';
 import { button, count, el, icon, mountView, panelMoney, conditionText } from './panel-view.mjs?v=20270101a1';
 import { needBox } from './panel-box.mjs?v=20270101a1';
 import { announce } from './panel-a11y.mjs';
 import { initShockEmails } from './panel-shock-emails.mjs';
-import { productPageAddress } from './seller-page-address.mjs?v=20270101a1';
-import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20270101a1';
-import { WATCH_FORM_DEFAULTS, createWatchForm, formFromWatch, formState, setName, watchEdits, watchFromForm } from './panel-watch-form.mjs?v=20270101a1';
-import { MARK_AT, emptyNodes, groupNode, sourceNode } from './panel-watch-view.mjs?v=20270101a1';
+import { productPageAddress } from './seller-page-address.mjs?v=20270101c1';
+import { lookupFor, searchCards, guidePrices, printingIds, watchChart } from './panel-price-model.mjs?v=20270101c1';
+import { WATCH_FORM_DEFAULTS, createWatchForm, formFromWatch, formState, setName, watchEdits, watchFromForm } from './panel-watch-form.mjs?v=20270101c1';
+import { MARK_AT, emptyNodes, groupNode, sourceNode } from './panel-watch-view.mjs?v=20270101c1';
 
-export * from './panel-watch-form.mjs?v=20270101a1';
+export * from './panel-watch-form.mjs?v=20270101c1';
 export { searchCards, guidePrices };
 
 // Why the lowest offer and the trend can be far apart, as far as the daily guide lets us say.
@@ -55,7 +58,7 @@ export function priceHistoryLine({ state, share, firstDay, lastDay, missing, pro
     : { text: `Price history from ${shortDay(firstDay)} to ${shortDay(lastDay)}`, short: `From ${shortDay(firstDay)} to ${shortDay(lastDay)}`, icon: 'check', tone: 'good', action: '', daily };
 }
 
-export function watchlistModel({ guide = null, entries = [], alerts = null, loading = false, error = '', deleting = '', formOpen = false, editing = '', history = null, readings = [], records = null, home = DEFAULT_HOME, run = null, now = Date.now() } = {}) {
+export function watchlistModel({ guide = null, entries = [], alerts = null, loading = false, error = '', deleting = '', formOpen = false, editing = '', history = null, readings = [], records = null, home = DEFAULT_HOME, run = null, reading = null, now = Date.now() } = {}) {
   const info = describePriceGuide(guide, now);
   const order = { hit: 0, dear: 1, watching: 2, paused: 3 };
   const hits = [];
@@ -81,19 +84,23 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
     const set = !any && (printed || entry.printing.expansion);
     const left = entry.printing.excluded?.length || 0;
     const limit = delivered ? `${panelMoney(target)} for ${entry.quantity} with shipping` : panelMoney(target);
-    const { condition } = entry.filters;
+    const { condition } = entry.filters, languages = acceptedLanguages(entry.filters).join(' or ') || 'any language';
+    const accepted = [condition && condition !== 'PO' ? conditionText(condition) : 'any condition', languages];
+    // What a copy like this one costs, whatever the price list says. The check of a price hit shows more: then not twice.
+    const copies = records && !costs ? copyModel(entry, languageOffer(entry, { readings, records, now }), run?.active ? { active: true } : reading,
+      { what: 'copy you accept', reading: 'Reading the offers', intro: `Reads one page of offers on Cardmarket: ${accepted.join(', ')}.`, limitCents: delivered ? 0 : entry.targetCents }) : null;
     return {
       id: entry.id, name: entry.cardName, state, productId, set: printed || entry.printing.expansion || '',
       condition: entry.filters.condition || '',
-      sub: [condition && condition !== 'PO' ? conditionText(condition) : 'any condition', entry.filters.language || 'any language',
+      sub: [...accepted,
         any ? (left ? `any printing but ${left}` : 'any printing') : set || 'one printing', entry.finish === 'foil' ? 'foil' : 'not foil'].join(', '),
       low: panelMoney(low), trend: panelMoney(trend), apart: trendNote(low, trend), shown: panelMoney(price), seen: Boolean(hit?.seen),
       tone: hit ? 'good' : '',
-      status, costs,
+      status, costs, copies,
       limit: `your price ${limit}`,
       bar: delivered || price === null ? null : Math.min(100, Math.round(price / target * MARK_AT)),
       hit: latest ? alertText(latest) : '', any, left, deleting: deleting === entry.id,
-      url: productPageAddress({ productId, language: entry.filters.language, condition: entry.filters.condition, foil: entry.finish === 'foil' }),
+      url: productPageAddress({ productId, languages: acceptedLanguages(entry.filters), condition: entry.filters.condition, foil: entry.finish === 'foil' }),
       cheapestIn: any && productId ? printed || 'a set not named here' : '',
       chart: watchChart(guide, entry, history)
     };
@@ -121,8 +128,9 @@ export function watchlistModel({ guide = null, entries = [], alerts = null, load
 export function initPanelWatchlist({ host, view, toast, pictures, captures = () => null, refresh = async () => {}, prices = null, openPrices = () => false, onHistory = () => {}, records = () => null, ...running }) {
   const store = createWatchlistStore({ storage: host.storage });
   const data = { guide: null, entries: [], alerts: null, loading: false, error: '', deleting: '', formOpen: false, editing: '', history: null, readings: [], home: DEFAULT_HOME };
-  const shown = () => watchlistModel({ ...data, records: records(), run: check.run() });
+  const shown = () => watchlistModel({ ...data, records: records(), run: check.run(), reading: offers.run() });
   const check = createWatchCheck({ host, records, refresh, redraw: () => draw(), read: () => ({ ...shown(), home: data.home, guide: data.guide }), ...running });
+  const offers = createOfferCheck({ host, redraw: () => draw(), done: refresh }); // one card's page, for its row
   let done = null, historyKey = '', given = null; // the card a page or screen filled in
   let form = { ...WATCH_FORM_DEFAULTS };
 
@@ -143,6 +151,12 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
   view.append(root);
 
   async function act(action, id) {
+    if (action === 'read-copies') {
+      const entry = data.entries.find(item => item.id === id);
+      if (!check.run()?.active) await offers.check((...known) => nextPage(entry, { guide: data.guide }, ...known), 'Offers read');
+      return;
+    }
+    if (action === 'stop-copies') { await offers.cancel(); return; }
     if (check.handles(action)) { await check.act(action, id); return; }
     const asked = data.deleting;
     data.error = '';
@@ -259,9 +273,9 @@ export function initPanelWatchlist({ host, view, toast, pictures, captures = () 
       done = onDone;
       data.deleting = '';
       if (prefill.id) { act('edit', prefill.id); return; }
-      const { metacardId, name, productId, finish, price, expansion, source } = prefill;
+      const { metacardId, name, productId, finish, price, language = WATCH_FORM_DEFAULTS.language, expansion, source } = prefill;
       given = prefill;
-      form = { ...WATCH_FORM_DEFAULTS, query: name, metacardId, name, printing: productId ? 'one' : 'any', productId, finish, price,
+      form = { ...WATCH_FORM_DEFAULTS, query: name, metacardId, name, printing: productId ? 'one' : 'any', productId, finish, price, language,
         ...(expansion ? { expansion } : {}), ...(source ? { source } : {}) };
       data.formOpen = true; data.editing = '';
       buildForm();

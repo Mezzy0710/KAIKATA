@@ -1,7 +1,7 @@
 // "Check in Germany" on the Watchlist: the one press that reads the pages of the cards whose price was hit, and
 // what each copy costs delivered. Pure models + DOM + run control. What the pages prove, and which page comes
 // next: watch-check.mjs. The requests: extension/cartforge-card-sync.js.
-import { HOME_COUNTRIES, HOME_KEY, WATCH_PAGES_KEY, countryPage, nextPage } from './watch-check.mjs?v=20270101a1';
+import { HOME_COUNTRIES, HOME_KEY, WATCH_PAGES_KEY, countryPage, nextPage } from './watch-check.mjs?v=20270101c1';
 import { freshReadings } from './card-offers.mjs?v=20270101a1';
 import { CARD_PAGES_PROGRESS_MESSAGE, sellerStockChannelError } from './host.mjs?v=20270101a1';
 import { isCardmarketUrl } from './page-type.mjs?v=20270101a1';

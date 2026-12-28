@@ -1,10 +1,11 @@
 // The price of a card and the small price line: DOM only, the model comes from panel-price-model.mjs.
 import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20270101a1';
 import { isSectionOpen, setSectionOpen } from './panel-price-memory.mjs?v=20270101a1';
-import { germanNodes } from './panel-german-offer.mjs?v=20270101a1';
+import { languageNodes } from './panel-language-offer.mjs?v=20270101c1';
+import { germanNodes } from './panel-german-offer.mjs?v=20270101c1';
 import { swapNodes } from './panel-price-swap.mjs?v=20270101d2';
 import { PLAY_CREDIT } from './price-play.mjs';
-import { shortDay } from './panel-price-model.mjs?v=20270101a1';
+import { shortDay } from './panel-price-model.mjs?v=20270101c1';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HEIGHT = 140, RIGHT = 44, TOP = 12, BOTTOM = 22;
@@ -287,7 +288,7 @@ function nextSection(facts) {
   return section('next', 'rose', 'calendar', 'What is coming up?', body(...(facts.next ? facts.next.map(event) : [lead(waiting)])));
 }
 
-function printingSection(model, { act, allPrintings }) {
+function printingSection(model, { act, allPrintings, language }) {
   if (model.printings.length < 2) return null;
   const rest = model.printings.length - FIRST_PRINTINGS;
   const rows = (allPrintings ? model.printings : model.printings.slice(0, FIRST_PRINTINGS)).map(row => {
@@ -297,32 +298,37 @@ function printingSection(model, { act, allPrintings }) {
   });
   const more = rest > 0 && button('pg-pr pg-more', allPrintings ? 'Show fewer' : `${rest} more`, () => act('more'), 'more-printings');
   if (more) more.setAttribute('aria-expanded', String(allPrintings));
-  return section('printings', 'slate', 'layers', 'Which printing?', ...rows, more);
+  return section('printings', 'slate', 'layers', 'Which printing?', language?.language && body(small('Usual prices, for all languages.')), ...rows, more);
 }
 
-function hero(model, facts, { act, picture }) {
+function hero(model, facts, { act, picture, language }) {
+  const one = language?.language; // then the big figure is the lowest offer in it, and the usual price says that it is not
   const tip = button('pg-tip', 'usual price', () => {});
   tip.append(icon('info'));
   tip.dataset.tip = 'The usual price is Cardmarket’s own “trend”: what copies really sell for, not what sellers ask. It mixes all conditions and languages.';
   const finish = (value, label) => {
     const node = button('', '', () => act('foil', value), `finish-${value}`);
-    node.append(label, el('b', '', facts.finishes[value]));
+    node.append(label, !one && el('b', '', facts.finishes[value]));
     node.setAttribute('aria-pressed', String(model.finish === value));
     return node;
   };
   return el('div', `pg-hero${picture ? '' : ' no-pic'}`, picture, el('div', '',
     select(model.options, model.scope, value => act('scope', value), { key: 'printing', label: 'Printing' }),
-    el('div', 'pg-big', model.price),
-    el('div', 'pg-under', tip, el('span', '', model.offers)),
+    el('div', 'pg-big', one ? language.big : model.price),
+    one && el('div', 'pg-under', language.caption),
+    one ? el('div', 'pg-under', `All languages: usually ${model.price}, ${model.offers}`) : el('div', 'pg-under', tip, el('span', '', model.offers)),
     model.foil && el('div', 'pg-finish', finish('nonfoil', 'Non-foil'), finish('foil', 'Foil'))));
 }
 
 // german: the model of the lowest German copy (panel-german-offer.mjs).
+// language: the model of the switch for one language (panel-language-offer.mjs).
 // missing: the history line of the Watchlist when days could not be loaded, or null.
 // whyOpen: all details of the sudden move are shown. picture: the node with the card picture, or null.
 export function buildPriceView(model, options) {
-  const { act } = options, facts = model.facts;
+  const { act, language } = options, facts = model.facts;
   return [hero(model, facts, options),
+    language && languageNodes(language, act),
+    language?.language && el('p', 'pg-note', 'From here on, usual and past prices are for all languages together. Cardmarket does not publish them per language.'),
     model.note && el('p', 'pg-note', model.note),
     tileRow(facts.tiles, act),
     priceSection(model, facts, options), paySection(facts, options), swapSection(model.swap, act), whySection(facts, act), nextSection(facts), printingSection(model, options)];

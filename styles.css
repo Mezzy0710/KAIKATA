@@ -1173,6 +1173,10 @@ body.surface-panel .pg-finish button + button{border-left:1px solid var(--field)
 body.surface-panel .pg-finish b{display:block;font-size:var(--text-sm);font-weight:600;color:var(--foreground)}
 body.surface-panel .pg-finish [aria-pressed=true]{background:var(--muted);box-shadow:inset 0 0 0 1.5px var(--foreground);border-radius:calc(var(--radius) - 1px)}
 body.surface-panel .pg-finish button:focus-visible{outline-offset:-3px}
+body.surface-panel .pg-finish.pg-three{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0}
+body.surface-panel .pg-language{display:grid;gap:6px;padding:0 16px 12px;font-size:var(--text-sm)}
+body.surface-panel .pg-language > b{font-weight:600}
+body.surface-panel .pg-language .pg-german{margin-top:4px;padding:10px 0 0;border-top:1px solid var(--border);border-bottom:0}
 /* The four answers and the sections they lead to. */
 body.surface-panel .pg-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 12px 12px}
 body.surface-panel .pg-tile{display:grid;grid-template-columns:28px minmax(0,1fr);gap:9px;align-items:center;min-height:58px;padding:9px 10px;border:1px solid color-mix(in srgb,var(--c) 30%,var(--card));border-radius:12px;background:color-mix(in srgb,var(--c) var(--mix),var(--card));color:var(--foreground);text-align:left}
@@ -1434,6 +1438,8 @@ body.surface-panel .w-low.good{color:color-mix(in srgb,var(--success) 85%,var(--
 body.surface-panel .w-under{grid-column:2 / -1;display:grid;gap:5px;padding-top:2px}
 body.surface-panel .w-body{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:10px 12px 12px;border-top:1px solid var(--border);font-size:var(--text-sm)}
 body.surface-panel .w-body p{margin:0}
+body.surface-panel .w-accept{grid-template-columns:minmax(0,3fr) minmax(0,4fr)}
+body.surface-panel .w-copies{padding:10px 0;border-top:1px solid var(--border)}
 body.surface-panel .w-q{display:block;margin:0;font-size:var(--text-sm);font-weight:600}
 body.surface-panel .p-watch .p-grid2 strong{display:block;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
 body.surface-panel .x-why{border:0;background:none}

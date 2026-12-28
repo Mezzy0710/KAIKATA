@@ -27,12 +27,13 @@ export function sellerPageAddresses(row, ...known) {
   }), address({})];
 }
 
-// A printing's product page, showing offers of the watched language, lowest condition and finish.
+// languages: names, [] for any.
+// A printing's product page, showing offers of the watched languages, lowest condition and finish.
 // Cardmarket's product page filters were not tried on the live site yet.
-export function productPageAddress({ productId, language, condition, foil }, ...known) {
-  const rank = condition ? conditionRank(condition) : -1;
+export function productPageAddress({ productId, languages = [], condition, foil }, ...known) {
+  const rank = condition ? conditionRank(condition) : -1, ids = languages.map(languageId);
   const filters = Object.entries({
-    idProduct: numeric(productId), language: languageId(language) ?? '',
+    idProduct: numeric(productId), language: ids.every(Boolean) ? ids.join(',') : '',
     minCondition: rank < 0 ? '' : 7 - rank, isFoil: yesNo(foil)
   }).filter(([, value]) => value !== '');
   return numeric(productId) ? cardmarketUrl(`Products?${filters.map(([key, value]) => `${key}=${value}`).join('&')}`, ...known) : '';

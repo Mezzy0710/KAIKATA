@@ -4,7 +4,8 @@ import { alertBox, button, el, icon, pageLink } from './panel-view.mjs?v=2027010
 import { boxFold, boxRow, box, sign } from './panel-box.mjs?v=20270101a1';
 import { conditionPill } from './panel-icons.mjs?v=20270101a1';
 import { cameraButton } from './panel-card-picture.mjs?v=20270101a1';
-import { chartNode, move } from './panel-price-view.mjs?v=20270101d1';
+import { chartNode, move } from './panel-price-view.mjs?v=20270101e1';
+import { copyNodes } from './panel-language-offer.mjs?v=20270101c1';
 import { costNodes } from './panel-watch-check.mjs?v=20270101a1';
 
 // Where your price stands on a row's bar, in percent: above it there is room for a dearer card.
@@ -41,9 +42,12 @@ function watchNode(watch, act, width) {
     watch.costs && costNodes(watch.costs),
     watch.chart && el('div', '', el('div', 'x-hd', el('h3', 'w-q', 'Usual price, last 90 days'), watch.chart.change && move(watch.chart.change.tone ? watch.chart.change : { ...watch.chart.change, text: 'no change' }, 'w-by')), chartNode(watch.chart, width, `watch-chart-${watch.id}`)),
     watch.chart?.lead && el('p', 'x-small', 'This printing is new in the price history. The line shows the cheapest of the others.'),
-    el('div', 'p-grid2', price('Cheapest copy now', watch.low), price('Usual price', watch.trend)), why,
+    el('div', 'p-grid2', price('Cheapest copy now', watch.low), price('Usual price', watch.trend)),
+    el('p', 'x-small', 'All languages and conditions together.'), why,
     el('p', '', `You accept: ${watch.sub}`),
-    watch.url && el('p', '', pageLink('w-link', 'See the offers on Cardmarket ↗', watch.url, `for ${watch.name}`)),
+    watch.copies && el('div', 'pg-german w-copies', el('h3', 'w-q', 'The copies you accept'),
+      ...copyNodes(watch.copies, { press: () => act('read-copies', watch.id), stop: () => act('stop-copies'), key: `copies-${watch.id}`, said: 'Offers read' })),
+    watch.url && !watch.copies?.url && el('p', '', pageLink('w-link', 'See the offers on Cardmarket ↗', watch.url, `for ${watch.name}`)),
     el('div', 'p-row', ...actions)));
   node.dataset.key = `watch-${watch.id}`;
   node.dataset.panelWatch = watch.id;

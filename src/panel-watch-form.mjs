@@ -1,16 +1,21 @@
 // The watch form: which card, which printing, which copies, and the price. What is stored comes from the pure
 // functions on top; the rules of a watch themselves are in watchlist.mjs.
 import { hasCardNames } from './price-guide.mjs';
+import { acceptedLanguages, languageFilter } from './watchlist.mjs';
 import { alertBox, button, el, icon, panelMoney, select } from './panel-view.mjs?v=20270101a1';
 import { announce, announceTyped } from './panel-a11y.mjs';
 import { sign } from './panel-box.mjs?v=20270101a1';
 import { editionName, isPlayableVersion } from './edition-names.mjs';
 import { cameraButton } from './panel-card-picture.mjs?v=20270101a1';
-import { lookupFor, searchCards, guidePrices } from './panel-price-model.mjs?v=20270101a1';
+import { lookupFor, searchCards, guidePrices } from './panel-price-model.mjs?v=20270101c1';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.
 const CONDITIONS = [['M', 'MT, Mint'], ...['NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, `${code} or better`]), ['PO', 'Any condition']];
 const LANGUAGES = ['English', 'French', 'German', 'Spanish', 'Italian', 'Simplified Chinese', 'Japanese', 'Portuguese', 'Russian', 'Korean', 'Traditional Chinese'];
+// The form holds the languages as one text, '' for any: several are joined, "English,German".
+const spokenIn = text => (text ? text.split(',') : []);
+const languageName = text => spokenIn(text).join(' or ') || 'Any language';
+const LANGUAGE_CHOICES = ['', 'English,German', ...LANGUAGES];
 export const WATCH_FORM_DEFAULTS = Object.freeze({
   query: '', metacardId: '', name: '', printing: 'any', productId: '', condition: 'EX', language: 'English', finish: 'nonfoil', price: ''
 });
@@ -88,7 +93,7 @@ export function watchFromForm(form) {
     printing: form.printing === 'one' ? { productId: form.productId, ...(form.expansion ? { expansion: form.expansion } : {}) }
       : anyPrinting(form.metacardId, form.name, form.excluded),
     finish: form.finish, quantity: 1, targetCents, targetBasis: 'unit',
-    filters: { condition: form.condition, ...(form.language ? { language: form.language } : {}) }, source: form.source || 'product'
+    filters: { condition: form.condition, ...languageFilter(spokenIn(form.language)) }, source: form.source || 'product'
   };
 }
 
@@ -99,7 +104,7 @@ export function formFromWatch(entry, guide = null) {
   return {
     query: entry.cardName, metacardId: card ? String(card) : '', name: entry.cardName, printing: productId ? 'one' : 'any', productId,
     ...(entry.printing.excluded ? { excluded: entry.printing.excluded } : {}),
-    condition: entry.filters.condition || '', language: entry.filters.language || '', finish: entry.finish, price: (entry.targetCents / 100).toFixed(2)
+    condition: entry.filters.condition || '', language: acceptedLanguages(entry.filters).join(','), finish: entry.finish, price: (entry.targetCents / 100).toFixed(2)
   };
 }
 
@@ -109,12 +114,12 @@ export function watchEdits(entry, form) {
   const targetCents = parseCents(form.price);
   if (!targetCents) throw new Error('Enter a price above €0, for example 28.00.');
   if (form.printing === 'one' ? !form.productId : !form.metacardId) throw new Error('Choose a printing.');
-  const { condition, language, ...others } = entry.filters;
+  const { condition, language, languages, ...others } = entry.filters;
   return {
     printing: form.printing === 'any' ? anyPrinting(form.metacardId, entry.cardName, form.excluded)
       : form.productId === entry.printing.productId ? entry.printing : { productId: form.productId },
     finish: form.finish, targetCents,
-    filters: { ...others, ...(form.condition ? { condition: form.condition } : {}), ...(form.language ? { language: form.language } : {}) }
+    filters: { ...others, ...(form.condition ? { condition: form.condition } : {}), ...languageFilter(spokenIn(form.language)) }
   };
 }
 
@@ -280,10 +285,9 @@ export function createWatchForm({ form, entry = null, given = null, read, captur
     price.placeholder = `Your price in €${shown?.low ? `, for example ${Math.max(0.02, shown.low * 0.9).toFixed(shown.low < 20 ? 2 : 0)}` : ''}`;
     refreshPrice(); changed();
   }
-  const conditions = entry && !entry.filters.condition ? [['', 'Any condition'], ...CONDITIONS] : CONDITIONS, languages = [['', 'Any language'], ...LANGUAGES.map(one => [one, one])];
-  if (form.language && !LANGUAGES.includes(form.language)) languages.push([form.language, form.language]);
+  const conditions = entry && !entry.filters.condition ? [['', 'Any condition'], ...CONDITIONS] : CONDITIONS, languages = [...new Set([...LANGUAGE_CHOICES, form.language])].map(one => [one, languageName(one)]);
   const rest = el('div', 'w-rest', part('', 'Which printing?', kind.node, say, counted.node, printing),
-    part('', 'Which copies do you accept?', el('div', 'p-grid2', select(conditions, form.condition, value => { form.condition = value; }, { label: 'Worst condition you accept', key: 'panelWatchCondition' }),
+    part('', 'Which copies do you accept?', el('div', 'p-grid2 w-accept', select(conditions, form.condition, value => { form.condition = value; }, { label: 'Worst condition you accept', key: 'panelWatchCondition' }),
       select(languages, form.language, value => { form.language = value; }, { label: 'Language', key: 'panelWatchLanguage' })), foil.node));
   const priced = part(price.id, delivered ? `Tell me when ${delivered} copies cost this or less with shipping` : 'Tell me when it costs this or less', prices, price, hint);
   const node = el('form', 'x-box w-form', picked, search, rest, priced, problem);
