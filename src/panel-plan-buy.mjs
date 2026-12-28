@@ -13,7 +13,6 @@ import { alertBox, button, cardmarketUrl, count, el, icon, pageLink, panelMoney 
 
 const CAVEAT = 'Before shipping. Usual price for all conditions and languages.';
 const OLDER_CHEAPER = 'Older versions usually got a little cheaper when a new one came out (13 % in the one set measured).';
-const RELEASE_DAY = 'In all three sets measured on Cardmarket, cards of €5 or more were about 43 % cheaper on release day than a week before.';
 const UNCHECKED = new Set(['list-unclear', 'version-unknown', 'finish-unknown']);
 
 const dateText = (value, options) => new Date(value).toLocaleDateString('en-GB', { timeZone: 'UTC', ...options });
@@ -39,7 +38,7 @@ function cheaperNote(card) {
 }
 
 function newNote(card) {
-  const { state: kind, printings } = card.upcoming;
+  const { state: kind, printings, releaseDay } = card.upcoming;
   if (kind !== 'coming' && kind !== 'not-released') return null;
   const [first, ...more] = printings;
   const coming = kind === 'coming';
@@ -47,7 +46,7 @@ function newNote(card) {
     kind: 'new', demand: card.demandIndex, offers: [...(card.offers || [])], card: card.cardName,
     line: coming ? `New version on ${longDate(first.releasedAt)}${first.setName ? ` (${first.setName})` : ''}${first.allowed ? '' : ', not on your list'}.`
       : `This card comes out on ${longDate(first.releasedAt)}.`,
-    why: [...more.map(one => `Also on ${longDate(one.releasedAt)}${one.setName ? ` (${one.setName})` : ''}.`), coming ? OLDER_CHEAPER : RELEASE_DAY],
+    why: [...more.map(one => `Also on ${longDate(one.releasedAt)}${one.setName ? ` (${one.setName})` : ''}.`), coming ? OLDER_CHEAPER : releaseDay].filter(Boolean),
     versions: []
   };
 }

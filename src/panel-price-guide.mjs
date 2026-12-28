@@ -8,7 +8,7 @@ import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=
 import { announce, announceTyped, focusHeading } from './panel-a11y.mjs';
 import { pictureAddress } from './panel-card-picture.mjs?v=20270101a1';
 import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20270101a1';
-import { priceFacts } from './panel-price-facts.mjs?v=20270101a1';
+import { priceFacts } from './panel-price-facts.mjs?v=20270101b1';
 import { createCardFacts, hasCardFacts } from './card-facts.mjs';
 import { createGroupRanks } from './group-ranks.mjs';
 import { playable } from './price-hit.mjs';

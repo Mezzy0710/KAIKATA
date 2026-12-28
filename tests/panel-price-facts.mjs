@@ -1,7 +1,7 @@
 // The facts under a card's price: cost delivered, 90 days, foil, new versions, printings, tournaments, tiles.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { costFact, finishFact, newsFact, playFact, priceFacts, printedFact, rangeFact, rotationFact, tilesFor } from '../src/panel-price-facts.mjs?v=20270101a1';
+import { costFact, finishFact, newsFact, playFact, priceFacts, printedFact, rangeFact, rotationFact, tilesFor } from '../src/panel-price-facts.mjs?v=20270101b1';
 import { buildShippingIndex } from '../src/parser.mjs?v=20270101a1';
 import { rotationOf } from '../src/price-play.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
@@ -37,7 +37,12 @@ const answer = (upcoming = [], over = {}) => ({ savedAt: now, found: true, oracl
 const news = (card, over = {}) => newsFact({ name: 'Invented Cavern', price: 5, card, now, ...over });
 assert.deepEqual(news(answer([printing(), printing({ language: 'de' })])), { day: '2027-02-05', title: 'A new version comes out', text: 'Invented Set. Older versions got about 13 % cheaper in the one set measured.' });
 assert.equal(news(answer([printing()]), { price: 1 }).text, 'Invented Set.', 'not measured below 2 €');
-assert.equal(news(answer([printing({ firstPrinting: true })], { sets: [] })).title, 'This card comes out');
+const unreleased = over => news(answer([printing({ firstPrinting: true })], { sets: [] }), over);
+assert.equal(unreleased().title, 'This card comes out');
+assert.match(unreleased().text, /new cards of €5 or more together were 42 to 62 % cheaper on release day/);
+assert.equal(unreleased({ price: 4.99 }).text, 'Invented Set.', 'not measured below 5 €');
+assert.equal(unreleased({ foil: true }).text, 'Invented Set.', 'foils were not measured');
+assert.doesNotMatch(news(answer([printing()])).text, /release day/, 'a new version of an older card was not measured');
 assert.equal(news(answer([printing({ idProduct: 7 }), printing({ setName: 'Other Set', releasedAt: '2027-03-05' })]), { productId: '7' }).title, 'This version comes out');
 assert.match(news(answer([printing(), printing({ setName: 'Other Set', releasedAt: '2027-03-05' })])).text, /Also on 5 March 2027 \(Other Set\)\./);
 assert.deepEqual(news(answer()), { day: '', title: 'No new version announced', text: 'Checked 25 Dec at Scryfall. That never means none will come.' });

@@ -99,3 +99,9 @@ export function createUpcomingLookup(upcoming, { now = Date.now() } = {}) {
     printingsOf: (cardName) => byCard.get(cardNameKey(cardName)) || []
   };
 }
+
+// Measured for first printings, non-foil, that cost €5 or more a week before release (24 Dec 2026: three sets,
+// each set's cards added up, −42 %, −43 % and −62 %). A new version of an older card was not measured.
+const MIN_PRICE_FOR_RELEASE = 5;
+export const releaseDayFact = (price, foil) => (price >= MIN_PRICE_FOR_RELEASE && !foil
+  ? 'In all three sets measured on Cardmarket, new cards of €5 or more together were 42 to 62 % cheaper on release day than a week before.' : '');
