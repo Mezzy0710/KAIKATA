@@ -1,14 +1,14 @@
 // The seller rows of the Plan screen: what each seller sends now or in the plan, what it costs and,
 // opened, every offer that was read there with the reason why it is not used. Pure model + DOM.
-import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20261231a1';
-import { captureAge } from './page-captures.mjs?v=20261231a1';
-import { normalizeSellerName } from './candidates.mjs?v=20261231a1';
-import { sellerView } from './panel-step-cart.mjs?v=20261231a1';
-import { buyNote } from './panel-plan-buy.mjs?v=20261231a1';
-import { cameraButton } from './panel-card-picture.mjs?v=20261231a1';
-import { conditionCode, conditionPill } from './panel-icons.mjs?v=20261231a1';
-import { offerId, signedMoney } from './panel-plan-choices.mjs?v=20261231a1';
-import { heading3, button, count, el, icon, panelMoney, rowMark, sellerRow } from './panel-view.mjs?v=20261231a1';
+import { groupSelectedOffersBySeller } from './optimizer-search.mjs?v=20270101a1';
+import { captureAge } from './page-captures.mjs?v=20270101a1';
+import { normalizeSellerName } from './candidates.mjs?v=20270101a1';
+import { sellerView } from './panel-step-cart.mjs?v=20270101a1';
+import { buyNote } from './panel-plan-buy.mjs?v=20270101a1';
+import { cameraButton } from './panel-card-picture.mjs?v=20270101a1';
+import { conditionCode, conditionPill } from './panel-icons.mjs?v=20270101a1';
+import { offerId, signedMoney } from './panel-plan-choices.mjs?v=20270101a1';
+import { heading3, button, count, el, icon, panelMoney, rowMark, sellerRow } from './panel-view.mjs?v=20270101a1';
 
 const nameKey = normalizeSellerName;
 const EPSILON = 0.005;

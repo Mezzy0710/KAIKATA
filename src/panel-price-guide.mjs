@@ -4,26 +4,29 @@ import { createWatchlistStore } from './watchlist.mjs';
 import { hasCardNames } from './price-guide.mjs';
 import { createGuideStore } from './guide-store.mjs';
 import { downloadPriceGuide } from './price-guide-loader.mjs';
-import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20261231a1';
+import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20270101a1';
 import { announce, announceTyped, focusHeading } from './panel-a11y.mjs';
-import { pictureAddress } from './panel-card-picture.mjs?v=20261231a1';
-import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20261231a1';
-import { priceFacts } from './panel-price-facts.mjs?v=20261231a1';
+import { pictureAddress } from './panel-card-picture.mjs?v=20270101a1';
+import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20270101a1';
+import { priceFacts } from './panel-price-facts.mjs?v=20270101a1';
 import { createCardFacts, hasCardFacts } from './card-facts.mjs';
 import { createGroupRanks } from './group-ranks.mjs';
 import { playable } from './price-hit.mjs';
-import { buildPriceView } from './panel-price-view.mjs?v=20261231a1';
-import { createGermanCheck, germanModel } from './panel-german-offer.mjs?v=20261231a1';
-import { germanOffer } from './german-offer.mjs?v=20261231a1';
-import { buildGuideStart } from './panel-price-start.mjs?v=20261231a1';
-import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20261231a1';
+import { buildPriceView } from './panel-price-view.mjs?v=20270101a1';
+import { createGermanCheck, germanModel } from './panel-german-offer.mjs?v=20270101a1';
+import { germanOffer } from './german-offer.mjs?v=20270101a1';
+import { restoreGuideView } from './panel-price-memory.mjs?v=20270101a1';
+import { createWantsMoves } from './panel-price-wants.mjs?v=20270101a1';
+import { buildGuideStart } from './panel-price-start.mjs?v=20270101a1';
+import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20270101a1';
 
 /**
  * openWatch(prefill, done): shows the watch form filled in; done() comes back here.
  * leave(): the price view was opened elsewhere, give that screen back.
  * shippingRecords(): the shipping table, for what a copy costs delivered.
+ * captures(), wantsAddress(): the wants lists KAIKATA read, and where they are (panel-price-wants.mjs).
  */
-export function initPriceGuide({ host, view, toast, prices, pictures, setNames = () => null, cartNames = () => [], shippingRecords = () => null, openWatch, leave, show }) {
+export function initPriceGuide({ host, view, toast, prices, pictures, setNames = () => null, cartNames = () => [], shippingRecords = () => null, captures, wantsAddress, openWatch, leave, show }) {
   const data = { guide: null, entries: [], history: null, error: '', loading: false, query: '' };
   let found = null; // cards of the current search, null without one
   const store = {
@@ -33,6 +36,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
   const cardFacts = createCardFacts({ storage: store }), ranksOf = createGroupRanks({ storage: store });
   const known = { card: null, asking: false, error: '' }; // what Scryfall says about the open card
   let sold = null, peers = { key: '', ranks: undefined }; // how its printings were sold, and the ranks of the cards it is compared with
+  const wants = createWantsMoves({ prices, captures, address: wantsAddress, redraw: () => draw() });
   const german = createGermanCheck({ host, redraw: () => draw() });
   let picture = { productId: '', node: null };
   const unfolded = new Set(); // sudden moves whose details are open
@@ -140,8 +144,9 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     const target = [...priceBox.querySelectorAll('[data-section]')].find(node => node.dataset.section === key);
     if (!target) return;
     const calm = win()?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    target.open = true;
     target.scrollIntoView?.({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
-    target.querySelector('span[tabindex]')?.focus({ preventScroll: true });
+    target.querySelector('summary')?.focus({ preventScroll: true });
   }
 
   function act(action, value) {
@@ -254,11 +259,12 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
     }
     searchBox.hidden = !names;
     const model = guideModel({ guide: data.guide, entries: data.entries, cartNames: cartNames(), query: data.query, history: data.history });
+    model.wants = model.names && !model.searching ? wants.model(data.guide, setNames) : null;
     const load = () => Object.assign(button('btn btn-outline', data.loading ? 'Loading…' : 'Load daily prices', refresh, 'guide-load'), { disabled: data.loading });
     found = model.searching ? model.results.length : null;
     mountView(listBox, { model, loading: data.loading }, () => {
       if (!model.names) return [el('div', 'p-pad p-stack', alertBox('info', '', 'Load daily prices to search cards by name.'), load())];
-      return buildGuideStart(model, openCard, unfolded);
+      return buildGuideStart(model, openCard, unfolded, wants);
     });
     const age = watchlistModel({ guide: data.guide, loading: data.loading }).guide;
     mountView(guideFoot, { age, line, daily: status.daily, pictures: pictures.enabled, names }, () => {
@@ -280,6 +286,7 @@ export function initPriceGuide({ host, view, toast, prices, pictures, setNames =
 
   prices.onChange(() => { if (visible) { load(); draw(); } });
   pictures.ready.then(() => draw());
+  restoreGuideView(store, () => toast('Your choice could not be saved. Try again.')).then(() => draw());
 
   return {
     openCard,

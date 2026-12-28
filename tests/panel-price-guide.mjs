@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import { fakeDocument } from './helpers/fake-dom.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
-import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20261231a1';
-import { buildGuideStart } from '../src/panel-price-start.mjs?v=20261231a1';
-import { buildPriceView, chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20261231a1';
+import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20270101a1';
+import { buildGuideStart } from '../src/panel-price-start.mjs?v=20270101a1';
+import { buildPriceView, chartNode, chartGeometry } from '../src/panel-price-view.mjs?v=20270101a1';
+import { GUIDE_VIEW_KEY } from '../src/panel-price-memory.mjs?v=20270101a1';
 import { WATCHLIST_KEY } from '../src/watchlist.mjs';
 
 const { Node } = fakeDocument();
@@ -67,6 +68,17 @@ assert.match(asked[0], /q=%21%22Invented\+Cavern%22/);
 assert.match(view.text, /No\. 163 in Commander.*It can never be printed again, and many players want it\..*Legacy11 in 100.*TopDeck\.gg.*Normal boosters.*Only in 2013.*On the Reserved List\..*Leaves Standard.*Feb5A new version comes outInvented Set\./);
 await byKey('tile-why').fire('click');
 assert.equal(document.activeElement.text, 'Why does it cost this much?', 'a tile leads to its section');
+// Every section closes with a press on its head. That is kept for the next card, and a tile opens it again.
+{
+  const sectionOf = key => view.querySelectorAll('details').find(node => node.dataset.section === key);
+  assert.deepEqual(['price', 'pay', 'why', 'next', 'printings'].map(key => sectionOf(key).open), [true, true, true, true, true]);
+  sectionOf('why').open = false; await sectionOf('why').fire('toggle');
+  await settle(); assert.deepEqual(stored[GUIDE_VIEW_KEY], { schemaVersion: 1, closed: ['why'], listId: '' });
+  guideScreens.openCard({ metacardId: '500', name: 'Invented Cavern' }); await settle();
+  assert.deepEqual(['price', 'why'].map(key => sectionOf(key).open), [true, false]);
+  await byKey('tile-why').fire('click'); await sectionOf('why').fire('toggle'); await settle();
+  assert.deepEqual([sectionOf('why').open, stored[GUIDE_VIEW_KEY].closed], [true, []]);
+}
 // The finishes: no foil here, so no choice.
 assert.equal(byKey('finish-foil'), undefined);
 await byKey('printing-2').fire('click'); await settle();
@@ -129,13 +141,14 @@ assert.equal(chartGeometry([1, null, null, 2], 0, 328).path.match(/M/g).length, 
   const move = { metacardId: '500', name: 'Invented Cavern', productId: '1', price: '€20.00', change: { text: '+€5.00', share: '+33%', tone: 'up', said: 'up €5.00, 33%' }, place: 'Possibly: Invented', jumped: '', line: [1, 2], details: ['Possible reason: Invented.', 'From €15.00 to €20.00.'], source: { site: 'example.com', url: 'https://example.com/an-article', when: '10 April' } };
   const unfolded = new Set(), pressed = [], build = () => { const box = new Node('div'); box.append(...buildGuideStart({ searching: false, watched: [], cart: [], moves: [move] }, one => pressed.push(one), unfolded).filter(Boolean)); return box; };
   let box = build();
-  const details = box.querySelectorAll('details')[0];
+  const moveOf = () => box.querySelectorAll('details').find(node => node.dataset.key === 'move-more-500');
+  const details = moveOf();
   assert.equal(details.open, false);
   assert.match(details.text, /Invented Cavern.*€20\.00.*Possibly: Invented.*up €5\.00, 33%\+€5\.00\+33%.*Possible reason: Invented\.Source: example\.com \(new tab\), 10 April\.From €15\.00 to €20\.00\.Show price details/);
   assert.equal(box.querySelectorAll('button').find(node => node.dataset.pic === '1').parentNode, details.parentNode, 'the camera is not inside the summary');
   details.open = true; await details.fire('toggle');
   box = build();
-  assert.equal(box.querySelectorAll('details')[0].open, true);
+  assert.equal(moveOf().open, true);
   await box.querySelectorAll('button').find(node => node.dataset.key === 'move-card-500').fire('click');
   assert.equal(pressed[0], move);
 }

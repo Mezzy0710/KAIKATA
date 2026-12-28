@@ -2,14 +2,14 @@
 // (panel-plan-search.mjs), who to buy from and three closed lines. Before the search it shows the cart or Wizard
 // result as it is.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
-import { cartTotalNow } from './seller-cost.mjs?v=20261231a1';
-import { buyBlock } from './panel-plan-buy.mjs?v=20261231a1';
-import { box, boxFold, isOpened, needBox, setOpened } from './panel-box.mjs?v=20261231a1';
-import { drawSearch, searchModel, searchTrouble } from './panel-plan-search.mjs?v=20261231a1';
-import { currentSellers, offerLine, planSellers, saveLines, sellerNode, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20261231a1';
-import { alertBox, button, cardmarketUrl, count, el, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20261231a1';
-import { planOffer } from './missing-cards.mjs?v=20261231a1';
-import { extraLine } from './panel-step-lists.mjs?v=20261231a1';
+import { cartTotalNow } from './seller-cost.mjs?v=20270101a1';
+import { buyBlock } from './panel-plan-buy.mjs?v=20270101a1';
+import { box, boxFold, isOpened, needBox, setOpened } from './panel-box.mjs?v=20270101a1';
+import { drawSearch, searchModel, searchTrouble } from './panel-plan-search.mjs?v=20270101a1';
+import { currentSellers, offerLine, planSellers, saveLines, sellerNode, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20270101a1';
+import { alertBox, button, cardmarketUrl, count, el, icon, keyNumber, mountView, panelMoney } from './panel-view.mjs?v=20270101a1';
+import { planOffer } from './missing-cards.mjs?v=20270101a1';
+import { extraLine } from './panel-step-lists.mjs?v=20270101a1';
 import { announceSummary } from './panel-a11y.mjs';
 
 const EPSILON = 0.005;

@@ -3,6 +3,15 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.18.0
+
+The Price Guide shows how the cards of one of your wants lists moved, and its sections open and close.
+
+- "My wants list": pick one of the Cardmarket wants lists KAIKATA has read. Its cards are ranked by the change in 30 days, from the biggest rise to the biggest drop in percent, with the euros beside it. Choosing a list here does not change the list your plan uses.
+- Where your list takes any printing, KAIKATA uses the one with the lowest offer and names it. The same for foil: if both are fine, the cheaper one.
+- Cards without a comparison are not ranked but listed below, each with the reason. Of a long list the six biggest rises and drops are shown; the cards between open on a press.
+- Every section of the Price Guide, at the start and at a card, closes and opens with a press on its title. KAIKATA remembers which ones you closed. A tile at the top of a card opens its section again.
+
 ## 3.17.0
 
 "Why does it cost this much?" in the Price Guide says why, for every card.
