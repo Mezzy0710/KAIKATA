@@ -1,6 +1,6 @@
 // The boxes of the simplified screens (docs/ux/three-step-panel/spec.md, section 2): a box with a colored sign,
 // a line that opens, the amber box for what needs the user, and the memory of what was opened. DOM only.
-import { button, el, icon, pageLink } from './panel-view.mjs?v=20261231a1';
+import { button, el, icon, pageLink } from './panel-view.mjs?v=20270101a1';
 
 // Which lines the user opened, also across restarts (kaikataPanelStateV1.openLines).
 // Problems are not remembered: they open by themselves.

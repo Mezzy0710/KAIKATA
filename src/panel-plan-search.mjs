@@ -2,10 +2,10 @@
 // (panel-step-stock.mjs), then the pages of cards that cost a lot (panel-step-cards.mjs), then the sellers with the
 // most cards of the list, at most 100 pages in all. Pure model + DOM + the order of the work. It sends nothing itself.
 import { announce } from './panel-a11y.mjs';
-import { boxFold, boxHead, boxRow, box } from './panel-box.mjs?v=20261231a1';
-import { cameraButton } from './panel-card-picture.mjs?v=20261231a1';
-import { minutes } from './panel-step-stock.mjs?v=20261231a1';
-import { button, count, el, mountView, pageLink } from './panel-view.mjs?v=20261231a1';
+import { boxFold, boxHead, boxRow, box } from './panel-box.mjs?v=20270101a1';
+import { cameraButton } from './panel-card-picture.mjs?v=20270101a1';
+import { minutes } from './panel-step-stock.mjs?v=20270101a1';
+import { button, count, el, mountView, pageLink } from './panel-view.mjs?v=20270101a1';
 
 export const PAGE_BUDGET = 100; // for one press, all three parts together
 const PAUSE_MS = [2000, 4000]; // between two parts, as between two pages

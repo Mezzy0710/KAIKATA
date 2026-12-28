@@ -7,7 +7,7 @@ import { scopeFacts } from './insights.mjs';
 import { cardStatistics } from './market-stats.mjs';
 import { withoutBlips } from './blips.mjs';
 import { RECENT_DAYS, jumpDetails, jumpHeadline, jumpIn, jumpReason, jumpSource, recentJumps } from './price-jumps.mjs';
-import { panelMoney } from './panel-view.mjs?v=20261231a1';
+import { panelMoney } from './panel-view.mjs?v=20270101a1';
 
 const MAX_RESULTS = 8;
 const HISTORY_WINDOW = 94;   // days in the line of the cheapest of several printings
@@ -247,7 +247,7 @@ export function watchChart(guide, entry, history) {
 }
 
 // One row of the Price Guide: today's price, where it stands in 90 days, the small line and the change of 30 days.
-function guideRow(guide, { metacardId, name, scope = 'any', finish = 'nonfoil' }, history) {
+export function guideRow(guide, { metacardId, name, scope = 'any', finish = 'nonfoil' }, history) {
   const data = scopeData(guide, metacardId, scope, finish, history);
   const before = data.series.at(-31), end = data.series.at(-1);
   // Only when the line ends at the price shown: the cheapest printing may be new.

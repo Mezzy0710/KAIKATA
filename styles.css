@@ -1182,6 +1182,10 @@ body.surface-panel .pg-tile small{display:block;font-size:var(--text-xs);line-he
 body.surface-panel .pg-ic{display:grid;place-items:center;flex:none;width:28px;height:28px;border-radius:8px;background:var(--c);color:var(--on)}
 body.surface-panel .pg-sec{margin:0 12px 12px;border:1px solid var(--border);border-radius:14px;background:var(--card);overflow:hidden;scroll-margin-top:92px}
 body.surface-panel .pg-top{display:flex;align-items:center;gap:10px;padding:10px 12px;background:color-mix(in srgb,var(--c) var(--mix),var(--card))}
+body.surface-panel summary.pg-top{min-height:48px;list-style:none;cursor:pointer}
+body.surface-panel summary.pg-top::-webkit-details-marker{display:none}
+body.surface-panel summary.pg-top:hover{background:color-mix(in srgb,var(--c) calc(var(--mix) + 6%),var(--card))}
+body.surface-panel .pg-top > .more{color:color-mix(in srgb,var(--foreground) 75%,var(--card))}
 body.surface-panel .pg-q{font-size:15px;font-weight:600;line-height:1.25}
 body.surface-panel .pg-body{display:grid;gap:12px;padding:12px}
 body.surface-panel .pg-body p{margin:0}

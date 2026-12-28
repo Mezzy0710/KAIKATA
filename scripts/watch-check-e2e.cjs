@@ -96,7 +96,7 @@ function cardPage(url, { name, germans = true }) {
     await panel.locator('#panelGoHome').click();
     await panel.getByRole('button', { name: /^Price Guide/ }).click();
     const guideView = panel.locator('#panelGuide'), pay = guideView.locator('[data-section=pay]');
-    await guideView.getByRole('button', { name: /^Cavern of Souls/ }).click();
+    await guideView.locator('[data-section=watched]').getByRole('button', { name: /^Cavern of Souls/ }).click(); // also on the wants list
     await pay.getByRole('button', { name: 'Find the lowest German copy' }).waitFor();
     assert.equal(asked.length, 3, 'opening a card reads nothing on Cardmarket');
     await pay.getByRole('button', { name: 'Find the lowest German copy' }).click();
