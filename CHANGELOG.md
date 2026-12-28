@@ -9,6 +9,7 @@ The Price Guide names cheaper cards that do the same job.
 
 - Open an expensive card and "Is there a cheaper card like it?" shows one or two cards that cost at most half, each with its price, its Commander rank and what it does worse. For example Demonic Tutor: "Diabolic Tutor. It costs 4 mana instead of 2."
 - The 406 cards from €10 that are among the 3,000 most played in Commander were compared card by card: 226 have a cheaper card, for 180 it says that nothing cheaper comes close. Other cards from €10 say "Not checked yet".
+- The camera beside a cheaper card shows its picture, so you need not look it up.
 - Prices are today's. A card that has become too dear drops out by itself.
 - A press on a cheaper card opens its price, and Back returns to the card you came from.
 - The ranks come from Scryfall under the same rules as before: only with "Card pictures and facts" on, or after a press.

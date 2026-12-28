@@ -13,7 +13,7 @@ import { createCardFacts, hasCardFacts } from './card-facts.mjs';
 import { createGroupRanks } from './group-ranks.mjs';
 import { playable } from './price-hit.mjs';
 import { buildPriceView } from './panel-price-view.mjs?v=20270101d1';
-import { swapModel } from './panel-price-swap.mjs?v=20270101d1';
+import { swapModel } from './panel-price-swap.mjs?v=20270101d2';
 import { createGermanCheck, germanModel } from './panel-german-offer.mjs?v=20270101a1';
 import { germanOffer } from './german-offer.mjs?v=20270101a1';
 import { restoreGuideView } from './panel-price-memory.mjs?v=20270101a1';

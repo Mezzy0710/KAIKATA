@@ -2,7 +2,7 @@
 import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } from './panel-view.mjs?v=20270101a1';
 import { isSectionOpen, setSectionOpen } from './panel-price-memory.mjs?v=20270101a1';
 import { germanNodes } from './panel-german-offer.mjs?v=20270101a1';
-import { swapNodes } from './panel-price-swap.mjs?v=20270101d1';
+import { swapNodes } from './panel-price-swap.mjs?v=20270101d2';
 import { PLAY_CREDIT } from './price-play.mjs';
 import { shortDay } from './panel-price-model.mjs?v=20270101a1';
 

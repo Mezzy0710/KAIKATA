@@ -26,29 +26,29 @@ function metacardOf(guide, name) {
   return keysOf(name).map(key => cardsByKey.get(guide).get(key)).find(Boolean) ?? '';
 }
 
-// What a card costs in its cheapest printing. The trend can be old: then the lowest offer counts, if it is higher.
+// What a card costs in its cheapest printing, and which one that is. The trend can be old: then the lowest offer counts, if it is higher.
 function priceOf(guide, metacardId) {
   for (const foil of [false, true]) {
-    const { trend, low } = guidePrices(guide, { metacardId }, foil);
-    if (trend !== null || low !== null) return Math.max(trend ?? 0, low ?? 0);
+    const { trend, low, productId } = guidePrices(guide, { metacardId }, foil);
+    if (trend !== null || low !== null) return { price: Math.max(trend ?? 0, low ?? 0), productId };
   }
-  return null;
+  return { price: null, productId: '' };
 }
 
 /**
  * state: "cards", "none" (nothing comes close), "dear" (the listed ones cost more than half today) or "unchecked".
- * cards: [{ metacardId, name, worse, needs, price }]; when "dear" the ones that are too dear. price: the card itself, its cheapest printing.
+ * cards: [{ metacardId, name, worse, needs, price, productId }]; when "dear" the ones that are too dear. price: the card itself, its cheapest printing; productId: that printing, for the picture.
  * needs: colors a deck must have for this replacement although the card itself fits without them, such as "G"; else "".
  * Null when there is nothing to say: no price, or a cheap card that is not on the list.
  */
 export function cheaperCards(guide, { metacardId, name }) {
   if (!lookupFor(guide)) return null;
-  const price = priceOf(guide, metacardId), picks = replacementsOf(name);
+  const { price } = priceOf(guide, metacardId), picks = replacementsOf(name);
   if (price === null || (!picks && price < CHECKED_FROM_EUR)) return null;
   if (!picks?.length) return { state: picks ? 'none' : 'unchecked', price, cards: [] };
   const cards = picks.map(([other, worse, needs = '']) => {
     const id = metacardOf(guide, other);
-    return { metacardId: id, name: other, worse, needs, price: id ? priceOf(guide, id) : null };
+    return { metacardId: id, name: other, worse, needs, ...priceOf(guide, id) };
   }).filter(card => card.price !== null);
   const cheap = cards.filter(card => card.price <= price * MAX_SHARE);
   return cheap.length ? { state: 'cards', price, cards: cheap } : { state: 'dear', price, cards };

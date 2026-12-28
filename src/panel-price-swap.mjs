@@ -1,5 +1,6 @@
 // "Is there a cheaper card like it?" in the Price Guide: words and DOM. Which cards: cheaper-cards.mjs.
 import { button, el, icon, panelMoney } from './panel-view.mjs?v=20270101a1';
+import { cameraButton } from './panel-card-picture.mjs?v=20270101a1';
 import { cheaperCards, CHECKED_FROM_EUR } from './cheaper-cards.mjs';
 import { CHECKED_ON } from './cheaper-cards-list.mjs';
 
@@ -25,7 +26,7 @@ export function swapModel(guide, card, { ranks = null, rank = 0 } = {}) {
     lead: lead || `${cards.length === 1 ? 'This card does' : 'These cards do'} the same job for at most half the price, and this is what ${cards.length === 1 ? 'it does' : 'they do'} worse:`,
     strong: Boolean(lead), note: `${note}${named}${known && rank ? ` In Commander, ${card.name} is No. ${whole(rank)}; number 1 is played most.` : ''}`,
     cards: cards.map(one => ({
-      metacardId: one.metacardId, name: one.name, worse: one.worse, price: panelMoney(one.price),
+      metacardId: one.metacardId, productId: one.productId, name: one.name, worse: one.worse, price: panelMoney(one.price),
       rank: ranks?.[one.metacardId] ? `No. ${whole(ranks[one.metacardId])} in Commander` : ''
     }))
   };
@@ -36,7 +37,8 @@ export function swapNodes(model, open) {
   const rows = model.cards.map(card => {
     const node = button('pg-swap', '', () => open(card), `swap-${card.metacardId}`);
     node.append(el('b', '', card.name), el('b', '', card.price), icon('right'), el('span', 'pg-worse', card.worse), card.rank && el('small', '', card.rank));
-    return node;
+    // Beside the row, not in it: one press target each.
+    return el('div', 'pg-swaps', cameraButton({ productId: card.productId, name: card.name, key: `swap-${card.metacardId}` }), node);
   });
   return [el('div', 'pg-body', el('p', 'pg-lead', model.strong ? el('b', '', model.lead) : model.lead)), ...rows,
     el('p', 'pg-small pg-foot', model.note)];
