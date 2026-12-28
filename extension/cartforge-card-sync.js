@@ -51,6 +51,9 @@
       && among(target.conditions, offer.conditionCode);
   }
 
+  // An offer whose country or language could not be read can be one of those asked for.
+  const unclear = (target, offer) => (target.countries.length > 0 && !offer.sellerCountry) || (target.languages?.length > 0 && !offer.language);
+
   const isFresh = (record, now) => { const age = now - Date.parse(record?.capturedAt || ""); return age >= 0 && age <= FRESH_MS; };
 
   // Why the whole run has to end after this answer; "" goes on.
@@ -111,7 +114,7 @@
         otherOffers: read.offers.length - matching.length, offers,
         // For a page that ignored its filter: did it use none at all? Then it shows the cheapest offers of everyone.
         unfiltered: Boolean(read.meta.filter) && !read.meta.filter.foil && ![read.meta.filter.countries, read.meta.filter.languages, conditionsOf(read.meta.filter)].some((list) => list.length),
-        unread: matching.filter((offer) => offer.unavailable !== true && !(offer.sellerName && isReadableOffer(offer))).length
+        unread: read.offers.filter((offer) => offer.unavailable !== true && (unclear(target, offer) || (fits(target, offer) && !(offer.sellerName && isReadableOffer(offer))))).length
       };
       const place = target.store === "watch" ? WATCH_KEY : KEY;
       const stored = (await storage.get(place))?.[place] || {};

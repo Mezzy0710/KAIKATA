@@ -2,7 +2,7 @@
 // asks the page for the article, and opens the page once more with the name alone before an offer counts as
 // gone. It adds nothing itself: `found` names the tab, for the user's press or KAIKATA's (cart-press.mjs).
 import { conditionRank } from './offer-check.mjs?v=20270101a1';
-import { sellerPageAddresses } from './seller-page-address.mjs?v=20270101a1';
+import { sellerPageAddresses } from './seller-page-address.mjs?v=20270101c1';
 
 const EPSILON = 0.005;
 

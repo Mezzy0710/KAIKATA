@@ -15,7 +15,7 @@ import { listsStepModel, wantsListIdOf } from '../src/panel-step-lists.mjs?v=202
 import { __testing } from '../src/app.mjs';
 import { state, ui } from '../src/app-context.mjs?v=20270101a1';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, formPrices, formState, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20270101a1';
+import { WATCH_FORM_DEFAULTS, formFromWatch, formHint, formPrices, formState, guidePrices, initPanelWatchlist, priceGap, priceHistoryLine, printingOptions, searchCards, trendNote, watchEdits, watchFromForm, watchlistModel } from '../src/panel-watchlist.mjs?v=20270101c1';
 
 const { optimizeCart } = __testing;
 ui.render = () => {};

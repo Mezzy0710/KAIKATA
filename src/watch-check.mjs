@@ -7,6 +7,7 @@
 // at least as much as its last one; with that, "not worth it" can be proven country by country.
 import { cardPageTarget, COUNTRIES } from './card-page-address.mjs?v=20270101a1';
 import { lookupFor, priceHit } from './price-hit.mjs';
+import { acceptedLanguages } from './watchlist.mjs';
 import { deliveryCost, freshReadings } from './card-offers.mjs?v=20270101a1';
 import { isPlayableVersion } from './edition-names.mjs';
 import { roundMoney } from './format.mjs?v=20270101a1';
@@ -18,14 +19,14 @@ export const DEFAULT_HOME = 'Germany';
 const MAX_PAGES = 3; // for one card
 const EPSILON = 0.005;
 // From here import tax is added on arrival. KAIKATA does not know how much: such offers are shown, never counted.
-const OUTSIDE_EU = new Set(['United Kingdom', 'Switzerland', 'Liechtenstein', 'Norway', 'Iceland', 'Singapore', 'Canada', 'Japan']);
+export const OUTSIDE_EU = new Set(['United Kingdom', 'Switzerland', 'Liechtenstein', 'Norway', 'Iceland', 'Singapore', 'Canada', 'Japan']);
 export const HOME_COUNTRIES = COUNTRIES.filter(country => !OUTSIDE_EU.has(country)).sort();
 const NOT_COMPARABLE = /^(signed|altered|playset)$/i; // a playset has the price of four
 
 // countries: names, or null for all.
 export function targetFor(entry, countries, ...known) {
-  const { condition = '', language = '' } = entry.filters, foil = entry.finish === 'foil';
-  const target = cardPageTarget({ cardName: entry.cardName, version: entry.printing.productId || '', languages: language ? [language] : [], minCondition: condition }, countries, ...known);
+  const { condition = '' } = entry.filters, foil = entry.finish === 'foil';
+  const target = cardPageTarget({ cardName: entry.cardName, version: entry.printing.productId || '', languages: acceptedLanguages(entry.filters), minCondition: condition }, countries, ...known);
   if (!target) return null;
   // Not known whether the page understands isFoil; every offer is checked for it anyway.
   const add = text => (foil ? `${text}${text.includes('?') ? '&' : '?'}isFoil=Y` : text);
@@ -81,9 +82,12 @@ export function watchCheck(entry, { readings = [], records, home = DEFAULT_HOME,
   };
 }
 
+// "Not worth it" ends a price hit until a newer price list is there: a cheaper offer can have come since the page was read.
+const outdated = (check, guide) => check?.verdict === 'dear' && check.at < Date.parse(guide?.priceGuideCreatedAt);
+
 // The next page a check of this card needs; null: enough is known, or no page can tell more.
 export function nextPage(entry, { guide = null, ...context }, ...known) {
-  const page = nextTarget(entry, context, ...known);
+  const page = outdated(watchCheck(entry, context), guide) ? targetFor(entry, null, ...known) : nextTarget(entry, context, ...known);
   // A watch saved on a product page can hold the name of the set in its card name; the reader compares the page's name.
   const name = page && guide?.names?.[entry.printing.metacardId || lookupFor(guide).productFor(entry.printing.productId)?.idMetacard];
   return name ? { ...page, cardName: name } : page;
@@ -105,7 +109,7 @@ function nextTarget(entry, { readings = [], records, home = DEFAULT_HOME, now = 
 // The price hit of a watch as the guide or a seller's page shows it (raw), and what is left of it once the card's
 // pages were read (hit). For the row and the number on Home alike.
 export function checkedHit(entry, { guide = null, alerts = null, readings = [], records = null, home = DEFAULT_HOME, now = Date.now() }) {
-  const raw = priceHit(entry, { guide, alerts, now }), check = raw && watchCheck(entry, { readings, records, home, now });
+  const raw = priceHit(entry, { guide, alerts, now }), read = raw && watchCheck(entry, { readings, records, home, now }), check = outdated(read, guide) ? null : read;
   return { raw, check, hit: check ? priceHit(entry, { guide, alerts, now, check }) : raw };
 }
 

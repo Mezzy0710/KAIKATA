@@ -1,6 +1,6 @@
 // The facts of the price view beside the price line: what a copy costs delivered, the lowest and highest
 // price of 90 days, why the card costs that much, what is coming up, and the four tiles. Pure; no advice.
-import { guidePrices, shortDay } from './panel-price-model.mjs?v=20270101a1';
+import { guidePrices, shortDay } from './panel-price-model.mjs?v=20270101c1';
 import { calculateShippingCost, calculateTrusteeFee } from './shipping.mjs?v=20270101a1';
 import { createUpcomingLookup } from './upcoming-printings.mjs';
 import { hasCardFacts } from './card-facts.mjs';
@@ -30,7 +30,7 @@ export function costFact(price, shippingRecords) {
     total: panelMoney((cents(price) + cents(shipping.cost) + cents(fee)) / 100),
     rows: [['Usual price', price], [shipping.tracked ? 'Tracked shipping' : 'Shipping', shipping.cost], ['Trustee fee', fee]]
       .filter(([, amount]) => amount > 0).map(([label, amount]) => ({ label, amount, value: panelMoney(amount) })),
-    caveat: 'The usual price is for all countries, so a German copy can cost more or less.'
+    caveat: 'The usual price is for all countries and languages, so a copy from Germany can cost more or less.'
   };
 }
 
@@ -104,9 +104,9 @@ const TILE_WITHOUT = {
 };
 
 /** The four answers under the price: [strong, small] for each section. */
-export function tilesFor({ model, cost, german = null, card, state, play, news, rotation }) {
+export function tilesFor({ model, cost, german = null, language = '', card, state, play, news, rotation }) {
   const price = model.label ? [model.label, 'over 90 days'] : model.lead ? ['New here', 'no older prices'] : ['loading', 'reading'].includes(model.state) ? ['Loading…', 'price history'] : ['Unclear', 'too little to compare'];
-  const pay = german?.proven && german.offer ? [panelMoney(german.offer.total), 'lowest German copy'] : cost ? [cost.total, 'estimate with shipping'] : ['No price', 'for this printing'];
+  const pay = german?.proven && german.offer ? [panelMoney(german.offer.total), language ? `${language}, from Germany` : 'lowest from Germany'] : cost ? [cost.total, language ? 'estimate, all languages' : 'estimate with shipping'] : ['No price', 'for this printing'];
   if (state !== 'ready') return { price, pay, why: TILE_WITHOUT[state], next: state === 'basic' ? ['Every set', 'brings new ones'] : TILE_WITHOUT[state] };
   const best = play?.rows[0];
   const why = best && !(card.rank && card.rank <= FAMILIAR_RANK) ? [best.value, `${best.name} decks`] : [ranked(card.rank), 'in Commander'];
@@ -115,12 +115,12 @@ export function tilesFor({ model, cost, german = null, card, state, play, news, 
 }
 
 /**
- * german: germanOffer() of the same card or null.
+ * german: germanOffer() of the same card or null. language: the one chosen on screen, '' for all; it only changes words.
  * model: priceViewModel() of the same card. card: its stored answer from Scryfall or null; asking, error and
  * allowed (the switch) say why there is none. play: the stored play.json or null.
  * sold: how its printings were sold (price-sold.mjs) or null. ranks: see why-price.mjs.
  */
-export function priceFacts({ guide, model, german = null, shippingRecords = null, card = null, asking = false, error = '', allowed = true, play = null, sold = null, ranks, now = Date.now() }) {
+export function priceFacts({ guide, model, german = null, language = '', shippingRecords = null, card = null, asking = false, error = '', allowed = true, play = null, sold = null, ranks, now = Date.now() }) {
   const price = guidePrices(guide, model.scope === 'any' ? { metacardId: model.metacardId } : { productId: model.scope }, model.finish === 'foil').trend;
   const today = new Date(now).toISOString().slice(0, 10), cost = costFact(price, shippingRecords);
   const state = !hasCardFacts(model.name) ? 'basic' : card ? (card.found ? 'ready' : 'none') : error ? 'error' : asking || allowed ? 'asking' : 'off';
@@ -141,5 +141,5 @@ export function priceFacts({ guide, model, german = null, shippingRecords = null
     };
     facts.next = [rotationFact(rotation), news].filter(Boolean);
   }
-  return { ...facts, tiles: tilesFor({ model, cost, german, card, state, play: played, news, rotation }) };
+  return { ...facts, tiles: tilesFor({ model, cost, german, language, card, state, play: played, news, rotation }) };
 }

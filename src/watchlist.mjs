@@ -30,6 +30,10 @@ function requiredText(value, field, max = 160) {
   return clean;
 }
 
+// The languages a watch accepts, [] for any. One is stored as `language`, as always; several as `languages`.
+export const acceptedLanguages = (filters) => filters?.languages || (filters?.language ? [filters.language] : []);
+export const languageFilter = (list) => (list.length > 1 ? { languages: list } : list.length ? { language: list[0] } : {});
+
 export function validateWatchEntry(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new WatchlistValidationError("entry must be an object");
@@ -69,11 +73,16 @@ export function validateWatchEntry(input) {
   if (!filters || typeof filters !== "object" || Array.isArray(filters)) {
     throw new WatchlistValidationError("filters must be an object", "filters");
   }
-  const unexpectedFilter = Object.keys(filters).find((key) => !["condition", "language", "sellerCountry", "reputationMin"].includes(key));
+  const unexpectedFilter = Object.keys(filters).find((key) => !["condition", "language", "languages", "sellerCountry", "reputationMin"].includes(key));
   if (unexpectedFilter) throw new WatchlistValidationError(`unsupported filter: ${unexpectedFilter}`, `filters.${unexpectedFilter}`);
   const condition = optionalText(filters.condition, "filters.condition", 2);
   if (condition && !CONDITIONS.has(condition)) throw new WatchlistValidationError("unknown condition code", "filters.condition");
   const language = optionalText(filters.language, "filters.language", 32);
+  const languages = filters.languages === undefined ? [] : filters.languages;
+  if (!Array.isArray(languages) || (filters.languages !== undefined && (language || new Set(languages).size !== languages.length || languages.length < 2 || languages.length > 20))) {
+    throw new WatchlistValidationError("languages must name at least two different ones, without a single language beside them", "filters.languages");
+  }
+  const spoken = languages.map((one) => requiredText(one, "filters.languages", 32));
   const sellerCountry = optionalText(filters.sellerCountry, "filters.sellerCountry", 2)?.toUpperCase();
   if (sellerCountry && !/^[A-Z]{2}$/.test(sellerCountry)) throw new WatchlistValidationError("sellerCountry must be a two-letter code", "filters.sellerCountry");
   const reputationMin = filters.reputationMin;
@@ -98,7 +107,7 @@ export function validateWatchEntry(input) {
     id, cardName, printing: cleanPrinting, finish, quantity: input.quantity,
     targetCents: input.targetCents, targetBasis: input.targetBasis,
     filters: {
-      ...(condition ? { condition } : {}), ...(language ? { language } : {}),
+      ...(condition ? { condition } : {}), ...(language ? { language } : {}), ...(spoken.length ? { languages: spoken } : {}),
       ...(sellerCountry ? { sellerCountry } : {}),
       ...(reputationMin !== undefined ? { reputationMin } : {})
     },

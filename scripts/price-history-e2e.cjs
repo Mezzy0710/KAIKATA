@@ -143,7 +143,8 @@ const ext = path.resolve(__dirname, "../dist/kaikata-extension");
     await mine.getByText("KAIKATA has not read this list yet").waitFor();
     await mine.locator("summary").press("Enter");
     await mine.getByText("KAIKATA has not read this list yet").waitFor({ state: "hidden" });
-    await panel.waitForFunction(async () => (await chrome.storage.local.get("kaikataGuideViewV1")).kaikataGuideViewV1?.closed.includes("wants"));
+    // Not waitForFunction: the promise of an async function counts as true at once, and the page was reloaded before the choice was saved.
+    for (let tries = 0; tries < 40 && !(await stored("kaikataGuideViewV1"))?.closed.includes("wants"); tries += 1) await panel.waitForTimeout(50);
     await open();
     await tile.click();
     assert.equal(await mine.evaluate((node) => node.open), false, "closed stays closed");

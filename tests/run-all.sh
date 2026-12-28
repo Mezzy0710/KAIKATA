@@ -56,6 +56,7 @@ TEST_FILES=(
   "tests/find-offer.mjs"
   "tests/watch-check.mjs"
   "tests/german-offer.mjs"
+  "tests/language-offer.mjs"
   "tests/panel-watch-check.mjs"
   "tests/host.mjs"
   "tests/import-versions.mjs"

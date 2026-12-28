@@ -3,7 +3,7 @@
 // minCondition, and the same on a single version's page (26 Dec 2026). extension/cartforge-card-sync.js
 // compares what each page says about its filter and never trusts the address.
 import { conditionRank } from './offer-check.mjs?v=20270101a1';
-import { languageId } from './seller-page-address.mjs?v=20270101a1';
+import { languageId } from './seller-page-address.mjs?v=20270101c1';
 import { cardmarketUrl } from './panel-view.mjs?v=20270101a1';
 
 // Cardmarket's numbers, from the page's own filter form.

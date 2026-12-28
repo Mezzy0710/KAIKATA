@@ -3,6 +3,18 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.21.0
+
+Prices by card language in the Price Guide and the Watchlist. "All" stays the general view.
+
+- Price Guide: "Card language" with All, English and German at every card. A press on English or German reads one page of offers on Cardmarket and shows the lowest copy in that language, the lowest in Near Mint or better, the cheapest with shipping, and what the five cheapest cost. The next 24 hours it shows again without a request.
+- Every card opens with All. Usual price, price line and printings stay for all languages together, because Cardmarket does not publish them per language; with one language chosen the screen says so.
+- Watchlist: a watch can accept "English or German". Before it was one language or any.
+- Watchlist: an opened card has "The copies you accept": one press shows the lowest copy in your condition and language, whatever the price list says. The two figures above now say that they are for all languages and conditions.
+- "Lowest German copy" is now called "Lowest copy from Germany": it always meant the seller's country, not the language of the card. With a language chosen it looks for that language.
+- Fixed: "too dear with shipping" could hide a price hit for hours although a newer price list had a cheaper offer. It now counts until the next price list.
+- Fixed: an offer whose language or country could not be read was ignored when KAIKATA called another one the lowest.
+
 ## 3.19.0
 
 "Why does it cost this much?" in the Price Guide says what the card does, where that usually costs more.

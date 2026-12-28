@@ -1,4 +1,4 @@
-// The lowest German copy in the Price Guide: what one page proves, the words, and the one press.
+// The lowest copy from Germany in the Price Guide: what one page proves, the words, and the one press.
 import assert from 'node:assert/strict';
 import '../extension/cartforge-wants-parser.js';
 import '../extension/cartforge-card-parser.js';
@@ -6,9 +6,10 @@ import '../extension/cartforge-stock-capture.js';
 import '../extension/cartforge-card-sync.js';
 import fs from 'node:fs';
 import { fakeDocument } from './helpers/fake-dom.mjs';
-import { germanOffer, germanTarget } from '../src/german-offer.mjs?v=20270101a1';
-import { createGermanCheck, germanModel, germanNodes } from '../src/panel-german-offer.mjs?v=20270101a1';
-import { WATCH_PAGES_KEY } from '../src/watch-check.mjs?v=20270101a1';
+import { germanOffer, germanTarget } from '../src/german-offer.mjs?v=20270101c1';
+import { germanModel, germanNodes } from '../src/panel-german-offer.mjs?v=20270101c1';
+import { createOfferCheck } from '../src/panel-offer-check.mjs?v=20270101c1';
+import { WATCH_PAGES_KEY } from '../src/watch-check.mjs?v=20270101c1';
 
 fakeDocument();
 const now = Date.now(), records = [{ country: 'Germany', method: 'Letter', price: 1.25, tracked: false }, { country: 'Germany', method: 'Registered', price: 3.95, tracked: true }];
@@ -31,11 +32,14 @@ assert.deepEqual([read([]).why, read([], { more: false }).proven], ['more', true
 assert.equal(read([offer(12)], { capturedAt: new Date(now - 25 * 3600e3).toISOString() }), null, 'after a day it is read again');
 
 const words = (result, run = null) => germanNodes(germanModel(any, result, run), () => {}).text;
-assert.match(words(null), /one page of offers.*Find the lowest German copy/);
-assert.match(words(lowest), /Lowest German copy€12\.00Excellent, German, from Seller-A€13\.25 delivered.*In Near Mint or better€14\.00.*estimate.*Read again/);
-assert.match(words(read([offer(12)], { filterApplied: false })), /Lowest German copy seen€12\.00.*did not use the filter KAIKATA asked for, so a cheaper German copy can be missing/);
+assert.match(words(null), /one page of offers.*Find the lowest copy from Germany/);
+assert.match(words(lowest), /Lowest copy from Germany€12\.00Excellent, German, from Seller-A€13\.25 delivered.*In Near Mint or better€14\.00.*estimate.*Read again/);
+assert.match(words(read([offer(12)], { filterApplied: false })), /Lowest copy from Germany seen€12\.00.*did not use the filter KAIKATA asked for, so a cheaper copy can be missing/);
 assert.match(words(read([], { more: false })), /No German seller offers this card right now/);
 assert.match(words(read([])), /None of the 50 cheapest offers read.*more offers than the page shows/);
+
+// With a language chosen the words say both: the language of the card and the country of the seller.
+assert.match(germanNodes(germanModel({ ...any, filters: { language: 'English' } }, null, null), () => {}).text, /Find the lowest English copy from Germany/);
 
 // What the reader stores, from a saved page: with the filter, without any, and with another one.
 const html = fs.readFileSync(new URL('./fixtures/pages-2026-12-25/card-cavern-of-souls.html', import.meta.url), 'utf8');
@@ -71,20 +75,21 @@ for (const [filter, applied, unfiltered] of [[{ idCountries: [7] }, true, false]
 // The press: one request at a time, an error is said, the stored page is read again.
 const stored = {}, asked = [];
 let answer = { ok: true, cards: [{ state: 'read' }] }, tab = { tabId: 4, url: 'https://www.cardmarket.com/en/Magic' };
-const check = createGermanCheck({ redraw() {}, host: {
+const check = createOfferCheck({ redraw() {}, host: {
   storage: { get: async () => stored }, getActivePage: async () => tab, cancelSellerStockSync: async options => asked.push(options),
   runCardPages: async options => { asked.push(options); stored[WATCH_PAGES_KEY] = { [key]: { key } }; return answer; }
 } });
-await Promise.all([check.check(any), check.check(any)]);
+const press = () => check.check((...known) => germanTarget(any, ...known), 'Offers read');
+await Promise.all([press(), press()]);
 assert.equal(asked.length, 1);
 assert.deepEqual([asked[0].maxPages, asked[0].targets.length, /^guide-/.test(asked[0].runId)], [1, 1, true]);
 assert.deepEqual([check.run().active, check.run().error, Object.keys(check.readings())], [false, '', [key]]);
 answer = { ok: false, cards: [], stoppedReason: 'The page returned HTTP 403.', refused: { url: 'https://www.cardmarket.com/en/Magic/Cards/X' } };
-await check.check(any);
+await press();
 assert.match(words(null, check.run()), /HTTP 403.*Open the page/);
 assert.doesNotMatch(germanNodes(germanModel({ ...any, cardName: 'Other' }, null, check.run()), () => {}).text, /403/, 'an error stays with its card');
 tab = { url: 'https://example.com' };
-await check.check(any);
+await press();
 assert.match(check.run().error, /Open any Cardmarket tab/);
 assert.equal(asked.length, 2, 'without a Cardmarket tab nothing is asked');
 console.log('german-offer: all passed');

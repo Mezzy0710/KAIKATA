@@ -218,7 +218,7 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', opened 
   return {
     name, metacardId: String(metacardId), scope: picked, finish, foil: hasFoil(guide, metacardId, opened, scope),
     options, camera: { productId: data.productId, set: names.get(data.productId) || '' },
-    price: panelMoney(data.trend), offers: data.low === null ? 'no offer now' : `offers from ${panelMoney(data.low)}`,
+    low: data.low, price: panelMoney(data.trend), offers: data.low === null ? 'no offer now' : `offers from ${panelMoney(data.low)}`,
     label: label ? LABELS[label] : '', verdict: label ? VERDICTS[label] : null,
     state, lead, share: status?.share ?? 0,
     note: picked !== 'any' || ids.length < 2 || !data.productId ? ''
