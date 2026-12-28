@@ -287,7 +287,7 @@ export function createWatchForm({ form, entry = null, given = null, read, captur
   }
   const conditions = entry && !entry.filters.condition ? [['', 'Any condition'], ...CONDITIONS] : CONDITIONS, languages = [...new Set([...LANGUAGE_CHOICES, form.language])].map(one => [one, languageName(one)]);
   const rest = el('div', 'w-rest', part('', 'Which printing?', kind.node, say, counted.node, printing),
-    part('', 'Which copies do you accept?', el('div', 'p-grid2', select(conditions, form.condition, value => { form.condition = value; }, { label: 'Worst condition you accept', key: 'panelWatchCondition' }),
+    part('', 'Which copies do you accept?', el('div', 'p-grid2 w-accept', select(conditions, form.condition, value => { form.condition = value; }, { label: 'Worst condition you accept', key: 'panelWatchCondition' }),
       select(languages, form.language, value => { form.language = value; }, { label: 'Language', key: 'panelWatchLanguage' })), foil.node));
   const priced = part(price.id, delivered ? `Tell me when ${delivered} copies cost this or less with shipping` : 'Tell me when it costs this or less', prices, price, hint);
   const node = el('form', 'x-box w-form', picked, search, rest, priced, problem);

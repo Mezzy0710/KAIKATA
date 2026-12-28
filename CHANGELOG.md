@@ -3,7 +3,7 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
-## 3.21.0
+## 3.22.0
 
 Prices by card language in the Price Guide and the Watchlist. "All" stays the general view.
 
