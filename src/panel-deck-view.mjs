@@ -1,5 +1,5 @@
 // "My decks": DOM only, the words and figures come from deck-model.mjs. act(action, detail) is every press.
-// Every recommended card has a camera beside its name, never inside another button.
+// Every card has a camera beside its name, never inside another button.
 import { alertBox, button, el, heading3, icon, keyNumber, pageLink } from './panel-view.mjs?v=20270101a1';
 import { plainSection } from './panel-price-view.mjs?v=20270101e1';
 import { cameraButton } from './panel-card-picture.mjs?v=20270101e1';
@@ -27,8 +27,8 @@ function rowNode(row, act) {
   own.setAttribute('aria-label', `I own ${row.name}`);
   own.addEventListener('change', () => act('own', { id: row.id, own: own.checked }));
   go.append(el('span', 'd-name', row.qty > 1 && `${row.qty} × `, row.name), el('span', 'd-price', el('b', '', row.price), row.before && el('s', '', el('span', 'sr-only', 'instead of '), row.before)), icon('right'));
-  return el('div', `d-row${row.own ? ' off' : ''}`, el('label', 'd-own', own), go,
-    row.text && el('div', `d-sub ${row.tone}`.trim(), row.camera ? camera(row.camera, `try-${row.id}`) : row.glyph && icon(row.glyph), el('span', '', row.text)));
+  return el('div', `d-row${row.own ? ' off' : ''}`, el('label', 'd-own', own), camera(row.picture, `own-${row.id}`), go,
+    row.text && el('div', `d-sub ${row.tone}${row.camera || row.glyph ? '' : ' plain'}`.trim(), row.camera ? camera(row.camera, `try-${row.id}`) : row.glyph && icon(row.glyph), el('span', '', row.text)));
 }
 
 const cardAt = (label, name, price, cam, key) => el('div', 'd-side', small(label), el('b', '', name), el('div', 'd-with', camera(cam, key), small(price)));

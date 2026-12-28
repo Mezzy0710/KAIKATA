@@ -121,7 +121,7 @@ export function readModel(read) {
 
 function rowModel(guide, decks, deck, card) {
   const price = priceIn(guide, card.id), full = price === null ? null : price * card.qty;
-  const row = { id: card.id, name: card.name, qty: card.qty, own: card.own, price: shown(full), before: '', glyph: '', tone: '', text: '', camera: null };
+  const row = { id: card.id, name: card.name, qty: card.qty, own: card.own, price: shown(full), before: '', glyph: '', tone: '', text: '', picture: cameraFor(guide, card), camera: null };
   const swap = (glyph, words, tone = '') => Object.assign(row, { glyph, text: words, tone }, card.alt && { camera: cameraFor(guide, card.alt), price: shown(priceIn(guide, card.alt.id) === null ? null : priceIn(guide, card.alt.id) * card.qty), before: shown(full) });
   if (card.stay) return swap('check', card.alt ? `Staying with ${card.alt.name}` : 'You don’t need it');
   if (card.own) return Object.assign(row, { text: 'You own it' });

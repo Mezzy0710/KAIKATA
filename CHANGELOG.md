@@ -3,6 +3,11 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.23.1
+
+- My decks: every card in a deck has a camera with its picture beside its name, not only the cheaper card.
+- The camera of a cheaper card stands right beside its name.
+
 ## 3.23.0
 
 "My decks": paste a deck, see what it still costs, try cheap cards first, and copy the rest to Cardmarket.
