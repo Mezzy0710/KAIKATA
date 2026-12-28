@@ -1513,24 +1513,30 @@ body.surface-panel .d-chips button:hover{background:var(--muted)}
 body.surface-panel .d-chips [aria-pressed=true]{border-color:var(--foreground);box-shadow:inset 0 0 0 1px var(--foreground);font-weight:600}
 body.surface-panel .d-chips span{font-weight:400;color:var(--muted-foreground)}
 body.surface-panel .d-head{display:flex;justify-content:space-between;padding:8px 40px 4px 12px}
-/* The whole row opens the card; the tick and the camera lie on top of that button. */
-body.surface-panel .d-row{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);border-top:1px solid var(--border)}
+/* The whole row opens the card; the tick and the cameras lie on top of that button. Both cameras share one column. */
+body.surface-panel .d-row{position:relative;display:grid;grid-template-columns:44px 24px minmax(0,1fr);border-top:1px solid var(--border)}
 body.surface-panel .d-row:hover{background:var(--muted)}
 body.surface-panel .d-own{position:relative;z-index:1;grid-row:1 / 3;display:grid;place-items:center;min-height:52px;cursor:pointer}
 body.surface-panel .d-own input,body.surface-panel .d-option > input{width:20px;height:20px;margin:0;accent-color:var(--foreground);cursor:pointer}
-body.surface-panel .d-go{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;gap:10px;align-items:center;padding:9px 12px 9px 0;border:0;background:transparent;color:var(--foreground);text-align:left;font-size:var(--text-base)}
+body.surface-panel .d-row > .cam{position:relative;z-index:1;grid-column:2;grid-row:1;align-self:center;width:24px}
+body.surface-panel .d-go{grid-column:3;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr) auto 16px;gap:10px;align-items:center;padding:9px 12px 9px 0;border:0;background:transparent;color:var(--foreground);text-align:left;font-size:var(--text-base)}
 body.surface-panel .d-go::after{content:"";position:absolute;inset:0}
 body.surface-panel .d-go:focus-visible{outline:0}
 body.surface-panel .d-go:focus-visible::after{outline:2px solid var(--ring);outline-offset:-2px}
-body.surface-panel .d-row:not(:has(.d-sub)) .d-go{grid-row:1 / 3}
+body.surface-panel .d-row:not(:has(.d-sub)) :is(.d-go,.d-row > .cam){grid-row:1 / 3}
+body.surface-panel .d-row:has(.d-sub) > button.cam{height:24px}
 body.surface-panel .d-name{font-weight:500;line-height:1.3;overflow-wrap:anywhere}
 body.surface-panel .d-price{text-align:right;white-space:nowrap}
 body.surface-panel .d-price b{display:block;font-weight:600}
 body.surface-panel .d-price s{font-size:var(--text-xs);color:var(--muted-foreground)}
-body.surface-panel .d-sub{grid-column:2;display:flex;align-items:center;gap:5px;margin-top:-6px;padding:0 40px 8px 0;font-size:var(--text-sm);line-height:1.35;color:var(--muted-foreground)}
+body.surface-panel .d-sub{grid-column:2 / 4;display:flex;align-items:center;margin-top:-3px;padding:0 40px 8px 0;font-size:var(--text-sm);line-height:1.35;color:var(--muted-foreground)}
 body.surface-panel .d-sub.teal{color:color-mix(in srgb,var(--teal) 85%,var(--foreground))}
-body.surface-panel .d-sub > .icon{flex:none}
-body.surface-panel .d-sub > .cam{position:relative;z-index:1;flex:none;margin:-4px 0 -4px -6px}
+body.surface-panel .d-sub.plain{padding-left:24px}
+body.surface-panel.pics-off .d-row{grid-template-columns:44px 0 minmax(0,1fr)}
+body.surface-panel.pics-off .d-row .cam{display:none}
+body.surface-panel.pics-off .d-sub.plain{padding-left:0}
+body.surface-panel .d-sub > .icon{flex:none;width:24px;height:16px;padding:0 4px}
+body.surface-panel .d-sub > .cam{position:relative;z-index:1;flex:none;width:24px;height:24px;margin:-2px 0}
 body.surface-panel .d-row.off :is(.d-name,.d-price b){font-weight:400;color:var(--muted-foreground)}
 body.surface-panel .d-more{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;padding:8px 12px 8px 16px;border:0;border-top:1px solid var(--border);background:transparent;color:var(--foreground);text-align:left;font-size:var(--text-base);font-weight:500}
 body.surface-panel .d-more:hover{background:var(--muted)}
@@ -1543,8 +1549,8 @@ body.surface-panel .d-duo{display:grid;grid-template-columns:minmax(0,1fr) 16px 
 body.surface-panel .d-duo > .icon{color:var(--muted-foreground)}
 body.surface-panel .d-side{align-self:start;min-width:0;overflow-wrap:anywhere}
 body.surface-panel .d-side b{font-weight:600;line-height:1.3}
-body.surface-panel .d-with{display:flex;align-items:center;gap:4px;min-height:28px;font-size:var(--text-sm)}
-body.surface-panel .d-with > .cam{flex:none;margin-left:-6px}
+body.surface-panel .d-with{display:flex;align-items:center;min-height:28px;font-size:var(--text-sm)}
+body.surface-panel .d-with > .cam{flex:none;width:24px;margin-left:-4px}
 body.surface-panel .d-acts{display:flex;flex-wrap:wrap;gap:8px}
 body.surface-panel .d-options{display:grid}
 body.surface-panel .d-option{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;gap:0 10px;align-items:start;padding:11px 12px;border-top:1px solid var(--border)}

@@ -72,7 +72,7 @@ Maybeboard
     assert.deepEqual(pictures, ["https://api.scryfall.com/cards/cardmarket/3?format=image&version=normal"]);
     assert.equal(await view.isVisible(), true, "the row did not open");
     await panel.keyboard.press("Escape");
-    assert.equal(await checkCameras(panel, "#panelDecks"), 1);
+    assert.equal(await checkCameras(panel, "#panelDecks"), 7, "the six cards shown and the cheaper one");
     await shots(panel, "decks-deck");
     await view.getByLabel("I own The One Ring").check();
     await view.getByText("€49.10").waitFor();

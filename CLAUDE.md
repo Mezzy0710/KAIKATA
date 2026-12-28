@@ -87,7 +87,7 @@ Design: `docs/ux/three-step-panel/` (`spec.md` decides behavior, the prototype d
   - Nothing in the list is dropped in silence: a line that is no known card is named with a field to fix it. A category "Tokens" is part of the deck; only cards named "… Token" are left out.
   - Every card not owned is on the shopping list until the user chooses something else. Basic lands count as owned.
   - Prices are `priceOf` (`cheaper-cards.mjs`), the cheapest printing. A card without a price is named, never counted as free.
-  - Cheaper cards come only from `cheaperCards()`, and every recommended card has a camera beside it, everywhere (Kevin). `needs` is checked by the deck's basic lands, because the price list knows no colors.
+  - Cheaper cards come only from `cheaperCards()`, and every recommended card has a camera beside it, everywhere (Kevin). In a deck's rows the card itself has one too, in the same column. `needs` is checked by the deck's basic lands, because the price list knows no colors.
   - A card opens in the Price Guide through `openCard(card, back, beside)`; `beside` puts "What do you want to do?" on top, and the Price Guide's own cheaper-card section is then left out.
   - The proxy choice is one constant (`PROXIES`); Kevin has not said yet whether he wants it.
   - The copied list uses Cardmarket's spelling (`guide.names`), 150 lines per part. EDHREC is only a link: its terms forbid automated requests. No request comes from this section, except pictures and the price view's own.

@@ -129,6 +129,8 @@ assert.deepEqual(readModel(read(LIST)).lines.map(one => one.strong), ['18 cards 
   assert.match(root.text, /€129\.70.*Try Wishclaw Talisman for €2\.00/);
   const cam = key(`pic-try-${id('Demonic Tutor')}`);
   assert.deepEqual([cam.dataset.pic, cam.getAttribute('aria-label'), cam.parent.tagName], ['2', 'Show picture of Wishclaw Talisman', 'DIV'], 'the camera is no part of another button');
+  const own = key(`pic-own-${id('Demonic Tutor')}`);
+  assert.deepEqual([own.dataset.pic, own.getAttribute('aria-label'), own.parent.className], ['1', 'Show picture of Demonic Tutor', 'd-row'], 'the deck card has its own camera');
   // An unknown line: a wrong name says so, the right one becomes a card.
   await press(key('fix-0')); assert.match(said.at(-1)[0], /No card with this name/);
   key('fix-Smal Thing').value = 'Cheap Beater'; await press(key('fix-0'));
