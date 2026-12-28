@@ -3,7 +3,7 @@
 // result as it is.
 // Pure model of the optimizer's result + DOM. Nothing is optimized or matched again here.
 import { cartTotalNow } from './seller-cost.mjs?v=20270101a1';
-import { buyBlock } from './panel-plan-buy.mjs?v=20270101a1';
+import { buyBlock } from './panel-plan-buy.mjs?v=20270101b1';
 import { box, boxFold, isOpened, needBox, setOpened } from './panel-box.mjs?v=20270101a1';
 import { drawSearch, searchModel, searchTrouble } from './panel-plan-search.mjs?v=20270101a1';
 import { currentSellers, offerLine, planSellers, saveLines, sellerNode, shipmentRows, shippingEstimated } from './panel-plan-sellers.mjs?v=20270101a1';

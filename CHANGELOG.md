@@ -13,6 +13,14 @@ The Price Guide names cheaper cards that do the same job.
 - A press on a cheaper card opens its price, and Back returns to the card you came from.
 - The ranks come from Scryfall under the same rules as before: only with "Card pictures and facts" on, or after a press.
 
+## 3.20.0
+
+The Price Guide warns about pre-order prices.
+
+- For a card that is not out yet and costs €5 or more, "What is coming up?" now says: in all three sets measured on Cardmarket, new cards of €5 or more together were 42 to 62 % cheaper on release day than a week before.
+- The Plan said "about 43 %", which was too narrow: one of the three sets fell 62 %. Both places now give the range.
+- The Plan no longer shows the sentence under €5, for foils, or for a new version of an older card. None of these were measured.
+
 ## 3.19.0
 
 "Why does it cost this much?" in the Price Guide says what the card does, where that usually costs more.
