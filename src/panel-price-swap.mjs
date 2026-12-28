@@ -1,6 +1,6 @@
 // "Is there a cheaper card like it?" in the Price Guide: words and DOM. Which cards: cheaper-cards.mjs.
 import { button, el, icon, panelMoney } from './panel-view.mjs?v=20270101a1';
-import { cameraButton } from './panel-card-picture.mjs?v=20270101a1';
+import { cameraButton } from './panel-card-picture.mjs?v=20270101e1';
 import { cheaperCards, CHECKED_FROM_EUR } from './cheaper-cards.mjs';
 import { CHECKED_ON } from './cheaper-cards-list.mjs';
 

@@ -1124,9 +1124,9 @@ body.surface-panel .pic-frame img[hidden], body.surface-panel .pic-frame span[hi
 body.surface-panel .pic p{margin:0;height:24px;line-height:24px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-size:var(--text-xs)}
 
 /* Price of a card and Price Guide (panel-price-view.mjs, panel-price-guide.mjs). */
-body.surface-panel:has(#guideView:not(.hidden)) .panel-top{border-bottom:0}
-body.surface-panel #guideView{display:flex;flex:1;flex-direction:column}
-body.surface-panel #guideView.hidden{display:none}
+body.surface-panel:has(:is(#guideView,#decksView):not(.hidden)) .panel-top{border-bottom:0}
+body.surface-panel :is(#guideView,#decksView){display:flex;flex:1;flex-direction:column}
+body.surface-panel :is(#guideView,#decksView).hidden{display:none}
 body.surface-panel .pg > .step-title{overflow-wrap:anywhere}
 body.surface-panel .pg .w-screen{padding-bottom:8px}
 body.surface-panel .pg-under{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:var(--text-xs);color:var(--muted-foreground)}
@@ -1479,3 +1479,97 @@ body.surface-panel .w-guide > :nth-child(2){min-width:0}
 body.surface-panel .w-guide .w-refresh{flex:none}
 body.surface-panel .w-glyph.good{color:color-mix(in srgb,var(--success) 85%,var(--foreground))}
 body.surface-panel .w-glyph.warn{color:color-mix(in srgb,var(--warning) 85%,var(--foreground))}
+/* My decks (panel-deck-view.mjs) */
+body.surface-panel #panelDecks .w-screen{padding:0 0 8px;gap:0}
+body.surface-panel .d-form{display:grid;gap:12px;padding:14px 16px}
+body.surface-panel .d-form > p{margin:0;padding:0}
+body.surface-panel .d-label{display:block;margin-bottom:6px;font-size:var(--text-base);font-weight:600}
+body.surface-panel #panelDecks .p-input{min-height:40px;font-size:16px}
+body.surface-panel #panelDecks textarea.p-input{display:block;height:220px;padding:8px 10px;resize:vertical;font-size:var(--text-sm);line-height:1.5}
+body.surface-panel #panelDecks textarea.d-list{height:150px;margin-top:10px}
+body.surface-panel .d-lead{margin:0;padding:14px 16px;font-size:var(--text-base);line-height:1.45}
+body.surface-panel .d-pad{padding:10px 16px}
+body.surface-panel .d-deck{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;gap:12px;align-items:center;width:calc(100% - 24px);margin:0 12px 10px;padding:14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--card);color:var(--foreground);text-align:left;font-size:16px}
+body.surface-panel .d-deck:hover{border-color:var(--input);background:var(--muted)}
+body.surface-panel .d-deck b{font-weight:600;overflow-wrap:anywhere}
+body.surface-panel :is(.d-deck,.d-go,.d-more) > .icon{color:var(--muted-foreground)}
+body.surface-panel .d-key{padding:14px 16px 10px}
+body.surface-panel .d-notes{display:grid;gap:8px}
+body.surface-panel .d-key + .d-notes{padding:0 16px 14px}
+body.surface-panel .d-note{display:flex;gap:8px;margin:0;font-size:var(--text-sm);line-height:1.4;overflow-wrap:anywhere}
+body.surface-panel .d-note > .icon{flex:none;margin-top:1px;color:var(--muted-foreground)}
+body.surface-panel .d-note.good > .icon{color:color-mix(in srgb,var(--success) 85%,var(--foreground))}
+body.surface-panel .d-note.warn > .icon{color:var(--warning)}
+body.surface-panel .d-note b{font-weight:600}
+body.surface-panel .d-need{display:grid;gap:8px;margin:0 12px 12px;padding:10px 12px;overflow:visible}
+body.surface-panel .d-need > * + *{border-top:0}
+body.surface-panel .d-need > .link-btn{justify-self:start}
+body.surface-panel .d-fix{display:flex;gap:8px;align-items:center}
+body.surface-panel .d-field{flex:1;min-width:0}
+body.surface-panel .d-fix .p-input{height:40px;font-size:16px}
+body.surface-panel .d-chips{position:sticky;top:84px;z-index:5;display:flex;gap:6px;padding:8px 12px;border-block:1px solid var(--border);background:var(--background)}
+body.surface-panel .d-chips button{flex:1 1 auto;min-height:36px;padding:0 6px;border:1px solid var(--field);border-radius:calc(var(--radius) * .8);background:var(--card);color:var(--foreground);font-size:var(--text-sm);font-weight:500;white-space:nowrap}
+body.surface-panel .d-chips button:hover{background:var(--muted)}
+body.surface-panel .d-chips [aria-pressed=true]{border-color:var(--foreground);box-shadow:inset 0 0 0 1px var(--foreground);font-weight:600}
+body.surface-panel .d-chips span{font-weight:400;color:var(--muted-foreground)}
+body.surface-panel .d-head{display:flex;justify-content:space-between;padding:8px 40px 4px 12px}
+/* The whole row opens the card; the tick and the camera lie on top of that button. */
+body.surface-panel .d-row{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr);border-top:1px solid var(--border)}
+body.surface-panel .d-row:hover{background:var(--muted)}
+body.surface-panel .d-own{position:relative;z-index:1;grid-row:1 / 3;display:grid;place-items:center;min-height:52px;cursor:pointer}
+body.surface-panel .d-own input,body.surface-panel .d-option > input{width:20px;height:20px;margin:0;accent-color:var(--foreground);cursor:pointer}
+body.surface-panel .d-go{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;gap:10px;align-items:center;padding:9px 12px 9px 0;border:0;background:transparent;color:var(--foreground);text-align:left;font-size:var(--text-base)}
+body.surface-panel .d-go::after{content:"";position:absolute;inset:0}
+body.surface-panel .d-go:focus-visible{outline:0}
+body.surface-panel .d-go:focus-visible::after{outline:2px solid var(--ring);outline-offset:-2px}
+body.surface-panel .d-row:not(:has(.d-sub)) .d-go{grid-row:1 / 3}
+body.surface-panel .d-name{font-weight:500;line-height:1.3;overflow-wrap:anywhere}
+body.surface-panel .d-price{text-align:right;white-space:nowrap}
+body.surface-panel .d-price b{display:block;font-weight:600}
+body.surface-panel .d-price s{font-size:var(--text-xs);color:var(--muted-foreground)}
+body.surface-panel .d-sub{grid-column:2;display:flex;align-items:center;gap:5px;margin-top:-6px;padding:0 40px 8px 0;font-size:var(--text-sm);line-height:1.35;color:var(--muted-foreground)}
+body.surface-panel .d-sub.teal{color:color-mix(in srgb,var(--teal) 85%,var(--foreground))}
+body.surface-panel .d-sub > .icon{flex:none}
+body.surface-panel .d-sub > .cam{position:relative;z-index:1;flex:none;margin:-4px 0 -4px -6px}
+body.surface-panel .d-row.off :is(.d-name,.d-price b){font-weight:400;color:var(--muted-foreground)}
+body.surface-panel .d-more{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;padding:8px 12px 8px 16px;border:0;border-top:1px solid var(--border);background:transparent;color:var(--foreground);text-align:left;font-size:var(--text-base);font-weight:500}
+body.surface-panel .d-more:hover{background:var(--muted)}
+body.surface-panel .d-more .x-small{font-weight:400}
+body.surface-panel .d-end{display:grid;justify-items:start;gap:4px;padding:12px;border-top:1px solid var(--border)}
+body.surface-panel .d-end .link-btn{min-height:28px;font-size:var(--text-sm)}
+body.surface-panel .d-test{display:grid;gap:10px;margin:12px;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--card)}
+body.surface-panel .d-test p{margin:0}
+body.surface-panel .d-duo{display:grid;grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr);gap:8px;align-items:center}
+body.surface-panel .d-duo > .icon{color:var(--muted-foreground)}
+body.surface-panel .d-side{align-self:start;min-width:0;overflow-wrap:anywhere}
+body.surface-panel .d-side b{font-weight:600;line-height:1.3}
+body.surface-panel .d-with{display:flex;align-items:center;gap:4px;min-height:28px;font-size:var(--text-sm)}
+body.surface-panel .d-with > .cam{flex:none;margin-left:-6px}
+body.surface-panel .d-acts{display:flex;flex-wrap:wrap;gap:8px}
+body.surface-panel .d-options{display:grid}
+body.surface-panel .d-option{position:relative;display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;gap:0 10px;align-items:start;padding:11px 12px;border-top:1px solid var(--border)}
+body.surface-panel .d-option:first-child{border-top:0}
+body.surface-panel .d-option:hover{background:var(--muted)}
+body.surface-panel .d-option.on{background:color-mix(in srgb,var(--primary) 8%,var(--card))}
+body.surface-panel .d-option > input{position:relative;z-index:1;accent-color:var(--primary)}
+body.surface-panel .d-option label{min-width:0;overflow-wrap:anywhere;cursor:pointer}
+body.surface-panel .d-option label::after{content:"";position:absolute;inset:0}
+body.surface-panel .d-option b{font-weight:600}
+body.surface-panel .d-option > .cam{position:relative;z-index:1;grid-column:3;margin:-4px -4px 0}
+body.surface-panel .d-option > .d-price{grid-column:4}
+body.surface-panel .d-say{margin:0;padding:10px 12px;border-top:1px solid var(--border);font-size:var(--text-sm)}
+body.surface-panel div.d-say{display:grid;justify-items:start;gap:8px}
+body.surface-panel .d-say p{margin:0}
+body.surface-panel .d-say .d-fix{width:100%}
+body.surface-panel .d-say .link-btn{padding:4px 0;font-size:var(--text-sm);color:inherit}
+body.surface-panel .d-swaps{margin:0 12px 12px;padding:10px 12px;border:1px solid var(--border);border-radius:14px;background:var(--card)}
+body.surface-panel .d-swaps p{margin:0 0 2px}
+body.surface-panel .d-swaps b{font-weight:600}
+body.surface-panel .d-steps{margin:0;padding:0;list-style:none;counter-reset:step}
+body.surface-panel .d-steps li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;padding:14px 16px;border-top:1px solid var(--border);counter-increment:step}
+body.surface-panel .d-steps li::before{content:counter(step);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--muted);font-weight:600}
+body.surface-panel .d-step{display:block;padding:3px 0;font-size:15px;font-weight:600}
+body.surface-panel .d-steps p{margin:0;font-size:var(--text-sm)}
+body.surface-panel .d-steps .d-acts{padding-top:10px}
+body.surface-panel .p-watch > .panel-actions .pg-next{flex:1;min-width:0}
+body.surface-panel .pg-next .cut{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

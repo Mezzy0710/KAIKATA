@@ -3,7 +3,7 @@ import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } fr
 import { isSectionOpen, setSectionOpen } from './panel-price-memory.mjs?v=20270101a1';
 import { languageNodes } from './panel-language-offer.mjs?v=20270101c1';
 import { germanNodes } from './panel-german-offer.mjs?v=20270101c1';
-import { swapNodes } from './panel-price-swap.mjs?v=20270101d2';
+import { swapNodes } from './panel-price-swap.mjs?v=20270101e1';
 import { PLAY_CREDIT } from './price-play.mjs';
 import { shortDay } from './panel-price-model.mjs?v=20270101c1';
 
@@ -326,7 +326,7 @@ function hero(model, facts, { act, picture, language }) {
 // whyOpen: all details of the sudden move are shown. picture: the node with the card picture, or null.
 export function buildPriceView(model, options) {
   const { act, language } = options, facts = model.facts;
-  return [hero(model, facts, options),
+  return [hero(model, facts, options), ...(options.beside || []),
     language && languageNodes(language, act),
     language?.language && el('p', 'pg-note', 'From here on, usual and past prices are for all languages together. Cardmarket does not publish them per language.'),
     model.note && el('p', 'pg-note', model.note),

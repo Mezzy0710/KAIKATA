@@ -3,6 +3,18 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.23.0
+
+"My decks": paste a deck, see what it still costs, try cheap cards first, and copy the rest to Cardmarket.
+
+- New on Home. Paste the text export of Archidekt or another deck site; KAIKATA uses the number and the name. Maybeboard, sideboard and tokens are left out, and every line it does not understand is named, with a field to fix it.
+- The deck shows its cards by price, dearest first. Tick what you own. Everything else is on the shopping list unless you choose something else.
+- For expensive cards KAIKATA names a cheaper one that does the same job, with its price and a camera for its picture. "Try it first" puts the cheap card on the list and keeps the original for later; "To test" then asks how it played.
+- A press on a card opens its prices as in the Price Guide, with "What do you want to do?" on top: buy it, try a cheaper card, a card of your own choice or a proxy, or you own it.
+- "Shopping list" copies the cards for "Add Deck List" on a Cardmarket wants list, with Cardmarket's own spelling and in parts of 150 lines.
+- A deck pasted again keeps your ticks and choices.
+- Decks stay in your browser. No new requests.
+
 ## 3.22.0
 
 Prices by card language in the Price Guide and the Watchlist. "All" stays the general view.

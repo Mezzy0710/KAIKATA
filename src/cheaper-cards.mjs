@@ -27,7 +27,7 @@ function metacardOf(guide, name) {
 }
 
 // What a card costs in its cheapest printing, and which one that is. The trend can be old: then the lowest offer counts, if it is higher.
-function priceOf(guide, metacardId) {
+export function priceOf(guide, metacardId) {
   for (const foil of [false, true]) {
     const { trend, low, productId } = guidePrices(guide, { metacardId }, foil);
     if (trend !== null || low !== null) return { price: Math.max(trend ?? 0, low ?? 0), productId };

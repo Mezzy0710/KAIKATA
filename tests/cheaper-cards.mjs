@@ -4,7 +4,7 @@ import { fakeDocument } from './helpers/fake-dom.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 import { REPLACEMENTS, NOTHING, CHECKED_ON } from '../src/cheaper-cards-list.mjs';
 import { cheaperCards, replacementsOf } from '../src/cheaper-cards.mjs';
-import { swapModel } from '../src/panel-price-swap.mjs?v=20270101d2';
+import { swapModel } from '../src/panel-price-swap.mjs?v=20270101e1';
 import { createGroupRanks } from '../src/group-ranks.mjs';
 import { initPriceGuide } from '../src/panel-price-guide.mjs?v=20270101e1';
 

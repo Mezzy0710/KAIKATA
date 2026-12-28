@@ -6,7 +6,7 @@ import { alertBox, button, el, icon, panelMoney, select } from './panel-view.mjs
 import { announce, announceTyped } from './panel-a11y.mjs';
 import { sign } from './panel-box.mjs?v=20270101a1';
 import { editionName, isPlayableVersion } from './edition-names.mjs';
-import { cameraButton } from './panel-card-picture.mjs?v=20270101a1';
+import { cameraButton } from './panel-card-picture.mjs?v=20270101e1';
 import { lookupFor, searchCards, guidePrices } from './panel-price-model.mjs?v=20270101c1';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.

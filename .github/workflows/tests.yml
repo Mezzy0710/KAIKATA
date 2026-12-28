@@ -86,6 +86,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: node scripts/watchlist-entry-e2e.cjs
 
+      - name: My decks
+        if: ${{ !cancelled() }}
+        run: node scripts/decks-e2e.cjs
+
       - name: Price history
         if: ${{ !cancelled() }}
         run: node scripts/price-history-e2e.cjs

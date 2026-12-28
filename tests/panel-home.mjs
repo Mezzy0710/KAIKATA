@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20270101a1';
+import { homeTileStatus, renderPanelHome, suggestedTile, dataAge, loadHomeData } from '../src/panel-home.mjs?v=20270101e1';
 import { stageNumber } from '../src/panel-steps.mjs?v=20270101a1';
 const cart = { parsed: { sellers: [{}] }, activePage: 'cart' };
 const pastLists = { ...cart, panelFlow: { listsAccepted: true } };
@@ -39,10 +39,11 @@ assert.equal(homeTileStatus({ activePage: 'other' }).optimizer, 'No cart yet');
   renderPanelHome(root, pastLists, { hits: 1, watches: 2 }, id => opened.push(id));
   const tiles = root.children[1].children;
   assert.match(tiles[0].text, /Cart Optimizer.*Step 2 of 3.*Fits this page/);
-  assert.match(tiles[1].text, /Watchlist.*1 card reached your price/);
-  assert.match(tiles[2].text, /Price Guide.*No prices yet/);
-  assert.deepEqual([tiles[2].getAttribute('aria-disabled'), tiles[2].children.length], [null, 3], 'the tile opens');
-  tiles[0].click(); tiles[2].click(); assert.deepEqual(opened, ['optimizer', 'guide']);
+  assert.match(tiles[1].text, /My decks.*Paste a deck and see what it costs/);
+  assert.match(tiles[2].text, /Watchlist.*1 card reached your price/);
+  assert.match(tiles[3].text, /Price Guide.*No prices yet/);
+  assert.deepEqual([tiles[3].getAttribute('aria-disabled'), tiles[3].children.length], [null, 3], 'the tile opens');
+  tiles[0].click(); tiles[1].click(); tiles[3].click(); assert.deepEqual(opened, ['optimizer', 'decks', 'guide']);
   assert.doesNotMatch(root.text, /of 6/);
 }
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
