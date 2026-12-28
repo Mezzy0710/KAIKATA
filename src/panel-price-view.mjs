@@ -3,6 +3,7 @@ import { heading3, alertBox, button, el, icon, pageLink, panelMoney, select } fr
 import { isSectionOpen, setSectionOpen } from './panel-price-memory.mjs?v=20270101a1';
 import { languageNodes } from './panel-language-offer.mjs?v=20270101c1';
 import { germanNodes } from './panel-german-offer.mjs?v=20270101c1';
+import { swapNodes } from './panel-price-swap.mjs?v=20270101d1';
 import { PLAY_CREDIT } from './price-play.mjs';
 import { shortDay } from './panel-price-model.mjs?v=20270101c1';
 
@@ -260,6 +261,8 @@ function withoutFacts(facts, act) {
     retry('Ask Scryfall about this card', () => act('facts'), 'facts-retry')];
 }
 
+const swapSection = (swap, act) => swap && section('swap', 'slate', 'swap', 'Is there a cheaper card like it?', ...swapNodes(swap, card => act('swap', card)));
+
 function whySection(facts, act) {
   const { why } = facts;
   return section('why', 'violet', 'trophy', 'Why does it cost this much?', body(...(!why ? withoutFacts(facts, act) : [
@@ -328,5 +331,5 @@ export function buildPriceView(model, options) {
     language?.language && el('p', 'pg-note', 'From here on, usual and past prices are for all languages together. Cardmarket does not publish them per language.'),
     model.note && el('p', 'pg-note', model.note),
     tileRow(facts.tiles, act),
-    priceSection(model, facts, options), paySection(facts, options), whySection(facts, act), nextSection(facts), printingSection(model, options)];
+    priceSection(model, facts, options), paySection(facts, options), swapSection(model.swap, act), whySection(facts, act), nextSection(facts), printingSection(model, options)];
 }
