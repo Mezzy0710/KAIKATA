@@ -15,6 +15,17 @@ Prices by card language in the Price Guide and the Watchlist. "All" stays the ge
 - Fixed: "too dear with shipping" could hide a price hit for hours although a newer price list had a cheaper offer. It now counts until the next price list.
 - Fixed: an offer whose language or country could not be read was ignored when KAIKATA called another one the lowest.
 
+## 3.21.0
+
+The Price Guide names cheaper cards that do the same job.
+
+- Open an expensive card and "Is there a cheaper card like it?" shows one or two cards that cost at most half, each with its price, its Commander rank and what it does worse. For example Demonic Tutor: "Diabolic Tutor. It costs 4 mana instead of 2."
+- The 406 cards from €10 that are among the 3,000 most played in Commander were compared card by card: 226 have a cheaper card, for 180 it says that nothing cheaper comes close. Other cards from €10 say "Not checked yet".
+- The camera beside a cheaper card shows its picture, so you need not look it up.
+- Prices are today's. A card that has become too dear drops out by itself.
+- A press on a cheaper card opens its price, and Back returns to the card you came from.
+- The ranks come from Scryfall under the same rules as before: only with "Card pictures and facts" on, or after a press.
+
 ## 3.20.0
 
 The Price Guide warns about pre-order prices.
