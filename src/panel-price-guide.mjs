@@ -7,12 +7,12 @@ import { downloadPriceGuide } from './price-guide-loader.mjs';
 import { alertBox, button, el, fold, icon, mountView } from './panel-view.mjs?v=20270101a1';
 import { announce, announceTyped, focusHeading } from './panel-a11y.mjs';
 import { pictureAddress } from './panel-card-picture.mjs?v=20270101e1';
-import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20270101c1';
-import { priceFacts } from './panel-price-facts.mjs?v=20270101c1';
+import { guideCards, guideDay, guideModel, lookupFor, movedCards, printingIds, priceViewModel, hasFoil } from './panel-price-model.mjs?v=20270101f1';
+import { priceFacts } from './panel-price-facts.mjs?v=20270101f1';
 import { createCardFacts, hasCardFacts } from './card-facts.mjs';
 import { createGroupRanks } from './group-ranks.mjs';
 import { playable } from './price-hit.mjs';
-import { buildPriceView } from './panel-price-view.mjs?v=20270101e1';
+import { buildPriceView } from './panel-price-view.mjs?v=20270101f1';
 import { germanModel } from './panel-german-offer.mjs?v=20270101c1';
 import { germanOffer, germanTarget } from './german-offer.mjs?v=20270101c1';
 import { createOfferCheck } from './panel-offer-check.mjs?v=20270101c1';
@@ -21,9 +21,9 @@ import { languageOffer } from './language-offer.mjs?v=20270101c1';
 import { GUIDE_LANGUAGES, languageModel } from './panel-language-offer.mjs?v=20270101c1';
 import { swapModel } from './panel-price-swap.mjs?v=20270101e1';
 import { restoreGuideView } from './panel-price-memory.mjs?v=20270101a1';
-import { createWantsMoves } from './panel-price-wants.mjs?v=20270101a1';
-import { buildGuideStart } from './panel-price-start.mjs?v=20270101e1';
-import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20270101c1';
+import { createWantsMoves } from './panel-price-wants.mjs?v=20270101f1';
+import { buildGuideStart } from './panel-price-start.mjs?v=20270101f1';
+import { priceHistoryLine, watchlistModel } from './panel-watchlist.mjs?v=20270101f1';
 
 /**
  * openWatch(prefill, done): shows the watch form filled in; done() comes back here.

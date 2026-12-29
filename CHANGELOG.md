@@ -3,6 +3,14 @@
 Versions follow `extension/manifest.json`. `node scripts/package-extension.mjs` refuses to
 package a version without an entry here.
 
+## 3.24.0
+
+"Search for a reason" at every sudden price move.
+
+- In the Price Guide, at a sudden move on the start and on a card: the button opens Claude in a new tab with the question already written: the card, the days, the size of the move and the rules (a possible reason is no proof, Reddit alone does not count, no advice). You press Send there. The answer stays in Claude and is not saved in KAIKATA.
+- KAIKATA itself needs no key for it and sends nothing until you press.
+- The daily search for reasons was stopped. Bans and new printings are still named as before, and reasons already found stay.
+
 ## 3.23.1
 
 - My decks: every card in a deck has a camera with its picture beside its name, not only the cheaper card.

@@ -41,9 +41,9 @@ import { announce, focusHeading, initAnnouncer, leaveHidden } from "./panel-a11y
 import { createStepViews } from "./panel-step-views.mjs?v=20270101a1";
 import { classifyCartRead } from "./panel-step-cart.mjs?v=20270101a1";
 import { buildShippingIndex } from "./parser.mjs?v=20270101a1";
-import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20270101c1";
-import { initPriceGuide } from "./panel-price-guide.mjs?v=20270101e1";
-import { lookupFor } from "./panel-price-model.mjs?v=20270101c1";
+import { initPanelWatchlist, watchPrefill } from "./panel-watchlist.mjs?v=20270101f1";
+import { initPriceGuide } from "./panel-price-guide.mjs?v=20270101f1";
+import { lookupFor } from "./panel-price-model.mjs?v=20270101f1";
 import { GUIDE_CHANGED_KEY, createGuideStore } from "./guide-store.mjs";
 import { createPriceHistory } from "./price-history.mjs";
 import { initDecks } from "./panel-decks.mjs";

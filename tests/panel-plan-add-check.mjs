@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
-import { __testing } from "../src/app.mjs?v=20270101a1";
+import { __testing } from "../src/app.mjs?v=20270101f1";
 import { optimizeWithCandidates } from "../src/candidate-impact.mjs?v=20270101a1";
 import { mergeCandidateOffers } from "../src/candidates.mjs?v=20270101a1";
 import { buildConfirmedPlan } from "../src/confirmed-plan.mjs?v=20270101a1";
