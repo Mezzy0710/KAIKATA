@@ -7,7 +7,7 @@ import { announce, announceTyped } from './panel-a11y.mjs';
 import { sign } from './panel-box.mjs?v=20270101a1';
 import { editionName, isPlayableVersion } from './edition-names.mjs';
 import { cameraButton } from './panel-card-picture.mjs?v=20270101e1';
-import { lookupFor, searchCards, guidePrices } from './panel-price-model.mjs?v=20270101c1';
+import { lookupFor, searchCards, guidePrices } from './panel-price-model.mjs?v=20270101f1';
 
 // The codes of the cart's condition labels first, then what they mean as a lowest condition.
 const CONDITIONS = [['M', 'MT, Mint'], ...['NM', 'EX', 'GD', 'LP', 'PL'].map(code => [code, `${code} or better`]), ['PO', 'Any condition']];

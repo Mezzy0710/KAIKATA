@@ -10,7 +10,7 @@ import { languageOffer } from '../src/language-offer.mjs?v=20270101c1';
 import { copyModel, languageModel, languageNodes } from '../src/panel-language-offer.mjs?v=20270101c1';
 import { checkedHit, nextPage, targetFor, watchCheck } from '../src/watch-check.mjs?v=20270101c1';
 import { acceptedLanguages, validateWatchEntry } from '../src/watchlist.mjs';
-import { formFromWatch, watchEdits, watchFromForm, WATCH_FORM_DEFAULTS, watchlistModel } from '../src/panel-watchlist.mjs?v=20270101c1';
+import { formFromWatch, watchEdits, watchFromForm, WATCH_FORM_DEFAULTS, watchlistModel } from '../src/panel-watchlist.mjs?v=20270101f1';
 import { matchWatchOffers } from '../src/watchlist-offers.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
 

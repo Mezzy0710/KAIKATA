@@ -7,6 +7,7 @@ import { scopeFacts } from './insights.mjs';
 import { cardStatistics } from './market-stats.mjs';
 import { withoutBlips } from './blips.mjs';
 import { RECENT_DAYS, jumpDetails, jumpHeadline, jumpIn, jumpReason, jumpSource, recentJumps } from './price-jumps.mjs';
+import { searchAddress } from './jump-search.mjs';
 import { panelMoney } from './panel-view.mjs?v=20270101a1';
 
 const MAX_RESULTS = 8;
@@ -226,7 +227,7 @@ export function priceViewModel({ guide, metacardId, name, scope = 'any', opened 
         : `Lowest offer today: ${names.get(data.productId)}.`,
     since: state === 'short' ? shortDay(days[series.findIndex(Number.isFinite)]) : '',
     chart: line ? { days, values: series, own, jump: jump?.at ?? null } : null,
-    jump: jump && { text: jumpHeadline(jump), visible: jump.visible, known: jump.reasons.length > 0, details: jumpDetails(jump, history.jumps.rulesSince), source: jumpSource(jump) },
+    jump: jump && { text: jumpHeadline(jump), visible: jump.visible, known: jump.reasons.length > 0, details: jumpDetails(jump, history.jumps.rulesSince), source: jumpSource(jump), search: searchAddress(name, jump) },
     swing: stats && !lead ? swing(stats, n, data.trend, Boolean(jump?.visible)) : null,
     changes, printings, watched: watched?.id || ''
   };
@@ -295,7 +296,7 @@ function moveRows(guide, history) {
   const known = card => printingIds(guide, card.metacardId).some(id => history.cards[id]);
   return movedCards(guide, history).filter(known).map(card => guideRow(guide, card, history))
     .filter(row => row.jumped && row.trend >= MIN_MOVE_PRICE).slice(0, MAX_MOVES)
-    .map(({ jump, ...row }) => ({ ...row, place: jumpReason(jump), details: jumpDetails(jump, history.jumps.rulesSince), source: jumpSource(jump), jumped: '', change: changeOf(jump.end, jump.before) }));
+    .map(({ jump, ...row }) => ({ ...row, place: jumpReason(jump), details: jumpDetails(jump, history.jumps.rulesSince), source: jumpSource(jump), search: searchAddress(row.name, jump), jumped: '', change: changeOf(jump.end, jump.before) }));
 }
 
 export function guideModel({ guide, entries = [], cartNames = [], query = '', history = null }) {

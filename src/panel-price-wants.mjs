@@ -2,7 +2,7 @@
 // the biggest drop in 30 days. The lists are the ones KAIKATA read (page-captures.mjs). Which one is shown here is a
 // choice of its own (panel-price-memory.mjs): it never changes the list a plan uses. wantTargets() and wantsRows()
 // are pure; createWantsMoves() reads the history; the DOM is in panel-price-start.mjs.
-import { guidePrices, guideRow, lookupFor, metacardByName, printingIds, printingNames } from './panel-price-model.mjs?v=20270101c1';
+import { guidePrices, guideRow, lookupFor, metacardByName, printingIds, printingNames } from './panel-price-model.mjs?v=20270101f1';
 import { wantsListIdOf } from './panel-step-lists.mjs?v=20270101a1';
 import { captureAge } from './page-captures.mjs?v=20270101a1';
 import { isSectionOpen, setShownList, shownList } from './panel-price-memory.mjs?v=20270101a1';

@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import { fakeDocument } from './helpers/fake-dom.mjs';
 import { compactPriceGuide } from '../src/price-guide-loader.mjs';
-import { createWantsMoves, wantTarget, wantTargets, wantsRows } from '../src/panel-price-wants.mjs?v=20270101a1';
-import { buildGuideStart } from '../src/panel-price-start.mjs?v=20270101e1';
+import { createWantsMoves, wantTarget, wantTargets, wantsRows } from '../src/panel-price-wants.mjs?v=20270101f1';
+import { buildGuideStart } from '../src/panel-price-start.mjs?v=20270101f1';
 import { GUIDE_VIEW_KEY, restoreGuideView, setSectionOpen } from '../src/panel-price-memory.mjs?v=20270101a1';
 
 const { Node } = fakeDocument();

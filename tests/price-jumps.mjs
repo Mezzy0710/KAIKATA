@@ -1,9 +1,10 @@
 // Sudden price jumps: the public file, its loading beside the prices, and what the screens say. Invented data.
 import assert from "node:assert/strict";
+import { searchAddress } from "../src/jump-search.mjs";
 import { jumpDetails, jumpHeadline, jumpIn, jumpReason, jumpSource, readJumps } from "../src/price-jumps.mjs";
 import { readHistory, runPriceUpdate } from "../src/price-history-store.mjs";
 import { compactPriceGuide } from "../src/price-guide-loader.mjs";
-import { guideModel, priceViewModel, watchChart } from "../src/panel-price-model.mjs?v=20270101c1";
+import { guideModel, priceViewModel, watchChart } from "../src/panel-price-model.mjs?v=20270101f1";
 import { homeTileStatus } from "../src/panel-home.mjs?v=20270101e1";
 import { addDays, dayOf, memoryDatabase, publish, server, sha256 } from "./helpers/price-files.mjs";
 
@@ -19,6 +20,23 @@ assert.deepEqual(read(fileOf([jump({ reasons: [{ kind: "rumor", day: "2030-04-14
 for (const bad of [{ card: "500" }, { day: "soon" }, { from: "2030-04-16" }, { up: 1 }, { moved: 0 }, { reasons: null }]) assert.throws(() => read(fileOf([jump(bad)])), (error) => error.problem === "damaged");
 assert.throws(() => read(fileOf(null)), (error) => error.problem === "damaged");
 assert.throws(() => read(fileOf([], { version: 2 })), (error) => error.problem === "version");
+
+// "Search for a reason": the question holds the card, the days, the size and the rules, nothing else.
+{
+  const found = { up: false, visible: true, before: 2, end: 1.5, endDay: "2030-04-18", from: "2030-04-12", day: "2030-04-16", moved: 3, versions: 4 };
+  const address = new URL(searchAddress("Fire // Ice & Co?", found));
+  assert.equal(address.origin + address.pathname, "https://claude.ai/new");
+  assert.deepEqual([...address.searchParams.keys()], ["q"]);
+  const question = address.searchParams.get("q");
+  assert.match(question, /card "Fire \/\/ Ice & Co\?" fall suddenly around 16 April 2030/);
+  assert.match(question, /from €2\.00 on 12 April 2030 to €1\.50 on 18 April 2030/);
+  assert.match(question, /3 of its 4 versions/);
+  assert.match(question, /never proof[\s\S]*Reddit post alone does not count[\s\S]*No advice/);
+  const hidden = new URL(searchAddress("Card", { ...found, up: true, visible: false, before: null, end: null, endDay: "" })).searchParams.get("q");
+  assert.match(hidden, /rise suddenly/);
+  assert.doesNotMatch(hidden, /€|null|undefined|Invalid/);
+  assert.ok(searchAddress("A".repeat(140), found).length < 2000, "short enough for a link");
+}
 
 // An article as a possible reason: one plain sentence and a plain https address, otherwise it is left out.
 const report = (over) => ({ kind: "report", day: "2030-04-10", text: "New crossover announced, players expect Rebels", url: "https://www.example.com/an-article/", ...over });

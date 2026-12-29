@@ -5,7 +5,7 @@ import { parseExtractedCartPayload } from "../src/importer.mjs?v=20270101a1";
 import { buildOfferGroups, unresolvedOfferRows } from "../src/offer-groups.mjs?v=20270101a1";
 import { state } from "../src/app-context.mjs?v=20270101a1";
 import { buildCurrentConfirmedPlan } from "../src/plan-confirm.mjs?v=20270101a1";
-import { __testing } from "../src/app.mjs?v=20270101a1";
+import { __testing } from "../src/app.mjs?v=20270101f1";
 
 await import("../extension/cartforge-wants-parser.js");
 await import("../extension/cartforge-wizard-parser.js");

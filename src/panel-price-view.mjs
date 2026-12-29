@@ -5,7 +5,7 @@ import { languageNodes } from './panel-language-offer.mjs?v=20270101c1';
 import { germanNodes } from './panel-german-offer.mjs?v=20270101c1';
 import { swapNodes } from './panel-price-swap.mjs?v=20270101e1';
 import { PLAY_CREDIT } from './price-play.mjs';
-import { shortDay } from './panel-price-model.mjs?v=20270101c1';
+import { shortDay } from './panel-price-model.mjs?v=20270101f1';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const HEIGHT = 140, RIGHT = 44, TOP = 12, BOTTOM = 22;
@@ -181,9 +181,10 @@ function gauge(range) {
   return el('div', '', bar, el('div', 'pg-ends', end(range.low, 'lowest'), end(range.high, 'highest')), range.since && small(`Prices since ${range.since}.`));
 }
 
-/** What is known about a sudden move: the reason, its article, then (all) the figures. */
-export const jumpLines = ({ details, source }, all) => [el('p', '', details[0]),
-  source && el('p', '', 'Source: ', pageLink('', source.site, source.url), `, ${source.when}.`), ...(all ? details.slice(1) : []).map(text => el('p', '', text))];
+/** What is known about a sudden move: the reason, its article, (all) the figures, and the search for more. */
+export const jumpLines = ({ details, source, search }, all) => [el('p', '', details[0]),
+  source && el('p', '', 'Source: ', pageLink('', source.site, source.url), `, ${source.when}.`), ...(all ? details.slice(1) : []).map(text => el('p', '', text)),
+  search && el('p', 'pg-reason', pageLink('btn btn-sm btn-outline', 'Search for a reason ↗', search), el('small', '', 'Opens Claude with the question filled in. You press Send there.'))];
 
 function priceSection(model, facts, { act, width, missing, whyOpen }) {
   const jump = model.jump;

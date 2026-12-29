@@ -1,7 +1,7 @@
 // "My decks": DOM only, the words and figures come from deck-model.mjs. act(action, detail) is every press.
 // Every card has a camera beside its name, never inside another button.
 import { alertBox, button, el, heading3, icon, keyNumber, pageLink } from './panel-view.mjs?v=20270101a1';
-import { plainSection } from './panel-price-view.mjs?v=20270101e1';
+import { plainSection } from './panel-price-view.mjs?v=20270101f1';
 import { cameraButton } from './panel-card-picture.mjs?v=20270101e1';
 
 const small = (...text) => el('span', 'x-small', ...text);
