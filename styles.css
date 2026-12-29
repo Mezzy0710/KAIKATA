@@ -1296,7 +1296,7 @@ body.surface-panel .pg-move [open] > summary small{visibility:hidden;height:16px
 body.surface-panel .pg-told{display:grid;gap:6px;justify-items:start;padding:0 12px 12px 42px;font-size:var(--text-sm)}
 body.surface-panel .pg-told a{color:var(--foreground);font-weight:500;text-underline-offset:3px}
 body.surface-panel .pg-told .btn{max-width:100%;margin-top:4px}
-body.surface-panel .pg-reason{display:grid;gap:4px;justify-items:start;margin-top:6px}
+body.surface-panel .pg-reason{display:grid;gap:4px;justify-items:start;margin:6px 0}
 body.surface-panel .pg-reason small{font-size:var(--text-xs);color:var(--muted-foreground)}
 body.surface-panel .pg-jump .pg-reason small{color:var(--foreground)}
 body.surface-panel .pg-by > span{display:block;white-space:nowrap}
